@@ -1,6 +1,6 @@
 import React from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle } from 'lucide-react';
 
 interface SidebarProps {
   activeTool: ToolType;
@@ -21,6 +21,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     { id: ToolType.ENCRYPT, label: 'Protect PDF', icon: Lock, desc: 'Encrypt & Permissions' },
     { id: ToolType.METADATA, label: 'Edit Metadata', icon: Info, desc: 'Title, Author, etc.' },
     { id: ToolType.CONVERT, label: 'PDF to Word/HTML', icon: FileText, desc: 'Convert format' },
+    { id: ToolType.HELP, label: 'Help', icon: HelpCircle, desc: 'FAQs & Guide' },
+    { id: ToolType.ABOUT, label: 'About', icon: Info, desc: 'About PDF Gator' },
   ];
 
   return (

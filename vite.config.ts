@@ -26,12 +26,14 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       assetsDir: 'assets',
       sourcemap: false,
+      chunkSizeWarningLimit: 600, // PDF libraries are large by nature
       rollupOptions: {
         output: {
           manualChunks: {
             'pdf-lib': ['pdf-lib'],
             'pdfjs': ['pdfjs-dist'],
             'react-vendor': ['react', 'react-dom'],
+            'lucide': ['lucide-react'],
           }
         }
       }

@@ -10,6 +10,9 @@ import { WatermarkTool } from './components/tools/WatermarkTool';
 import { EncryptTool } from './components/tools/EncryptTool';
 import { MetadataTool } from './components/tools/MetadataTool';
 import { ViewerTool } from './components/tools/ViewerTool';
+import { HelpTool } from './components/tools/HelpTool';
+import { AboutTool } from './components/tools/AboutTool';
+import { Footer } from './components/Footer';
 import { ToolType } from './types';
 import { Menu } from 'lucide-react';
 
@@ -29,6 +32,8 @@ export default function App() {
       case ToolType.WATERMARK: return <WatermarkTool />;
       case ToolType.ENCRYPT: return <EncryptTool />;
       case ToolType.METADATA: return <MetadataTool />;
+      case ToolType.HELP: return <HelpTool />;
+      case ToolType.ABOUT: return <AboutTool />;
       default: return <MergeTool />;
     }
   };
@@ -62,6 +67,8 @@ export default function App() {
             {renderTool()}
           </div>
         </main>
+
+        <Footer />
       </div>
     </div>
   );

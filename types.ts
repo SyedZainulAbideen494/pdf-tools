@@ -44,6 +44,8 @@ export enum ToolType {
   ENCRYPT = 'ENCRYPT',
   METADATA = 'METADATA',
   VIEW = 'VIEW',
+  HELP = 'HELP',
+  ABOUT = 'ABOUT',
 }
 
 export interface EmailDraftRequest {
