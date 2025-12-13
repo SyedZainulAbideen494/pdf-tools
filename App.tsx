@@ -1,0 +1,68 @@
+import React, { useState } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { MergeTool } from './components/tools/MergeTool';
+import { SplitTool } from './components/tools/SplitTool';
+import { RotateTool } from './components/tools/RotateTool';
+import { ConvertTool } from './components/tools/ConvertTool';
+import { CompressTool } from './components/tools/CompressTool';
+import { PageNumberTool } from './components/tools/PageNumberTool';
+import { WatermarkTool } from './components/tools/WatermarkTool';
+import { EncryptTool } from './components/tools/EncryptTool';
+import { MetadataTool } from './components/tools/MetadataTool';
+import { ViewerTool } from './components/tools/ViewerTool';
+import { ToolType } from './types';
+import { Menu } from 'lucide-react';
+
+export default function App() {
+  const [activeTool, setActiveTool] = useState<ToolType>(ToolType.VIEW);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const renderTool = () => {
+    switch (activeTool) {
+      case ToolType.VIEW: return <ViewerTool />;
+      case ToolType.MERGE: return <MergeTool />;
+      case ToolType.SPLIT: return <SplitTool />;
+      case ToolType.ROTATE: return <RotateTool />;
+      case ToolType.CONVERT: return <ConvertTool />;
+      case ToolType.COMPRESS: return <CompressTool />;
+      case ToolType.NUMBER_PAGES: return <PageNumberTool />;
+      case ToolType.WATERMARK: return <WatermarkTool />;
+      case ToolType.ENCRYPT: return <EncryptTool />;
+      case ToolType.METADATA: return <MetadataTool />;
+      default: return <MergeTool />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
+      {/* Sidebar */}
+      <Sidebar 
+        activeTool={activeTool} 
+        onSelectTool={setActiveTool} 
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-h-screen transition-all duration-300">
+        {/* Mobile Header */}
+        <header className="lg:hidden bg-white border-b border-slate-200 p-4 flex items-center justify-between sticky top-0 z-30">
+          <button 
+            onClick={() => setSidebarOpen(true)}
+            className="p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-lg"
+          >
+            <Menu size={24} />
+          </button>
+          <span className="font-bold text-lg text-slate-800">PDF Fusion</span>
+          <div className="w-8" /> {/* Spacer */}
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-12 max-w-5xl mx-auto w-full">
+           <div className="animate-fade-in">
+             {renderTool()}
+           </div>
+        </main>
+      </div>
+    </div>
+  );
+}
