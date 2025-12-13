@@ -18,6 +18,19 @@ export enum CompressionLevel {
   LOSSLESS = 'LOSSLESS',
   MEDIUM = 'MEDIUM',
   HIGH = 'HIGH',
+  CUSTOM = 'CUSTOM',
+}
+
+export interface CompressionConfig {
+  level: CompressionLevel;
+  dpi?: number; // Custom DPI for image-based compression
+  quality?: number; // JPEG quality (0.0 - 1.0)
+}
+
+export interface CompressionEstimate {
+  originalSize: number;
+  estimatedSize: number;
+  compressionRatio: number;
 }
 
 export enum ToolType {

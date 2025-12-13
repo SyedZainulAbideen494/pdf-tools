@@ -5,9 +5,15 @@ import { UploadedFile } from '../types';
 
 interface FileUploaderProps {
   onFilesSelected: (files: UploadedFile[]) => void;
+  subtitle?: string; // Custom subtitle text
+  allowMultiple?: boolean; // Whether to allow multiple file selection
 }
 
-export const FileUploader: React.FC<FileUploaderProps> = ({ onFilesSelected }) => {
+export const FileUploader: React.FC<FileUploaderProps> = ({
+  onFilesSelected,
+  subtitle = 'Select multiple files to merge into one',
+  allowMultiple = true
+}) => {
   const [isDragging, setIsDragging] = useState(false);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -35,7 +41,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFilesSelected }) =
     if (newFiles.length > 0) {
       onFilesSelected(newFiles);
     } else {
-        alert("Please upload valid PDF files.");
+      alert("Please upload valid PDF files.");
     }
   };
 
@@ -56,11 +62,10 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFilesSelected }) =
 
   return (
     <div
-      className={`relative w-full h-48 sm:h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center text-center transition-all duration-300 ease-in-out cursor-pointer overflow-hidden ${
-        isDragging
-          ? 'border-blue-500 bg-blue-50'
-          : 'border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50'
-      }`}
+      className={`relative w-full h-48 sm:h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center text-center transition-all duration-300 ease-in-out cursor-pointer overflow-hidden ${isDragging
+        ? 'border-blue-500 bg-blue-50'
+        : 'border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50'
+        }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -70,21 +75,21 @@ export const FileUploader: React.FC<FileUploaderProps> = ({ onFilesSelected }) =
         type="file"
         id="file-input"
         className="hidden"
-        multiple
+        multiple={allowMultiple}
         accept="application/pdf"
         onChange={handleFileInput}
       />
-      
+
       <div className="z-10 flex flex-col items-center p-6 space-y-4">
         <div className={`p-4 rounded-full transition-colors duration-300 ${isDragging ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500'}`}>
-           {isDragging ? <FileUp size={32} /> : <UploadCloud size={32} />}
+          {isDragging ? <FileUp size={32} /> : <UploadCloud size={32} />}
         </div>
         <div className="space-y-1">
           <p className="text-lg font-semibold text-slate-700">
             {isDragging ? 'Drop PDFs here' : 'Click or drop PDFs here'}
           </p>
           <p className="text-sm text-slate-500">
-            Select multiple files to merge into one
+            {subtitle}
           </p>
         </div>
       </div>

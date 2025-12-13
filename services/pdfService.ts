@@ -1,20 +1,20 @@
 import { PDFDocument, degrees, StandardFonts, rgb } from 'pdf-lib';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import * as pdfjsLib from 'pdfjs-dist';
-import { CompressionLevel } from '../types';
+import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';
 
 // Set the worker source for PDF.js
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
 // --- Merge Logic ---
 
-export const mergePdfs = async (files: File[], compression: CompressionLevel = CompressionLevel.NONE): Promise<Uint8Array> => {
+export const mergePdfs = async (files: File[], compression: CompressionLevel = CompressionLevel.NONE, customDpi?: number, customQuality?: number): Promise<Uint8Array> => {
   // NONE and LOSSLESS both use the original merge strategy, which creates a new clean PDF structure.
   // This effectively performs "garbage collection" on the file structure without rasterizing content.
   if (compression === CompressionLevel.NONE || compression === CompressionLevel.LOSSLESS) {
     return mergePdfsOriginal(files);
   } else {
-    return compressAndMergePdfs(files, compression);
+    return compressAndMergePdfs(files, compression, customDpi, customQuality);
   }
 };
 
@@ -31,11 +31,33 @@ const mergePdfsOriginal = async (files: File[]): Promise<Uint8Array> => {
   return mergedPdf.save();
 };
 
-const compressAndMergePdfs = async (files: File[], level: CompressionLevel): Promise<Uint8Array> => {
+const compressAndMergePdfs = async (files: File[], level: CompressionLevel, customDpi?: number, customQuality?: number): Promise<Uint8Array> => {
   const mergedPdf = await PDFDocument.create();
 
-  const scale = level === CompressionLevel.HIGH ? 1.0 : 1.5;
-  const quality = level === CompressionLevel.HIGH ? 0.5 : 0.7;
+  // DPI and quality mapping
+  let dpi = 72;
+  let quality = 0.5;
+
+  if (customDpi && customQuality !== undefined) {
+    dpi = customDpi;
+    quality = customQuality;
+  } else {
+    switch (level) {
+      case CompressionLevel.HIGH:
+        dpi = 72;
+        quality = 0.5;
+        break;
+      case CompressionLevel.MEDIUM:
+        dpi = 150;
+        quality = 0.7;
+        break;
+      default:
+        dpi = 150;
+        quality = 0.7;
+    }
+  }
+
+  const scale = dpi / 72; // PDF default is 72 DPI
 
   for (const file of files) {
     const arrayBuffer = await file.arrayBuffer();
@@ -74,9 +96,56 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel): Pro
 
 // --- Compress Logic (Single File) ---
 
-export const compressPdf = async (file: File, level: CompressionLevel): Promise<Uint8Array> => {
-  // Reuse existing logic
-  return mergePdfs([file], level);
+export const compressPdf = async (file: File, config: CompressionConfig): Promise<Uint8Array> => {
+  const { level, dpi, quality } = config;
+
+  if (level === CompressionLevel.NONE || level === CompressionLevel.LOSSLESS) {
+    return mergePdfs([file], level);
+  } else {
+    return mergePdfs([file], level, dpi, quality);
+  }
+};
+
+// Estimate compression size based on settings
+export const estimateCompressionSize = async (file: File, config: CompressionConfig): Promise<CompressionEstimate> => {
+  const originalSize = file.size;
+  let estimatedSize = originalSize;
+  let compressionRatio = 1.0;
+
+  const { level, dpi } = config;
+
+  // Estimation based on compression level
+  if (level === CompressionLevel.LOSSLESS) {
+    // Lossless typically achieves 10-30% reduction
+    compressionRatio = 0.75;
+    estimatedSize = Math.round(originalSize * compressionRatio);
+  } else if (level === CompressionLevel.MEDIUM || (level === CompressionLevel.CUSTOM && dpi === 150)) {
+    // Medium (150 DPI) typically achieves 40-60% reduction
+    compressionRatio = 0.5;
+    estimatedSize = Math.round(originalSize * compressionRatio);
+  } else if (level === CompressionLevel.HIGH || (level === CompressionLevel.CUSTOM && dpi === 72)) {
+    // High (72 DPI) typically achieves 60-80% reduction
+    compressionRatio = 0.3;
+    estimatedSize = Math.round(originalSize * compressionRatio);
+  } else if (level === CompressionLevel.CUSTOM && dpi) {
+    // Custom DPI estimation
+    if (dpi >= 300) {
+      compressionRatio = 0.6;
+    } else if (dpi >= 150) {
+      compressionRatio = 0.5;
+    } else if (dpi >= 100) {
+      compressionRatio = 0.4;
+    } else {
+      compressionRatio = 0.3;
+    }
+    estimatedSize = Math.round(originalSize * compressionRatio);
+  }
+
+  return {
+    originalSize,
+    estimatedSize,
+    compressionRatio
+  };
 };
 
 // --- Split Logic ---
