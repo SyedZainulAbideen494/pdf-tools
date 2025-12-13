@@ -79,7 +79,12 @@ export const EncryptTool = () => {
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
         {!file ? (
-          <FileUploader onFilesSelected={handleFileSelected} />
+          <FileUploader
+            onFilesSelected={handleFileSelected}
+            title="Click or drop PDF to protect"
+            subtitle="Encrypt your PDF files with a password"
+            allowMultiple={false}
+          />
         ) : (
           <div className="space-y-6">
             {/* Header */}

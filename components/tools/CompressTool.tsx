@@ -106,7 +106,8 @@ export const CompressTool = () => {
         {!file ? (
           <FileUploader
             onFilesSelected={handleFileSelected}
-            subtitle="Select PDF file to compress"
+            title="Click or drop PDF to compress"
+            subtitle="Select files to reduce their file size"
             allowMultiple={false}
           />
         ) : (

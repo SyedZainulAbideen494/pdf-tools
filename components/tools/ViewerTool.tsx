@@ -400,7 +400,12 @@ export const ViewerTool = () => {
             <p className="text-slate-500">Advanced viewer with search, signature, and reader modes.</p>
           </div>
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-            <FileUploader onFilesSelected={handleFileSelected} />
+            <FileUploader
+              onFilesSelected={handleFileSelected}
+              title="Click or drop PDF to view"
+              subtitle="Open and read PDF files"
+              allowMultiple={false}
+            />
           </div>
         </div>
       ) : (

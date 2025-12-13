@@ -5,12 +5,14 @@ import { UploadedFile } from '../types';
 
 interface FileUploaderProps {
   onFilesSelected: (files: UploadedFile[]) => void;
+  title?: string; // Custom title text
   subtitle?: string; // Custom subtitle text
   allowMultiple?: boolean; // Whether to allow multiple file selection
 }
 
 export const FileUploader: React.FC<FileUploaderProps> = ({
   onFilesSelected,
+  title = 'Click or drop PDFs here',
   subtitle = 'Select multiple files to merge into one',
   allowMultiple = true
 }) => {
@@ -86,7 +88,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
         </div>
         <div className="space-y-1">
           <p className="text-lg font-semibold text-slate-700">
-            {isDragging ? 'Drop PDFs here' : 'Click or drop PDFs here'}
+            {isDragging ? 'Drop PDFs here' : title}
           </p>
           <p className="text-sm text-slate-500">
             {subtitle}
