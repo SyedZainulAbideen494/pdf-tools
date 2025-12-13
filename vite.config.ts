@@ -6,6 +6,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   return {
+    base: env.VITE_BASE_PATH || '/',
     server: {
       port: 3000,
       host: '0.0.0.0',
@@ -19,6 +20,20 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      }
+    },
+    build: {
+      outDir: 'dist',
+      assetsDir: 'assets',
+      sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'pdf-lib': ['pdf-lib'],
+            'pdfjs': ['pdfjs-dist'],
+            'react-vendor': ['react', 'react-dom'],
+          }
+        }
       }
     }
   };

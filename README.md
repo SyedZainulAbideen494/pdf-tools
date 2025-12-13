@@ -18,3 +18,40 @@ View your app in AI Studio: https://ai.studio/apps/drive/1jFYfs9tDcgF_DUuLAlZWRA
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+
+## Deploy to Production
+
+### Build for Root Directory
+
+```bash
+npm run build
+```
+
+The built files will be in the `dist` folder. Deploy the contents to your web server root.
+
+### Build for Subdirectory (e.g., /pdf-tools/)
+
+1. Set the base path in `.env.local`:
+   ```
+   VITE_BASE_PATH=/pdf-tools/
+   ```
+2. Build the app:
+   ```bash
+   npm run build
+   ```
+3. Deploy the `dist` folder contents to your subdirectory (e.g., `htdocs/pdf-tools/`)
+
+**Note:** The base path must start and end with a forward slash (e.g., `/pdf-tools/`)
+
+## Features
+
+- **Merge PDFs** - Combine multiple PDF files into one
+- **Compress PDF** - Reduce file size with multiple compression options (Lossless, 150 DPI, 72 DPI, or Custom)
+- **Split PDF** - Extract specific pages from a PDF
+- **Rotate PDF** - Rotate all pages in a PDF
+- **Add Page Numbers** - Add page numbers with custom formatting
+- **Watermark** - Add text watermarks to PDFs
+- **Encrypt PDF** - Password protect and set permissions
+- **Edit Metadata** - Modify PDF metadata
+- **View PDF** - Preview PDF files in the browser
