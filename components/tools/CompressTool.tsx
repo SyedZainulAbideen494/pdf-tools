@@ -16,13 +16,7 @@ export const CompressTool = () => {
   const [actualCompressedSize, setActualCompressedSize] = useState<number | null>(null);
 
   // Update estimate when compression settings change
-  useEffect(() => {
-    if (file) {
-      updateEstimate();
-    }
-  }, [file, compression, customDpi, customQuality]);
-
-  const updateEstimate = async () => {
+  const updateEstimate = React.useCallback(async () => {
     if (!file) return;
 
     const config: CompressionConfig = {
@@ -37,7 +31,15 @@ export const CompressTool = () => {
     } catch (err) {
       console.error('Estimation error:', err);
     }
-  };
+  }, [file, compression, customDpi, customQuality]);
+
+  useEffect(() => {
+    if (file) {
+      updateEstimate();
+    }
+  }, [file, updateEstimate]);
+
+
 
   const handleFileSelected = (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -102,7 +104,11 @@ export const CompressTool = () => {
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
         {!file ? (
-          <FileUploader onFilesSelected={handleFileSelected} />
+          <FileUploader
+            onFilesSelected={handleFileSelected}
+            subtitle="Select PDF file to compress"
+            allowMultiple={false}
+          />
         ) : (
           <div className="space-y-6">
             <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
@@ -207,8 +213,8 @@ export const CompressTool = () => {
                       <button
                         onClick={() => setCompression(CompressionLevel.LOSSLESS)}
                         className={`flex flex-col items-start p-3 rounded-xl border transition-all text-left h-full ${compression === CompressionLevel.LOSSLESS
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                           }`}
                       >
                         <div className="flex items-center gap-2 mb-2">
@@ -223,8 +229,8 @@ export const CompressTool = () => {
                       <button
                         onClick={() => setCompression(CompressionLevel.MEDIUM)}
                         className={`flex flex-col items-start p-3 rounded-xl border transition-all text-left h-full ${compression === CompressionLevel.MEDIUM
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                           }`}
                       >
                         <div className="flex items-center gap-2 mb-2">
@@ -239,8 +245,8 @@ export const CompressTool = () => {
                       <button
                         onClick={() => setCompression(CompressionLevel.HIGH)}
                         className={`flex flex-col items-start p-3 rounded-xl border transition-all text-left h-full ${compression === CompressionLevel.HIGH
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                           }`}
                       >
                         <div className="flex items-center gap-2 mb-2">
@@ -255,8 +261,8 @@ export const CompressTool = () => {
                       <button
                         onClick={() => setCompression(CompressionLevel.CUSTOM)}
                         className={`flex flex-col items-start p-3 rounded-xl border transition-all text-left h-full ${compression === CompressionLevel.CUSTOM
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                           }`}
                       >
                         <div className="flex items-center gap-2 mb-2">
