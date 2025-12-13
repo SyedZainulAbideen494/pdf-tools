@@ -1,0 +1,20 @@
+# Set correct MIME types for JavaScript modules
+AddType application/javascript .js
+AddType text/css .css
+
+RewriteEngine On
+RewriteBase /pdf-tools/
+
+# Serve assets directly from dist/assets/
+RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
+
+# If requesting the root, serve dist/index.html
+RewriteRule ^$ dist/index.html [L]
+
+# If the actual file exists in the current directory, serve it
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# For all other requests, serve dist/index.html (SPA routing)
+RewriteRule ^(.*)$ dist/index.html [L]
+
