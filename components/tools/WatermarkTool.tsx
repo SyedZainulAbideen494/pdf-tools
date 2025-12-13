@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { watermarkPdf, WatermarkPosition } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye } from 'lucide-react';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type } from 'lucide-react';
+
 
 export const WatermarkTool = () => {
   const [file, setFile] = useState<UploadedFile | null>(null);
@@ -15,6 +16,9 @@ export const WatermarkTool = () => {
   const [position, setPosition] = useState<WatermarkPosition>('center');
   const [color, setColor] = useState('#94a3b8'); // Default gray
   const [opacity, setOpacity] = useState(0.3);
+  const [style, setStyle] = useState<WatermarkStyle>('text');
+  const [fontSize, setFontSize] = useState<number>(0); // 0 = auto
+  const [rotation, setRotation] = useState<number>(45); // Default 45 degrees
 
   const presets = [
     { label: 'CONFIDENTIAL', color: '#94a3b8', icon: Eye },
@@ -22,6 +26,13 @@ export const WatermarkTool = () => {
     { label: 'REJECTED', color: '#dc2626', icon: Ban },
     { label: 'AUTHORIZED', color: '#2563eb', icon: ShieldCheck },
     { label: 'DRAFT', color: '#d97706', icon: Stamp },
+  ];
+
+  const styleOptions = [
+    { value: 'text' as WatermarkStyle, label: 'Text', icon: Type, desc: 'Simple text overlay' },
+    { value: 'circle' as WatermarkStyle, label: 'Circle Seal', icon: Circle, desc: 'Professional circular stamp' },
+    { value: 'rectangle' as WatermarkStyle, label: 'Rectangle', icon: Square, desc: 'Rectangular stamp' },
+    { value: 'diagonal' as WatermarkStyle, label: 'Diagonal', icon: Slash, desc: 'Large diagonal banner' },
   ];
 
   const handleFileSelected = (files: UploadedFile[]) => {
@@ -45,8 +56,18 @@ export const WatermarkTool = () => {
     setError(null);
 
     try {
-      const pdfBytes = await watermarkPdf(file.file, text.toUpperCase(), position, color, opacity);
-      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const options: WatermarkOptions = {
+        text: text.toUpperCase(),
+        position,
+        colorHex: color,
+        opacity,
+        style,
+        fontSize: fontSize > 0 ? fontSize : undefined,
+        rotation: style === 'diagonal' || (style === 'text' && position === 'center') ? rotation : undefined,
+      };
+
+      const pdfBytes = await watermarkPdf(file.file, options);
+      const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
       setStatus(MergeStatus.SUCCESS);
@@ -136,6 +157,30 @@ export const WatermarkTool = () => {
                     </div>
                   </div>
 
+                  {/* Style Selector */}
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-3">Watermark Style</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {styleOptions.map((styleOption) => (
+                        <button
+                          key={styleOption.value}
+                          onClick={() => setStyle(styleOption.value)}
+                          className={`
+                            flex flex-col items-center gap-2 p-3 rounded-lg border text-sm transition-all
+                            ${style === styleOption.value
+                              ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-sm'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                            }
+                          `}
+                        >
+                          <styleOption.icon size={20} />
+                          <div className="font-medium">{styleOption.label}</div>
+                          <div className="text-xs text-slate-500">{styleOption.desc}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-2">Color</label>
@@ -162,6 +207,52 @@ export const WatermarkTool = () => {
                       />
                     </div>
                   </div>
+
+                  {/* Advanced Controls */}
+                  <div className="space-y-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Advanced Settings</label>
+
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-2">
+                        Font Size: {fontSize === 0 ? 'Auto' : `${fontSize}px`}
+                      </label>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="5"
+                        value={fontSize}
+                        onChange={(e) => setFontSize(parseInt(e.target.value))}
+                        className="w-full accent-indigo-600 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                      />
+                      <div className="flex justify-between text-xs text-slate-500 mt-1">
+                        <span>Auto</span>
+                        <span>100px</span>
+                      </div>
+                    </div>
+
+                    {(style === 'diagonal' || (style === 'text' && position === 'center')) && (
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          Rotation: {rotation}°
+                        </label>
+                        <input
+                          type="range"
+                          min="0"
+                          max="360"
+                          step="15"
+                          value={rotation}
+                          onChange={(e) => setRotation(parseInt(e.target.value))}
+                          className="w-full accent-indigo-600 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                        />
+                        <div className="flex justify-between text-xs text-slate-500 mt-1">
+                          <span>0°</span>
+                          <span>180°</span>
+                          <span>360°</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Right: Position & Preview */}
@@ -183,25 +274,142 @@ export const WatermarkTool = () => {
                       <div
                         className={`absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300`}
                       >
-                        <div
-                          className={`font-bold text-center leading-none transition-all`}
-                          style={{
-                            color: color,
-                            opacity: opacity,
-                            transform: position === 'center' ? 'rotate(-45deg)' : 'none',
-                            fontSize: position === 'center' ? '24px' : '14px',
-                            position: 'absolute',
-                            ...(position === 'center' && { top: '50%', left: '50%', transform: 'translate(-50%, -50%) rotate(-45deg)' }),
-                            ...(position === 'top' && { top: '20px', left: '50%', transform: 'translateX(-50%)' }),
-                            ...(position === 'bottom' && { bottom: '20px', left: '50%', transform: 'translateX(-50%)' }),
-                            ...(position === 'tl' && { top: '20px', left: '20px' }),
-                            ...(position === 'tr' && { top: '20px', right: '20px' }),
-                            ...(position === 'bl' && { bottom: '20px', left: '20px' }),
-                            ...(position === 'br' && { bottom: '20px', right: '20px' }),
-                          }}
-                        >
-                          {text || 'WATERMARK'}
-                        </div>
+                        {/* Circle Seal Style */}
+                        {style === 'circle' && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              ...(position === 'center' && { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }),
+                              ...(position === 'top' && { top: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                              ...(position === 'bottom' && { bottom: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                              ...(position === 'tl' && { top: '20px', left: '20px' }),
+                              ...(position === 'tr' && { top: '20px', right: '20px' }),
+                              ...(position === 'bl' && { bottom: '20px', left: '20px' }),
+                              ...(position === 'br' && { bottom: '20px', right: '20px' }),
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: fontSize > 0 ? `${fontSize * 4}px` : '80px',
+                                height: fontSize > 0 ? `${fontSize * 4}px` : '80px',
+                                borderRadius: '50%',
+                                border: `2px solid ${color}`,
+                                opacity: opacity,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                position: 'relative',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: fontSize > 0 ? `${fontSize * 3.5}px` : '70px',
+                                  height: fontSize > 0 ? `${fontSize * 3.5}px` : '70px',
+                                  borderRadius: '50%',
+                                  border: `1px solid ${color}`,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <span
+                                  className="font-bold text-center"
+                                  style={{
+                                    color: color,
+                                    fontSize: fontSize > 0 ? `${fontSize * 0.5}px` : '10px',
+                                    lineHeight: 1.2,
+                                    padding: '5px',
+                                  }}
+                                >
+                                  {text || 'WATERMARK'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Rectangle Stamp Style */}
+                        {style === 'rectangle' && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              ...(position === 'center' && { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }),
+                              ...(position === 'top' && { top: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                              ...(position === 'bottom' && { bottom: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                              ...(position === 'tl' && { top: '20px', left: '20px' }),
+                              ...(position === 'tr' && { top: '20px', right: '20px' }),
+                              ...(position === 'bl' && { bottom: '20px', left: '20px' }),
+                              ...(position === 'br' && { bottom: '20px', right: '20px' }),
+                            }}
+                          >
+                            <div
+                              style={{
+                                border: `2px solid ${color}`,
+                                opacity: opacity,
+                                padding: '3px',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  border: `1px solid ${color}`,
+                                  padding: '8px 12px',
+                                }}
+                              >
+                                <span
+                                  className="font-bold text-center"
+                                  style={{
+                                    color: color,
+                                    fontSize: fontSize > 0 ? `${fontSize * 0.55}px` : '11px',
+                                  }}
+                                >
+                                  {text || 'WATERMARK'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Diagonal Banner Style */}
+                        {style === 'diagonal' && (
+                          <div
+                            className="font-bold text-center leading-none"
+                            style={{
+                              color: color,
+                              opacity: opacity,
+                              fontSize: fontSize > 0 ? `${fontSize}px` : '24px',
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: `translate(-50%, -50%) rotate(-${rotation}deg)`,
+                            }}
+                          >
+                            {text || 'WATERMARK'}
+                          </div>
+                        )}
+
+                        {/* Text Style */}
+                        {style === 'text' && (
+                          <div
+                            className={`font-bold text-center leading-none transition-all`}
+                            style={{
+                              color: color,
+                              opacity: opacity,
+                              fontSize: fontSize > 0
+                                ? `${fontSize}px`
+                                : (position === 'center' ? '24px' : '14px'),
+                              position: 'absolute',
+                              ...(position === 'center' && { top: '50%', left: '50%', transform: `translate(-50%, -50%) rotate(-${rotation}deg)` }),
+                              ...(position === 'top' && { top: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                              ...(position === 'bottom' && { bottom: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                              ...(position === 'tl' && { top: '20px', left: '20px' }),
+                              ...(position === 'tr' && { top: '20px', right: '20px' }),
+                              ...(position === 'bl' && { bottom: '20px', left: '20px' }),
+                              ...(position === 'br' && { bottom: '20px', right: '20px' }),
+                            }}
+                          >
+                            {text || 'WATERMARK'}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

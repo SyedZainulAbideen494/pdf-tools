@@ -267,6 +267,7 @@ export const addPageNumbers = async (
 // --- Watermark Logic ---
 
 export type WatermarkPosition = 'center' | 'top' | 'bottom' | 'tl' | 'tr' | 'bl' | 'br';
+export type WatermarkStyle = 'text' | 'circle' | 'rectangle' | 'diagonal';
 
 const hexToRgb = (hex: string) => {
   const r = parseInt(hex.slice(1, 3), 16) / 255;
@@ -275,13 +276,22 @@ const hexToRgb = (hex: string) => {
   return { r, g, b };
 };
 
+export interface WatermarkOptions {
+  text: string;
+  position: WatermarkPosition;
+  colorHex: string;
+  opacity: number;
+  style: WatermarkStyle;
+  fontSize?: number; // Custom font size (if not provided, auto-calculate)
+  rotation?: number; // Custom rotation in degrees (0-360)
+}
+
 export const watermarkPdf = async (
   file: File,
-  text: string,
-  position: WatermarkPosition,
-  colorHex: string,
-  opacity: number
+  options: WatermarkOptions
 ): Promise<Uint8Array> => {
+  const { text, position, colorHex, opacity, style, fontSize: customFontSize, rotation: customRotation } = options;
+
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
   // Use Bold font for watermarks as they need to stand out
@@ -293,39 +303,126 @@ export const watermarkPdf = async (
   pages.forEach((page) => {
     const { width, height } = page.getSize();
 
-    // Dynamic sizing logic based on page size
-    let fontSize = 0;
+    // Dynamic sizing logic based on page size and style
+    let fontSize = customFontSize || 0;
     let x = 0;
     let y = 0;
-    let rotate = degrees(0);
+    let rotate = degrees(customRotation !== undefined ? customRotation : 0);
 
-    if (position === 'center') {
-      // Large, rotated 45 degrees
-      fontSize = Math.min(width, height) / 5; // Responsive size
-      const textWidth = font.widthOfTextAtSize(text, fontSize);
-      const textHeight = font.heightAtSize(fontSize);
+    // Calculate default font size if not provided
+    if (!fontSize) {
+      if (style === 'diagonal' || (style === 'text' && position === 'center')) {
+        fontSize = Math.min(width, height) / 5; // Large for diagonal/center
+      } else if (style === 'circle') {
+        fontSize = Math.min(width, height) / 12; // Medium for circle
+      } else if (style === 'rectangle') {
+        fontSize = Math.min(width, height) / 18; // Smaller for rectangle
+      } else {
+        fontSize = Math.min(width, height) / 15; // Default stamp size
+      }
+    }
 
-      x = (width / 2) - (textWidth / 2) * 0.707; // Approx for 45deg
-      y = (height / 2) - (textHeight / 2);
-      rotate = degrees(45);
+    const textWidth = font.widthOfTextAtSize(text, fontSize);
+    const textHeight = font.heightAtSize(fontSize);
+    const margin = 30;
 
-      // Re-center for rotation
-      // Center of page
+    // Style-specific rendering
+    if (style === 'circle') {
+      // Circle seal style - draw circle with text in center
+      const radius = Math.max(textWidth, textHeight) * 0.8;
+      const cx = position === 'center' ? width / 2 :
+        position.includes('l') ? margin + radius :
+          position.includes('r') ? width - margin - radius :
+            width / 2;
+      const cy = position.includes('t') ? height - margin - radius :
+        position.includes('b') ? margin + radius :
+          height / 2;
+
+      // Draw circle border
+      page.drawCircle({
+        x: cx,
+        y: cy,
+        size: radius,
+        borderColor: rgb(color.r, color.g, color.b),
+        borderWidth: 3,
+        opacity: opacity,
+      });
+
+      // Draw inner circle
+      page.drawCircle({
+        x: cx,
+        y: cy,
+        size: radius - 10,
+        borderColor: rgb(color.r, color.g, color.b),
+        borderWidth: 1.5,
+        opacity: opacity,
+      });
+
+      // Draw text in center
+      x = cx - (textWidth / 2);
+      y = cy - (textHeight / 2);
+
+    } else if (style === 'rectangle') {
+      // Rectangular stamp style
+      const padding = 15;
+      const rectWidth = textWidth + padding * 2;
+      const rectHeight = textHeight + padding * 2;
+
+      // Calculate rectangle position
+      const rx = position === 'center' ? (width / 2) - (rectWidth / 2) :
+        position.includes('l') ? margin :
+          position.includes('r') ? width - margin - rectWidth :
+            (width / 2) - (rectWidth / 2);
+      const ry = position.includes('t') ? height - margin - rectHeight :
+        position.includes('b') ? margin :
+          (height / 2) - (rectHeight / 2);
+
+      // Draw rectangle border
+      page.drawRectangle({
+        x: rx,
+        y: ry,
+        width: rectWidth,
+        height: rectHeight,
+        borderColor: rgb(color.r, color.g, color.b),
+        borderWidth: 3,
+        opacity: opacity,
+      });
+
+      // Draw inner rectangle
+      page.drawRectangle({
+        x: rx + 5,
+        y: ry + 5,
+        width: rectWidth - 10,
+        height: rectHeight - 10,
+        borderColor: rgb(color.r, color.g, color.b),
+        borderWidth: 1.5,
+        opacity: opacity,
+      });
+
+      // Draw text in center
+      x = rx + padding;
+      y = ry + padding;
+
+    } else if (style === 'diagonal') {
+      // Diagonal banner style - always centered and rotated
       const cx = width / 2;
       const cy = height / 2;
-      // We rely on drawText centering behavior roughly or calculate offset manually
-      // For simplicity in PDF-lib, simpler to just calculate center
-      x = cx - (textWidth / 2) * Math.cos(Math.PI / 4);
-      y = cy - (textWidth / 2) * Math.sin(Math.PI / 4);
+
+      // Use custom rotation or default to 45 degrees
+      rotate = degrees(customRotation !== undefined ? customRotation : 45);
+
+      x = cx - (textWidth / 2) * Math.cos(rotate.angle * Math.PI / 180);
+      y = cy - (textWidth / 2) * Math.sin(rotate.angle * Math.PI / 180);
 
     } else {
-      // Non-rotated stamps
-      fontSize = Math.min(width, height) / 15; // Smaller stamp size
-      const textWidth = font.widthOfTextAtSize(text, fontSize);
-      const textHeight = font.heightAtSize(fontSize);
-      const margin = 30;
-
-      if (position === 'top') {
+      // Text style (simple text placement)
+      if (position === 'center') {
+        x = (width / 2) - (textWidth / 2);
+        y = (height / 2) - (textHeight / 2);
+        if (customRotation === undefined) {
+          rotate = degrees(45); // Default diagonal for center text
+        }
+      } else if (position === 'top') {
         x = (width / 2) - (textWidth / 2);
         y = height - margin - textHeight;
       } else if (position === 'bottom') {
@@ -346,6 +443,7 @@ export const watermarkPdf = async (
       }
     }
 
+    // Draw the text
     page.drawText(text, {
       x,
       y,
