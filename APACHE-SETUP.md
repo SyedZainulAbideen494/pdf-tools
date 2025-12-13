@@ -29,14 +29,22 @@ npm run dev
 - Hot reload enabled
 - Use this while coding
 
-### For Production (Apache)
+### For Production (Apache) - Easy Way ⭐
+```bash
+npm run build:deploy
+```
+- Builds the project for production
+- Shows deployment instructions
+- **Does not restart Apache** (to avoid outages)
+- Access at https://localhost/pdf-tools/
+- Restart Apache manually only if `.htaccess` was modified
+
+### For Production (Apache) - Manual Way
 ```bash
 npm run build
 ```
 - Creates optimized files in `dist/`
 - Access at https://localhost/pdf-tools/
-- No Node.js server needed
-- Apache serves the static files
 
 ## Important Files
 
