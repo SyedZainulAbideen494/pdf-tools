@@ -36,9 +36,9 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
       {/* Sidebar */}
-      <Sidebar 
-        activeTool={activeTool} 
-        onSelectTool={setActiveTool} 
+      <Sidebar
+        activeTool={activeTool}
+        onSelectTool={setActiveTool}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
@@ -47,20 +47,20 @@ export default function App() {
       <div className="flex-1 flex flex-col min-h-screen transition-all duration-300">
         {/* Mobile Header */}
         <header className="lg:hidden bg-white border-b border-slate-200 p-4 flex items-center justify-between sticky top-0 z-30">
-          <button 
+          <button
             onClick={() => setSidebarOpen(true)}
             className="p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-lg"
           >
             <Menu size={24} />
           </button>
-          <span className="font-bold text-lg text-slate-800">PDF Fusion</span>
+          <span className="font-bold text-lg text-slate-800">PDF Gator</span>
           <div className="w-8" /> {/* Spacer */}
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-12 max-w-5xl mx-auto w-full">
-           <div className="animate-fade-in">
-             {renderTool()}
-           </div>
+          <div className="animate-fade-in">
+            {renderTool()}
+          </div>
         </main>
       </div>
     </div>

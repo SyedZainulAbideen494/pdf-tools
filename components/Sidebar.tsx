@@ -27,14 +27,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     <>
       {/* Mobile Overlay */}
       {isOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden backdrop-blur-sm"
           onClick={onClose}
         />
       )}
 
       {/* Sidebar Container */}
-      <aside 
+      <aside
         className={`
           fixed top-0 left-0 z-50 h-screen w-72 bg-white border-r border-slate-200 transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:h-auto lg:min-h-screen
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -47,12 +47,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
               <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white">
                 <Files size={18} />
               </div>
-              <span className="font-bold text-xl text-slate-800">PDF Fusion</span>
+              <span className="font-bold text-xl text-slate-800">PDF Gator</span>
             </div>
             <button onClick={onClose} className="lg:hidden text-slate-400 hover:text-slate-600">
               <X size={24} />
             </button>
           </div>
+
 
           {/* Navigation */}
           <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
@@ -68,8 +69,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                 }}
                 className={`
                   w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 text-left group
-                  ${activeTool === item.id 
-                    ? 'bg-indigo-50 text-indigo-700 shadow-sm' 
+                  ${activeTool === item.id
+                    ? 'bg-indigo-50 text-indigo-700 shadow-sm'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }
                 `}

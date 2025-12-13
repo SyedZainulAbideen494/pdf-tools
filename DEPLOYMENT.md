@@ -1,8 +1,8 @@
-# PDF Fusion - Deployment Guide
-
-## Overview
-
-PDF Fusion can be deployed to either the root directory of your web server or to a subdirectory. The application uses Vite's base path configuration to handle both scenarios.
+# PDF Gator - Deployment Guide
+ 
+ ## Overview
+ 
+ PDF Gator can be deployed to either the root directory of your web server or to a subdirectory. The application uses Vite's base path configuration to handle both scenarios.
 
 ## Configuration
 
