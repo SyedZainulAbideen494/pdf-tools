@@ -1,5 +1,5 @@
-// @ts-ignore
-import { PDFDocument, degrees, StandardFonts, rgb } from 'https://esm.sh/pdf-lib@1.17.1?bundle';
+import { PDFDocument, degrees, StandardFonts, rgb } from 'pdf-lib';
+import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel } from '../types';
 
@@ -305,33 +305,17 @@ export interface EncryptionConfig {
 
 export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfBytes = new Uint8Array(arrayBuffer);
 
+  // Use the encryptPDF function from @pdfsmaller/pdf-encrypt-lite
+  // This library provides real RC4 128-bit encryption
+  const encryptedPdfBytes = await encryptPDF(
+    pdfBytes,
+    config.userPassword || '',
+    config.ownerPassword || config.userPassword || ''
+  );
 
-  // Check if encrypt method exists (requires Secure Context generally)
-  // @ts-ignore
-  if (typeof pdfDoc.encrypt !== 'function') {
-    if (!window.isSecureContext) {
-      throw new Error("Encryption requires a secure context (HTTPS).");
-    }
-    throw new Error("Encryption module missing. Please reload or check connection.");
-  }
-
-  // @ts-ignore
-  pdfDoc.encrypt({
-    userPassword: config.userPassword || '',
-    ownerPassword: config.ownerPassword || config.userPassword || '',
-    permissions: {
-      printing: config.permissions.printing ? 'highResolution' : undefined,
-      modifying: config.permissions.modifying,
-      copying: config.permissions.copying,
-      annotating: config.permissions.modifying,
-      fillingForms: config.permissions.modifying,
-      contentAccessibility: true, // Keep accessible for screen readers by default
-    },
-  });
-
-  return pdfDoc.save();
+  return encryptedPdfBytes;
 };
 
 // --- Metadata Logic ---
