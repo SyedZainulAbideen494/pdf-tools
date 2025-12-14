@@ -17,8 +17,18 @@ import { ToolType } from './types';
 import { Menu } from 'lucide-react';
 
 export default function App() {
-  const [activeTool, setActiveTool] = useState<ToolType>(ToolType.VIEW);
+  // Load active tool from localStorage or default to VIEW
+  const [activeTool, setActiveTool] = useState<ToolType>(() => {
+    const savedTool = localStorage.getItem('pdf-gator-active-tool');
+    return (savedTool as ToolType) || ToolType.VIEW;
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Save active tool to localStorage whenever it changes
+  const handleToolChange = (tool: ToolType) => {
+    setActiveTool(tool);
+    localStorage.setItem('pdf-gator-active-tool', tool);
+  };
 
   const renderTool = () => {
     switch (activeTool) {
@@ -43,7 +53,7 @@ export default function App() {
       {/* Sidebar */}
       <Sidebar
         activeTool={activeTool}
-        onSelectTool={setActiveTool}
+        onSelectTool={handleToolChange}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />

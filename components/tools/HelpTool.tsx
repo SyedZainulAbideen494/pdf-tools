@@ -53,25 +53,25 @@ export const HelpTool: React.FC = () => {
             {/* Header */}
             <div className="mb-8">
                 <div className="flex items-center gap-3 mb-2">
-                    <div className="p-3 bg-indigo-100 rounded-xl">
-                        <HelpCircle size={28} className="text-indigo-600" />
+                    <div className="p-3 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl">
+                        <HelpCircle size={28} className="text-indigo-600 dark:text-indigo-400" />
                     </div>
-                    <h1 className="text-3xl font-bold text-slate-800">Help Center</h1>
+                    <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100">Help Center</h1>
                 </div>
-                <p className="text-slate-600 text-lg">
+                <p className="text-slate-600 dark:text-slate-400 text-lg">
                     Everything you need to know about using PDF Gator
                 </p>
             </div>
 
             {/* Quick Start Guide */}
-            <div className="mb-10 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-2xl p-6 border border-indigo-100">
-                <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-                    <Zap size={24} className="text-indigo-600" />
+            <div className="mb-10 bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-900/20 dark:to-blue-900/20 rounded-2xl p-6 border border-indigo-100 dark:border-indigo-800">
+                <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+                    <Zap size={24} className="text-indigo-600 dark:text-indigo-400" />
                     Quick Start Guide
                 </h2>
-                <ol className="space-y-3 text-slate-700">
+                <ol className="space-y-3 text-slate-700 dark:text-slate-300">
                     <li className="flex gap-3">
-                        <span className="font-bold text-indigo-600 min-w-[24px]">1.</span>
+                        <span className="font-bold text-indigo-600 dark:text-indigo-400 min-w-[24px]">1.</span>
                         <span>Select a tool from the sidebar based on what you want to do</span>
                     </li>
                     <li className="flex gap-3">
@@ -95,15 +95,15 @@ export const HelpTool: React.FC = () => {
 
             {/* Available Features */}
             <div className="mb-10">
-                <h2 className="text-2xl font-bold text-slate-800 mb-6">Available Features</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Available Features</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {features.map((feature, index) => (
                         <div
                             key={index}
-                            className="bg-white border border-slate-200 rounded-xl p-4 hover:shadow-md transition-shadow"
+                            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 hover:shadow-md transition-shadow"
                         >
-                            <h3 className="font-semibold text-slate-800 mb-1">{feature.name}</h3>
-                            <p className="text-sm text-slate-600">{feature.desc}</p>
+                            <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-1">{feature.name}</h3>
+                            <p className="text-sm text-slate-600 dark:text-slate-400">{feature.desc}</p>
                         </div>
                     ))}
                 </div>
@@ -111,20 +111,20 @@ export const HelpTool: React.FC = () => {
 
             {/* FAQs */}
             <div>
-                <h2 className="text-2xl font-bold text-slate-800 mb-6">Frequently Asked Questions</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Frequently Asked Questions</h2>
                 <div className="space-y-4">
                     {faqs.map((faq, index) => (
                         <div
                             key={index}
-                            className="bg-white border border-slate-200 rounded-xl p-5 hover:border-indigo-200 transition-colors"
+                            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 hover:border-indigo-200 dark:hover:border-indigo-700 transition-colors"
                         >
                             <div className="flex items-start gap-4">
-                                <div className="p-2 bg-indigo-50 rounded-lg flex-shrink-0">
-                                    <faq.icon size={20} className="text-indigo-600" />
+                                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg flex-shrink-0">
+                                    <faq.icon size={20} className="text-indigo-600 dark:text-indigo-400" />
                                 </div>
                                 <div className="flex-1">
-                                    <h3 className="font-semibold text-slate-800 mb-2">{faq.question}</h3>
-                                    <p className="text-slate-600 text-sm leading-relaxed">{faq.answer}</p>
+                                    <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">{faq.question}</h3>
+                                    <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{faq.answer}</p>
                                 </div>
                             </div>
                         </div>
@@ -133,14 +133,14 @@ export const HelpTool: React.FC = () => {
             </div>
 
             {/* Support Section */}
-            <div className="mt-10 bg-slate-50 rounded-2xl p-6 border border-slate-200">
+            <div className="mt-10 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
                 <div className="flex items-start gap-4">
-                    <div className="p-3 bg-indigo-100 rounded-xl">
-                        <Info size={24} className="text-indigo-600" />
+                    <div className="p-3 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl">
+                        <Info size={24} className="text-indigo-600 dark:text-indigo-400" />
                     </div>
                     <div>
-                        <h3 className="font-bold text-slate-800 mb-2">Need More Help?</h3>
-                        <p className="text-slate-600 mb-4">
+                        <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Need More Help?</h3>
+                        <p className="text-slate-600 dark:text-slate-400 mb-4">
                             If you have questions that aren't answered here, feel free to reach out to our support team or check our documentation.
                         </p>
                         <div className="flex gap-3">
@@ -154,7 +154,7 @@ export const HelpTool: React.FC = () => {
                                 href="https://github.com"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium"
+                                className="px-4 py-2 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors text-sm font-medium"
                             >
                                 View Documentation
                             </a>
