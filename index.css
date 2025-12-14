@@ -21,6 +21,15 @@
   background: #94a3b8;
 }
 
+/* Dark mode scrollbar */
+.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
 /* Animation utilities */
 @keyframes fade-in {
   from {
@@ -34,3 +43,4 @@
 .animate-fade-in {
   animation: fade-in 0.3s ease-in-out;
 }
+

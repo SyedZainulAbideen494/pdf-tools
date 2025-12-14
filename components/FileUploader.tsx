@@ -65,8 +65,8 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
   return (
     <div
       className={`relative w-full h-48 sm:h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center text-center transition-all duration-300 ease-in-out cursor-pointer overflow-hidden ${isDragging
-        ? 'border-blue-500 bg-blue-50'
-        : 'border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50'
+        ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-400'
+        : 'border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/50'
         }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -83,21 +83,21 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
       />
 
       <div className="z-10 flex flex-col items-center p-6 space-y-4">
-        <div className={`p-4 rounded-full transition-colors duration-300 ${isDragging ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500'}`}>
+        <div className={`p-4 rounded-full transition-colors duration-300 ${isDragging ? 'bg-blue-100 dark:bg-blue-800/50 text-blue-600 dark:text-blue-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
           {isDragging ? <FileUp size={32} /> : <UploadCloud size={32} />}
         </div>
         <div className="space-y-1">
-          <p className="text-lg font-semibold text-slate-700">
+          <p className="text-lg font-semibold text-slate-700 dark:text-slate-200">
             {isDragging ? 'Drop PDFs here' : title}
           </p>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {subtitle}
           </p>
         </div>
       </div>
 
       {/* Background decoration */}
-      <div className="absolute inset-0 pointer-events-none opacity-[0.03] bg-[radial-gradient(#475569_1px,transparent_1px)] [background-size:16px_16px]"></div>
+      <div className="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.05] bg-[radial-gradient(#475569_1px,transparent_1px)] dark:bg-[radial-gradient(#94a3b8_1px,transparent_1px)] [background-size:16px_16px]"></div>
     </div>
   );
 };

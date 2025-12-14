@@ -106,11 +106,11 @@ export const MergeTool = () => {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="text-2xl font-bold text-slate-800">Merge PDFs</h2>
-        <p className="text-slate-500">Combine multiple PDF files into a single document.</p>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Merge PDFs</h2>
+        <p className="text-slate-500 dark:text-slate-400">Combine multiple PDF files into a single document.</p>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-6 transition-colors">
         {files.length === 0 ? (
           <FileUploader
             onFilesSelected={handleFilesSelected}
@@ -120,11 +120,11 @@ export const MergeTool = () => {
         ) : (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-slate-700">Files ({files.length})</h3>
+              <h3 className="font-semibold text-slate-700 dark:text-slate-200">Files ({files.length})</h3>
               <div className="flex gap-2">
                 <button
                   onClick={() => document.getElementById('add-more-input-merge')?.click()}
-                  className="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-medium transition-colors"
+                  className="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-medium transition-colors"
                 >
                   Add More
                 </button>
@@ -149,7 +149,7 @@ export const MergeTool = () => {
                 />
                 <button
                   onClick={handleReset}
-                  className="text-xs sm:text-sm px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-50 font-medium transition-colors"
+                  className="text-xs sm:text-sm px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium transition-colors"
                 >
                   Clear All
                 </button>
@@ -164,7 +164,7 @@ export const MergeTool = () => {
             />
 
             {files.length === 1 && (
-              <div className="flex items-center gap-2 text-amber-600 bg-amber-50 p-3 rounded-lg text-sm">
+              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-900/20 p-3 rounded-lg text-sm">
                 <AlertCircle size={16} />
                 <span>Add at least one more file to merge.</span>
               </div>
@@ -173,21 +173,21 @@ export const MergeTool = () => {
         )}
 
         {files.length > 0 && (
-          <div className="pt-6 border-t border-slate-100 space-y-6">
+          <div className="pt-6 border-t border-slate-100 dark:border-slate-700 space-y-6">
             {/* Compression Options */}
             {status !== MergeStatus.SUCCESS && (
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div className="flex flex-col sm:flex-row items-start gap-4">
-                  <div className="bg-white p-2 rounded-lg text-slate-500 shadow-sm shrink-0 hidden sm:block">
+                  <div className="bg-white dark:bg-slate-800 p-2 rounded-lg text-slate-500 dark:text-slate-400 shadow-sm shrink-0 hidden sm:block">
                     <Settings size={20} />
                   </div>
                   <div className="flex-1 space-y-3 w-full">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-800">Compression Settings</h3>
-                        <p className="text-xs text-slate-500">Reduce file size by optimizing resolution.</p>
+                        <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Compression Settings</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Reduce file size by optimizing resolution.</p>
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs bg-slate-200/50 px-2 py-1 rounded text-slate-600">
+                      <div className="flex items-center gap-1.5 text-xs bg-slate-200/50 dark:bg-slate-700/50 px-2 py-1 rounded text-slate-600 dark:text-slate-300">
                         <Gauge size={14} />
                         <span>Est. Output: <strong>~{getEstimatedSize(compression)}</strong></span>
                       </div>
@@ -207,7 +207,7 @@ export const MergeTool = () => {
                                         flex flex-col items-start p-2.5 rounded-lg border transition-all text-left
                                         ${compression === opt.level
                               ? 'bg-indigo-600 text-white border-indigo-600 shadow-md ring-1 ring-indigo-600'
-                              : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:bg-slate-50'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600 hover:border-indigo-300 dark:hover:border-indigo-500 hover:bg-slate-50 dark:hover:bg-slate-700'
                             }`}
                         >
                           <span className="text-xs font-bold uppercase tracking-wider">{opt.label}</span>
@@ -219,7 +219,7 @@ export const MergeTool = () => {
                     </div>
 
                     {(compression === CompressionLevel.MEDIUM || compression === CompressionLevel.HIGH) && (
-                      <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 p-2 rounded border border-amber-100">
+                      <div className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-500 bg-amber-50 dark:bg-amber-900/20 p-2 rounded border border-amber-100 dark:border-amber-800">
                         <Info size={14} className="mt-0.5 shrink-0" />
                         <span><strong>Warning:</strong> Content will be rasterized to images. Text will not be selectable.</span>
                       </div>
@@ -232,8 +232,8 @@ export const MergeTool = () => {
             <div className="flex flex-col sm:flex-row items-center gap-4">
               {status === MergeStatus.SUCCESS ? (
                 <div className="w-full flex flex-col gap-4 animate-fade-in">
-                  <div className="p-3 bg-green-50 border border-green-100 text-green-700 rounded-lg text-sm text-center flex items-center justify-center gap-2">
-                    <div className="bg-green-100 p-1 rounded-full"><Gauge size={14} /></div>
+                  <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800 text-green-700 dark:text-green-400 rounded-lg text-sm text-center flex items-center justify-center gap-2">
+                    <div className="bg-green-100 dark:bg-green-800/50 p-1 rounded-full"><Gauge size={14} /></div>
                     <span>Merged Size: <strong>{finalSize}</strong> (Input: {formatFileSize(totalInputSize)})</span>
                   </div>
 
@@ -248,7 +248,7 @@ export const MergeTool = () => {
                     </a>
                     <button
                       onClick={handleReset}
-                      className="flex-initial flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-6 py-4 rounded-xl font-semibold transition-colors"
+                      className="flex-initial flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-6 py-4 rounded-xl font-semibold transition-colors"
                     >
                       <RefreshCw size={20} />
                       Start Over
@@ -275,7 +275,7 @@ export const MergeTool = () => {
             </div>
 
             {errorMessage && (
-              <div className="mt-4 p-4 bg-red-50 text-red-600 rounded-xl flex items-center gap-2">
+              <div className="mt-4 p-4 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl flex items-center gap-2">
                 <AlertCircle size={20} />
                 {errorMessage}
               </div>

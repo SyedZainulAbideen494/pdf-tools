@@ -39,7 +39,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-slate-100 flex transition-colors duration-200">
       {/* Sidebar */}
       <Sidebar
         activeTool={activeTool}
@@ -51,14 +51,14 @@ export default function App() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-screen transition-all duration-300">
         {/* Mobile Header */}
-        <header className="lg:hidden bg-white border-b border-slate-200 p-4 flex items-center justify-between sticky top-0 z-30">
+        <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 flex items-center justify-between sticky top-0 z-30 transition-colors duration-200">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-lg"
+            className="p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
           >
             <Menu size={24} />
           </button>
-          <span className="font-bold text-lg text-slate-800">PDF Gator</span>
+          <span className="font-bold text-lg text-slate-800 dark:text-slate-100">PDF Gator</span>
           <div className="w-8" /> {/* Spacer */}
         </header>
 

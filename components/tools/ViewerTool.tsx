@@ -396,10 +396,10 @@ export const ViewerTool = () => {
       {!file ? (
         <div className="space-y-6">
           <div className="space-y-1">
-            <h2 className="text-2xl font-bold text-slate-800">PDF Viewer</h2>
-            <p className="text-slate-500">Advanced viewer with search, signature, and reader modes.</p>
+            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">PDF Viewer</h2>
+            <p className="text-slate-500 dark:text-slate-400">Advanced viewer with search, signature, and reader modes.</p>
           </div>
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors">
             <FileUploader
               onFilesSelected={handleFileSelected}
               title="Click or drop PDF to view"

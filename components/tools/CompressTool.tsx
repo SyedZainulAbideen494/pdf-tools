@@ -98,11 +98,11 @@ export const CompressTool = () => {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="text-2xl font-bold text-slate-800">Compress PDF</h2>
-        <p className="text-slate-500">Reduce file size by optimizing structure or compressing content.</p>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Compress PDF</h2>
+        <p className="text-slate-500 dark:text-slate-400">Reduce file size by optimizing structure or compressing content.</p>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-6 transition-colors">
         {!file ? (
           <FileUploader
             onFilesSelected={handleFileSelected}
