@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       assetsDir: 'assets',
       sourcemap: false,
-      chunkSizeWarningLimit: 600, // PDF libraries are large by nature
+      chunkSizeWarningLimit: 2000, // PDF libraries are heavy, let's be realistic
       rollupOptions: {
         output: {
           manualChunks: {
@@ -34,6 +34,9 @@ export default defineConfig(({ mode }) => {
             'pdfjs': ['pdfjs-dist'],
             'react-vendor': ['react', 'react-dom'],
             'lucide': ['lucide-react'],
+            'security': ['node-forge', '@pdfsmaller/pdf-encrypt-lite'],
+            'dnd': ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
+            'utils': ['jszip', '@google/genai']
           }
         }
       }
