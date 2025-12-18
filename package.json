@@ -16,6 +16,7 @@
     "@google/genai": "^1.33.0",
     "@pdfsmaller/pdf-encrypt-lite": "^1.0.1",
     "lucide-react": "^0.561.0",
+    "node-forge": "^1.3.3",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.2.3",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
+    "@types/node-forge": "^1.3.14",
     "@vitejs/plugin-basic-ssl": "^2.1.0",
     "@vitejs/plugin-react": "^5.0.0",
     "autoprefixer": "^10.4.22",

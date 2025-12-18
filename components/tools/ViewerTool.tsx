@@ -13,6 +13,15 @@ import {
 // Ensure worker is set
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
+interface PendingSignature {
+  pageIndex: number;
+  pdfX: number; // Bottom-left X
+  pdfY: number; // Bottom-left Y
+  pdfWidth: number;
+  pdfHeight: number;
+  dataUrl: string;
+}
+
 interface PdfPageProps {
   page: any;
   scale: number;
@@ -20,13 +29,23 @@ interface PdfPageProps {
   pageIndex: number;
   isSigningMode: boolean;
   isNightMode: boolean;
-  onPageClick: (pageIndex: number, x: number, y: number, pageHeight: number) => void;
+  signatureData: string | null;
+  pendingSignature: PendingSignature | null;
+  onPageClick: (pageIndex: number, x: number, y: number) => void;
+  onUpdatePending: (update: Partial<PendingSignature>) => void;
 }
 
-const PdfPage: React.FC<PdfPageProps> = ({ page, scale, rotation, pageIndex, isSigningMode, isNightMode, onPageClick }) => {
+const PdfPage: React.FC<PdfPageProps> = ({
+  page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignature,
+  onPageClick, onUpdatePending
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
+  const [isResizing, setIsResizing] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [loading, setLoading] = useState(true);
+  const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
 
   useEffect(() => {
     const renderPage = async () => {
@@ -58,18 +77,62 @@ const PdfPage: React.FC<PdfPageProps> = ({ page, scale, rotation, pageIndex, isS
     renderPage();
   }, [page, scale, rotation]);
 
-  const handleClick = (e: React.MouseEvent) => {
-    if (!isSigningMode || !canvasRef.current || !page) return;
-
-    const rect = canvasRef.current.getBoundingClientRect();
+  const handleMouseMove = (e: React.MouseEvent) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
+    if (isSigningMode) {
+      setMousePos({ x, y });
+    }
+
+    if (isResizing && pendingSignature) {
+      const viewport = page.getViewport({ scale, rotation });
+      const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
+      const newWidth = Math.max(20, pdfX - pendingSignature.pdfX);
+      const newHeight = newWidth * (pendingSignature.pdfHeight / pendingSignature.pdfWidth);
+      onUpdatePending({ pdfWidth: newWidth, pdfHeight: newHeight });
+    }
+
+    if (isMoving && pendingSignature) {
+      const viewport = page.getViewport({ scale, rotation });
+      const [currentPdfX, currentPdfY] = viewport.convertToPdfPoint(x, y);
+      const [startPdfX, startPdfY] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
+      onUpdatePending({
+        pdfX: pendingSignature.pdfX + (currentPdfX - startPdfX),
+        pdfY: pendingSignature.pdfY + (currentPdfY - startPdfY)
+      });
+      setDragStart({ x, y });
+    }
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (!isSigningMode || !canvasRef.current || !page) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
     const viewport = page.getViewport({ scale, rotation });
     const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
-
-    onPageClick(pageIndex, pdfX, pdfY, viewport.height);
+    onPageClick(pageIndex, pdfX, pdfY);
   };
+
+  const stopInteracting = () => {
+    setIsResizing(null);
+    setIsMoving(false);
+  };
+
+  let overlayStyles = {};
+  if (pendingSignature && pendingSignature.pageIndex === pageIndex) {
+    const viewport = page.getViewport({ scale, rotation });
+    const [vx, vy] = viewport.convertToViewportPoint(pendingSignature.pdfX, pendingSignature.pdfY);
+    overlayStyles = {
+      left: vx,
+      top: vy - (pendingSignature.pdfHeight * scale),
+      width: pendingSignature.pdfWidth * scale,
+      height: pendingSignature.pdfHeight * scale,
+    };
+  }
 
   return (
     <div
@@ -81,6 +144,9 @@ const PdfPage: React.FC<PdfPageProps> = ({ page, scale, rotation, pageIndex, isS
         width: 'fit-content',
         filter: isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : 'none'
       }}
+      onMouseMove={handleMouseMove}
+      onMouseUp={stopInteracting}
+      onMouseLeave={() => { setMousePos(null); stopInteracting(); }}
       onClick={handleClick}
     >
       <canvas ref={canvasRef} className="block transition-opacity duration-300" />
@@ -89,6 +155,68 @@ const PdfPage: React.FC<PdfPageProps> = ({ page, scale, rotation, pageIndex, isS
           <Loader2 className="animate-spin text-indigo-500" size={32} />
         </div>
       )}
+
+      {isSigningMode && mousePos && signatureData && (
+        <div
+          className="absolute pointer-events-none group"
+          style={{
+            left: mousePos.x,
+            top: mousePos.y,
+            transform: 'translate(-50%, -50%)',
+            zIndex: 40
+          }}
+        >
+          <img
+            src={signatureData}
+            className="opacity-60 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-lg"
+            style={{ width: `${200 * scale}px`, height: 'auto' }}
+          />
+          <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap shadow-xl font-bold animate-pulse">
+            Click to Place
+          </div>
+        </div>
+      )}
+
+      {pendingSignature && pendingSignature.pageIndex === pageIndex && (
+        <div
+          className="absolute z-40 group select-none transition-shadow"
+          style={{
+            ...overlayStyles,
+            cursor: isMoving ? 'grabbing' : 'grab',
+            boxShadow: isMoving || isResizing ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5'
+          }}
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            const rect = canvasRef.current?.getBoundingClientRect();
+            if (rect) {
+              setIsMoving(true);
+              setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+            }
+          }}
+        >
+          <img src={pendingSignature.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
+          <div
+            className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
+            onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing('br'); }}
+          >
+            <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
+          </div>
+          <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm">
+            <span>Drag to Move • Resize Handle →</span>
+            <div className="w-[1px] h-3 bg-slate-700 mx-1" />
+            <button
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                onPageClick(-1, 0, 0); // Simplified way to signal clear
+              }}
+              className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
+            >
+              <Trash2 size={14} /> Remove
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] px-2 py-1 rounded backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity">
         Page {pageIndex + 1}
       </div>
@@ -96,29 +224,69 @@ const PdfPage: React.FC<PdfPageProps> = ({ page, scale, rotation, pageIndex, isS
   );
 };
 
-// Signature Pad Modal
-interface SignaturePadProps {
+// Google Fonts for signatures
+const SIGNATURE_FONTS = [
+  'Dancing Script',
+  'Pacifico',
+  'Satisfy',
+  'Caveat',
+  'Great Vibes',
+  'Alex Brush',
+  'Cookie',
+  'Yellowtail',
+  'Kaushan Script',
+  'Marck Script',
+  'MonteCarlo',
+  'Pinyon Script',
+  'Mr De Haviland',
+  'Arizonia'
+];
+
+const SIGNATURE_COLORS = [
+  { name: 'Black', value: '#0f172a' },
+  { name: 'Royal Blue', value: '#2563eb' },
+  { name: 'Deep Red', value: '#dc2626' }
+];
+
+const FontLoader = () => (
+  <style dangerouslySetInnerHTML={{
+    __html: `
+    @import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Arizonia&family=Caveat&family=Cookie&family=Dancing+Script&family=Great+Vibes&family=Kaushan+Script&family=Marck+Script&family=MonteCarlo&family=Mr+De+Haviland&family=Pacifico&family=Pinyon+Script&family=Satisfy&family=Yellowtail&display=swap');
+  `}} />
+);
+
+// Signature Modal
+interface SignatureModalProps {
   onSave: (dataUrl: string) => void;
   onCancel: () => void;
+  initialName?: string;
 }
 
-const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel }) => {
+const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initialName = "" }) => {
+  const [tab, setTab] = useState<'draw' | 'type' | 'upload'>('draw');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [typedName, setTypedName] = useState(initialName);
+  const [selectedFont, setSelectedFont] = useState(SIGNATURE_FONTS[0]);
+  const [selectedColor, setSelectedColor] = useState(SIGNATURE_COLORS[0].value);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (canvas) {
-      canvas.width = 500;
-      canvas.height = 200;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.strokeStyle = 'black';
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
+    if (tab === 'draw') {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.width = canvas.offsetWidth * 2;
+        canvas.height = canvas.offsetHeight * 2;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.scale(2, 2);
+          ctx.strokeStyle = selectedColor;
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+        }
       }
     }
-  }, []);
+  }, [tab, selectedColor]);
 
   const getPos = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current;
@@ -142,7 +310,7 @@ const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel }) => {
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
     if (!isDrawing) return;
-    e.preventDefault(); // Prevent scrolling on touch
+    e.preventDefault();
     const ctx = canvasRef.current?.getContext('2d');
     const pos = getPos(e);
     ctx?.lineTo(pos.x, pos.y);
@@ -150,50 +318,202 @@ const SignaturePad: React.FC<SignaturePadProps> = ({ onSave, onCancel }) => {
   };
 
   const stopDrawing = () => {
-    setIsDrawing(false);
+    if (isDrawing) {
+      setIsDrawing(false);
+      const ctx = canvasRef.current?.getContext('2d');
+      ctx?.closePath();
+    }
   };
 
   const clear = () => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
-    ctx?.clearRect(0, 0, canvas!.width, canvas!.height);
+    if (canvas && ctx) {
+      ctx.clearRect(0, 0, canvas.width / 2, canvas.height / 2);
+    }
+  };
+
+  const handleCreateFromText = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 200;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'transparent';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `60px "${selectedFont}", cursive`;
+      ctx.fillStyle = selectedColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(typedName || "Signature", canvas.width / 2, canvas.height / 2);
+      onSave(canvas.toDataURL('image/png'));
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        onSave(event.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSave = () => {
-    if (canvasRef.current) {
-      onSave(canvasRef.current.toDataURL('image/png'));
+    if (tab === 'draw' && canvasRef.current) {
+      // Check if canvas is empty
+      const canvas = canvasRef.current;
+      const blank = document.createElement('canvas');
+      blank.width = canvas.width;
+      blank.height = canvas.height;
+      if (canvas.toDataURL() === blank.toDataURL()) {
+        alert("Please draw your signature first.");
+        return;
+      }
+      onSave(canvas.toDataURL('image/png'));
+    } else if (tab === 'type') {
+      handleCreateFromText();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex justify-between items-center">
-          <h3 className="font-bold text-lg text-slate-800">Create Signature</h3>
-          <button onClick={onCancel} className="text-slate-400 hover:text-slate-600"><X size={20} /></button>
-        </div>
-        <div className="p-4 bg-slate-50">
-          <div className="bg-white rounded-xl shadow-inner border border-slate-200 overflow-hidden">
-            <canvas
-              ref={canvasRef}
-              className="w-full h-48 touch-none cursor-crosshair block"
-              onMouseDown={startDrawing}
-              onMouseMove={draw}
-              onMouseUp={stopDrawing}
-              onMouseLeave={stopDrawing}
-              onTouchStart={startDrawing}
-              onTouchMove={draw}
-              onTouchEnd={stopDrawing}
-            />
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
+      <FontLoader />
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
+        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+          <div>
+            <h3 className="font-bold text-xl text-slate-800 dark:text-white">Adopt Your Signature</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Choose how you want to sign your document</p>
           </div>
-          <p className="text-xs text-slate-400 mt-2 text-center">Draw your signature above</p>
-        </div>
-        <div className="p-4 border-t border-slate-100 flex justify-between">
-          <button onClick={clear} className="text-slate-500 hover:text-red-500 text-sm font-medium px-4 py-2">Clear</button>
-          <div className="flex gap-2">
-            <button onClick={onCancel} className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">Cancel</button>
-            <button onClick={handleSave} className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium">Create Signature</button>
+          <div className="flex items-center gap-4">
+            <div className="flex bg-slate-200 dark:bg-slate-800 p-1 rounded-full border border-slate-300 dark:border-slate-700">
+              {SIGNATURE_COLORS.map(color => (
+                <button
+                  key={color.value}
+                  onClick={() => setSelectedColor(color.value)}
+                  title={color.name}
+                  className={`w-8 h-8 rounded-full border-2 transition-all ${selectedColor === color.value ? 'scale-110 border-white shadow-lg z-10' : 'border-transparent opacity-60 hover:opacity-100'}`}
+                  style={{ backgroundColor: color.value }}
+                />
+              ))}
+            </div>
+            <button onClick={onCancel} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+              <X size={20} />
+            </button>
           </div>
+        </div>
+
+        <div className="p-6">
+          {/* Tabs */}
+          <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-6">
+            <button
+              onClick={() => setTab('draw')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'draw' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              <PenTool size={18} /> Draw
+            </button>
+            <button
+              onClick={() => setTab('type')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'type' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              <FileText size={18} /> Type
+            </button>
+            <button
+              onClick={() => setTab('upload')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'upload' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              <Download size={18} /> Upload
+            </button>
+          </div>
+
+          <div className="min-h-[260px] flex flex-col">
+            {tab === 'draw' && (
+              <div className="flex-1 flex flex-col">
+                <div className="flex-1 bg-slate-50 dark:bg-slate-950 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 relative group overflow-hidden">
+                  <canvas
+                    ref={canvasRef}
+                    className="w-full h-64 touch-none cursor-crosshair block"
+                    onMouseDown={startDrawing}
+                    onMouseMove={draw}
+                    onMouseUp={stopDrawing}
+                    onMouseLeave={stopDrawing}
+                    onTouchStart={startDrawing}
+                    onTouchMove={draw}
+                    onTouchEnd={stopDrawing}
+                  />
+                  <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button onClick={clear} className="bg-white/90 dark:bg-slate-800/90 shadow-lg p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors" title="Clear Canvas">
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-center text-xs text-slate-400 mt-4">Draw your signature in the area above</p>
+              </div>
+            )}
+
+            {tab === 'type' && (
+              <div className="space-y-6 flex-1">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Your Name</label>
+                  <input
+                    type="text"
+                    value={typedName}
+                    onChange={(e) => setTypedName(e.target.value)}
+                    placeholder="Enter your name..."
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Style</label>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {SIGNATURE_FONTS.map(font => (
+                      <button
+                        key={font}
+                        onClick={() => setSelectedFont(font)}
+                        style={{ fontFamily: font }}
+                        className={`p-4 rounded-xl border-2 text-xl transition-all ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200'}`}
+                      >
+                        {typedName || "Signature"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === 'upload' && (
+              <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-slate-950 p-8">
+                <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-xl mb-4 text-indigo-500">
+                  <Download size={48} />
+                </div>
+                <h4 className="font-bold text-slate-800 dark:text-white mb-2">Upload Signature Image</h4>
+                <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">PNG, JPG or SVG formats supported.<br />Transparency works best.</p>
+                <label className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-semibold cursor-pointer transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
+                  Select Image
+                  <input type="file" className="hidden" accept="image/*" onChange={handleFileUpload} />
+                </label>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+          <button
+            onClick={onCancel}
+            className="px-6 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={tab === 'type' && !typedName}
+            className={`px-8 py-2.5 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg shadow-indigo-500/25 hover:bg-indigo-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none`}
+          >
+            Create & Adopt
+          </button>
         </div>
       </div>
     </div>
@@ -232,7 +552,7 @@ const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onC
   );
 };
 
-export const ViewerTool = () => {
+export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { initialSigning?: boolean, hideHeader?: boolean }) => {
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [pages, setPages] = useState<any[]>([]);
@@ -262,6 +582,7 @@ export const ViewerTool = () => {
   const [isSigningMode, setIsSigningMode] = useState(false);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [signatureData, setSignatureData] = useState<string | null>(null);
+  const [pendingSignature, setPendingSignature] = useState<PendingSignature | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -328,6 +649,17 @@ export const ViewerTool = () => {
       // Load Outline
       const toc = await pdf.getOutline();
       setOutline(toc || []);
+
+      if (initialSigning) {
+        // We delay a tiny bit to ensure state settles
+        setTimeout(() => {
+          if (!signatureData) {
+            setShowSignaturePad(true);
+          } else {
+            setIsSigningMode(true);
+          }
+        }, 100);
+      }
 
     } catch (error) {
       console.error("Error loading PDF:", error);
@@ -408,46 +740,72 @@ export const ViewerTool = () => {
     setIsSigningMode(true);
   };
 
-  const placeSignature = async (pageIndex: number, x: number, y: number, pageHeight: number) => {
+  const placeSignature = async (pageIndex: number, x: number, y: number) => {
+    if (pageIndex === -1) {
+      setPendingSignature(null);
+      return;
+    }
+
     if (!file || !signatureData) return;
 
-    const confirmPlace = window.confirm("Place signature here and save document?");
-    if (!confirmPlace) return;
-
-    setLoading(true);
+    // Set pending signature for UI adjustment instead of burning immediately
+    setPendingSignature({
+      pageIndex,
+      pdfX: x - 100, // Offset to center on click
+      pdfY: y - 50,
+      pdfWidth: 200,
+      pdfHeight: 100,
+      dataUrl: signatureData
+    });
     setIsSigningMode(false);
+  };
+
+  const burnSignature = async () => {
+    if (!file || !pendingSignature) return;
+    setLoading(true);
+    const p = pendingSignature;
+    setPendingSignature(null);
 
     try {
       const newPdfBytes = await addSignatureToPdf(
         file.file,
-        signatureData,
-        pageIndex,
-        x,
-        y // PDF coordinates are usually bottom-left, but pdf-lib logic in service handles translation or expects PDF coords. 
-        // Our updated service expects Bottom-Left X/Y. 
-        // The Click event in PdfPage gives us PDF X/Y (converted via viewport).
-        // viewport.convertToPdfPoint returns X from left, Y from BOTTOM. 
-        // So we pass x, y directly.
+        p.dataUrl,
+        p.pageIndex,
+        p.pdfX,
+        p.pdfY,
+        p.pdfWidth,
+        p.pdfHeight
       );
 
-      // Create new file object
       const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
       const newFileObj = new File([newBlob], `signed_${file.name}`, { type: 'application/pdf' });
+
+      // Auto download the signed document
+      const url = URL.createObjectURL(newBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `signed_${file.name}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
 
       const newUploadedFile: UploadedFile = {
         ...file,
         file: newFileObj,
         size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
       };
-
       await loadFile(newFileObj, newUploadedFile);
-
     } catch (e) {
       console.error(e);
       alert("Failed to sign document.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const updatePendingSignature = (update: Partial<PendingSignature>) => {
+    setPendingSignature(prev => prev ? { ...prev, ...update } : null);
   };
 
   const closeFile = () => {
@@ -512,16 +870,18 @@ export const ViewerTool = () => {
     <div ref={containerRef} className={`flex flex-col h-[calc(100vh-4rem)] ${fullScreen ? 'fixed inset-0 h-screen z-50 bg-slate-900' : ''}`}>
       {!file ? (
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="space-y-6 max-w-2xl w-full">
-            <div className="space-y-1 text-center">
-              <h2 className="text-3xl font-bold text-slate-800 dark:text-slate-100">PDF Viewer</h2>
-              <p className="text-slate-500 dark:text-slate-400">Advanced viewer with search, signature, thumbnails, and night mode.</p>
-            </div>
+          <div className="space-y-6 w-full">
+            {!hideHeader && (
+              <div className="space-y-1 text-center">
+                <h2 className="text-3xl font-bold text-slate-800 dark:text-slate-100">{initialSigning ? 'Digital Sign PDF' : 'PDF Viewer'}</h2>
+                <p className="text-slate-500 dark:text-slate-400">{initialSigning ? 'Add legally-binding signatures to your documents securely.' : 'Advanced viewer with search, signature, thumbnails, and night mode.'}</p>
+              </div>
+            )}
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 transition-colors font-sans">
               <FileUploader
                 onFilesSelected={handleFileSelected}
-                title="Click or drop PDF to view"
-                subtitle="Open and read PDF files"
+                title={initialSigning ? "Upload PDF to sign" : "Click or drop PDF to view"}
+                subtitle={initialSigning ? "Digitally sign and download" : "Open and read PDF files"}
                 allowMultiple={false}
               />
             </div>
@@ -637,17 +997,29 @@ export const ViewerTool = () => {
 
                 <div className={`h-6 w-px ${isNightMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
 
-                <button
-                  onClick={initiateSigning}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${isSigningMode ? 'bg-rose-500 text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}
-                >
-                  <PenTool size={16} />
-                  <span className="hidden lg:inline">{isSigningMode ? 'Cancel' : 'Sign'}</span>
-                </button>
+                <div className="flex items-center gap-1 group">
+                  <button
+                    onClick={initiateSigning}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${isSigningMode ? 'bg-rose-500 text-white ring-4 ring-rose-500/20' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-md shadow-indigo-500/20'}`}
+                  >
+                    <PenTool size={16} />
+                    <span className="hidden lg:inline">{isSigningMode ? 'Cancel' : 'Sign'}</span>
+                  </button>
+                  {signatureData && !isSigningMode && (
+                    <button
+                      onClick={() => setShowSignaturePad(true)}
+                      className={`p-1.5 rounded-lg border transition-colors ${isNightMode ? 'border-slate-700 hover:bg-slate-800 text-slate-400' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}
+                      title="Change Signature"
+                    >
+                      <RotateCw size={16} />
+                    </button>
+                  )}
+                </div>
 
                 <button onClick={() => setReaderMode(true)} className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`} title="Reader Mode">
                   <Eye size={20} />
                 </button>
+
 
                 <button onClick={toggleFullScreen} className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`} title="Fullscreen">
                   {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
@@ -734,8 +1106,40 @@ export const ViewerTool = () => {
               )}
 
               {isSigningMode && (
-                <div className="fixed top-24 left-1/2 -translate-x-1/2 z-40 bg-rose-600 text-white px-6 py-2 rounded-full shadow-lg text-sm font-semibold animate-bounce">
-                  Click on page to place signature
+                <div className="fixed top-24 left-1/2 -translate-x-1/2 z-40 bg-indigo-600 text-white px-6 py-3 rounded-2xl shadow-2xl text-sm font-bold animate-bounce flex items-center gap-3 backdrop-blur-md bg-opacity-90 border border-indigo-400">
+                  <div className="bg-white/20 p-1.5 rounded-lg">
+                    <PenTool size={18} />
+                  </div>
+                  <span>Click on the document to place your signature</span>
+                  <button
+                    onClick={() => setIsSigningMode(false)}
+                    className="ml-4 text-white/70 hover:text-white transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              )}
+
+              {pendingSignature && (
+                <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-slate-900 px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-6 border-2 border-indigo-500 animate-in slide-in-from-top-4 duration-300">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-bold text-slate-800 dark:text-white">Adjust Placement</span>
+                    <span className="text-[10px] text-slate-500">Drag to move, use handles to resize</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setPendingSignature(null)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={burnSignature}
+                      className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 transition-colors flex items-center gap-2"
+                    >
+                      <Check size={18} /> Finalize Signature
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -755,7 +1159,10 @@ export const ViewerTool = () => {
                         pageIndex={index}
                         isSigningMode={isSigningMode}
                         isNightMode={isNightMode}
+                        signatureData={signatureData}
+                        pendingSignature={pendingSignature}
                         onPageClick={placeSignature}
+                        onUpdatePending={updatePendingSignature}
                       />
                     </div>
                   ))}
@@ -766,7 +1173,7 @@ export const ViewerTool = () => {
 
           {/* Modals */}
           {showSignaturePad && (
-            <SignaturePad
+            <SignatureModal
               onSave={handleSignatureCreated}
               onCancel={() => setShowSignaturePad(false)}
             />

@@ -552,6 +552,8 @@ export const addSignatureToPdf = async (
   pageIndex: number,
   x: number,
   y: number,
+  width?: number,
+  height?: number,
   scale: number = 0.5
 ): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
@@ -566,26 +568,22 @@ export const addSignatureToPdf = async (
 
   // Embed the signature image
   const signatureImage = await pdfDoc.embedPng(pngImageBase64);
-  const { width, height } = signatureImage.scale(scale);
 
-  // Note: PDF coordinates start from bottom-left
-  // The UI gives us top-left coordinates relative to the viewport. 
-  // We need to assume the caller handles the conversion or we handle it if we knew page height.
-  // In this implementation, we assume X and Y are already in PDF coordinate space (Bottom-Left origin)
-  // OR we assume they are top-left and convert them if we have the height.
-  // Let's assume the View passes standardized Top-Left coordinates relative to the page dimensions
-  // and we convert to Bottom-Left here.
+  let finalWidth = width;
+  let finalHeight = height;
 
-  // Actually, standard usage in this app will be simpler if we let the component calculate the exact PDF x/y
-  // But let's handle the inversion here for convenience if we pass height:
-  // page.drawImage(signatureImage, { x, y: page.getHeight() - y - height, width, height });
+  if (!finalWidth || !finalHeight) {
+    const scaled = signatureImage.scale(scale);
+    finalWidth = scaled.width;
+    finalHeight = scaled.height;
+  }
 
-  // For this generic service, let's assume `x` and `y` are the Bottom-Left coordinates where the image should start.
+  // Draw the image. Caller must calculate X/Y such that it's correctly placed (e.g. centered or bottom-left)
   page.drawImage(signatureImage, {
     x: x,
     y: y,
-    width: width,
-    height: height,
+    width: finalWidth,
+    height: finalHeight,
   });
 
   return pdfDoc.save();

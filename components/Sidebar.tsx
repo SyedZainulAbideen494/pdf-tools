@@ -1,6 +1,6 @@
 import React from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import adventHealthLogo from './AdventHealth.png';
 
@@ -16,6 +16,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
 
   const menuItems = [
     { id: ToolType.VIEW, label: 'PDF Viewer', icon: Eye, desc: 'Read, zoom & print' },
+    { id: ToolType.SIGN, label: 'Sign & Verify', icon: ShieldCheck, desc: 'Digital & e-Signatures' },
     { id: ToolType.MERGE, label: 'Merge PDF', icon: Files, desc: 'Combine files into one' },
     { id: ToolType.COMPRESS, label: 'Compress PDF', icon: Minimize2, desc: 'Reduce file size' },
     { id: ToolType.SPLIT, label: 'Split PDF', icon: Split, desc: 'Extract pages' },
