@@ -93,9 +93,9 @@ export const SignTool = () => {
     };
 
     return (
-        <div className="w-full p-4 md:p-8 space-y-8">
+        <div className="w-full space-y-8">
             {/* Header */}
-            <div className="text-center space-y-2">
+            <div className="text-center space-y-2 px-4 md:px-8 pt-4 md:pt-8">
                 <h2 className="text-3xl font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-3">
                     <ShieldCheck className="text-indigo-600" size={32} />
                     Sign & Verify
@@ -106,7 +106,7 @@ export const SignTool = () => {
             </div>
 
             {/* Tabs */}
-            <div className="flex flex-wrap justify-center gap-2 mb-8">
+            <div className="flex flex-wrap justify-center gap-2 mb-8 px-4 md:px-8">
                 <button
                     onClick={() => setActiveTab('standard')}
                     className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-bold transition-all ${activeTab === 'standard'
@@ -140,21 +140,21 @@ export const SignTool = () => {
             </div>
 
             {/* Tab Content */}
-            <div className="animate-fade-in min-h-[600px]">
+            <div className={`animate-fade-in ${activeTab === 'standard' ? 'h-[calc(100vh-14rem)]' : 'min-h-[600px]'}`}>
                 {activeTab === 'standard' && (
-                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl overflow-hidden border border-slate-200 dark:border-slate-700 h-[800px]">
+                    <div className="bg-white dark:bg-slate-800 md:rounded-3xl shadow-xl overflow-hidden border border-slate-200 dark:border-slate-700 h-full w-full">
                         <ViewerTool initialSigning={true} hideHeader={true} />
                     </div>
                 )}
 
                 {activeTab === 'digital' && (
-                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl p-2 border border-slate-200 dark:border-slate-700">
+                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl p-2 border border-slate-200 dark:border-slate-700 mx-4 md:mx-8">
                         <DigitalCertSignTool hideHeader={true} />
                     </div>
                 )}
 
                 {activeTab === 'verify' && (
-                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl p-8 border border-slate-200 dark:border-slate-700 space-y-8">
+                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl p-8 border border-slate-200 dark:border-slate-700 space-y-8 mx-4 md:mx-8">
                         <div className="w-full space-y-6">
                             <div className="text-center space-y-2">
                                 <h3 className="text-xl font-bold text-slate-800 dark:text-white">Verify Digital Integrity</h3>
