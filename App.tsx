@@ -12,6 +12,7 @@ import { MetadataTool } from './components/tools/MetadataTool';
 import { ViewerTool } from './components/tools/ViewerTool';
 import { HelpTool } from './components/tools/HelpTool';
 import { AboutTool } from './components/tools/AboutTool';
+import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { Footer } from './components/Footer';
 import { ToolType } from './types';
 import { Menu } from 'lucide-react';
@@ -35,6 +36,7 @@ export default function App() {
       case ToolType.VIEW: return <ViewerTool />;
       case ToolType.MERGE: return <MergeTool />;
       case ToolType.SPLIT: return <SplitTool />;
+      case ToolType.REORGANIZE: return <ReorganizeTool />;
       case ToolType.ROTATE: return <RotateTool />;
       case ToolType.CONVERT: return <ConvertTool />;
       case ToolType.COMPRESS: return <CompressTool />;
@@ -72,7 +74,7 @@ export default function App() {
           <div className="w-8" /> {/* Spacer */}
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-12 max-w-5xl mx-auto w-full">
+        <main className={`flex-1 ${activeTool === ToolType.VIEW ? 'w-full' : 'p-4 sm:p-6 lg:p-12 max-w-5xl mx-auto w-full'}`}>
           <div className="animate-fade-in">
             {renderTool()}
           </div>

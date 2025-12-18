@@ -16,6 +16,9 @@ RewriteRule ^$ dist/index.html [L]
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]
 
+# Serve public assets from dist
+RewriteRule ^(favicon\.jpeg|gator\.svg|pdf-gator\.png|AdventHealth\.png|test-pdf\.html)$ dist/$1 [L]
+
 # For all other requests, serve dist/index.html (SPA routing)
 RewriteRule ^(.*)$ dist/index.html [L]
 

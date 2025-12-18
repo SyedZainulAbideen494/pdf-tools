@@ -1,5 +1,4 @@
 import React from 'react';
-import { Heart } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
@@ -13,11 +12,9 @@ export const Footer: React.FC = () => {
             <p>© {currentYear} PDF Gator. All rights reserved.</p>
           </div>
 
-          {/* Center Section - Made with Love */}
-          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-            <span>Made with</span>
-            <Heart size={16} className="text-red-500 fill-red-500" />
-            <span>for privacy-conscious users</span>
+          {/* Center Section - Design Credit */}
+          <div className="text-sm text-slate-600 dark:text-slate-400 font-medium">
+            Designed by AIT Architecture Team
           </div>
 
           {/* Right Section - Links */}

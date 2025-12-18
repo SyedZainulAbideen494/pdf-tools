@@ -1,7 +1,8 @@
 import React from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
+import adventHealthLogo from './AdventHealth.png';
 
 interface SidebarProps {
   activeTool: ToolType;
@@ -18,6 +19,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     { id: ToolType.MERGE, label: 'Merge PDF', icon: Files, desc: 'Combine files into one' },
     { id: ToolType.COMPRESS, label: 'Compress PDF', icon: Minimize2, desc: 'Reduce file size' },
     { id: ToolType.SPLIT, label: 'Split PDF', icon: Split, desc: 'Extract pages' },
+    { id: ToolType.REORGANIZE, label: 'Reorganize PDF', icon: Layout, desc: 'Rearrange pages' },
     { id: ToolType.ROTATE, label: 'Rotate PDF', icon: RefreshCw, desc: 'Rotate pages' },
     { id: ToolType.WATERMARK, label: 'Watermark', icon: Stamp, desc: 'Add stamps/text' },
     { id: ToolType.NUMBER_PAGES, label: 'Page Numbers', icon: Hash, desc: 'Add page numbers' },
@@ -47,26 +49,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       >
         <div className="flex flex-col h-full">
           {/* Header */}
-          <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-500 rounded-lg flex items-center justify-center text-white transition-colors">
-                <Files size={18} />
-              </div>
-              <span className="font-bold text-xl text-slate-800 dark:text-slate-100">PDF Gator</span>
+          <div className="p-6 border-b border-slate-100 dark:border-slate-700 transition-colors">
+            <div className="flex justify-center mb-4">
+              <img src={adventHealthLogo} alt="AdventHealth" className="h-10 w-auto" />
             </div>
-            <div className="flex items-center gap-2">
-              {/* Theme Toggle Button */}
-              <button
-                onClick={toggleTheme}
-                className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-all duration-200"
-                aria-label="Toggle theme"
-                title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              >
-                {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
-              </button>
-              <button onClick={onClose} className="lg:hidden text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-                <X size={24} />
-              </button>
+            <hr className="mb-6 border-slate-100 dark:border-slate-700" />
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white transition-colors">
+                  <Files size={18} className="dark:text-indigo-600" />
+                </div>
+                <span className="font-bold text-xl text-slate-800 dark:text-slate-100">PDF Gator</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {/* Theme Toggle Button */}
+                <button
+                  onClick={toggleTheme}
+                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-all duration-200"
+                  aria-label="Toggle theme"
+                  title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                >
+                  {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+                </button>
+                <button onClick={onClose} className="lg:hidden text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+                  <X size={24} />
+                </button>
+              </div>
             </div>
           </div>
 

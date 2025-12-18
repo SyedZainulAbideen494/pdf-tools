@@ -44,6 +44,7 @@ export enum ToolType {
   ENCRYPT = 'ENCRYPT',
   METADATA = 'METADATA',
   VIEW = 'VIEW',
+  REORGANIZE = 'REORGANIZE',
   HELP = 'HELP',
   ABOUT = 'ABOUT',
 }

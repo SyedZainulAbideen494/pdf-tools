@@ -185,6 +185,17 @@ export const splitPdf = async (file: File, pageRanges: string): Promise<Uint8Arr
   return newPdf.save();
 };
 
+export const reorderPdfPages = async (file: File, newOrder: number[]): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const newPdf = await PDFDocument.create();
+
+  const copiedPages = await newPdf.copyPages(pdfDoc, newOrder);
+  copiedPages.forEach((page) => newPdf.addPage(page));
+
+  return newPdf.save();
+};
+
 // --- Rotate Logic ---
 
 export const rotatePdf = async (file: File, rotation: number): Promise<Uint8Array> => {

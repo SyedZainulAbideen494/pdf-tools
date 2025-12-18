@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Info } from 'lucide-react';
+import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock } from 'lucide-react';
 
 export const HelpTool: React.FC = () => {
     const faqs = [
@@ -132,36 +132,7 @@ export const HelpTool: React.FC = () => {
                 </div>
             </div>
 
-            {/* Support Section */}
-            <div className="mt-10 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
-                <div className="flex items-start gap-4">
-                    <div className="p-3 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl">
-                        <Info size={24} className="text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <div>
-                        <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Need More Help?</h3>
-                        <p className="text-slate-600 dark:text-slate-400 mb-4">
-                            If you have questions that aren't answered here, feel free to reach out to our support team or check our documentation.
-                        </p>
-                        <div className="flex gap-3">
-                            <a
-                                href="mailto:support@pdfgator.com"
-                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
-                            >
-                                Contact Support
-                            </a>
-                            <a
-                                href="https://github.com"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-4 py-2 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors text-sm font-medium"
-                            >
-                                View Documentation
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+
         </div>
     );
 };
