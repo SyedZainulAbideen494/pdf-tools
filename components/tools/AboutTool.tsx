@@ -34,17 +34,17 @@ export const AboutTool: React.FC = () => {
     ];
 
     return (
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-4xl mx-auto py-16 px-6">
             {/* Header */}
-            <div className="mb-8">
-                <div className="flex items-center gap-3 mb-2">
-                    <div className="p-3 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl">
-                        <Info size={28} className="text-indigo-600 dark:text-indigo-400" />
+            <div className="text-center space-y-4 mb-16">
+                <div className="flex justify-center">
+                    <div className="p-4 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400 shadow-inner">
+                        <Info size={40} />
                     </div>
-                    <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100">About PDF Gator</h1>
                 </div>
-                <p className="text-slate-600 dark:text-slate-400 text-lg">
-                    A powerful, privacy-first PDF toolkit that runs entirely in your browser
+                <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">About PDF Gator</h1>
+                <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
+                    A powerful, privacy-first PDF toolkit that runs entirely in your browser.
                 </p>
             </div>
 

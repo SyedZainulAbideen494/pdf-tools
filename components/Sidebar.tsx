@@ -25,7 +25,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     { id: ToolType.WATERMARK, label: 'Watermark', icon: Stamp, desc: 'Add stamps/text' },
     { id: ToolType.NUMBER_PAGES, label: 'Page Numbers', icon: Hash, desc: 'Add page numbers' },
     { id: ToolType.ENCRYPT, label: 'Protect PDF', icon: Lock, desc: 'Encrypt & Permissions' },
-    { id: ToolType.METADATA, label: 'Edit Metadata', icon: Info, desc: 'Title, Author, etc.' },
+    { id: ToolType.METADATA, label: 'Metadata & Info', icon: Info, desc: 'View & Edit Properties' },
     { id: ToolType.CONVERT, label: 'PDF to Word/HTML', icon: FileText, desc: 'Convert format' },
     { id: ToolType.HELP, label: 'Help', icon: HelpCircle, desc: 'FAQs & Guide' },
     { id: ToolType.ABOUT, label: 'About', icon: Info, desc: 'About PDF Gator' },

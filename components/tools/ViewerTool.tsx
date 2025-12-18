@@ -7,7 +7,7 @@ import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
   Trash2, Loader2, Maximize, Minimize, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
-  Check, X, Eye, EyeOff, Moon, ExternalLink
+  Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles
 } from 'lucide-react';
 
 // Ensure worker is set
@@ -651,7 +651,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       setOutline(toc || []);
 
       if (initialSigning) {
-        // We delay a tiny bit to ensure state settles
         setTimeout(() => {
           if (!signatureData) {
             setShowSignaturePad(true);
@@ -687,7 +686,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
     const matches: { pageIndex: number, textStr: string }[] = [];
 
-    // Simple search: check text content of each page
     for (let i = 0; i < pages.length; i++) {
       const textContent = await pages[i].getTextContent();
       const str = textContent.items.map((item: any) => item.str).join(' ');
@@ -725,7 +723,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     scrollToPage(searchResults[nextIndex].pageIndex);
   };
 
-  // Sign Logic
   const initiateSigning = () => {
     if (!signatureData) {
       setShowSignaturePad(true);
@@ -748,10 +745,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
     if (!file || !signatureData) return;
 
-    // Set pending signature for UI adjustment instead of burning immediately
     setPendingSignature({
       pageIndex,
-      pdfX: x - 100, // Offset to center on click
+      pdfX: x - 100,
       pdfY: y - 50,
       pdfWidth: 200,
       pdfHeight: 100,
@@ -780,7 +776,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
       const newFileObj = new File([newBlob], `signed_${file.name}`, { type: 'application/pdf' });
 
-      // Auto download the signed document
       const url = URL.createObjectURL(newBlob);
       const link = document.createElement('a');
       link.href = url;
@@ -798,387 +793,334 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       await loadFile(newFileObj, newUploadedFile);
     } catch (e) {
       console.error(e);
-      alert("Failed to sign document.");
+      alert("Failed to burn signature into PDF.");
     } finally {
       setLoading(false);
     }
   };
 
-  const updatePendingSignature = (update: Partial<PendingSignature>) => {
-    setPendingSignature(prev => prev ? { ...prev, ...update } : null);
-  };
+  if (!file) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
+        <div className="w-full max-w-4xl space-y-12">
+          {!hideHeader && (
+            <div className="text-center space-y-3 font-sans">
+              <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Viewer & Signer</h2>
+              <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
+                {initialSigning
+                  ? "Open any document and apply legally-binding signatures with ease."
+                  : "Experience a premium reading experience with built-in search, night mode, and navigation."}
+              </p>
+            </div>
+          )}
 
-  const closeFile = () => {
-    setFile(null);
-    setPdfDoc(null);
-    setPages([]);
-    setOutline([]);
-  };
+          <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
+            <FileUploader
+              onFilesSelected={handleFileSelected}
+              title={initialSigning ? "Upload PDF to Sign" : "Upload PDF to View"}
+              subtitle="Select the document you want to work with"
+              allowMultiple={false}
+            />
+          </div>
 
-  const handlePageScroll = (pageIdx: number) => {
-    scrollToPage(pageIdx);
-    setCurrentPage(pageIdx);
-  };
-
-  const jumpToPage = () => {
-    const p = parseInt(pageInput);
-    if (!isNaN(p) && p >= 1 && p <= pages.length) {
-      handlePageScroll(p - 1);
-    } else {
-      setPageInput((currentPage + 1).toString());
-    }
-  };
-
-  const handlePrint = () => {
-    if (!file) return;
-    const url = URL.createObjectURL(new Blob([file.file as any], { type: 'application/pdf' }));
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = url;
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      iframe.contentWindow?.print();
-    };
-  };
-
-  const openInNativeViewer = () => {
-    if (!file) return;
-    const url = URL.createObjectURL(new Blob([file.file as any], { type: 'application/pdf' }));
-    window.open(url, '_blank');
-  };
-
-  const copyAllText = async () => {
-    if (!pdfDoc) return;
-    setLoading(true);
-    try {
-      let fullText = '';
-      for (let i = 0; i < pages.length; i++) {
-        const textContent = await pages[i].getTextContent();
-        fullText += textContent.items.map((item: any) => item.str).join(' ') + '\n\n';
-      }
-      await navigator.clipboard.writeText(fullText);
-      alert("All text copied to clipboard!");
-    } catch (e) {
-      console.error(e);
-      alert("Failed to copy text.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div ref={containerRef} className={`flex flex-col h-[calc(100vh-4rem)] ${fullScreen ? 'fixed inset-0 h-screen z-50 bg-slate-900' : ''}`}>
-      {!file ? (
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="space-y-6 w-full">
-            {!hideHeader && (
-              <div className="space-y-1 text-center">
-                <h2 className="text-3xl font-bold text-slate-800 dark:text-slate-100">{initialSigning ? 'Digital Sign PDF' : 'PDF Viewer'}</h2>
-                <p className="text-slate-500 dark:text-slate-400">{initialSigning ? 'Add legally-binding signatures to your documents securely.' : 'Advanced viewer with search, signature, thumbnails, and night mode.'}</p>
-              </div>
-            )}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 transition-colors font-sans">
-              <FileUploader
-                onFilesSelected={handleFileSelected}
-                title={initialSigning ? "Upload PDF to sign" : "Click or drop PDF to view"}
-                subtitle={initialSigning ? "Digitally sign and download" : "Open and read PDF files"}
-                allowMultiple={false}
-              />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 font-sans">
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Columns size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Sidebar Nav</h4>
+              <p className="text-xs text-slate-400">Thumbnails and outline for quick jumping.</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Search size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Deep Search</h4>
+              <p className="text-xs text-slate-400">Find any text instantly across all pages.</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Brush size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Visual Sign</h4>
+              <p className="text-xs text-slate-400">Adopt and place your signature anywhere.</p>
             </div>
           </div>
         </div>
-      ) : (
-        <>
-          {/* Toolbar */}
-          {!readerMode && (
-            <div className={`border-b px-4 py-2 flex items-center justify-between shadow-sm z-20 sticky top-0 gap-2 overflow-x-auto transition-colors ${isNightMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200'}`}>
+      </div>
+    );
+  }
 
-              {/* Left Controls */}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                  className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? (isNightMode ? 'bg-indigo-900/50 text-indigo-400' : 'bg-indigo-50 text-indigo-600') : (isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100')}`}
-                  title="Toggle Sidebar"
-                >
-                  <List size={20} />
-                </button>
-                <div className={`h-6 w-px ${isNightMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
+  return (
+    <div ref={containerRef} className={`flex flex-col h-full bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
+      {/* Dynamic Toolbar */}
+      <div className="h-14 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 z-50 shrink-0 shadow-sm">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+            title="Toggle Sidebar"
+          >
+            <Columns size={20} />
+          </button>
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
 
-                {/* Page Navigation */}
-                <div className={`flex items-center gap-1 px-2 py-1 rounded-lg ${isNightMode ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                  <input
-                    type="text"
-                    value={pageInput}
-                    onChange={(e) => setPageInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && jumpToPage()}
-                    className={`w-10 bg-transparent border-none text-center text-sm font-medium focus:outline-none ${isNightMode ? 'text-white' : 'text-slate-700'}`}
-                  />
-                  <span className={`text-xs ${isNightMode ? 'text-slate-500' : 'text-slate-400'}`}>/ {pages.length}</span>
-                </div>
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700">
+            <button
+              onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
+              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-500 transition-all"
+            >
+              <ZoomOut size={16} />
+            </button>
+            <span className="text-[11px] font-black px-3 min-w-[50px] text-center text-slate-600 dark:text-slate-300">
+              {Math.round(scale * 100)}%
+            </span>
+            <button
+              onClick={() => setScale(s => Math.min(3, s + 0.1))}
+              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-500 transition-all"
+            >
+              <ZoomIn size={16} />
+            </button>
+          </div>
+        </div>
 
-                <div className={`h-6 w-px ${isNightMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
+        {/* Center: Pagination */}
+        <div className="flex items-center gap-2">
+          <button
+            disabled={currentPage === 0}
+            onClick={() => scrollToPage(currentPage - 1)}
+            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <div className="flex items-center gap-2 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+            <input
+              type="text"
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const p = parseInt(pageInput);
+                  if (!isNaN(p) && p > 0 && p <= pages.length) scrollToPage(p - 1);
+                }
+              }}
+              className="w-8 bg-transparent text-center text-sm font-bold text-indigo-600 focus:outline-none"
+            />
+            <span className="text-xs text-slate-400 font-bold">/</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
+          </div>
+          <button
+            disabled={currentPage === pages.length - 1}
+            onClick={() => scrollToPage(currentPage + 1)}
+            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
+          >
+            <ChevronRight size={20} />
+          </button>
+        </div>
 
-                {/* Desktop Search Bar */}
-                <div className={`hidden md:flex items-center rounded-lg px-2 py-1 ${isNightMode ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                  <Search size={16} className={isNightMode ? 'text-slate-500' : 'text-slate-400'} />
-                  <input
-                    type="text"
-                    className={`bg-transparent border-none outline-none text-sm w-32 px-2 ${isNightMode ? 'text-white' : 'text-slate-700'}`}
-                    placeholder="Find..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  />
-                  {searchResults.length > 0 && (
-                    <div className={`flex items-center gap-1 text-xs border-l pl-2 ml-1 ${isNightMode ? 'text-slate-400 border-slate-700' : 'text-slate-500 border-slate-300'}`}>
-                      <span>{currentResultIndex + 1}/{searchResults.length}</span>
-                      <button onClick={prevMatch} className="hover:text-indigo-400"><ChevronLeft size={14} /></button>
-                      <button onClick={nextMatch} className="hover:text-indigo-400"><ChevronRight size={14} /></button>
-                    </div>
-                  )}
-                </div>
-              </div>
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1 sm:gap-2">
+          <button
+            onClick={() => setShowSearchBar(!showSearchBar)}
+            className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+            title="Search"
+          >
+            <Search size={20} />
+          </button>
 
-              {/* Center Controls (Zoom/View) */}
-              <div className="flex items-center gap-2 shrink-0">
-                <div className={`flex items-center rounded-lg p-1 ${isNightMode ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                  <button onClick={() => setScale(s => Math.max(0.5, s - 0.1))} className={`p-1.5 rounded transition-colors ${isNightMode ? 'hover:bg-slate-700 text-slate-400' : 'hover:bg-white text-slate-600'}`}><ZoomOut size={16} /></button>
-                  <span className={`text-xs font-mono w-10 text-center ${isNightMode ? 'text-slate-300' : 'text-slate-700'}`}>{Math.round(scale * 100)}%</span>
-                  <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className={`p-1.5 rounded transition-colors ${isNightMode ? 'hover:bg-slate-700 text-slate-400' : 'hover:bg-white text-slate-600'}`}><ZoomIn size={16} /></button>
-                </div>
-                <div className={`flex items-center rounded-lg p-1 ${isNightMode ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                  <button onClick={() => setRotation(r => (r - 90) % 360)} className={`p-1.5 rounded transition-colors ${isNightMode ? 'hover:bg-slate-700 text-slate-400' : 'hover:bg-white text-slate-600'}`}><RotateCcw size={16} /></button>
-                  <button onClick={() => setRotation(r => (r + 90) % 360)} className={`p-1.5 rounded transition-colors ${isNightMode ? 'hover:bg-slate-700 text-slate-400' : 'hover:bg-white text-slate-600'}`}><RotateCw size={16} /></button>
-                </div>
-                <div className={`flex items-center rounded-lg p-1 ${isNightMode ? 'bg-slate-800' : 'bg-slate-100'}`}>
-                  <button
-                    onClick={() => setViewMode(viewMode === 'single' ? 'double' : 'single')}
-                    className={`p-1.5 rounded transition-colors ${viewMode === 'double' ? (isNightMode ? 'bg-slate-700 text-indigo-400' : 'bg-white shadow-sm text-indigo-600') : (isNightMode ? 'text-slate-400 hover:bg-slate-700' : 'text-slate-600 hover:bg-white')}`}
-                    title="Two Page View"
-                  >
-                    <Columns size={16} />
-                  </button>
-                </div>
-              </div>
+          <button
+            onClick={() => setIsNightMode(!isNightMode)}
+            className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-50 text-amber-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+            title="Night Mode"
+          >
+            <Moon size={20} />
+          </button>
 
-              {/* Right Controls */}
-              <div className="flex items-center gap-1 md:gap-2">
-                <button
-                  onClick={() => setIsNightMode(!isNightMode)}
-                  className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-900/40 text-amber-400' : 'text-slate-600 hover:bg-slate-100'}`}
-                  title="Night Mode"
-                >
-                  <Moon size={20} />
-                </button>
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
 
-                <button
-                  onClick={copyAllText}
-                  className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}
-                  title="Copy All Text"
-                >
-                  <FileText size={20} />
-                </button>
+          <button
+            onClick={initiateSigning}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+          >
+            <PenTool size={18} />
+            <span className="hidden lg:inline">Sign</span>
+          </button>
 
-                <button
-                  onClick={handlePrint}
-                  className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}
-                  title="Print"
-                >
-                  <Printer size={20} />
-                </button>
+          <button
+            onClick={() => window.print()}
+            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            title="Print Document"
+          >
+            <Printer size={20} />
+          </button>
 
-                <button
-                  onClick={openInNativeViewer}
-                  className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}
-                  title="Open in Browser View"
-                >
-                  <ExternalLink size={20} />
-                </button>
+          <button
+            onClick={toggleFullScreen}
+            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            title="Fullscreen"
+          >
+            {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </button>
+        </div>
+      </div>
 
-                <div className={`h-6 w-px ${isNightMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
-
-                <div className="flex items-center gap-1 group">
-                  <button
-                    onClick={initiateSigning}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${isSigningMode ? 'bg-rose-500 text-white ring-4 ring-rose-500/20' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-md shadow-indigo-500/20'}`}
-                  >
-                    <PenTool size={16} />
-                    <span className="hidden lg:inline">{isSigningMode ? 'Cancel' : 'Sign'}</span>
-                  </button>
-                  {signatureData && !isSigningMode && (
-                    <button
-                      onClick={() => setShowSignaturePad(true)}
-                      className={`p-1.5 rounded-lg border transition-colors ${isNightMode ? 'border-slate-700 hover:bg-slate-800 text-slate-400' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}
-                      title="Change Signature"
-                    >
-                      <RotateCw size={16} />
-                    </button>
-                  )}
-                </div>
-
-                <button onClick={() => setReaderMode(true)} className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`} title="Reader Mode">
-                  <Eye size={20} />
-                </button>
-
-
-                <button onClick={toggleFullScreen} className={`p-2 rounded-lg transition-colors ${isNightMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`} title="Fullscreen">
-                  {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
-                </button>
-
-                <div className={`h-6 w-px ${isNightMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
-
-                <button onClick={closeFile} className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors" title="Close Document">
-                  <Trash2 size={20} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ... */}
-
-          {/* Main Content Area */}
-          <div className="flex flex-1 overflow-hidden relative">
-
-            {/* Sidebar ToC / Thumbnails */}
-            {isSidebarOpen && !readerMode && (
-              <div className={`w-64 border-r flex flex-col shrink-0 hidden md:flex transition-colors ${isNightMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
-                <div className={`p-2 border-b flex gap-1 ${isNightMode ? 'border-slate-700' : 'border-slate-100'}`}>
-                  <button
-                    onClick={() => setSidebarTab('thumbnails')}
-                    className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors ${sidebarTab === 'thumbnails' ? (isNightMode ? 'bg-slate-800 text-indigo-400' : 'bg-indigo-50 text-indigo-600') : (isNightMode ? 'text-slate-500' : 'text-slate-400')}`}
-                  >
-                    Thumbnails
-                  </button>
-                  <button
-                    onClick={() => setSidebarTab('outline')}
-                    className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors ${sidebarTab === 'outline' ? (isNightMode ? 'bg-slate-800 text-indigo-400' : 'bg-indigo-50 text-indigo-600') : (isNightMode ? 'text-slate-500' : 'text-slate-400')}`}
-                  >
-                    Outline
-                  </button>
-                </div>
-
-                <div className="flex-1 overflow-y-auto custom-scrollbar">
-                  {sidebarTab === 'thumbnails' ? (
-                    <div className="p-2">
-                      {pages.map((p, idx) => (
-                        <Thumbnail
-                          key={idx}
-                          page={p}
-                          pageIndex={idx}
-                          isActive={currentPage === idx}
-                          onClick={handlePageScroll}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-2">
-                      {outline.length > 0 ? (
-                        <ul className="space-y-1">
-                          {outline.map((item: any, idx) => (
-                            <li key={idx}>
-                              <button className={`text-left text-sm w-full p-2 rounded truncate block transition-colors ${isNightMode ? 'text-slate-400 hover:text-indigo-400 hover:bg-slate-800' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'}`}>
-                                {item.title}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <div className="text-sm text-slate-400 p-8 text-center italic">No outline found</div>
-                      )}
-                    </div>
-                  )}
-                </div>
+      {/* Floating Search Bar */}
+      {showSearchBar && (
+        <div className="absolute top-16 right-4 z-[60] animate-in fade-in slide-in-from-top-2">
+          <div className="bg-white dark:bg-slate-800 shadow-2xl rounded-2xl p-2 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+            <input
+              autoFocus
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+              placeholder="Find text..."
+              className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
+            />
+            {searchResults.length > 0 && (
+              <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
+                <span className="text-[10px] font-black text-slate-400 px-2">
+                  {currentResultIndex + 1}/{searchResults.length}
+                </span>
+                <button onClick={prevMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronLeft size={16} /></button>
+                <button onClick={nextMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronRight size={16} /></button>
               </div>
             )}
-
-            {/* PDF Viewer */}
-            <div
-              ref={scrollContainerRef}
-              className={`flex-1 overflow-auto p-4 md:p-8 relative scroll-smooth transition-colors ${readerMode ? 'bg-[#f8f5e6]' : (isNightMode ? 'bg-slate-950/95' : 'bg-slate-200/50')}`}
+            <button
+              onClick={handleSearch}
+              className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
             >
-              {readerMode && (
-                <button
-                  onClick={() => setReaderMode(false)}
-                  className="fixed top-4 right-8 z-50 bg-black/70 text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-black transition-colors flex items-center gap-2"
-                >
-                  <EyeOff size={16} /> Exit Reader
-                </button>
-              )}
+              {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
+            </button>
+            <button onClick={() => setShowSearchBar(false)} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
+          </div>
+        </div>
+      )}
 
-              {isSigningMode && (
-                <div className="fixed top-24 left-1/2 -translate-x-1/2 z-40 bg-indigo-600 text-white px-6 py-3 rounded-2xl shadow-2xl text-sm font-bold animate-bounce flex items-center gap-3 backdrop-blur-md bg-opacity-90 border border-indigo-400">
-                  <div className="bg-white/20 p-1.5 rounded-lg">
-                    <PenTool size={18} />
-                  </div>
-                  <span>Click on the document to place your signature</span>
-                  <button
-                    onClick={() => setIsSigningMode(false)}
-                    className="ml-4 text-white/70 hover:text-white transition-colors"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              )}
+      {/* Main Content Area */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {/* Sidebar */}
+        {isSidebarOpen && (
+          <div className="w-64 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 animate-in slide-in-from-left duration-300">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex gap-2">
+              <button
+                onClick={() => setSidebarTab('thumbnails')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${sidebarTab === 'thumbnails' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+              >
+                Pages
+              </button>
+              <button
+                onClick={() => setSidebarTab('outline')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${sidebarTab === 'outline' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+              >
+                Outline
+              </button>
+            </div>
 
-              {pendingSignature && (
-                <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-slate-900 px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-6 border-2 border-indigo-500 animate-in slide-in-from-top-4 duration-300">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-bold text-slate-800 dark:text-white">Adjust Placement</span>
-                    <span className="text-[10px] text-slate-500">Drag to move, use handles to resize</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setPendingSignature(null)}
-                      className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={burnSignature}
-                      className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 transition-colors flex items-center gap-2"
-                    >
-                      <Check size={18} /> Finalize Signature
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {loading ? (
-                <div className="flex items-center justify-center h-full flex-col gap-4">
-                  <Loader2 className="animate-spin text-indigo-500" size={48} />
-                  <p className={isNightMode ? 'text-slate-400' : 'text-slate-500'}>Processing...</p>
+            <div className="flex-1 overflow-y-auto p-4">
+              {sidebarTab === 'thumbnails' ? (
+                <div className="space-y-4">
+                  {pages.map((p, idx) => (
+                    <Thumbnail
+                      key={idx}
+                      page={p}
+                      pageIndex={idx}
+                      isActive={currentPage === idx}
+                      onClick={scrollToPage}
+                    />
+                  ))}
                 </div>
               ) : (
-                <div className={`mx-auto ${viewMode === 'double' ? 'flex flex-wrap justify-center gap-6' : 'space-y-6'}`}>
-                  {pages.map((page, index) => (
-                    <div key={index} className={`${viewMode === 'double' ? 'w-auto' : ''} ${searchResults.some(r => r.pageIndex === index) ? 'ring-4 ring-yellow-400 ring-offset-4 rounded-sm' : ''}`}>
-                      <PdfPage
-                        page={page}
-                        scale={scale}
-                        rotation={rotation}
-                        pageIndex={index}
-                        isSigningMode={isSigningMode}
-                        isNightMode={isNightMode}
-                        signatureData={signatureData}
-                        pendingSignature={pendingSignature}
-                        onPageClick={placeSignature}
-                        onUpdatePending={updatePendingSignature}
-                      />
+                <div className="space-y-1">
+                  {outline.length > 0 ? (
+                    outline.map((item, idx) => (
+                      <button
+                        key={idx}
+                        className="w-full text-left px-3 py-2 text-sm text-slate-600 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 hover:text-indigo-600 rounded-lg transition-all font-medium truncate"
+                        title={item.title}
+                      >
+                        {item.title}
+                      </button>
+                    ))
+                  ) : (
+                    <div className="py-20 text-center space-y-3">
+                      <List size={40} className="mx-auto text-slate-200 dark:text-slate-800" />
+                      <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">No Outline Found</p>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
           </div>
+        )}
 
-          {/* Modals */}
-          {showSignaturePad && (
-            <SignatureModal
-              onSave={handleSignatureCreated}
-              onCancel={() => setShowSignaturePad(false)}
-            />
-          )}
-        </>
+        {/* PDF Viewport */}
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-8">
+          <div className="max-w-screen-xl mx-auto space-y-12 pb-32">
+            {pages.map((p, idx) => (
+              <PdfPage
+                key={idx}
+                page={p}
+                pageIndex={idx}
+                scale={scale}
+                rotation={rotation}
+                isSigningMode={isSigningMode}
+                isNightMode={isNightMode}
+                signatureData={signatureData}
+                pendingSignature={pendingSignature}
+                onPageClick={placeSignature}
+                onUpdatePending={(update) => setPendingSignature(prev => prev ? { ...prev, ...update } : null)}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Global Floating Action: Finish Signing */}
+        {pendingSignature && (
+          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in slide-in-from-bottom-8 duration-500 z-[70]">
+            <div className="bg-slate-900 text-white px-8 py-4 rounded-3xl shadow-2xl border border-slate-700 flex items-center gap-6 backdrop-blur-xl">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center animate-pulse">
+                  <Check size={20} />
+                </div>
+                <div>
+                  <p className="text-sm font-black">Signature Placed</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black">Ready to certify document</p>
+                </div>
+              </div>
+              <div className="h-8 w-[1px] bg-slate-700"></div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setPendingSignature(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={burnSignature}
+                  className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2 group"
+                >
+                  CERTIFY & DOWNLOAD
+                  <Download size={14} className="group-hover:translate-y-0.5 transition-transform" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Status Overlay */}
+        {loading && (
+          <div className="absolute inset-0 z-[80] flex items-center justify-center bg-white/40 dark:bg-black/40 backdrop-blur-[2px]">
+            <div className="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] shadow-2xl flex flex-col items-center gap-4 border border-slate-100 dark:border-slate-800">
+              <div className="relative">
+                <div className="absolute inset-0 bg-indigo-500 blur-xl opacity-20 animate-pulse"></div>
+                <Loader2 size={48} className="animate-spin text-indigo-600 relative" />
+              </div>
+              <p className="font-black text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Processing Document</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {showSignaturePad && (
+        <SignatureModal
+          onSave={handleSignatureCreated}
+          onCancel={() => { setShowSignaturePad(false); setIsSigningMode(false); }}
+        />
       )}
     </div>
   );

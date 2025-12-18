@@ -11,7 +11,6 @@ import {
     arrayMove,
     SortableContext,
     sortableKeyboardCoordinates,
-    verticalListSortingStrategy,
     rectSortingStrategy,
     useSortable,
 } from '@dnd-kit/sortable';
@@ -20,7 +19,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { reorderPdfPages } from '../../services/pdfService';
-import { Loader2, Download, Trash2, GripVertical, RotateCw, CheckCircle2, Circle, MousePointer2, Maximize2, ZoomIn, ZoomOut, X } from 'lucide-react';
+import { Loader2, Download, Trash2, GripVertical, RotateCw, CheckCircle2, Circle, MousePointer2, Maximize2, ZoomIn, ZoomOut, X, Layout, Grip } from 'lucide-react';
 
 // Set worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -337,11 +336,6 @@ export const ReorganizeTool = () => {
 
                 // If dragging a selected item, move ALL selected items to the new position
                 if (selectedIds.includes(active.id)) {
-                    const nonSelectedItems = items.filter(item => !selectedIds.includes(item.id));
-                    const selectedItemsInOrder = items.filter(item => selectedIds.includes(item.id));
-
-                    // Find where the 'over' item is in the new non-selected list
-                    // or where it would be. 
                     const finalItems = [...items];
                     const movingItems = finalItems.filter(p => selectedIds.includes(p.id));
                     const remainingItems = finalItems.filter(p => !selectedIds.includes(p.id));
@@ -349,8 +343,7 @@ export const ReorganizeTool = () => {
                     // target index in the simplified list
                     const targetIdx = remainingItems.findIndex(p => p.id === over.id);
 
-                    // Insert them before or after depending on original relative position
-                    // For simplicity, we'll just insert at the target index
+                    // Insert them
                     remainingItems.splice(targetIdx, 0, ...movingItems);
                     return remainingItems;
                 }
@@ -419,144 +412,171 @@ export const ReorganizeTool = () => {
         }
     };
 
-    return (
-        <div className={`flex flex-col ${file ? 'w-full' : 'max-w-4xl mx-auto w-full p-6'}`}>
-            {!file ? (
-                <div className="space-y-6">
-                    <div className="text-center space-y-2 mb-8">
-                        <h2 className="text-3xl font-bold text-slate-800 dark:text-slate-100">Reorganize PDF</h2>
-                        <p className="text-slate-500 dark:text-slate-400">Rearrange or remove pages with drag & drop precision.</p>
+    if (!file) {
+        return (
+            <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
+                <div className="w-full max-w-4xl space-y-12">
+                    <div className="text-center space-y-3">
+                        <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Reorganize PDF</h2>
+                        <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
+                            Rearrange, delete, or duplicate pages with drag & drop precision for a perfectly ordered document.
+                        </p>
                     </div>
-                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-700 p-10 transition-colors">
+
+                    <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
                             onFilesSelected={handleFileSelected}
-                            title="Upload PDF to reorganize"
-                            subtitle="Click or drag to start rearranging"
+                            title="Upload your PDF"
+                            subtitle="Select the document you want to reorganize"
                             allowMultiple={false}
                         />
                     </div>
-                </div>
-            ) : (
-                <div className="flex-1 flex flex-col min-h-screen">
-                    {/* Header Controls */}
-                    <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 p-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="space-y-1">
-                            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Reorganize PDF</h2>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Total pages: <span className="font-bold text-indigo-600">{pages.length}</span></p>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                            {selectedIds.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        <div className="flex flex-col items-center text-center p-4">
+                            <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Layout size={24} /></div>
+                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Grid View</h4>
+                            <p className="text-xs text-slate-400">See all pages at once for easy mapping.</p>
+                        </div>
+                        <div className="flex flex-col items-center text-center p-4">
+                            <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Grip size={24} /></div>
+                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Drag & Drop</h4>
+                            <p className="text-xs text-slate-400">Move single or multiple pages instantly.</p>
+                        </div>
+                        <div className="flex flex-col items-center text-center p-4">
+                            <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Trash2 size={24} /></div>
+                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Fast Delete</h4>
+                            <p className="text-xs text-slate-400">Remove unwanted pages in one click.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+            {/* Header Controls */}
+            <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 p-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Reorganize PDF</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">
+                        Working with: <span className="text-indigo-600">{file.name}</span> • {pages.length} Pages
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {selectedIds.length > 0 && (
+                        <button
+                            onClick={handleRemoveSelected}
+                            className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800"
+                        >
+                            <Trash2 size={18} />
+                            <span className="hidden sm:inline">Remove Selected</span> ({selectedIds.length})
+                        </button>
+                    )}
+                    <button
+                        onClick={handleReset}
+                        disabled={processing}
+                        className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-700"
+                    >
+                        <RotateCw size={18} className={loading ? 'animate-spin' : ''} />
+                        <span className="hidden sm:inline">Reset Order</span>
+                    </button>
+                    <button
+                        onClick={handleSave}
+                        disabled={processing || pages.length === 0}
+                        className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all flex items-center gap-2 disabled:bg-indigo-400 active:scale-95"
+                    >
+                        {processing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
+                        Download PDF
+                    </button>
+                    <button
+                        onClick={() => setFile(null)}
+                        className="p-2 text-slate-400 hover:text-rose-500 transition-colors"
+                        title="Close File"
+                    >
+                        <X size={20} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-50/50 dark:bg-transparent">
+                {/* Bulk Selection Controls */}
+                {!loading && pages.length > 0 && (
+                    <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 pl-4 pr-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm mb-8">
+                        <div className="flex items-center gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
+                            Selection:
+                            <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-1">
+                                <button onClick={handleSelectAll} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-indigo-600 transition-all">All</button>
+                                <button onClick={handleClearSelection} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-slate-600 dark:text-slate-400 transition-all">None</button>
+                            </div>
+                        </div>
+                        <div className="hidden md:flex items-center gap-2 text-[10px] font-black uppercase text-indigo-500/60 bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2 rounded-xl">
+                            <MousePointer2 size={14} />
+                            <span>Pro Tip: Drag any selected page to move the whole group.</span>
+                        </div>
+                    </div>
+                )}
+
+                {loading ? (
+                    <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-800 rounded-[2.5rem] border border-dashed border-slate-200 dark:border-slate-700">
+                        <Loader2 className="animate-spin text-indigo-500 mb-4" size={56} />
+                        <p className="text-slate-500 dark:text-slate-400 font-bold text-xl">Generating Previews...</p>
+                        <p className="text-slate-400 text-sm mt-2">Processing your document locally</p>
+                    </div>
+                ) : (
+                    <div className="min-h-[500px]">
+                        <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={handleDragEnd}
+                        >
+                            <SortableContext
+                                items={pages.map(p => p.id)}
+                                strategy={rectSortingStrategy}
+                            >
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-6 pb-20">
+                                    {pages.map((page) => (
+                                        <SortablePage
+                                            key={page.id}
+                                            page={page}
+                                            isSelected={selectedIds.includes(page.id)}
+                                            onRemove={handleRemove}
+                                            onToggleSelect={handleToggleSelect}
+                                            onPreview={(p) => setPreviewPage(p)}
+                                        />
+                                    ))}
+                                </div>
+                            </SortableContext>
+                        </DndContext>
+
+                        {previewPage && file && (
+                            <PreviewModal
+                                file={file.file}
+                                pageIndex={previewPage.originalIndex}
+                                onClose={() => setPreviewPage(null)}
+                            />
+                        )}
+
+                        {pages.length === 0 && (
+                            <div className="flex flex-col items-center justify-center py-32 text-slate-400 animate-in fade-in zoom-in-95">
+                                <div className="mb-6 p-10 bg-slate-100 dark:bg-slate-800/50 rounded-full">
+                                    <Trash2 size={80} className="opacity-10" />
+                                </div>
+                                <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">Document is Empty</h3>
+                                <p className="text-slate-500 mb-6">You've removed all pages from this document.</p>
                                 <button
-                                    onClick={handleRemoveSelected}
-                                    className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800"
+                                    onClick={handleReset}
+                                    className="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-black shadow-xl shadow-indigo-600/20 hover:bg-indigo-700 transition-all active:scale-95"
                                 >
-                                    <Trash2 size={18} />
-                                    <span className="hidden sm:inline">Remove</span> ({selectedIds.length})
+                                    Restore All Pages
                                 </button>
-                            )}
-                            <button
-                                onClick={handleReset}
-                                disabled={processing}
-                                className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-700"
-                            >
-                                <RotateCw size={18} className={loading ? 'animate-spin' : ''} />
-                                <span className="hidden sm:inline">Reset</span>
-                            </button>
-                            <button
-                                onClick={handleSave}
-                                disabled={processing}
-                                className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold shadow-lg shadow-indigo-200 dark:shadow-none transition-all flex items-center gap-2 disabled:bg-indigo-400"
-                            >
-                                {processing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
-                                Save & Download
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex-1 p-4 md:p-8 space-y-6">
-                        {/* Bulk Selection Controls */}
-                        {!loading && pages.length > 0 && (
-                            <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                                <div className="flex items-center gap-2 text-sm">
-                                    <span className="text-slate-500 font-medium ml-2">Selection:</span>
-                                    <button onClick={handleSelectAll} className="px-3 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md text-indigo-600 font-bold transition-colors">All</button>
-                                    <button onClick={handleClearSelection} className="px-3 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md text-slate-600 dark:text-slate-400 font-bold transition-colors">None</button>
-                                </div>
-                                <div className="hidden md:flex items-center gap-2 text-xs text-slate-400 font-medium">
-                                    <MousePointer2 size={14} />
-                                    <span>Drag any selected page to move the whole group.</span>
-                                </div>
                             </div>
                         )}
-
-                        {loading ? (
-                            <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-800 rounded-3xl border border-dashed border-slate-200 dark:border-slate-700">
-                                <Loader2 className="animate-spin text-indigo-500 mb-4" size={48} />
-                                <p className="text-slate-500 dark:text-slate-400 font-medium">Generating thumbnails...</p>
-                            </div>
-                        ) : (
-                            <div className="bg-slate-50/50 dark:bg-slate-900/30 p-4 md:p-8 rounded-3xl border border-slate-200/60 dark:border-slate-700/60 min-h-[500px]">
-                                <DndContext
-                                    sensors={sensors}
-                                    collisionDetection={closestCenter}
-                                    onDragEnd={handleDragEnd}
-                                >
-                                    <SortableContext
-                                        items={pages.map(p => p.id)}
-                                        strategy={rectSortingStrategy}
-                                    >
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-6">
-                                            {pages.map((page) => (
-                                                <SortablePage
-                                                    key={page.id}
-                                                    page={page}
-                                                    isSelected={selectedIds.includes(page.id)}
-                                                    onRemove={handleRemove}
-                                                    onToggleSelect={handleToggleSelect}
-                                                    onPreview={(p) => setPreviewPage(p)}
-                                                />
-                                            ))}
-                                        </div>
-                                    </SortableContext>
-                                </DndContext>
-
-                                {previewPage && file && (
-                                    <PreviewModal
-                                        file={file.file}
-                                        pageIndex={previewPage.originalIndex}
-                                        onClose={() => setPreviewPage(null)}
-                                    />
-                                )}
-
-                                {pages.length === 0 && (
-                                    <div className="flex flex-col items-center justify-center py-32 text-slate-400">
-                                        <div className="mb-4 p-6 bg-slate-100 dark:bg-slate-800/50 rounded-full">
-                                            <Trash2 size={64} className="opacity-20" />
-                                        </div>
-                                        <p className="text-xl font-medium">No pages remaining</p>
-                                        <button onClick={handleReset} className="mt-4 text-indigo-600 font-bold hover:underline">Reset document</button>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        <div className="flex items-center justify-between p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800/50">
-                            <div className="flex items-center gap-3 text-indigo-700 dark:text-indigo-300">
-                                <Info size={20} />
-                                <p className="text-sm font-medium">Working on: <span className="font-bold">{file.name}</span></p>
-                            </div>
-                            <button onClick={() => setFile(null)} className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 text-sm font-bold">Change File</button>
-                        </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 };
-
-const Info = ({ size, className }: { size: number, className?: string }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
-    </svg>
-);

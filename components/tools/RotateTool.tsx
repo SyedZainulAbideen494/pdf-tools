@@ -25,7 +25,7 @@ export const RotateTool = () => {
 
     try {
       const pdfBytes = await rotatePdf(file.file, rotation);
-      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
       setStatus(MergeStatus.SUCCESS);
@@ -44,86 +44,149 @@ export const RotateTool = () => {
     setDownloadUrl(null);
   };
 
+  if (!file) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
+        <div className="w-full max-w-4xl space-y-12">
+          <div className="text-center space-y-3">
+            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Rotate PDF</h2>
+            <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
+              Correct the orientation of your document pages permanently. Rotate 90°, 180°, or 270° clockwise.
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
+            <FileUploader
+              onFilesSelected={handleFileSelected}
+              title="Upload your PDF"
+              subtitle="Select the document you want to rotate"
+              allowMultiple={false}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">90° Rotation</h4>
+              <p className="text-xs text-slate-400">Perfect for misaligned scans.</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw className="rotate-180" size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Bulk Action</h4>
+              <p className="text-xs text-slate-400">Rotates all pages in the PDF at once.</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Download size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Fast Export</h4>
+              <p className="text-xs text-slate-400">Download your corrected PDF instantly.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h2 className="text-2xl font-bold text-slate-800">Rotate PDF</h2>
-        <p className="text-slate-500">Permanently rotate all pages in your PDF file.</p>
+    <div className="space-y-6 max-w-5xl mx-auto py-8 px-4">
+      <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <div>
+          <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">Rotate Pages</h2>
+          <p className="text-slate-500 text-sm font-medium">Fine-tune the rotation of your PDF document.</p>
+        </div>
+        <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
+          Change File
+        </button>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
-        {!file ? (
-          <FileUploader
-            onFilesSelected={handleFileSelected}
-            title="Click or drop PDF to rotate"
-            subtitle="Rotate pages in your PDF files"
-            allowMultiple={false}
-          />
-        ) : (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-indigo-500 shadow-sm">
-                  <RotateCw size={20} />
-                </div>
-                <div>
-                  <div className="font-medium text-slate-800">{file.name}</div>
-                  <div className="text-xs text-slate-500">{file.size}</div>
-                </div>
-              </div>
-              <button onClick={reset} className="text-slate-400 hover:text-red-500 p-2">
-                <Trash2 size={20} />
-              </button>
+      <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 space-y-8">
+        <div className="flex items-center justify-between p-6 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-500 shadow-sm border border-slate-100 dark:border-slate-700">
+              <RotateCw size={24} />
             </div>
-
-            <div className="flex flex-col items-center justify-center py-8 gap-4 border-2 border-dashed border-slate-100 rounded-xl bg-slate-50/50">
-              <div
-                className="w-32 h-44 bg-white border border-slate-300 shadow-md flex items-center justify-center text-slate-300 transition-transform duration-500"
-                style={{ transform: `rotate(${rotation}deg)` }}
-              >
-                <div className="flex flex-col items-center gap-2">
-                  <span className="font-bold text-2xl">PDF</span>
-                  <span className="text-xs text-slate-400">Preview</span>
-                </div>
-              </div>
-              <button
-                onClick={addRotation}
-                className="flex items-center gap-2 text-indigo-600 hover:text-indigo-700 bg-white px-4 py-2 rounded-lg shadow-sm border border-slate-200 hover:border-indigo-200 transition-all"
-              >
-                <RotateCw size={16} />
-                Rotate Right 90°
-              </button>
+            <div>
+              <div className="font-bold text-slate-800 dark:text-white truncate max-w-sm">{file.name}</div>
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{file.size}</div>
             </div>
+          </div>
+          <button onClick={reset} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
+            <Trash2 size={20} />
+          </button>
+        </div>
 
-            {status === MergeStatus.SUCCESS ? (
-              <div className="animate-fade-in">
-                <a
-                  href={downloadUrl!}
-                  download={`rotated_${file.name}`}
-                  className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-6 py-4 rounded-xl font-semibold shadow-lg shadow-green-600/20 transition-all"
-                >
-                  <Download size={20} />
-                  Download Rotated PDF
-                </a>
+        <div className="flex flex-col items-center justify-center py-16 gap-8 border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl bg-slate-50/30 dark:bg-slate-900/30">
+          <div
+            className="w-40 h-56 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-sm flex items-center justify-center text-slate-200 dark:text-slate-700 transition-transform duration-500 relative"
+            style={{ transform: `rotate(${rotation}deg)` }}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <span className="font-black text-4xl">PDF</span>
+            </div>
+            {rotation !== 0 && (
+              <div className="absolute top-2 right-2 bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
+                {rotation}°
               </div>
-            ) : (
+            )}
+          </div>
+
+          <div className="flex gap-4">
+            <button
+              onClick={addRotation}
+              className="flex items-center gap-3 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 px-8 py-4 rounded-2xl font-black shadow-lg border border-slate-100 dark:border-slate-700 hover:border-indigo-300 hover:scale-[1.02] active:scale-95 transition-all"
+            >
+              <RotateCw size={22} />
+              Rotate 90°
+            </button>
+            {rotation !== 0 && (
               <button
-                onClick={handleRotateProcess}
-                disabled={rotation === 0 || status === MergeStatus.PROCESSING}
-                className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 disabled:cursor-not-allowed text-white px-8 py-4 rounded-xl font-semibold shadow-lg shadow-indigo-600/20 transition-all"
+                onClick={() => setRotation(0)}
+                className="px-6 py-4 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-bold hover:bg-slate-200 transition-all"
               >
-                {status === MergeStatus.PROCESSING ? (
-                  <>
-                    <Loader2 size={20} className="animate-spin" />
-                    Rotating...
-                  </>
-                ) : (
-                  <>Apply Rotation</>
-                )}
+                Reset
               </button>
             )}
           </div>
-        )}
+        </div>
+
+        <div className="pt-4">
+          {status === MergeStatus.SUCCESS ? (
+            <div className="flex flex-col sm:flex-row gap-4">
+              <a
+                href={downloadUrl!}
+                download={`rotated_${file.name}`}
+                className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+              >
+                <Download size={22} />
+                Download PDF
+              </a>
+              <button
+                onClick={reset}
+                className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200"
+              >
+                <RefreshCw size={22} className="mr-2 inline" />
+                Start Over
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={handleRotateProcess}
+              disabled={status === MergeStatus.PROCESSING}
+              className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95 group"
+            >
+              {status === MergeStatus.PROCESSING ? (
+                <>
+                  <Loader2 size={24} className="animate-spin" />
+                  Processing PDF...
+                </>
+              ) : (
+                <>
+                  Save Rotation
+                  <Download size={22} className="group-hover:translate-y-1 transition-transform" />
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

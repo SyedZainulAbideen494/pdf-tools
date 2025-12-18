@@ -150,39 +150,69 @@ export const estimateCompressionSize = async (file: File, config: CompressionCon
 
 // --- Split Logic ---
 
+const parsePageRanges = (pageRanges: string, totalPages: number): number[][] => {
+  const groups: number[][] = [];
+  const parts = pageRanges.split(',').map(p => p.trim());
+
+  for (const part of parts) {
+    const indices: number[] = [];
+    if (part.includes('-')) {
+      const [start, end] = part.split('-').map(n => parseInt(n));
+      if (!isNaN(start) && !isNaN(end)) {
+        for (let i = start; i <= end; i++) {
+          if (i >= 1 && i <= totalPages) indices.push(i - 1);
+        }
+      }
+    } else {
+      const pageNum = parseInt(part);
+      if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= totalPages) {
+        indices.push(pageNum - 1);
+      }
+    }
+    if (indices.length > 0) groups.push(indices);
+  }
+  return groups;
+};
+
 export const splitPdf = async (file: File, pageRanges: string): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
   const sourcePdf = await PDFDocument.load(arrayBuffer);
   const newPdf = await PDFDocument.create();
   const totalPages = sourcePdf.getPageCount();
 
-  // Parse ranges "1, 3-5, 7" -> 0-based indices [0, 2, 3, 4, 6]
-  const indices = new Set<number>();
-  const parts = pageRanges.split(',').map(p => p.trim());
+  const groups = parsePageRanges(pageRanges, totalPages);
+  const allIndices = Array.from(new Set(groups.flat())).sort((a, b) => a - b);
 
-  for (const part of parts) {
-    if (part.includes('-')) {
-      const [start, end] = part.split('-').map(n => parseInt(n));
-      if (!isNaN(start) && !isNaN(end)) {
-        for (let i = start; i <= end; i++) {
-          if (i >= 1 && i <= totalPages) indices.add(i - 1);
-        }
-      }
-    } else {
-      const pageNum = parseInt(part);
-      if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= totalPages) {
-        indices.add(pageNum - 1);
-      }
-    }
-  }
+  if (allIndices.length === 0) throw new Error("No valid pages selected");
 
-  const sortedIndices = Array.from(indices).sort((a, b) => a - b);
-  if (sortedIndices.length === 0) throw new Error("No valid pages selected");
-
-  const copiedPages = await newPdf.copyPages(sourcePdf, sortedIndices);
+  const copiedPages = await newPdf.copyPages(sourcePdf, allIndices);
   copiedPages.forEach((page) => newPdf.addPage(page));
 
   return newPdf.save();
+};
+
+export const splitPdfToMultiple = async (file: File, pageRanges: string): Promise<{ name: string; data: Uint8Array }[]> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const sourcePdf = await PDFDocument.load(arrayBuffer);
+  const totalPages = sourcePdf.getPageCount();
+
+  const groups = parsePageRanges(pageRanges, totalPages);
+  const results: { name: string; data: Uint8Array }[] = [];
+
+  for (let i = 0; i < groups.length; i++) {
+    const newPdf = await PDFDocument.create();
+    const copiedPages = await newPdf.copyPages(sourcePdf, groups[i]);
+    copiedPages.forEach((page) => newPdf.addPage(page));
+
+    // Create a sensible name part
+    const rangePart = groups[i].length === 1 ? `${groups[i][0] + 1}` : `${groups[i][0] + 1}-${groups[i][groups[i].length - 1] + 1}`;
+    results.push({
+      name: `split-${i + 1}-${rangePart}.pdf`,
+      data: await newPdf.save()
+    });
+  }
+
+  return results;
 };
 
 export const reorderPdfPages = async (file: File, newOrder: number[]): Promise<Uint8Array> => {
@@ -507,23 +537,43 @@ export interface PdfMetadata {
   producer?: string;
   creationDate?: Date;
   modificationDate?: Date;
+  pageCount?: number;
+  version?: string;
+  isEncrypted?: boolean;
+  isOptimized?: boolean;
+  pageSize?: {
+    width: number;
+    height: number;
+    unit: string;
+  };
 }
 
 export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+
+  const firstPage = pdfDoc.getPageCount() > 0 ? pdfDoc.getPage(0) : null;
+  const { width, height } = firstPage ? firstPage.getSize() : { width: 0, height: 0 };
+
+  // Note: pdf-lib doesn't easily expose the PDF version string in the same way pdf.js does, 
+  // but it usually saves as 1.7. We'll try to get it from the header if possible or default.
 
   return {
     title: pdfDoc.getTitle(),
     author: pdfDoc.getAuthor(),
     subject: pdfDoc.getSubject(),
-    // pdf-lib returns string for keywords, but we want to handle array for the UI usually
-    // Note: getKeywords returns a string, setKeywords takes string[]
     keywords: pdfDoc.getKeywords() ? pdfDoc.getKeywords()?.split(/[;,]/).map(k => k.trim()).filter(k => k.length > 0) : [],
     creator: pdfDoc.getCreator(),
     producer: pdfDoc.getProducer(),
     creationDate: pdfDoc.getCreationDate(),
-    modificationDate: pdfDoc.getModificationDate()
+    modificationDate: pdfDoc.getModificationDate(),
+    pageCount: pdfDoc.getPageCount(),
+    isEncrypted: pdfDoc.isEncrypted,
+    pageSize: {
+      width: Math.round(width),
+      height: Math.round(height),
+      unit: 'pt'
+    }
   };
 }
 
