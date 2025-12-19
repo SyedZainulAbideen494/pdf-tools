@@ -14,7 +14,6 @@ import { HelpTool } from './components/tools/HelpTool';
 import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
-import { AnnotateTool } from './components/tools/AnnotateTool';
 import { Footer } from './components/Footer';
 import { ToolType } from './types';
 import { Menu } from 'lucide-react';
@@ -32,7 +31,6 @@ export default function App() {
     const toolTitles: Record<ToolType, string> = {
       [ToolType.VIEW]: "PDF Viewer & Editor",
       [ToolType.SIGN]: "Sign & Verify PDF",
-      [ToolType.ANNOTATE]: "Annotate PDF",
       [ToolType.MERGE]: "Merge PDF Files",
       [ToolType.SPLIT]: "Split PDF Pages",
       [ToolType.REORGANIZE]: "Reorganize & Reorder PDF",
@@ -60,7 +58,6 @@ export default function App() {
     switch (activeTool) {
       case ToolType.VIEW: return <ViewerTool />;
       case ToolType.SIGN: return <SignTool />;
-      case ToolType.ANNOTATE: return <AnnotateTool />;
       case ToolType.MERGE: return <MergeTool />;
       case ToolType.SPLIT: return <SplitTool />;
       case ToolType.REORGANIZE: return <ReorganizeTool />;
@@ -101,13 +98,13 @@ export default function App() {
           <div className="w-8" /> {/* Spacer */}
         </header>
 
-        <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden">
-          <div className="animate-fade-in flex-1 flex flex-col min-h-0 overflow-hidden">
+        <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
           </div>
         </main>
 
-        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) && <Footer />}
+        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && <Footer />}
       </div>
     </div>
   );
