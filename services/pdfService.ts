@@ -750,7 +750,50 @@ export const setPdfMetadata = async (file: File, metadata: PdfMetadata): Promise
   return pdfDoc.save();
 }
 
-// --- Signature Logic ---
+export interface SignatureAddition {
+  pngImageBase64: string;
+  pageIndex: number;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+}
+
+export const addSignaturesToPdf = async (
+  file: File,
+  signatures: SignatureAddition[]
+): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pages = pdfDoc.getPages();
+
+  for (const sig of signatures) {
+    if (sig.pageIndex < 0 || sig.pageIndex >= pages.length) {
+      continue;
+    }
+
+    const page = pages[sig.pageIndex];
+    const signatureImage = await pdfDoc.embedPng(sig.pngImageBase64);
+
+    let finalWidth = sig.width;
+    let finalHeight = sig.height;
+
+    if (!finalWidth || !finalHeight) {
+      const scaled = signatureImage.scale(0.5);
+      finalWidth = scaled.width;
+      finalHeight = scaled.height;
+    }
+
+    page.drawImage(signatureImage, {
+      x: sig.x,
+      y: sig.y,
+      width: finalWidth,
+      height: finalHeight,
+    });
+  }
+
+  return pdfDoc.save();
+};
 
 export const addSignatureToPdf = async (
   file: File,
@@ -762,37 +805,7 @@ export const addSignatureToPdf = async (
   height?: number,
   scale: number = 0.5
 ): Promise<Uint8Array> => {
-  const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
-  const pages = pdfDoc.getPages();
-
-  if (pageIndex < 0 || pageIndex >= pages.length) {
-    throw new Error('Invalid page index');
-  }
-
-  const page = pages[pageIndex];
-
-  // Embed the signature image
-  const signatureImage = await pdfDoc.embedPng(pngImageBase64);
-
-  let finalWidth = width;
-  let finalHeight = height;
-
-  if (!finalWidth || !finalHeight) {
-    const scaled = signatureImage.scale(scale);
-    finalWidth = scaled.width;
-    finalHeight = scaled.height;
-  }
-
-  // Draw the image. Caller must calculate X/Y such that it's correctly placed (e.g. centered or bottom-left)
-  page.drawImage(signatureImage, {
-    x: x,
-    y: y,
-    width: finalWidth,
-    height: finalHeight,
-  });
-
-  return pdfDoc.save();
+  return addSignaturesToPdf(file, [{ pngImageBase64, pageIndex, x, y, width, height }]);
 };
 
 

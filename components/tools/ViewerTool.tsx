@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { addSignatureToPdf } from '../../services/pdfService';
+import { addSignaturesToPdf } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -16,6 +16,7 @@ import HTMLFlipBook from 'react-pageflip';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
 interface PendingSignature {
+  id: string;
   pageIndex: number;
   pdfX: number; // Bottom-left X
   pdfY: number; // Bottom-left Y
@@ -32,20 +33,22 @@ interface PdfPageProps {
   isSigningMode: boolean;
   isNightMode: boolean;
   signatureData: string | null;
-  pendingSignature: PendingSignature | null;
+  pendingSignatures: PendingSignature[];
   onPageClick: (pageIndex: number, x: number, y: number) => void;
-  onUpdatePending: (update: Partial<PendingSignature>) => void;
+  onUpdatePending: (id: string, update: Partial<PendingSignature>) => void;
+  onRemovePending: (id: string) => void;
   isReaderMode?: boolean;
+  searchResults?: { pageIndex: number, rects: { x: number, y: number, width: number, height: number }[] }[];
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
-  page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignature,
-  onPageClick, onUpdatePending, isReaderMode
+  page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignatures,
+  onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults
 }, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
-  const [isResizing, setIsResizing] = useState<string | null>(null);
-  const [isMoving, setIsMoving] = useState(false);
+  const [isResizing, setIsResizing] = useState<string | false>(false);
+  const [isMoving, setIsMoving] = useState<string | false>(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [loading, setLoading] = useState(true);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
@@ -56,9 +59,10 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
       setLoading(true);
 
-      // Small delay for reader mode to ensure parent container dimensions are ready
+      // No delay needed for reader mode anymore
       if (isReaderMode) {
-        await new Promise(r => setTimeout(r, 150));
+        // Just ensure a microtask tick
+        await Promise.resolve();
       }
 
       const viewport = page.getViewport({ scale, rotation });
@@ -96,23 +100,29 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       setMousePos({ x, y });
     }
 
-    if (isResizing && pendingSignature) {
-      const viewport = page.getViewport({ scale, rotation });
-      const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
-      const newWidth = Math.max(20, pdfX - pendingSignature.pdfX);
-      const newHeight = newWidth * (pendingSignature.pdfHeight / pendingSignature.pdfWidth);
-      onUpdatePending({ pdfWidth: newWidth, pdfHeight: newHeight });
+    if (isResizing) {
+      const sig = pendingSignatures.find(s => s.id === isResizing);
+      if (sig) {
+        const viewport = page.getViewport({ scale, rotation });
+        const [pdfX] = viewport.convertToPdfPoint(x, y);
+        const newWidth = Math.max(20, pdfX - sig.pdfX);
+        const newHeight = newWidth * (sig.pdfHeight / sig.pdfWidth);
+        onUpdatePending(sig.id, { pdfWidth: newWidth, pdfHeight: newHeight });
+      }
     }
 
-    if (isMoving && pendingSignature) {
-      const viewport = page.getViewport({ scale, rotation });
-      const [currentPdfX, currentPdfY] = viewport.convertToPdfPoint(x, y);
-      const [startPdfX, startPdfY] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
-      onUpdatePending({
-        pdfX: pendingSignature.pdfX + (currentPdfX - startPdfX),
-        pdfY: pendingSignature.pdfY + (currentPdfY - startPdfY)
-      });
-      setDragStart({ x, y });
+    if (isMoving) {
+      const sig = pendingSignatures.find(s => s.id === isMoving);
+      if (sig) {
+        const viewport = page.getViewport({ scale, rotation });
+        const [currentPdfX, currentPdfY] = viewport.convertToPdfPoint(x, y);
+        const [startPdfX, startPdfY] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
+        onUpdatePending(sig.id, {
+          pdfX: sig.pdfX + (currentPdfX - startPdfX),
+          pdfY: sig.pdfY + (currentPdfY - startPdfY)
+        });
+        setDragStart({ x, y });
+      }
     }
   };
 
@@ -127,21 +137,31 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   };
 
   const stopInteracting = () => {
-    setIsResizing(null);
+    setIsResizing(false);
     setIsMoving(false);
   };
 
-  let overlayStyles = {};
-  if (pendingSignature && pendingSignature.pageIndex === pageIndex) {
+  const getOverlayStyles = (sig: PendingSignature) => {
     const viewport = page.getViewport({ scale, rotation });
-    const [vx, vy] = viewport.convertToViewportPoint(pendingSignature.pdfX, pendingSignature.pdfY);
-    overlayStyles = {
+    const [vx, vy] = viewport.convertToViewportPoint(sig.pdfX, sig.pdfY);
+    return {
       left: vx,
-      top: vy - (pendingSignature.pdfHeight * scale),
-      width: pendingSignature.pdfWidth * scale,
-      height: pendingSignature.pdfHeight * scale,
+      top: vy - (sig.pdfHeight * scale),
+      width: sig.pdfWidth * scale,
+      height: sig.pdfHeight * scale,
     };
-  }
+  };
+
+  const getHighlightStyles = (rect: { x: number, y: number, width: number, height: number }) => {
+    const viewport = page.getViewport({ scale, rotation });
+    const [vx, vy] = viewport.convertToViewportPoint(rect.x, rect.y);
+    return {
+      left: vx,
+      top: vy - (rect.height * scale),
+      width: rect.width * scale,
+      height: rect.height * scale,
+    };
+  };
 
   return (
     <div
@@ -160,6 +180,18 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       onClick={handleClick}
     >
       <canvas ref={canvasRef} className="block transition-opacity duration-300" />
+
+      {/* Search Highlights */}
+      {searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
+        res.rects.map((rect, j) => (
+          <div
+            key={`${i}-${j}`}
+            className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
+            style={getHighlightStyles(rect)}
+          />
+        ))
+      ))}
+
       {loading && (
         <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
           <Loader2 className="animate-spin text-indigo-500" size={32} />
@@ -187,37 +219,38 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         </div>
       )}
 
-      {pendingSignature && pendingSignature.pageIndex === pageIndex && (
+      {pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
         <div
+          key={sig.id}
           className="absolute z-40 group select-none transition-shadow"
           style={{
-            ...overlayStyles,
-            cursor: isMoving ? 'grabbing' : 'grab',
-            boxShadow: isMoving || isResizing ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5'
+            ...getOverlayStyles(sig),
+            cursor: isMoving === sig.id ? 'grabbing' : 'grab',
+            boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5'
           }}
           onMouseDown={(e) => {
             e.stopPropagation();
             const rect = canvasRef.current?.getBoundingClientRect();
             if (rect) {
-              setIsMoving(true);
+              setIsMoving(sig.id);
               setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
             }
           }}
         >
-          <img src={pendingSignature.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
+          <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
           <div
             className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
-            onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing('br'); }}
+            onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(sig.id); }}
           >
             <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
           </div>
-          <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm">
+          <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm shadow-2xl">
             <span>Drag to Move • Resize Handle →</span>
             <div className="w-[1px] h-3 bg-slate-700 mx-1" />
             <button
-              onMouseDown={(e) => {
+              onClick={(e) => {
                 e.stopPropagation();
-                onPageClick(-1, 0, 0); // Simplified way to signal clear
+                onRemovePending(sig.id);
               }}
               className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
             >
@@ -225,7 +258,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             </button>
           </div>
         </div>
-      )}
+      ))}
 
       <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] px-2 py-1 rounded backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity">
         Page {pageIndex + 1}
@@ -591,7 +624,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
   // Search
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<{ pageIndex: number, textStr: string }[]>([]);
+  const [searchResults, setSearchResults] = useState<{
+    pageIndex: number,
+    textStr: string,
+    rects: { x: number, y: number, width: number, height: number }[]
+  }[]>([]);
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchBar, setShowSearchBar] = useState(false);
@@ -600,8 +637,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [isSigningMode, setIsSigningMode] = useState(false);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [signatureData, setSignatureData] = useState<string | null>(null);
-  const [pendingSignature, setPendingSignature] = useState<PendingSignature | null>(null);
+  const [pendingSignatures, setPendingSignatures] = useState<PendingSignature[]>([]);
   const [pageDimensions, setPageDimensions] = useState<{ width: number, height: number }>({ width: 595, height: 842 });
+
+  // Auto-fit reader mode on enter
+  useEffect(() => {
+    if (readerMode && containerRef.current) {
+      const containerHeight = containerRef.current.clientHeight - 150;
+      const fitScale = containerHeight / 850;
+      setScale(Math.max(0.5, Math.min(fitScale, 1.5)));
+    }
+  }, [readerMode]);
   const flipBookRef = useRef<any>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -732,13 +778,53 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setSearchResults([]);
     setCurrentResultIndex(0);
 
-    const matches: { pageIndex: number, textStr: string }[] = [];
+    const matches: {
+      pageIndex: number,
+      textStr: string,
+      rects: { x: number, y: number, width: number, height: number }[]
+    }[] = [];
 
     for (let i = 0; i < pages.length; i++) {
       const textContent = await pages[i].getTextContent();
-      const str = textContent.items.map((item: any) => item.str).join(' ');
-      if (str.toLowerCase().includes(searchQuery.toLowerCase())) {
-        matches.push({ pageIndex: i, textStr: str });
+      const pageMatches: { x: number, y: number, width: number, height: number }[] = [];
+      let foundOnPage = false;
+      let combinedText = '';
+
+      textContent.items.forEach((item: any) => {
+        const str = item.str || '';
+        const query = searchQuery.toLowerCase();
+        const lowerStr = str.toLowerCase();
+
+        if (lowerStr.includes(query)) {
+          foundOnPage = true;
+
+          let startIndex = 0;
+          while ((startIndex = lowerStr.indexOf(query, startIndex)) !== -1) {
+            // Proportional pinpointing
+            const textLen = str.length || 1;
+            const charWidth = item.width / textLen;
+            const matchWidth = query.length * charWidth;
+            const matchOffset = startIndex * charWidth;
+
+            pageMatches.push({
+              x: item.transform[4] + matchOffset,
+              y: item.transform[5],
+              width: matchWidth,
+              height: item.height || 12
+            });
+
+            startIndex += query.length;
+          }
+        }
+        combinedText += str + ' ';
+      });
+
+      if (foundOnPage) {
+        matches.push({
+          pageIndex: i,
+          textStr: combinedText.trim(),
+          rects: pageMatches
+        });
       }
     }
 
@@ -751,10 +837,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   };
 
   const scrollToPage = (pageIndex: number) => {
-    if (readerMode) {
-      if (flipBookRef.current) {
-        flipBookRef.current.pageFlip().flip(pageIndex);
-      }
+    if (readerMode && flipBookRef.current) {
+      const pageFlip = flipBookRef.current.pageFlip();
+      if (pageIndex > currentPage) pageFlip.flipNext();
+      else if (pageIndex < currentPage) pageFlip.flipPrev();
+      else pageFlip.flip(pageIndex);
       return;
     }
     const element = document.getElementById(`pdf-page-${pageIndex}`);
@@ -792,39 +879,47 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   };
 
   const placeSignature = async (pageIndex: number, x: number, y: number) => {
-    if (pageIndex === -1) {
-      setPendingSignature(null);
-      return;
-    }
-
     if (!file || !signatureData) return;
 
-    setPendingSignature({
+    const newSig: PendingSignature = {
+      id: Math.random().toString(36).substr(2, 9),
       pageIndex,
       pdfX: x - 100,
       pdfY: y - 50,
       pdfWidth: 200,
       pdfHeight: 100,
       dataUrl: signatureData
-    });
+    };
+
+    setPendingSignatures(prev => [...prev, newSig]);
     setIsSigningMode(false);
   };
 
+  const updatePendingSignature = (id: string, update: Partial<PendingSignature>) => {
+    setPendingSignatures(prev => prev.map(sig => sig.id === id ? { ...sig, ...update } : sig));
+  };
+
+  const removePendingSignature = (id: string) => {
+    setPendingSignatures(prev => prev.filter(sig => sig.id !== id));
+  };
+
   const burnSignature = async () => {
-    if (!file || !pendingSignature) return;
+    if (!file || pendingSignatures.length === 0) return;
     setLoading(true);
-    const p = pendingSignature;
-    setPendingSignature(null);
+    const signaturesToBurn = [...pendingSignatures];
+    setPendingSignatures([]);
 
     try {
-      const newPdfBytes = await addSignatureToPdf(
+      const newPdfBytes = await addSignaturesToPdf(
         file.file,
-        p.dataUrl,
-        p.pageIndex,
-        p.pdfX,
-        p.pdfY,
-        p.pdfWidth,
-        p.pdfHeight
+        signaturesToBurn.map(s => ({
+          pngImageBase64: s.dataUrl,
+          pageIndex: s.pageIndex,
+          x: s.pdfX,
+          y: s.pdfY,
+          width: s.pdfWidth,
+          height: s.pdfHeight
+        }))
       );
 
       const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
@@ -921,6 +1016,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           </button>
           <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
 
+          <div className="flex flex-col max-w-[120px] sm:max-w-[180px] md:max-w-[250px]">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
+              {file.name}
+            </span>
+            <span className="text-[10px] text-slate-400 font-medium">{file.size}</span>
+          </div>
+
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
+
           <div className="flex items-center gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-1.5 border border-slate-200 dark:border-slate-700">
             <button
               onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
@@ -959,7 +1063,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         <div className="flex items-center gap-2">
           <button
             disabled={currentPage <= 0}
-            onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
+            onClick={() => {
+              if (readerMode && flipBookRef.current) {
+                flipBookRef.current.pageFlip().flipPrev();
+              } else {
+                scrollToPage(Math.max(0, currentPage - columns));
+              }
+            }}
             className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
           >
             <ChevronLeft size={20} />
@@ -982,7 +1092,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           </div>
           <button
             disabled={currentPage >= pages.length - 1}
-            onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
+            onClick={() => {
+              if (readerMode && flipBookRef.current) {
+                flipBookRef.current.pageFlip().flipNext();
+              } else {
+                scrollToPage(Math.min(pages.length - 1, currentPage + columns));
+              }
+            }}
             className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
           >
             <ChevronRight size={20} />
@@ -992,7 +1108,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         {/* Right: Actions */}
         <div className="flex items-center gap-1 sm:gap-2">
           <button
-            onClick={() => setShowSearchBar(!showSearchBar)}
+            onClick={() => {
+              if (showSearchBar) setSearchResults([]);
+              setShowSearchBar(!showSearchBar);
+            }}
             className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
             title="Search"
           >
@@ -1023,6 +1142,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             title="Print Document"
           >
             <Printer size={20} />
+          </button>
+
+          <button
+            onClick={() => {
+              if (file) {
+                const url = URL.createObjectURL(file.file);
+                window.open(url, '_blank');
+                // Cleanup URL after some time to avoid memory leaks
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+              }
+            }}
+            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            title="Open in Browser PDF Viewer"
+          >
+            <ExternalLink size={20} />
           </button>
 
           <button
@@ -1090,7 +1224,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             >
               {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
             </button>
-            <button onClick={() => setShowSearchBar(false)} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
+            <button onClick={() => { setShowSearchBar(false); setSearchResults([]); }} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
           </div>
         </div>
       )}
@@ -1155,57 +1289,81 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         {/* PDF Viewport */}
         <div
           ref={scrollContainerRef}
-          className={`flex-1 ${readerMode ? 'overflow-hidden' : 'overflow-auto scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-8`}
+          className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-8`}
         >
-          <div className={`${readerMode ? 'h-full flex items-center justify-center' : 'w-full min-w-fit pb-32'}`}>
+          <div className="w-full min-w-fit pb-32 flex items-center justify-center min-h-full">
             {readerMode ? (
-              <div className="flex flex-col items-center justify-center h-full w-full animate-fade-in relative overflow-hidden">
+              <div className="flex items-center justify-center h-full w-full animate-fade-in relative px-12 group">
                 <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
-                {/* @ts-ignore */}
+
+                {/* Floating Nav: Left */}
+                <button
+                  disabled={currentPage <= 0}
+                  onClick={() => flipBookRef.current?.pageFlip().flipPrev()}
+                  className="absolute left-4 z-50 p-4 bg-white/10 hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20 backdrop-blur-md rounded-full text-slate-400 hover:text-indigo-500 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-0 pointer-events-auto border border-white/20 shadow-xl"
+                >
+                  <ChevronLeft size={32} />
+                </button>
+
                 <HTMLFlipBook
-                  width={Math.round((pageDimensions.width / pageDimensions.height) * 750 * scale)}
-                  height={Math.round(750 * scale)}
+                  key={`${readerMode}-${scale}-${rotation}`}
+                  width={Math.round((pageDimensions.width / pageDimensions.height) * 850 * scale)}
+                  height={Math.round(850 * scale)}
                   size="fixed"
-                  minWidth={315}
-                  maxWidth={1200}
-                  minHeight={400}
-                  maxHeight={1600}
-                  maxShadowOpacity={0.4}
+                  minWidth={100}
+                  maxWidth={5000}
+                  minHeight={100}
+                  maxHeight={5000}
+                  maxShadowOpacity={0.5}
                   showCover={true}
                   mobileScrollSupport={true}
-                  className="mx-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+                  className="mx-auto shadow-[0_40px_80px_rgba(0,0,0,0.6)]"
                   ref={flipBookRef}
                   onFlip={(e) => {
                     setCurrentPage(e.data);
                     setPageInput((e.data + 1).toString());
                   }}
-                  style={{ backgroundColor: 'transparent' }}
+                  style={{ backgroundColor: 'transparent', margin: 'auto' }}
                   usePortrait={false}
                   startZIndex={0}
-                  autoSize={true}
+                  autoSize={false}
                   clickEventForward={true}
                   useMouseEvents={true}
                   swipeDistance={30}
                   showPageCorners={true}
                   disableFlipByClick={false}
+                  flippingTime={800}
+                  drawShadow={true}
                 >
                   {pages.map((p, idx) => (
-                    <PdfPage
-                      key={idx}
-                      page={p}
-                      pageIndex={idx}
-                      scale={2} // Use constant high scale for reader mode quality
-                      rotation={rotation}
-                      isSigningMode={isSigningMode}
-                      isNightMode={isNightMode}
-                      signatureData={signatureData}
-                      pendingSignature={pendingSignature}
-                      onPageClick={placeSignature}
-                      onUpdatePending={(update) => setPendingSignature(prev => prev ? { ...prev, ...update } : null)}
-                      isReaderMode={true}
-                    />
+                    <div key={idx} className="bg-white shadow-inner overflow-hidden">
+                      <PdfPage
+                        page={p}
+                        pageIndex={idx}
+                        scale={scale * 1.5} // High quality base multiplied by user zoom
+                        rotation={rotation}
+                        isSigningMode={isSigningMode}
+                        isNightMode={isNightMode}
+                        signatureData={signatureData}
+                        pendingSignatures={pendingSignatures}
+                        onPageClick={placeSignature}
+                        onUpdatePending={updatePendingSignature}
+                        onRemovePending={removePendingSignature}
+                        isReaderMode={true}
+                        searchResults={searchResults}
+                      />
+                    </div>
                   ))}
                 </HTMLFlipBook>
+
+                {/* Floating Nav: Right */}
+                <button
+                  disabled={currentPage >= pages.length - 1}
+                  onClick={() => flipBookRef.current?.pageFlip().flipNext()}
+                  className="absolute right-4 z-50 p-4 bg-white/10 hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20 backdrop-blur-md rounded-full text-slate-400 hover:text-indigo-500 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-0 pointer-events-auto border border-white/20 shadow-xl"
+                >
+                  <ChevronRight size={32} />
+                </button>
               </div>
             ) : (
               <div
@@ -1228,10 +1386,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       isSigningMode={isSigningMode}
                       isNightMode={isNightMode}
                       signatureData={signatureData}
-                      pendingSignature={pendingSignature}
+                      pendingSignatures={pendingSignatures}
                       onPageClick={placeSignature}
-                      onUpdatePending={(update) => setPendingSignature(prev => prev ? { ...prev, ...update } : null)}
+                      onUpdatePending={updatePendingSignature}
+                      onRemovePending={removePendingSignature}
                       isReaderMode={false}
+                      searchResults={searchResults}
                     />
                   </div>
                 ))}
@@ -1241,25 +1401,25 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         </div>
 
         {/* Global Floating Action: Finish Signing */}
-        {pendingSignature && (
+        {pendingSignatures.length > 0 && (
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in slide-in-from-bottom-8 duration-500 z-[70]">
             <div className="bg-slate-900 text-white px-8 py-4 rounded-3xl shadow-2xl border border-slate-700 flex items-center gap-6 backdrop-blur-xl">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center animate-pulse">
-                  <Check size={20} />
+                <div className="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center animate-bounce">
+                  <span className="text-xs font-black">{pendingSignatures.length}</span>
                 </div>
                 <div>
-                  <p className="text-sm font-black">Signature Placed</p>
-                  <p className="text-[10px] text-slate-400 uppercase font-black">Ready to certify document</p>
+                  <p className="text-sm font-black">{pendingSignatures.length} {pendingSignatures.length === 1 ? 'Signature' : 'Signatures'} Placed</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">Ready to certify document</p>
                 </div>
               </div>
               <div className="h-8 w-[1px] bg-slate-700"></div>
               <div className="flex gap-3">
                 <button
-                  onClick={() => setPendingSignature(null)}
+                  onClick={() => setPendingSignatures([])}
                   className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors"
                 >
-                  Cancel
+                  Clear All
                 </button>
                 <button
                   onClick={burnSignature}
@@ -1287,12 +1447,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         )}
       </div>
 
-      {showSignaturePad && (
-        <SignatureModal
-          onSave={handleSignatureCreated}
-          onCancel={() => { setShowSignaturePad(false); setIsSigningMode(false); }}
-        />
-      )}
-    </div>
+      {
+        showSignaturePad && (
+          <SignatureModal
+            onSave={handleSignatureCreated}
+            onCancel={() => { setShowSignaturePad(false); setIsSigningMode(false); }}
+          />
+        )
+      }
+    </div >
   );
 };
