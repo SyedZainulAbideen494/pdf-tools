@@ -17,6 +17,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
   const menuItems = [
     { id: ToolType.VIEW, label: 'PDF Viewer', icon: Eye, desc: 'Read, zoom & print' },
     { id: ToolType.SIGN, label: 'Sign & Verify', icon: ShieldCheck, desc: 'Digital & e-Signatures' },
+    { id: ToolType.ANNOTATE, label: 'Annotate', icon: PenTool, desc: 'Draw, shapes & notes' },
     { id: ToolType.MERGE, label: 'Merge PDF', icon: Files, desc: 'Combine files into one' },
     { id: ToolType.COMPRESS, label: 'Compress PDF', icon: Minimize2, desc: 'Reduce file size' },
     { id: ToolType.SPLIT, label: 'Split PDF', icon: Split, desc: 'Extract pages' },
@@ -24,9 +25,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     { id: ToolType.ROTATE, label: 'Rotate PDF', icon: RefreshCw, desc: 'Rotate pages' },
     { id: ToolType.WATERMARK, label: 'Watermark', icon: Stamp, desc: 'Add stamps/text' },
     { id: ToolType.NUMBER_PAGES, label: 'Page Numbers', icon: Hash, desc: 'Add page numbers' },
-    { id: ToolType.ENCRYPT, label: 'Protect PDF', icon: Lock, desc: 'Encrypt & Permissions' },
+    { id: ToolType.ENCRYPT, label: 'Protect & Unlock', icon: Lock, desc: 'Secure or Unprotect PDF' },
     { id: ToolType.METADATA, label: 'Metadata & Info', icon: Info, desc: 'View & Edit Properties' },
-    { id: ToolType.CONVERT, label: 'PDF to Word/HTML', icon: FileText, desc: 'Convert format' },
+    { id: ToolType.CONVERT, label: 'Convert', icon: FileText, desc: 'PDF, Word, Images' },
     { id: ToolType.HELP, label: 'Help', icon: HelpCircle, desc: 'FAQs & Guide' },
     { id: ToolType.ABOUT, label: 'About', icon: Info, desc: 'About PDF Gator' },
   ];

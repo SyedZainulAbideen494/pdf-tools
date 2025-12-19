@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { MergeTool } from './components/tools/MergeTool';
 import { SplitTool } from './components/tools/SplitTool';
@@ -14,6 +14,7 @@ import { HelpTool } from './components/tools/HelpTool';
 import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
+import { AnnotateTool } from './components/tools/AnnotateTool';
 import { Footer } from './components/Footer';
 import { ToolType } from './types';
 import { Menu } from 'lucide-react';
@@ -26,6 +27,29 @@ export default function App() {
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // Update document title based on active tool for SEO and UX
+  useEffect(() => {
+    const toolTitles: Record<ToolType, string> = {
+      [ToolType.VIEW]: "PDF Viewer & Editor",
+      [ToolType.SIGN]: "Sign & Verify PDF",
+      [ToolType.ANNOTATE]: "Annotate PDF",
+      [ToolType.MERGE]: "Merge PDF Files",
+      [ToolType.SPLIT]: "Split PDF Pages",
+      [ToolType.REORGANIZE]: "Reorganize & Reorder PDF",
+      [ToolType.ROTATE]: "Rotate PDF Pages",
+      [ToolType.CONVERT]: "Convert to/from PDF",
+      [ToolType.COMPRESS]: "Compress & Optimize PDF",
+      [ToolType.NUMBER_PAGES]: "Add PDF Page Numbers",
+      [ToolType.WATERMARK]: "Add PDF Watermark",
+      [ToolType.ENCRYPT]: "Protect & Encrypt PDF",
+      [ToolType.METADATA]: "Edit & View PDF Metadata",
+      [ToolType.HELP]: "Help & Support",
+      [ToolType.ABOUT]: "About PDF Gator",
+    };
+
+    document.title = `${toolTitles[activeTool] || "All-in-One PDF Tools"} | PDF Gator`;
+  }, [activeTool]);
+
   // Save active tool to localStorage whenever it changes
   const handleToolChange = (tool: ToolType) => {
     setActiveTool(tool);
@@ -36,6 +60,7 @@ export default function App() {
     switch (activeTool) {
       case ToolType.VIEW: return <ViewerTool />;
       case ToolType.SIGN: return <SignTool />;
+      case ToolType.ANNOTATE: return <AnnotateTool />;
       case ToolType.MERGE: return <MergeTool />;
       case ToolType.SPLIT: return <SplitTool />;
       case ToolType.REORGANIZE: return <ReorganizeTool />;
@@ -82,7 +107,7 @@ export default function App() {
           </div>
         </main>
 
-        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && <Footer />}
+        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) && <Footer />}
       </div>
     </div>
   );

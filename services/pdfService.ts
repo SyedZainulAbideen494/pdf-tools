@@ -18,11 +18,52 @@ export const mergePdfs = async (files: File[], compression: CompressionLevel = C
   }
 };
 
+const getSafeScale = (width: number, height: number, desiredDpi: number): number => {
+  const defaultDpi = 72;
+  const scale = desiredDpi / defaultDpi;
+  const maxDimension = 8192; // Safe limit for most browsers
+
+  if (width * scale > maxDimension || height * scale > maxDimension) {
+    return maxDimension / Math.max(width, height);
+  }
+  return scale;
+};
+
+const canvasToBytes = async (canvas: HTMLCanvasElement, format: string, quality: number): Promise<Uint8Array> => {
+  return new Promise((resolve, reject) => {
+    try {
+      // Fallback for extremely large canvases that might fail toBlob
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          // Attempt toDataURL fallback
+          try {
+            const dataUrl = canvas.toDataURL(format, quality);
+            const binary = atob(dataUrl.split(',')[1]);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            resolve(bytes);
+          } catch (e) {
+            reject(new Error('Canvas to Blob failed and fallback failed'));
+          }
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+        reader.onerror = () => reject(new Error('FileReader failed'));
+        reader.readAsArrayBuffer(blob);
+      }, format, quality);
+    } catch (err) {
+      reject(err);
+    }
+  });
+};
+
 const mergePdfsOriginal = async (files: File[]): Promise<Uint8Array> => {
   const mergedPdf = await PDFDocument.create();
 
   for (const file of files) {
     const arrayBuffer = await file.arrayBuffer();
+    if (arrayBuffer.byteLength === 0) continue;
     const pdf = await PDFDocument.load(arrayBuffer);
     const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
     copiedPages.forEach((page) => mergedPdf.addPage(page));
@@ -57,27 +98,33 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
     }
   }
 
-  const scale = dpi / 72; // PDF default is 72 DPI
-
   for (const file of files) {
     const arrayBuffer = await file.arrayBuffer();
+    if (arrayBuffer.byteLength === 0) continue;
     const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
     const pdfDoc = await loadingTask.promise;
 
     for (let i = 1; i <= pdfDoc.numPages; i++) {
       const page = await pdfDoc.getPage(i);
+      const originalViewport = page.getViewport({ scale: 1 });
+      const scale = getSafeScale(originalViewport.width, originalViewport.height, dpi);
       const viewport = page.getViewport({ scale });
+
       const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
       const context = canvas.getContext('2d');
 
       if (!context) continue;
+
+      // Set white background
+      context.fillStyle = 'white';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
       await page.render({ canvasContext: context, viewport }).promise;
 
-      const imgDataUrl = canvas.toDataURL('image/jpeg', quality);
-      const res = await fetch(imgDataUrl);
-      const imgBytes = await res.arrayBuffer();
+      const imgBytes = await canvasToBytes(canvas, 'image/jpeg', quality);
+      if (imgBytes.length === 0) continue;
 
       const embeddedImage = await mergedPdf.embedJpg(imgBytes);
       const newPage = mergedPdf.addPage([viewport.width, viewport.height]);
@@ -526,6 +573,115 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
   return encryptedPdfBytes;
 };
 
+export const unprotectPdf = async (file: File, password?: string): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+
+  // Set the worker source for PDF.js (redundant but safe)
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+  const loadingTask = pdfjsLib.getDocument({
+    data: arrayBuffer,
+    password: password
+  });
+
+  const pdfDoc = await loadingTask.promise;
+  const mergedPdf = await PDFDocument.create();
+
+  // Use 200 DPI for better stability while maintaining good quality
+  const targetDpi = 200;
+  const quality = 1.0;
+
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i);
+    const originalViewport = page.getViewport({ scale: 1 });
+    const scale = getSafeScale(originalViewport.width, originalViewport.height, targetDpi);
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    const context = canvas.getContext('2d');
+
+    if (!context) continue;
+
+    // Set white background for the canvas (essential for PDFs with no background)
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    const imgBytes = await canvasToBytes(canvas, 'image/jpeg', quality);
+    if (imgBytes.length === 0) continue;
+
+    const embeddedImage = await mergedPdf.embedJpg(imgBytes);
+    const newPage = mergedPdf.addPage([viewport.width, viewport.height]);
+
+    newPage.drawImage(embeddedImage, {
+      x: 0,
+      y: 0,
+      width: viewport.width,
+      height: viewport.height,
+    });
+  }
+
+  return mergedPdf.save();
+};
+
+export const mirrorPdf = async (file: File): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  if (arrayBuffer.byteLength === 0) throw new Error('File is empty');
+
+  // Set the worker source for PDF.js (redundant but safe)
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdfDoc = await loadingTask.promise;
+  const mergedPdf = await PDFDocument.create();
+
+  // Use 200 DPI for better stability
+  const targetDpi = 200;
+  const quality = 1.0;
+
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i);
+    const originalViewport = page.getViewport({ scale: 1 });
+    const scale = getSafeScale(originalViewport.width, originalViewport.height, targetDpi);
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    const context = canvas.getContext('2d');
+
+    if (!context) continue;
+
+    // Set white background
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Apply mirroring for the render
+    context.translate(canvas.width, 0);
+    context.scale(-1, 1);
+
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    const imgBytes = await canvasToBytes(canvas, 'image/jpeg', quality);
+    if (imgBytes.length === 0) continue;
+
+    const embeddedImage = await mergedPdf.embedJpg(imgBytes);
+    const newPage = mergedPdf.addPage([viewport.width, viewport.height]);
+
+    newPage.drawImage(embeddedImage, {
+      x: 0,
+      y: 0,
+      width: viewport.width,
+      height: viewport.height,
+    });
+  }
+
+  return mergedPdf.save();
+};
+
 // --- Metadata Logic ---
 
 export interface PdfMetadata {
@@ -677,6 +833,284 @@ export const convertToHtml = async (file: File): Promise<string> => {
   return html;
 };
 
+
+// --- Image Conversion Logic ---
+
+export const imagesToPdf = async (files: File[], mirror: boolean = false): Promise<Uint8Array> => {
+  const pdfDoc = await PDFDocument.create();
+
+  for (const file of files) {
+    const arrayBuffer = await file.arrayBuffer();
+    let image;
+
+    if (!mirror && (file.type === 'image/jpeg' || file.name.toLowerCase().endsWith('.jpg') || file.name.toLowerCase().endsWith('.jpeg'))) {
+      image = await pdfDoc.embedJpg(arrayBuffer);
+    } else if (!mirror && (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png'))) {
+      image = await pdfDoc.embedPng(arrayBuffer);
+    } else {
+      // For other formats or if mirroring is requested, we need canvas
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target?.result as string);
+        reader.readAsDataURL(file);
+      });
+
+      const img = new Image();
+      await new Promise((resolve) => {
+        img.onload = resolve;
+        img.src = dataUrl;
+      });
+
+      const scale = getSafeScale(img.width, img.height, 200);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(img.width * scale));
+      canvas.height = Math.max(1, Math.floor(img.height * scale));
+
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        if (mirror) {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      }
+
+      const jpgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.95);
+      if (jpgBytes.length === 0) continue;
+      image = await pdfDoc.embedJpg(jpgBytes);
+    }
+
+    const { width, height } = image.scale(1);
+    const page = pdfDoc.addPage([width, height]);
+    page.drawImage(image, {
+      x: 0,
+      y: 0,
+      width: width,
+      height: height,
+    });
+  }
+
+  return pdfDoc.save();
+};
+
+export const pdfToImages = async (file: File, format: 'jpeg' | 'png' = 'jpeg', quality: number = 0.9, mirror: boolean = false): Promise<{ name: string; blob: Blob }[]> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdf = await loadingTask.promise;
+  const results: { name: string; blob: Blob }[] = [];
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const originalViewport = page.getViewport({ scale: 1 });
+    const scale = getSafeScale(originalViewport.width, originalViewport.height, 144);
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    const context = canvas.getContext('2d');
+
+    if (!context) continue;
+
+    if (mirror) {
+      context.translate(canvas.width, 0);
+      context.scale(-1, 1);
+    }
+
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const imgBytes = await canvasToBytes(canvas, mimeType, quality);
+    const blob = new Blob([imgBytes.buffer as ArrayBuffer], { type: mimeType });
+
+    const extension = format === 'jpeg' ? 'jpg' : 'png';
+    results.push({
+      name: `${file.name.replace('.pdf', '')}-page-${i}.${extension}`,
+      blob
+    });
+  }
+
+  return results;
+};
+
+export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+
+  // Flatten forms - required by most archiving standards
+  const form = pdfDoc.getForm();
+  if (form) {
+    try {
+      form.flatten();
+    } catch (e) {
+      console.warn('Form flattening skipped or failed', e);
+    }
+  }
+
+  pdfDoc.setProducer('PDF Gator Archive Engine');
+  pdfDoc.setCreator('PDF Gator');
+
+  return pdfDoc.save();
+};
+
+export const convertFromPdfA = async (file: File): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  // Re-saving as standard PDF
+  return pdfDoc.save();
+};
+
+export const pdfToText = async (file: File): Promise<string> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdf = await loadingTask.promise;
+  let fullText = '';
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const textContent = await page.getTextContent();
+    const strings = textContent.items.map((item: any) => item.str);
+    fullText += `[Page ${i}]\n${strings.join(' ')}\n\n`;
+  }
+
+  return fullText;
+};
+
+// --- Annotation Logic ---
+
+export interface Annotation {
+  type: 'pen' | 'rect' | 'circle' | 'triangle' | 'line' | 'text' | 'image' | 'ruler';
+  pageIndex: number;
+  color: { r: number, g: number, b: number };
+  opacity: number;
+  thickness: number;
+  points?: { x: number, y: number }[];
+  rect?: { x: number, y: number, width: number, height: number };
+  text?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  imageData?: string; // base64
+}
+
+export const annotatePdf = async (file: File, annotations: Annotation[]): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pages = pdfDoc.getPages();
+
+  for (const ann of annotations) {
+    if (ann.pageIndex < 0 || ann.pageIndex >= pages.length) continue;
+
+    const page = pages[ann.pageIndex];
+    const color = rgb(ann.color.r / 255, ann.color.g / 255, ann.color.b / 255);
+
+    switch (ann.type) {
+      case 'pen':
+        if (ann.points && ann.points.length > 1) {
+          for (let i = 0; i < ann.points.length - 1; i++) {
+            page.drawLine({
+              start: { x: ann.points[i].x, y: ann.points[i].y },
+              end: { x: ann.points[i + 1].x, y: ann.points[i + 1].y },
+              thickness: ann.thickness,
+              color: color,
+              opacity: ann.opacity,
+            });
+          }
+        }
+        break;
+      case 'line':
+      case 'ruler':
+        if (ann.points && ann.points.length >= 2) {
+          page.drawLine({
+            start: { x: ann.points[0].x, y: ann.points[0].y },
+            end: { x: ann.points[1].x, y: ann.points[1].y },
+            thickness: ann.thickness,
+            color: color,
+            opacity: ann.opacity,
+          });
+        }
+        break;
+      case 'rect':
+        if (ann.rect) {
+          page.drawRectangle({
+            x: ann.rect.x,
+            y: ann.rect.y,
+            width: ann.rect.width,
+            height: ann.rect.height,
+            borderWidth: ann.thickness,
+            borderColor: color,
+            borderOpacity: ann.opacity,
+          });
+        }
+        break;
+      case 'circle':
+        if (ann.rect) {
+          page.drawCircle({
+            x: ann.rect.x + ann.rect.width / 2,
+            y: ann.rect.y + ann.rect.height / 2,
+            size: Math.min(ann.rect.width, ann.rect.height) / 2,
+            borderWidth: ann.thickness,
+            borderColor: color,
+            borderOpacity: ann.opacity,
+          });
+        }
+        break;
+      case 'triangle':
+        if (ann.rect) {
+          const { x, y, width, height } = ann.rect;
+          const p1 = { x: x + width / 2, y: y + height };
+          const p2 = { x: x, y: y };
+          const p3 = { x: x + width, y: y };
+
+          page.drawLine({ start: p1, end: p2, thickness: ann.thickness, color, opacity: ann.opacity });
+          page.drawLine({ start: p2, end: p3, thickness: ann.thickness, color, opacity: ann.opacity });
+          page.drawLine({ start: p3, end: p1, thickness: ann.thickness, color, opacity: ann.opacity });
+        }
+        break;
+      case 'text':
+        if (ann.text && ann.rect) {
+          let font;
+          try {
+            if (ann.fontFamily === 'Courier') font = await pdfDoc.embedFont(StandardFonts.Courier);
+            else if (ann.fontFamily === 'TimesRoman') font = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+            else font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+          } catch (e) {
+            font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+          }
+
+          page.drawText(ann.text, {
+            x: ann.rect.x,
+            y: ann.rect.y,
+            size: ann.fontSize || 12,
+            font: font,
+            color: color,
+            opacity: ann.opacity,
+          });
+        }
+        break;
+      case 'image':
+        if (ann.imageData && ann.rect) {
+          const imageBytes = await fetch(ann.imageData).then(res => res.arrayBuffer());
+          let image;
+          if (ann.imageData.includes('image/png')) {
+            image = await pdfDoc.embedPng(imageBytes);
+          } else {
+            image = await pdfDoc.embedJpg(imageBytes);
+          }
+
+          page.drawImage(image, {
+            x: ann.rect.x,
+            y: ann.rect.y,
+            width: ann.rect.width,
+            height: ann.rect.height,
+            opacity: ann.opacity,
+          });
+        }
+        break;
+    }
+  }
+
+  return pdfDoc.save();
+};
 
 // --- Utilities ---
 
