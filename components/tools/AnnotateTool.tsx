@@ -161,6 +161,29 @@ export const AnnotateTool = () => {
         loadPdf();
     }, [file, pageNum, renderPage]);
 
+    // Keyboard Navigation
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Don't navigate if user is typing in an input or textarea
+            if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
+                return;
+            }
+
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                if (pageNum < numPages) {
+                    setPageNum(prev => prev + 1);
+                }
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                if (pageNum > 1) {
+                    setPageNum(prev => prev - 1);
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [pageNum, numPages]);
+
     const hexToRgb = (hex: string) => {
         const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
         return result ? {
@@ -600,7 +623,7 @@ export const AnnotateTool = () => {
     const handleRotate = async () => {
         if (!file) return;
         const bytes = await rotatePdf(file.file, 90);
-        const newFile = new File([bytes], file.name, { type: 'application/pdf' });
+        const newFile = new File([bytes as any], file.name, { type: 'application/pdf' });
         setFile({ ...file, file: newFile });
         setRotation(0); // PDF is now physically rotated
     };
@@ -629,7 +652,7 @@ export const AnnotateTool = () => {
     }
 
     return (
-        <div className="flex h-screen bg-slate-200 dark:bg-slate-950 overflow-hidden">
+        <div className="flex h-full min-h-0 bg-slate-200 dark:bg-slate-950 overflow-hidden">
             {/* Main Content Area */}
             <div className="flex-1 flex flex-col min-w-0">
                 {/* Top Header Controls */}
@@ -749,7 +772,7 @@ export const AnnotateTool = () => {
             </div>
 
             {/* Right Vertical Toolbar */}
-            <div className="w-16 sm:w-20 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col items-center py-6 shrink-0 z-30 shadow-2xl">
+            <div className="w-16 sm:w-20 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col items-center py-6 shrink-0 z-30 shadow-2xl overflow-y-auto min-h-0 custom-scrollbar">
                 <div className="flex flex-col gap-3 w-full px-2">
                     {[
                         { id: 'select', icon: MousePointer2, label: 'Select' },

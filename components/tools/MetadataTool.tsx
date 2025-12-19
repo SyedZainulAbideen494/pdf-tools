@@ -135,293 +135,295 @@ export const MetadataTool = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto py-8 px-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
-        <div>
-          <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">Document Intelligence</h2>
-          <div className="flex items-center gap-2 mt-1">
-            <Info size={14} className="text-cyan-500" />
-            <span className="text-slate-500 text-xs font-black uppercase tracking-widest">{file.name}</span>
+    <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
+          <div>
+            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">Document Intelligence</h2>
+            <div className="flex items-center gap-2 mt-1">
+              <Info size={14} className="text-cyan-500" />
+              <span className="text-slate-500 text-xs font-black uppercase tracking-widest">{file.name}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+              <button
+                onClick={() => setActiveTab('view')}
+                className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'view' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              >
+                View Info
+              </button>
+              <button
+                onClick={() => setActiveTab('edit')}
+                className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'edit' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              >
+                Edit Metadata
+              </button>
+            </div>
+            <button onClick={reset} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-xs uppercase tracking-widest border border-slate-200 dark:border-slate-600">
+              Change
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
-            <button
-              onClick={() => setActiveTab('view')}
-              className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'view' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-            >
-              View Info
-            </button>
-            <button
-              onClick={() => setActiveTab('edit')}
-              className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'edit' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-            >
-              Edit Metadata
-            </button>
-          </div>
-          <button onClick={reset} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-xs uppercase tracking-widest border border-slate-200 dark:border-slate-600">
-            Change
-          </button>
-        </div>
-      </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden min-h-[500px]">
-        {loadingMetadata ? (
-          <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-4">
-            <Loader2 size={48} className="animate-spin text-cyan-500" />
-            <p className="font-black uppercase tracking-widest text-xs">Parsing DocumentDNA...</p>
-          </div>
-        ) : (
-          <div className="p-8">
-            {activeTab === 'edit' ? (
-              <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                  <div className="space-y-6">
-                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">Public Information</label>
-                    <div className="space-y-5">
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Document Title</label>
-                        <input
-                          type="text"
-                          value={title}
-                          onChange={(e) => setTitle(e.target.value)}
-                          className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                          placeholder="e.g. Annual Financial Report 2024"
-                        />
+        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden min-h-[500px]">
+          {loadingMetadata ? (
+            <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-4">
+              <Loader2 size={48} className="animate-spin text-cyan-500" />
+              <p className="font-black uppercase tracking-widest text-xs">Parsing DocumentDNA...</p>
+            </div>
+          ) : (
+            <div className="p-8">
+              {activeTab === 'edit' ? (
+                <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                    <div className="space-y-6">
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">Public Information</label>
+                      <div className="space-y-5">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Document Title</label>
+                          <input
+                            type="text"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                            placeholder="e.g. Annual Financial Report 2024"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Primary Author</label>
+                          <input
+                            type="text"
+                            value={author}
+                            onChange={(e) => setAuthor(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                            placeholder="e.g. John Doe"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Final Subject</label>
+                          <textarea
+                            value={subject}
+                            onChange={(e) => setSubject(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none h-32 resize-none font-bold transition-all"
+                            placeholder="Describe the content briefly..."
+                          />
+                        </div>
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Primary Author</label>
-                        <input
-                          type="text"
-                          value={author}
-                          onChange={(e) => setAuthor(e.target.value)}
-                          className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                          placeholder="e.g. John Doe"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Final Subject</label>
-                        <textarea
-                          value={subject}
-                          onChange={(e) => setSubject(e.target.value)}
-                          className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none h-32 resize-none font-bold transition-all"
-                          placeholder="Describe the content briefly..."
-                        />
+                    </div>
+
+                    <div className="space-y-6">
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">Technical Metadata</label>
+                      <div className="space-y-5">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Search Keywords</label>
+                          <input
+                            type="text"
+                            value={keywords}
+                            onChange={(e) => setKeywords(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                            placeholder="tax, finance, 2024, confidential"
+                          />
+                          <p className="text-[10px] text-slate-400 font-bold uppercase">Split by commas</p>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Creator Tool</label>
+                          <input
+                            type="text"
+                            value={creator}
+                            onChange={(e) => setCreator(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">PDF Producer</label>
+                          <input
+                            type="text"
+                            value={producer}
+                            onChange={(e) => setProducer(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-6">
-                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">Technical Metadata</label>
-                    <div className="space-y-5">
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Search Keywords</label>
-                        <input
-                          type="text"
-                          value={keywords}
-                          onChange={(e) => setKeywords(e.target.value)}
-                          className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                          placeholder="tax, finance, 2024, confidential"
-                        />
-                        <p className="text-[10px] text-slate-400 font-bold uppercase">Split by commas</p>
+                  <div className="pt-4">
+                    {status === MergeStatus.SUCCESS ? (
+                      <div className="flex flex-col sm:flex-row gap-4">
+                        <a
+                          href={downloadUrl!}
+                          download={`updated_${file.name}`}
+                          className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
+                        >
+                          <Download size={22} />
+                          Download Updated PDF
+                        </a>
+                        <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
+                          <RefreshCw size={18} className="mr-2 inline" />
+                          Start Over
+                        </button>
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Creator Tool</label>
-                        <input
-                          type="text"
-                          value={creator}
-                          onChange={(e) => setCreator(e.target.value)}
-                          className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">PDF Producer</label>
-                        <input
-                          type="text"
-                          value={producer}
-                          onChange={(e) => setProducer(e.target.value)}
-                          className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-4">
-                  {status === MergeStatus.SUCCESS ? (
-                    <div className="flex flex-col sm:flex-row gap-4">
-                      <a
-                        href={downloadUrl!}
-                        download={`updated_${file.name}`}
-                        className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
+                    ) : (
+                      <button
+                        onClick={handleSave}
+                        disabled={status === MergeStatus.PROCESSING}
+                        className="w-full flex items-center justify-center gap-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-cyan-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-cyan-600/20 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
                       >
-                        <Download size={22} />
-                        Download Updated PDF
-                      </a>
-                      <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
-                        <RefreshCw size={18} className="mr-2 inline" />
-                        Start Over
+                        {status === MergeStatus.PROCESSING ? (
+                          <>
+                            <Loader2 size={24} className="animate-spin" />
+                            Applying Changes...
+                          </>
+                        ) : (
+                          <>
+                            Update Document Properties
+                            <Save size={22} className="group-hover:translate-y-0.5 transition-transform" />
+                          </>
+                        )}
                       </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={handleSave}
-                      disabled={status === MergeStatus.PROCESSING}
-                      className="w-full flex items-center justify-center gap-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-cyan-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-cyan-600/20 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
-                    >
-                      {status === MergeStatus.PROCESSING ? (
-                        <>
-                          <Loader2 size={24} className="animate-spin" />
-                          Applying Changes...
-                        </>
-                      ) : (
-                        <>
-                          Update Document Properties
-                          <Save size={22} className="group-hover:translate-y-0.5 transition-transform" />
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-10 animate-in fade-in slide-in-from-top-2 duration-500">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  {/* Left Column: Key Stats */}
-                  <div className="lg:col-span-2 space-y-8">
-                    <div className="bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-8 border border-slate-100 dark:border-slate-800">
-                      <h3 className="text-xs font-black uppercase tracking-[0.2em] text-cyan-600 mb-6 flex items-center gap-2">
-                        <Layers size={14} /> Document Architecture
-                      </h3>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase">Pages</p>
-                          <p className="text-2xl font-black text-slate-800 dark:text-white">{originalMeta?.pageCount || '?'}</p>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase">File Size</p>
-                          <p className="text-2xl font-black text-slate-800 dark:text-white">{file.size}</p>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase">Encryption</p>
-                          <p className={`text-sm font-black uppercase px-2 py-0.5 rounded-full inline-block ${originalMeta?.isEncrypted ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                            {originalMeta?.isEncrypted ? 'Protected' : 'None'}
-                          </p>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase">Unit</p>
-                          <p className="text-2xl font-black text-slate-800 dark:text-white uppercase">{originalMeta?.pageSize?.unit || 'pt'}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                      <div className="space-y-4">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Internal IDs</h4>
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-slate-500">Creator</span>
-                            <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || 'Unknown'}</span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-slate-500">Producer</span>
-                            <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || 'Unknown'}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="space-y-4">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Timeline</h4>
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-slate-500">Created</span>
-                            <span className="text-xs font-black text-slate-700 dark:text-slate-300">
-                              {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : 'N/A'}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-slate-500">Modified</span>
-                            <span className="text-xs font-black text-slate-700 dark:text-slate-300">
-                              {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : 'N/A'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4">
-                      <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Page Geometry</h4>
-                      <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl flex items-center gap-6">
-                        <div className="w-16 h-20 bg-white dark:bg-slate-800 rounded-lg border-2 border-cyan-500/20 flex items-center justify-center relative overflow-hidden group">
-                          <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors" />
-                          <span className="text-[10px] font-black text-cyan-500 rotate-90 whitespace-nowrap">PREVIEW</span>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-sm font-black text-slate-700 dark:text-white">Primary Page Size</p>
-                          <p className="text-xs font-bold text-slate-500">
-                            {originalMeta?.pageSize?.width || '0'} × {originalMeta?.pageSize?.height || '0'} pts
-                            <span className="ml-2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[9px]">
-                              {originalMeta?.pageSize && (Math.abs(originalMeta.pageSize.width - 612) < 5 && Math.abs(originalMeta.pageSize.height - 792) < 5) ? 'Letter' :
-                                (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4' : 'Custom'}
-                            </span>
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
-
-                  {/* Right Column: Insights */}
-                  <div className="space-y-8">
-                    <div className="p-6 bg-cyan-50 dark:bg-cyan-900/20 rounded-3xl border border-cyan-100 dark:border-cyan-800/50 space-y-4">
-                      <h4 className="text-[10px] font-black text-cyan-600 dark:text-cyan-400 uppercase tracking-widest flex items-center gap-2">
-                        <RefreshCw size={12} /> Optimization Insight
-                      </h4>
-                      <div className="space-y-3">
-                        <div className="text-xs font-black text-slate-700 dark:text-slate-200">
-                          This file is {parseInt(file.size) > 1024 * 1024 ? 'relatively large' : 'compact'}.
+                </div>
+              ) : (
+                <div className="space-y-10 animate-in fade-in slide-in-from-top-2 duration-500">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    {/* Left Column: Key Stats */}
+                    <div className="lg:col-span-2 space-y-8">
+                      <div className="bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-8 border border-slate-100 dark:border-slate-800">
+                        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-cyan-600 mb-6 flex items-center gap-2">
+                          <Layers size={14} /> Document Architecture
+                        </h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">Pages</p>
+                            <p className="text-2xl font-black text-slate-800 dark:text-white">{originalMeta?.pageCount || '?'}</p>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">File Size</p>
+                            <p className="text-2xl font-black text-slate-800 dark:text-white">{file.size}</p>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">Encryption</p>
+                            <p className={`text-sm font-black uppercase px-2 py-0.5 rounded-full inline-block ${originalMeta?.isEncrypted ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                              {originalMeta?.isEncrypted ? 'Protected' : 'None'}
+                            </p>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">Unit</p>
+                            <p className="text-2xl font-black text-slate-800 dark:text-white uppercase">{originalMeta?.pageSize?.unit || 'pt'}</p>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed italic">
-                          {parseInt(file.size) > 1024 * 1024
-                            ? "Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this via email."
-                            : "Documents under 1MB are ideal for web sharing and mobile viewing."}
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-4">
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Internal IDs</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">Creator</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || 'Unknown'}</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">Producer</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || 'Unknown'}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Timeline</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">Created</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300">
+                                {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : 'N/A'}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">Modified</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300">
+                                {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : 'N/A'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Page Geometry</h4>
+                        <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl flex items-center gap-6">
+                          <div className="w-16 h-20 bg-white dark:bg-slate-800 rounded-lg border-2 border-cyan-500/20 flex items-center justify-center relative overflow-hidden group">
+                            <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors" />
+                            <span className="text-[10px] font-black text-cyan-500 rotate-90 whitespace-nowrap">PREVIEW</span>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-sm font-black text-slate-700 dark:text-white">Primary Page Size</p>
+                            <p className="text-xs font-bold text-slate-500">
+                              {originalMeta?.pageSize?.width || '0'} × {originalMeta?.pageSize?.height || '0'} pts
+                              <span className="ml-2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[9px]">
+                                {originalMeta?.pageSize && (Math.abs(originalMeta.pageSize.width - 612) < 5 && Math.abs(originalMeta.pageSize.height - 792) < 5) ? 'Letter' :
+                                  (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4' : 'Custom'}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Column: Insights */}
+                    <div className="space-y-8">
+                      <div className="p-6 bg-cyan-50 dark:bg-cyan-900/20 rounded-3xl border border-cyan-100 dark:border-cyan-800/50 space-y-4">
+                        <h4 className="text-[10px] font-black text-cyan-600 dark:text-cyan-400 uppercase tracking-widest flex items-center gap-2">
+                          <RefreshCw size={12} /> Optimization Insight
+                        </h4>
+                        <div className="space-y-3">
+                          <div className="text-xs font-black text-slate-700 dark:text-slate-200">
+                            This file is {parseInt(file.size) > 1024 * 1024 ? 'relatively large' : 'compact'}.
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-relaxed italic">
+                            {parseInt(file.size) > 1024 * 1024
+                              ? "Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this via email."
+                              : "Documents under 1MB are ideal for web sharing and mobile viewing."}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-6 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800 space-y-4">
+                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                          <Save size={12} /> SEO Checklist
+                        </h4>
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${originalMeta?.title ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Document Title</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${originalMeta?.author ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Author Credit</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Search Keywords</span>
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-2">
+                          Filled items improve search engine visibility and accessibility.
                         </p>
                       </div>
                     </div>
-
-                    <div className="p-6 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800 space-y-4">
-                      <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                        <Save size={12} /> SEO Checklist
-                      </h4>
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full ${originalMeta?.title ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Document Title</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full ${originalMeta?.author ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Author Credit</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Search Keywords</span>
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-slate-400 mt-2">
-                        Filled items improve search engine visibility and accessibility.
-                      </p>
-                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
 
-        {error && (
-          <div className="m-8 mt-0 p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center gap-3 border border-rose-100 dark:border-rose-900 font-bold text-sm">
-            <AlertCircle size={20} />
-            {error}
-          </div>
-        )}
+          {error && (
+            <div className="m-8 mt-0 p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center gap-3 border border-rose-100 dark:border-rose-900 font-bold text-sm">
+              <AlertCircle size={20} />
+              {error}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

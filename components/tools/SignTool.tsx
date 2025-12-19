@@ -118,8 +118,8 @@ export const SignTool = () => {
             </div>
 
             {/* Content Overflow Area */}
-            <div className="flex-1 overflow-y-auto">
-                <div className={`h-full animate-in fade-in duration-500 ${activeTab === 'standard' ? '' : 'max-w-7xl mx-auto p-8'}`}>
+            <div className={`flex-1 flex flex-col ${activeTab === 'standard' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                <div className={`flex-1 animate-in fade-in duration-500 ${activeTab === 'standard' ? '' : 'max-w-7xl mx-auto p-8 h-full'}`}>
                     {activeTab === 'standard' && (
                         <div className="h-full">
                             <ViewerTool initialSigning={true} hideHeader={true} />

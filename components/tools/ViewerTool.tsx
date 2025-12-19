@@ -7,8 +7,10 @@ import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
   Trash2, Loader2, Maximize, Minimize, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
-  Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles
+  Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
+  BookOpen, RefreshCcw
 } from 'lucide-react';
+import HTMLFlipBook from 'react-pageflip';
 
 // Ensure worker is set
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -33,12 +35,13 @@ interface PdfPageProps {
   pendingSignature: PendingSignature | null;
   onPageClick: (pageIndex: number, x: number, y: number) => void;
   onUpdatePending: (update: Partial<PendingSignature>) => void;
+  isReaderMode?: boolean;
 }
 
-const PdfPage: React.FC<PdfPageProps> = ({
+const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignature,
-  onPageClick, onUpdatePending
-}) => {
+  onPageClick, onUpdatePending, isReaderMode
+}, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
   const [isResizing, setIsResizing] = useState<string | null>(null);
@@ -51,8 +54,16 @@ const PdfPage: React.FC<PdfPageProps> = ({
     const renderPage = async () => {
       if (!canvasRef.current || !page) return;
 
+      setLoading(true);
+
+      // Small delay for reader mode to ensure parent container dimensions are ready
+      if (isReaderMode) {
+        await new Promise(r => setTimeout(r, 150));
+      }
+
       const viewport = page.getViewport({ scale, rotation });
       const canvas = canvasRef.current;
+      if (!canvas) return; // Re-check after delay
       const context = canvas.getContext('2d');
 
       if (!context) return;
@@ -60,8 +71,6 @@ const PdfPage: React.FC<PdfPageProps> = ({
       // Set canvas dimensions
       canvas.height = viewport.height;
       canvas.width = viewport.width;
-
-      setLoading(true);
       try {
         await page.render({
           canvasContext: context,
@@ -136,12 +145,13 @@ const PdfPage: React.FC<PdfPageProps> = ({
 
   return (
     <div
-      ref={transformRef}
+      ref={ref}
       id={`pdf-page-${pageIndex}`}
       data-page-index={pageIndex}
-      className={`relative bg-white shadow-xl mx-auto transition-all duration-300 rounded-sm overflow-hidden ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''}`}
+      className={`page relative bg-white transition-all duration-300 rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''}`}
       style={{
-        width: 'fit-content',
+        width: isReaderMode ? '100%' : 'fit-content',
+        height: isReaderMode ? '100%' : 'auto',
         filter: isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : 'none'
       }}
       onMouseMove={handleMouseMove}
@@ -222,7 +232,9 @@ const PdfPage: React.FC<PdfPageProps> = ({
       </div>
     </div>
   );
-};
+});
+
+PdfPage.displayName = 'PdfPage';
 
 // Google Fonts for signatures
 const SIGNATURE_FONTS = [
@@ -563,9 +575,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<'outline' | 'thumbnails'>('thumbnails');
   const [fullScreen, setFullScreen] = useState(false);
-  const [viewMode, setViewMode] = useState<'single' | 'double'>('single');
+  const [columns, setColumns] = useState(1);
   const [readerMode, setReaderMode] = useState(false);
   const [isNightMode, setIsNightMode] = useState(false);
+
+  useEffect(() => {
+    if (readerMode) {
+      setIsSidebarOpen(false);
+    }
+  }, [readerMode]);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
@@ -583,6 +601,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [pendingSignature, setPendingSignature] = useState<PendingSignature | null>(null);
+  const [pageDimensions, setPageDimensions] = useState<{ width: number, height: number }>({ width: 595, height: 842 });
+  const flipBookRef = useRef<any>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -590,7 +610,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Auto-track current page on scroll
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (!container) return;
+    if (!container || readerMode) return;
 
     const handleScroll = () => {
       const pageElements = container.querySelectorAll('[data-page-index]');
@@ -614,7 +634,30 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
     container.addEventListener('scroll', handleScroll);
     return () => container.removeEventListener('scroll', handleScroll);
-  }, [file, pages]);
+  }, [file, pages, readerMode]);
+
+  // Keyboard Navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't navigate if user is typing in an input
+      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
+        return;
+      }
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        if (currentPage < pages.length - 1) {
+          scrollToPage(currentPage + columns);
+        }
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        if (currentPage > 0) {
+          scrollToPage(currentPage - columns);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentPage, pages.length, readerMode]);
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -645,6 +688,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       }
       const loadedPages = await Promise.all(pagesPromises);
       setPages(loadedPages);
+
+      if (loadedPages.length > 0) {
+        const viewport = loadedPages[0].getViewport({ scale: 1 });
+        setPageDimensions({ width: viewport.width, height: viewport.height });
+      }
 
       // Load Outline
       const toc = await pdf.getOutline();
@@ -703,6 +751,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   };
 
   const scrollToPage = (pageIndex: number) => {
+    if (readerMode) {
+      if (flipBookRef.current) {
+        flipBookRef.current.pageFlip().flip(pageIndex);
+      }
+      return;
+    }
     const element = document.getElementById(`pdf-page-${pageIndex}`);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -846,10 +900,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   }
 
   return (
-    <div ref={containerRef} className={`flex flex-col h-full bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
+    <div ref={containerRef} className={`flex flex-col flex-1 h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
       {/* Dynamic Toolbar */}
-      <div className="h-14 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 z-50 shrink-0 shadow-sm">
+      <div className="h-14 sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 z-50 shrink-0 shadow-sm">
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setFile(null)}
+            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
+            title="Switch / Close File"
+          >
+            <Trash2 size={20} />
+          </button>
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
@@ -859,21 +921,36 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           </button>
           <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
 
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-1.5 border border-slate-200 dark:border-slate-700">
             <button
               onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
-              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-500 transition-all"
+              className="text-slate-500 hover:text-indigo-600 transition-colors"
             >
               <ZoomOut size={16} />
             </button>
-            <span className="text-[11px] font-black px-3 min-w-[50px] text-center text-slate-600 dark:text-slate-300">
-              {Math.round(scale * 100)}%
-            </span>
+            <input
+              type="range"
+              min="0.2"
+              max="3"
+              step="0.1"
+              value={scale}
+              onChange={(e) => setScale(parseFloat(e.target.value))}
+              className="w-24 sm:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+            />
             <button
               onClick={() => setScale(s => Math.min(3, s + 0.1))}
-              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-500 transition-all"
+              className="text-slate-500 hover:text-indigo-600 transition-colors"
             >
               <ZoomIn size={16} />
+            </button>
+            <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+            <button
+              onClick={() => setScale(1.0)}
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${scale === 1 ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
+              title="Reset Zoom"
+            >
+              <RefreshCcw size={12} className={scale !== 1 ? 'animate-pulse' : ''} />
+              {Math.round(scale * 100)}%
             </button>
           </div>
         </div>
@@ -881,8 +958,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         {/* Center: Pagination */}
         <div className="flex items-center gap-2">
           <button
-            disabled={currentPage === 0}
-            onClick={() => scrollToPage(currentPage - 1)}
+            disabled={currentPage <= 0}
+            onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
             className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
           >
             <ChevronLeft size={20} />
@@ -904,8 +981,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
           </div>
           <button
-            disabled={currentPage === pages.length - 1}
-            onClick={() => scrollToPage(currentPage + 1)}
+            disabled={currentPage >= pages.length - 1}
+            onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
             className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
           >
             <ChevronRight size={20} />
@@ -947,6 +1024,33 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           >
             <Printer size={20} />
           </button>
+
+          <button
+            onClick={() => setReaderMode(!readerMode)}
+            className={`p-2 rounded-lg transition-colors ${readerMode ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+            title="Reader Mode (Book View)"
+          >
+            <BookOpen size={20} />
+          </button>
+
+          {!readerMode && (
+            <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700 hidden sm:flex">
+              <button
+                onClick={() => setColumns(1)}
+                className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                title="Single Page"
+              >
+                <FileText size={16} />
+              </button>
+              <button
+                onClick={() => setColumns(2)}
+                className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                title="Two Pages Side-by-Side"
+              >
+                <Columns size={16} />
+              </button>
+            </div>
+          )}
 
           <button
             onClick={toggleFullScreen}
@@ -992,7 +1096,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 flex overflow-hidden relative min-h-0">
         {/* Sidebar */}
         {isSidebarOpen && (
           <div className="w-64 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 animate-in slide-in-from-left duration-300">
@@ -1011,7 +1115,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="flex-1 overflow-y-auto p-4 min-h-0 custom-scrollbar">
               {sidebarTab === 'thumbnails' ? (
                 <div className="space-y-4">
                   {pages.map((p, idx) => (
@@ -1049,23 +1153,90 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         )}
 
         {/* PDF Viewport */}
-        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-8">
-          <div className="max-w-screen-xl mx-auto space-y-12 pb-32">
-            {pages.map((p, idx) => (
-              <PdfPage
-                key={idx}
-                page={p}
-                pageIndex={idx}
-                scale={scale}
-                rotation={rotation}
-                isSigningMode={isSigningMode}
-                isNightMode={isNightMode}
-                signatureData={signatureData}
-                pendingSignature={pendingSignature}
-                onPageClick={placeSignature}
-                onUpdatePending={(update) => setPendingSignature(prev => prev ? { ...prev, ...update } : null)}
-              />
-            ))}
+        <div
+          ref={scrollContainerRef}
+          className={`flex-1 ${readerMode ? 'overflow-hidden' : 'overflow-auto scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-8`}
+        >
+          <div className={`${readerMode ? 'h-full flex items-center justify-center' : 'w-full min-w-fit pb-32'}`}>
+            {readerMode ? (
+              <div className="flex flex-col items-center justify-center h-full w-full animate-fade-in relative overflow-hidden">
+                <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+                {/* @ts-ignore */}
+                <HTMLFlipBook
+                  width={Math.round((pageDimensions.width / pageDimensions.height) * 750 * scale)}
+                  height={Math.round(750 * scale)}
+                  size="fixed"
+                  minWidth={315}
+                  maxWidth={1200}
+                  minHeight={400}
+                  maxHeight={1600}
+                  maxShadowOpacity={0.4}
+                  showCover={true}
+                  mobileScrollSupport={true}
+                  className="mx-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+                  ref={flipBookRef}
+                  onFlip={(e) => {
+                    setCurrentPage(e.data);
+                    setPageInput((e.data + 1).toString());
+                  }}
+                  style={{ backgroundColor: 'transparent' }}
+                  usePortrait={false}
+                  startZIndex={0}
+                  autoSize={true}
+                  clickEventForward={true}
+                  useMouseEvents={true}
+                  swipeDistance={30}
+                  showPageCorners={true}
+                  disableFlipByClick={false}
+                >
+                  {pages.map((p, idx) => (
+                    <PdfPage
+                      key={idx}
+                      page={p}
+                      pageIndex={idx}
+                      scale={2} // Use constant high scale for reader mode quality
+                      rotation={rotation}
+                      isSigningMode={isSigningMode}
+                      isNightMode={isNightMode}
+                      signatureData={signatureData}
+                      pendingSignature={pendingSignature}
+                      onPageClick={placeSignature}
+                      onUpdatePending={(update) => setPendingSignature(prev => prev ? { ...prev, ...update } : null)}
+                      isReaderMode={true}
+                    />
+                  ))}
+                </HTMLFlipBook>
+              </div>
+            ) : (
+              <div
+                className={`grid pb-32 mx-auto`}
+                style={{
+                  gridTemplateColumns: `repeat(${columns}, auto)`,
+                  gap: '5rem',
+                  justifyContent: 'center',
+                  width: 'fit-content',
+                  minWidth: '100%'
+                }}
+              >
+                {pages.map((p, idx) => (
+                  <div key={idx} className="flex justify-center min-w-0">
+                    <PdfPage
+                      page={p}
+                      pageIndex={idx}
+                      scale={scale}
+                      rotation={rotation}
+                      isSigningMode={isSigningMode}
+                      isNightMode={isNightMode}
+                      signatureData={signatureData}
+                      pendingSignature={pendingSignature}
+                      onPageClick={placeSignature}
+                      onUpdatePending={(update) => setPendingSignature(prev => prev ? { ...prev, ...update } : null)}
+                      isReaderMode={false}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

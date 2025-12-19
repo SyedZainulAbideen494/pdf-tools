@@ -78,7 +78,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-slate-100 flex transition-colors duration-200">
+    <div className="h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-slate-100 flex transition-colors duration-200 overflow-hidden">
       {/* Sidebar */}
       <Sidebar
         activeTool={activeTool}
@@ -88,7 +88,7 @@ export default function App() {
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-h-screen transition-all duration-300">
+      <div className="flex-1 flex flex-col h-screen transition-all duration-300 overflow-hidden">
         {/* Mobile Header */}
         <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 flex items-center justify-between sticky top-0 z-30 transition-colors duration-200">
           <button
@@ -101,8 +101,8 @@ export default function App() {
           <div className="w-8" /> {/* Spacer */}
         </header>
 
-        <main className="flex-1 flex flex-col w-full relative">
-          <div className="animate-fade-in flex-1 flex flex-col">
+        <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden">
+          <div className="animate-fade-in flex-1 flex flex-col min-h-0 overflow-hidden">
             {renderTool()}
           </div>
         </main>

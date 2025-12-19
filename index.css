@@ -30,11 +30,29 @@
   background: #64748b;
 }
 
+/* Custom Sub-scrollbar for sidebars */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+.custom-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+.dark .custom-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
 /* Animation utilities */
 @keyframes fade-in {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -44,3 +62,26 @@
   animation: fade-in 0.3s ease-in-out;
 }
 
+/* Page Flip Styles */
+.page {
+  background-color: white;
+  box-shadow: none;
+  /* Let the flipbook handle shadows */
+  overflow: hidden;
+}
+
+.dark .page {
+  background-color: #1e293b;
+}
+
+.stf__parent {
+  background-color: transparent !important;
+}
+
+.stf__block {
+  background-color: white !important;
+}
+
+.dark .stf__block {
+  background-color: #1e293b !important;
+}
