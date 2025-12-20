@@ -39,7 +39,8 @@ import {
     ZoomOut,
     ArrowLeftRight,
     LineChart,
-    Hash
+    Hash,
+    Smile
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -50,7 +51,7 @@ import { GoogleAd } from '../GoogleAd';
 // Set up PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
 
 interface BaseAnnotation {
     id: string;
@@ -112,7 +113,57 @@ interface NumberingAnnotation extends BaseAnnotation {
     opacity: number;
 }
 
-type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | ImageAnnotation | NumberingAnnotation;
+interface EmojiAnnotation extends BaseAnnotation {
+    type: 'emoji';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    fontSize: number;
+    emoji: string;
+    opacity: number;
+}
+
+type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation;
+
+const EMOJI_CATEGORIES = [
+    {
+        id: 'smiles',
+        label: 'Smiles',
+        icon: '😀',
+        emojis: ['😀', '😃', '😄', '😁', '😅', '😂', '🤣', '😊', '😇', '🙂', '😉', '😌', '😍', '🥰', '😘', '😋', '😛', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '☹️', '😮', '😯', '😲', '😳', '🥺', '😦', '😧', '😨', '😰', '😥', '😢', '😭', '😱', '😖', '😣', '😞', '😓', '😩', '😫', '🥱', '😤', '😡', '😠', '🤬', '😈', '👿', '💀', '☠️', '💩', '🤡', '👹', '👺', '👻', '👽', '👾', '🤖']
+    },
+    {
+        id: 'animals',
+        label: 'Animals',
+        icon: '🐶',
+        emojis: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐻‍❄️', '🐨', '🐯', '🦁', '🐮', '🐷', '🐽', '🐸', '🐵', '🙈', '🙉', '🙊', '🐒', '🐔', '🐧', '🐦', '🐤', '🐣', '🐥', '🦆', '🦅', '🦉', '🦇', '🐺', '🐗', '🐴', '🦄', '🐝', '🪱', '🐛', '🦋', '🐌', '🐞', '🐜', '🪰', '🪲', '🪳', '🦟', '🦗', '🕷️', '🕸️', '🦂', '🐢', '🐍', '🦎', '🦖', '🦕', '🐙', '🦑', '🦐', '🦞', '🦀', '🐡', '🐠', '🐟', '🐬', '🐳', '🐋', '🦈', '🐊', '🐅', '🐆', '🦓', '🦍', '🦧', '🦣', '🐘', '🦛', '🦏', '🐪', '🐫', '🦒', '🦘', '🦬', '🐃', '🐂', '🐄', '🐎', '🐖', '🐏', '🐑', '🦙', '🐐', '🦌', '🐕', '🐩', '🦮', '🐕‍🦺', '🐈', '🐈‍⬛', '🐓', '🦃', '🦚', '🦜', '🦢', '🦩', '🕊️', '🐇', '🦝', '🦨', '🦡', '🦫', '🦦', '🦥', '🐁', '🐀', '🐿️', '🦔']
+    },
+    {
+        id: 'food',
+        label: 'Food',
+        icon: '🍎',
+        emojis: ['🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍈', '🍒', '🍑', '🥭', '🍍', '🥥', '🥝', '🍅', '🍆', '🥑', '🥦', '🥬', '🥒', '🌽', '🥕', '🧄', '🧅', '🥔', '🍠', '🥐', '🥯', '🍞', '🥖', '🥨', '🧀', '🥚', '🍳', '🧈', '🥞', '🧇', '🥓', '🥩', '🍗', '🍖', '🦴', '🌭', '🍔', '🍟', '🍕', '🫓', '🥪', '🥙', '🧆', '🌮', '🌯', '🫔', '🥗', '🥘', '🫕', '🥣', '🥧', '🍦', '🍧', '🍨', '🍩', '🍪', '🎂', '🍰', '🧁', '🥧', '🍫', '🍬', '🍭', '🍮', '🍯', '🍼', '🥛', '☕', '🫖', '🍵', '🍶', '🍾', '🍷', '🍸', '🍹', '🍺', '🍻', '🥂', '🥃', '🥤']
+    },
+    {
+        id: 'activity',
+        label: 'Activities',
+        icon: '⚽',
+        emojis: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '🪃', '🥅', '⛳', '🪁', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽', '🛹', '🛼', '🛷', '⛸️', '🎿', '⛷️', '🏂', '🪂', '🏋️', '🤼', '🤸', '⛹️', '🤺', '🤾', '🏌️', '🏇', '🧘', '🏄', '🏊', '🤽', '🚣', '🧗', '🚵', '🚴', '🏆', '🥇', '🥈', '🥉', '🏅', '🎖️', '🏵️', '🎗️', '🎫', '🎟️', '🎭', '🎨', '🎬', '🎤', '🎧', '🎼', '🎹', '🥁', '🪘', '🎷', '🎺', '🪗', '🎸', '🪕', '🎻', '🎲', '♟️', '🎯', '🎳', '🎮', '🎰', '🧩']
+    },
+    {
+        id: 'objects',
+        label: 'Objects',
+        icon: '💡',
+        emojis: ['⌚', '📱', '📲', '💻', '⌨️', '🖥️', '🖨️', '🖱️', '🕹️', '🗜️', '💽', '💾', '💿', '📀', '📼', '📷', '📸', '📹', '🎥', '📽️', '🎞️', '📞', '☎️', '📟', '📠', '📺', '📻', '🎙️', '🎚️', '🎛️', '🧭', '⏱️', '⏲️', '⏰', '🕰️', '⌛', '⏳', '📡', '🔋', '🔌', '💡', '🔦', '🕯️', '🪔', '🧯', '🛢️', '💸', '💵', '💴', '💶', '💷', '🪙', '💰', '💳', '💎', '⚖️', '🪜', '🧰', '🪛', '🔧', '🔨', '⚒️', '🛠️', '⛏️', '🪓', '🔩', '⚙️', '🪗', '🧱', '⛓️', '🧲', '🔫', '💣', '🧨', '🪓', '🔪', '🗡️', '⚔️', '🛡️', '🚬', '⚰️', '🪦', '⚱️', '🏺', '🔮', '📿', '🧿', '💈', '⚗️', '🔭', '🔬', '🕳️', '🩹', '🩺', '💊', '💉', '🩸', '🧬', '🦠', '🧫', '🧪', '🌡️', '🧹', '🪠', '🧺', '🧻', '🧼', '🪥', '🪒', '🧽', '🪣', '🧴', '🛎️', '🔑', '🗝️', '🚪', '🪑', '🛋️', '🛏️', '🛌', '🧸', '🪆', '🖼️', '🪞', '🪟', '🛍️', '🛒', '🎁', '🎈', '🎏', '🎀', '🪄', '🪅', '🎊', '🎉', '🎎', '🏮', '🎐', '🧧', '✉️', '📩', '📨', '📧', '💌', '📥', '📤', '📦', '🏷️', '🪧', '📪', '📫', '📬', '📭', '📮', '🗳️', '📜', '📃', '📄', '📅', '📆', '🗓️', '🗒️', '📁', '📂', '🗂️', '🗞️', '📰', '📓', '📔', '📒', '📕', '📗', '📘', '📙', '📚', '📖', '🔖', '🧷', '🔗', '📎', '🖇️', '📐', '📏', '🧮', '📌', '📍', '✂️', '🖊️', '🖋️', '✒️', '🖌️', '🖍️', '📝', '📁', '📂', '📅', '📆', '🗒️', '🗓️', '📖', '📜', '📑', '🗞️', '📓', '📔', '📒', '📕', '📗', '📘', '📙', '📦', '📫', '📬', '📭', '📮', '🗳️', '📨', '📩', '📧', '✉️', '📥', '📤', '📦', '🏷️', '🔔', '🔕', '📣', '📢']
+    },
+    {
+        id: 'symbols',
+        label: 'Symbols',
+        icon: '❤️',
+        emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '💟', '☮️', '✝️', '☪️', '🕉️', '☸️', '✡️', '🔯', '🕎', '☯️', '☦️', '🛐', '⛎', '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓', '🆔', '⚛️', '🉑', '☢️', '☣️', '📴', '📳', '🈶', '🈚', '🈸', '🈺', '🈷️', '✴️', '🆚', '💮', '🉐', '㊙️', '㊗️', '🈴', '🈵', '🈹', '🈲', '🅰️', '🅱️', '🆎', '🆑', '🅾️', '🆘', '❌', '⭕', '🛑', '⛔', '📛', '🚫', '💯', '💢', '♨️', '🚷', '🚯', '🚳', '🚱', '🔞', '📵', '🚭', '❗️', '❕', '❓', '❔', '‼️', '⁉️', '🔅', '🔆', '〽️', '⚠️', '🚸', '🔱', '⚜️', '🔰', '♻️', '✅', '🈯', '💹', '❇️', '✳️', '❎', '🌐', '💠', 'Ⓜ️', '🌀', '💤']
+    }
+];
 
 const COLORS = [
     { name: 'Red', hex: '#ef4444' },
@@ -293,6 +344,8 @@ export const AnnotateTool: React.FC = () => {
     const [isUnderline, setIsUnderline] = useState(false);
     const [nextNumber, setNextNumber] = useState(1);
     const [numberingShape, setNumberingShape] = useState<'circle' | 'square'>('circle');
+    const [selectedEmoji, setSelectedEmoji] = useState('😊');
+    const [activeEmojiTab, setActiveEmojiTab] = useState('smiles');
 
     const getTextDimensions = (text: string, fontSize: number, fontFamily: string, bold?: boolean) => {
         const lines = text.split('\n');
@@ -353,6 +406,23 @@ export const AnnotateTool: React.FC = () => {
         setUndoStack(prev => [...prev, [...annotations]]);
         setRedoStack([]);
     }, [annotations]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+                // Check if we're in an input or textarea
+                if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
+                    return;
+                }
+                saveToUndo();
+                setAnnotations(prev => prev.filter(ann => ann.id !== selectedId));
+                setSelectedId(null);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [selectedId, saveToUndo]);
 
     const undo = () => {
         if (undoStack.length === 0) return;
@@ -433,6 +503,24 @@ export const AnnotateTool: React.FC = () => {
             setAnnotations(prev => [...prev, newNum]);
             setNextNumber(prev => prev + 1);
             // We stay in numbering mode to allow sequential clicks
+        } else if (activeTool === 'emoji') {
+            saveToUndo();
+            const eSize = 40;
+            const newEmoji: EmojiAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: 'emoji',
+                pageIndex,
+                x: x - eSize / 2,
+                y: y - eSize / 2,
+                width: eSize,
+                height: eSize,
+                emoji: selectedEmoji,
+                fontSize: eSize,
+                opacity: 1
+            };
+            setAnnotations(prev => [...prev, newEmoji]);
+            setActiveTool('select');
+            setSelectedId(newEmoji.id);
         } else if (activeTool === 'text') {
             saveToUndo();
             const { width, height } = getTextDimensions(currentText, fontSize, currentFontFamily, isBold);
@@ -610,10 +698,13 @@ export const AnnotateTool: React.FC = () => {
                 const page = pdfPages[ann.pageIndex];
                 const { height } = page.getSize();
 
-                // Convert hex to RGB (simplified)
-                const r = parseInt(ann.color.slice(1, 3), 16) / 255;
-                const g = parseInt(ann.color.slice(3, 5), 16) / 255;
-                const b = parseInt(ann.color.slice(5, 7), 16) / 255;
+                // Convert hex to RGB (simplified) - only if color exists (missing on image/emoji)
+                let r = 0, g = 0, b = 0;
+                if ('color' in ann) {
+                    r = parseInt((ann as any).color.slice(1, 3), 16) / 255;
+                    g = parseInt((ann as any).color.slice(3, 5), 16) / 255;
+                    b = parseInt((ann as any).color.slice(5, 7), 16) / 255;
+                }
 
                 if (ann.type === 'pen' || ann.type === 'highlighter') {
                     // Drawing paths in pdf-lib is complex
@@ -770,6 +861,35 @@ export const AnnotateTool: React.FC = () => {
                         color: rgb(1, 1, 1), // White text on colored background
                         opacity: ann.opacity
                     });
+                } else if (ann.type === 'emoji') {
+                    // pdf-lib does not support system emojis with standard fonts (WinAnsi encoding)
+                    // We rasterize the emoji to a PNG image first, then embed it.
+                    try {
+                        const emojiCanvas = document.createElement('canvas');
+                        const ctx = emojiCanvas.getContext('2d');
+                        if (ctx) {
+                            const size = 128; // High resolution for the emoji stamp
+                            emojiCanvas.width = size;
+                            emojiCanvas.height = size;
+                            ctx.font = `${size * 0.8}px "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", serif`;
+                            ctx.textBaseline = 'middle';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(ann.emoji, size / 2, size / 2);
+
+                            const emojiDataUrl = emojiCanvas.toDataURL('image/png');
+                            const emojiImage = await pdfDoc.embedPng(emojiDataUrl);
+
+                            page.drawImage(emojiImage, {
+                                x: ann.x,
+                                y: height - ann.y - ann.fontSize,
+                                width: ann.fontSize,
+                                height: ann.fontSize,
+                                opacity: ann.opacity
+                            });
+                        }
+                    } catch (e) {
+                        console.error('Failed to embed emoji as image:', e);
+                    }
                 } else if (ann.type === 'text') {
                     const lines = ann.text.split('\n');
 
@@ -964,6 +1084,7 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'checkmark', icon: CheckCircle2, label: 'Checkmark' },
                                 { id: 'cross', icon: X, label: 'X-Mark' },
                                 { id: 'numbering', icon: Hash, label: 'Numbering' },
+                                { id: 'emoji', icon: Smile, label: 'Emoji' },
                                 { id: 'sign', icon: Stamp, label: 'Sign' },
                                 { id: 'eraser', icon: Eraser, label: 'Eraser' }
                             ].map(tool => (
@@ -1120,6 +1241,14 @@ export const AnnotateTool: React.FC = () => {
                                                         {ann.number}
                                                     </text>
                                                 </g>
+                                            ) : ann.type === 'emoji' ? (
+                                                <text
+                                                    x={ann.x} y={ann.y} fontSize={ann.fontSize}
+                                                    dominantBaseline="hanging" opacity={ann.opacity}
+                                                    className="select-none"
+                                                >
+                                                    {ann.emoji}
+                                                </text>
                                             ) : ann.type === 'text' ? (
                                                 <text
                                                     x={ann.x} y={ann.y} fill={ann.color} fontSize={ann.fontSize}
@@ -1524,6 +1653,42 @@ export const AnnotateTool: React.FC = () => {
                                     </div>
                                 </div>
                             )}
+
+                            {activeTool === 'emoji' && (
+                                <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Select Emoji</label>
+                                        <div className="flex items-center gap-2 p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
+                                            <span className="text-xl">{selectedEmoji}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-1 overflow-x-auto pb-2 custom-scrollbar no-scrollbar scroll-smooth">
+                                        {EMOJI_CATEGORIES.map(cat => (
+                                            <button
+                                                key={cat.id}
+                                                onClick={() => setActiveEmojiTab(cat.id)}
+                                                className={`px-3.5 py-2.5 rounded-xl text-xl transition-all shrink-0 flex items-center justify-center ${activeEmojiTab === cat.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none scale-105' : 'bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900 hover:bg-slate-50 dark:hover:bg-slate-800/80'}`}
+                                                title={cat.label}
+                                            >
+                                                {cat.icon}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <div className="grid grid-cols-5 gap-1 h-[300px] overflow-y-auto p-1 custom-scrollbar pr-2">
+                                        {EMOJI_CATEGORIES.find(c => c.id === activeEmojiTab)?.emojis.map((emoji, i) => (
+                                            <button
+                                                key={`${emoji}-${i}`}
+                                                onClick={() => setSelectedEmoji(emoji)}
+                                                className={`w-9 h-9 flex items-center justify-center rounded-lg transition-all hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm text-xl ${selectedEmoji === emoji ? 'bg-indigo-600 text-white shadow-md scale-110' : 'hover:scale-110'}`}
+                                            >
+                                                {emoji}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div className="mt-auto p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800/50 flex gap-3">
@@ -1535,27 +1700,23 @@ export const AnnotateTool: React.FC = () => {
                     </div>
                 </div>
 
-                {
-                    showSignaturePad && (
-                        <SignatureModal
-                            onSave={(dataUrl) => {
-                                setSignatureData(dataUrl);
-                                setShowSignaturePad(false);
-                            }}
-                            onCancel={() => setShowSignaturePad(false)}
-                        />
-                    )
-                }
+                {showSignaturePad && (
+                    <SignatureModal
+                        onSave={(dataUrl) => {
+                            setSignatureData(dataUrl);
+                            setShowSignaturePad(false);
+                        }}
+                        onCancel={() => setShowSignaturePad(false)}
+                    />
+                )}
 
-                {
-                    loading && (
-                        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-4">
-                            <Loader2 className="animate-spin text-white" size={48} />
-                            <p className="text-white font-black uppercase tracking-widest animate-pulse">Processing Document...</p>
-                        </div>
-                    )
-                }
-            </div >
+                {loading && (
+                    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-4">
+                        <Loader2 className="animate-spin text-white" size={48} />
+                        <p className="text-white font-black uppercase tracking-widest animate-pulse">Processing Document...</p>
+                    </div>
+                )}
+            </div>
         </>
     );
 };
