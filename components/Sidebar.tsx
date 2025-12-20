@@ -1,6 +1,6 @@
 import React from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { usePWA } from '../hooks/usePWA';
 import { GoogleAd } from './GoogleAd';
@@ -18,8 +18,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
   const { isInstallable, installApp } = usePWA();
 
   const menuItems = [
-    { id: ToolType.VIEW, label: 'PDF Viewer', icon: Eye, desc: 'Read, zoom & print' },
-    { id: ToolType.SIGN, label: 'Sign & Verify', icon: ShieldCheck, desc: 'Digital & e-Signatures' },
+    { id: ToolType.VIEW, label: 'PDF Viewer & Signer', icon: Eye, desc: 'Read, zoom & print' },
+    { id: ToolType.SIGN, label: 'Cert Sign and Verify', icon: ShieldCheck, desc: 'Digital & e-Signatures' },
     { id: ToolType.ANNOTATE, label: 'Annotate', icon: PenTool, desc: 'Draw, Text & Shapes' },
     { id: ToolType.MERGE, label: 'Merge PDF', icon: Files, desc: 'Combine files into one' },
     { id: ToolType.COMPRESS, label: 'Compress PDF', icon: Minimize2, desc: 'Reduce file size' },
@@ -29,6 +29,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     { id: ToolType.WATERMARK, label: 'Watermark', icon: Stamp, desc: 'Add stamps/text' },
     { id: ToolType.NUMBER_PAGES, label: 'Page Numbers', icon: Hash, desc: 'Add page numbers' },
     { id: ToolType.ENCRYPT, label: 'Protect & Unlock', icon: Lock, desc: 'Secure or Unprotect PDF' },
+    { id: ToolType.HASH, label: 'Generate Hash', icon: Shield, desc: 'Verify file integrity' },
     { id: ToolType.METADATA, label: 'Metadata & Info', icon: Info, desc: 'View & Edit Properties' },
     { id: ToolType.CONVERT, label: 'Convert', icon: FileText, desc: 'PDF, Word, Images' },
     { id: ToolType.HELP, label: 'Help', icon: HelpCircle, desc: 'FAQs & Guide' },

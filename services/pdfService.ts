@@ -1175,3 +1175,48 @@ export const formatFileSize = (bytes: number): string => {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 };
+
+// --- Hash Generation ---
+
+export interface HashResult {
+  filename: string;
+  fileSize: number;
+  timestamp: string;
+  hashes: {
+    [algorithm: string]: string;
+  };
+}
+
+/**
+ * Generate cryptographic hash values for a PDF file
+ * @param file - The PDF file to hash
+ * @param algorithms - Array of hash algorithms to use (e.g., ['SHA-256', 'SHA-512'])
+ * @returns HashResult containing all hash values and metadata
+ */
+export const generatePdfHash = async (
+  file: File,
+  algorithms: string[] = ['SHA-256']
+): Promise<HashResult> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const hashes: { [algorithm: string]: string } = {};
+
+  // Generate hash for each requested algorithm
+  for (const algorithm of algorithms) {
+    try {
+      const hashBuffer = await crypto.subtle.digest(algorithm, arrayBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      hashes[algorithm] = hashHex;
+    } catch (error) {
+      console.error(`Failed to generate ${algorithm} hash:`, error);
+      hashes[algorithm] = 'Error generating hash';
+    }
+  }
+
+  return {
+    filename: file.name,
+    fileSize: file.size,
+    timestamp: new Date().toISOString(),
+    hashes,
+  };
+};

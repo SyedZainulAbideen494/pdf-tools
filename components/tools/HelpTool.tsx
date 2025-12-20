@@ -41,7 +41,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
     ];
 
     const features = [
-        { name: "PDF Viewer", desc: "Read, zoom, and print PDFs with a clean interface", id: ToolType.VIEW },
+        { name: "PDF Viewer & Signer", desc: "Read, zoom, and print PDFs with a clean interface", id: ToolType.VIEW },
         { name: "Merge PDF", desc: "Combine multiple PDFs into one document", id: ToolType.MERGE },
         { name: "Compress PDF", desc: "Reduce file size while maintaining quality", id: ToolType.COMPRESS },
         { name: "Split PDF", desc: "Extract specific pages or split into multiple files", id: ToolType.SPLIT },

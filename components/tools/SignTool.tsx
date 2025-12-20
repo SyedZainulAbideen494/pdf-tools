@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { ViewerTool } from './ViewerTool';
 import { DigitalCertSignTool } from './DigitalCertSignTool';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import {
     ShieldCheck,
-    PenTool,
     SearchCheck,
     FileDigit,
     AlertCircle,
@@ -19,10 +17,10 @@ import {
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 
-type SignTab = 'standard' | 'digital' | 'verify';
+type SignTab = 'digital' | 'verify';
 
 export const SignTool = () => {
-    const [activeTab, setActiveTab] = useState<SignTab>('standard');
+    const [activeTab, setActiveTab] = useState<SignTab>('digital');
     const [verificationFile, setVerificationFile] = useState<UploadedFile | null>(null);
     const [verificationResults, setVerificationResults] = useState<any[]>([]);
     const [verifying, setVerifying] = useState(false);
@@ -91,14 +89,13 @@ export const SignTool = () => {
                         <ShieldCheck size={28} />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Sign & Verify</h1>
+                        <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Cert Sign and Verify</h1>
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Digital Authentication Suite</p>
                     </div>
                 </div>
 
                 <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
                     {[
-                        { id: 'standard', icon: PenTool, label: 'Sign' },
                         { id: 'digital', icon: FileDigit, label: 'Cert Sign' },
                         { id: 'verify', icon: SearchCheck, label: 'Verify' }
                     ].map((tab) => (
@@ -118,13 +115,8 @@ export const SignTool = () => {
             </div>
 
             {/* Content Overflow Area */}
-            <div className={`flex-1 flex flex-col ${activeTab === 'standard' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-                <div className={`flex-1 animate-in fade-in duration-500 ${activeTab === 'standard' ? '' : 'max-w-7xl mx-auto p-8 h-full'}`}>
-                    {activeTab === 'standard' && (
-                        <div className="h-full">
-                            <ViewerTool initialSigning={true} hideHeader={true} />
-                        </div>
-                    )}
+            <div className="flex-1 flex flex-col overflow-y-auto">
+                <div className="flex-1 animate-in fade-in duration-500 max-w-7xl mx-auto p-8 h-full">
 
                     {activeTab === 'digital' && (
                         <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-700 overflow-hidden">

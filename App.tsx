@@ -15,6 +15,7 @@ import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
 import { AnnotateTool } from './components/tools/AnnotateTool';
+import { HashTool } from './components/tools/HashTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { Footer } from './components/Footer';
 import { GoogleAd } from './components/GoogleAd';
@@ -37,8 +38,8 @@ export default function App() {
   // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
     const toolTitles: Record<ToolType, string> = {
-      [ToolType.VIEW]: "PDF Viewer & Editor",
-      [ToolType.SIGN]: "Sign & Verify PDF",
+      [ToolType.VIEW]: "PDF Viewer & Signer",
+      [ToolType.SIGN]: "Cert Sign and Verify PDF",
       [ToolType.ANNOTATE]: "Annotate & Edit PDF",
       [ToolType.MERGE]: "Merge PDF Files",
       [ToolType.SPLIT]: "Split PDF Pages",
@@ -50,6 +51,7 @@ export default function App() {
       [ToolType.WATERMARK]: "Add PDF Watermark",
       [ToolType.ENCRYPT]: "Protect & Encrypt PDF",
       [ToolType.METADATA]: "Edit & View PDF Metadata",
+      [ToolType.HASH]: "Generate PDF Hash",
       [ToolType.HELP]: "Help & Support",
       [ToolType.ABOUT]: "About PDF Gator",
       [ToolType.GUIDES]: "Privacy & Security Guides",
@@ -69,6 +71,7 @@ export default function App() {
       [ToolType.WATERMARK]: "Add text or image watermarks to your PDF files. Protect your documents with custom watermarks.",
       [ToolType.ENCRYPT]: "Secure your PDF files with passwords and encryption. Protect sensitive information easily.",
       [ToolType.METADATA]: "View and edit PDF metadata like title, author, subject, and keywords for better organization.",
+      [ToolType.HASH]: "Generate cryptographic hash values for PDF files to verify integrity and detect tampering. Export hash in JSON format.",
       [ToolType.HELP]: "Find answers to frequently asked questions and learn how to use PDF Gator tools effectively.",
       [ToolType.ABOUT]: "Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions.",
       [ToolType.GUIDES]: "Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server.",
@@ -136,6 +139,7 @@ export default function App() {
       case ToolType.WATERMARK: return <WatermarkTool />;
       case ToolType.ENCRYPT: return <EncryptTool />;
       case ToolType.METADATA: return <MetadataTool />;
+      case ToolType.HASH: return <HashTool />;
       case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
       case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
       case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;

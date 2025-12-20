@@ -47,7 +47,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             title: "Private Digital Signatures",
             description: "Signing contracts shouldn't involve uploading them to a third-party cloud. Keep your identity and documents local.",
             steps: [
-                "Use the 'Sign & Verify' tool.",
+                "Use the 'Cert Sign and Verify' tool.",
                 "Draw or upload your signature.",
                 "Place it on the document using our offline viewer.",
                 "The signature is embedded into the PDF structure locally.",

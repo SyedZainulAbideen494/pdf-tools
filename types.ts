@@ -47,6 +47,7 @@ export enum ToolType {
   REORGANIZE = 'REORGANIZE',
   SIGN = 'SIGN',
   ANNOTATE = 'ANNOTATE',
+  HASH = 'HASH',
   HELP = 'HELP',
   ABOUT = 'ABOUT',
   GUIDES = 'GUIDES',
