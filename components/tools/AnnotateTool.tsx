@@ -38,7 +38,8 @@ import {
     ZoomIn,
     ZoomOut,
     ArrowLeftRight,
-    LineChart
+    LineChart,
+    Hash
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -49,7 +50,7 @@ import { GoogleAd } from '../GoogleAd';
 // Set up PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
 
 interface BaseAnnotation {
     id: string;
@@ -65,7 +66,7 @@ interface PathAnnotation extends BaseAnnotation {
 }
 
 interface ShapeAnnotation extends BaseAnnotation {
-    type: 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled';
+    type: 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross';
     x: number;
     y: number;
     width: number;
@@ -99,7 +100,19 @@ interface ImageAnnotation extends BaseAnnotation {
     dataUrl: string;
 }
 
-type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | ImageAnnotation;
+interface NumberingAnnotation extends BaseAnnotation {
+    type: 'numbering';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    number: number;
+    shape: 'circle' | 'square';
+    color: string;
+    opacity: number;
+}
+
+type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | ImageAnnotation | NumberingAnnotation;
 
 const COLORS = [
     { name: 'Red', hex: '#ef4444' },
@@ -278,6 +291,8 @@ export const AnnotateTool: React.FC = () => {
     const [isBold, setIsBold] = useState(false);
     const [isItalic, setIsItalic] = useState(false);
     const [isUnderline, setIsUnderline] = useState(false);
+    const [nextNumber, setNextNumber] = useState(1);
+    const [numberingShape, setNumberingShape] = useState<'circle' | 'square'>('circle');
 
     const getTextDimensions = (text: string, fontSize: number, fontFamily: string, bold?: boolean) => {
         const lines = text.split('\n');
@@ -381,6 +396,43 @@ export const AnnotateTool: React.FC = () => {
             };
             setAnnotations(prev => [...prev, newAnnotation]);
             setSelectedId(newAnnotation.id);
+        } else if (activeTool === 'checkmark' || activeTool === 'cross') {
+            saveToUndo();
+            const size = 30;
+            const newAnnotation: ShapeAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: activeTool,
+                pageIndex,
+                x: x - size / 2,
+                y: y - size / 2,
+                width: size,
+                height: size,
+                color: currentColor,
+                strokeWidth: Math.max(2, brushWidth / 2),
+                opacity: 1
+            };
+            setAnnotations(prev => [...prev, newAnnotation]);
+            setActiveTool('select');
+            setSelectedId(newAnnotation.id);
+        } else if (activeTool === 'numbering') {
+            saveToUndo();
+            const size = 30;
+            const newNum: NumberingAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: 'numbering',
+                pageIndex,
+                x: x - size / 2,
+                y: y - size / 2,
+                width: size,
+                height: size,
+                number: nextNumber,
+                shape: numberingShape,
+                color: currentColor,
+                opacity: 1
+            };
+            setAnnotations(prev => [...prev, newNum]);
+            setNextNumber(prev => prev + 1);
+            // We stay in numbering mode to allow sequential clicks
         } else if (activeTool === 'text') {
             saveToUndo();
             const { width, height } = getTextDimensions(currentText, fontSize, currentFontFamily, isBold);
@@ -656,6 +708,68 @@ export const AnnotateTool: React.FC = () => {
                             opacity: ann.opacity
                         });
                     }
+                } else if (ann.type === 'checkmark') {
+                    const s = ann.width;
+                    page.drawLine({
+                        start: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.5) },
+                        end: { x: ann.x + s * 0.45, y: height - (ann.y + s * 0.8) },
+                        thickness: ann.strokeWidth,
+                        color: rgb(r, g, b),
+                        opacity: ann.opacity
+                    });
+                    page.drawLine({
+                        start: { x: ann.x + s * 0.45, y: height - (ann.y + s * 0.8) },
+                        end: { x: ann.x + s * 0.9, y: height - (ann.y + s * 0.2) },
+                        thickness: ann.strokeWidth,
+                        color: rgb(r, g, b),
+                        opacity: ann.opacity
+                    });
+                } else if (ann.type === 'cross') {
+                    const s = ann.width;
+                    page.drawLine({
+                        start: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.2) },
+                        end: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.8) },
+                        thickness: ann.strokeWidth,
+                        color: rgb(r, g, b),
+                        opacity: ann.opacity
+                    });
+                    page.drawLine({
+                        start: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.2) },
+                        end: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.8) },
+                        thickness: ann.strokeWidth,
+                        color: rgb(r, g, b),
+                        opacity: ann.opacity
+                    });
+                } else if (ann.type === 'numbering') {
+                    const s = ann.width;
+                    if (ann.shape === 'circle') {
+                        page.drawEllipse({
+                            x: ann.x + s / 2,
+                            y: height - (ann.y + s / 2),
+                            xScale: s / 2,
+                            yScale: s / 2,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                    } else {
+                        page.drawRectangle({
+                            x: ann.x,
+                            y: height - ann.y - s,
+                            width: s,
+                            height: s,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                    }
+                    // Draw number text
+                    const fontSize = s * 0.5;
+                    page.drawText(ann.number.toString(), {
+                        x: ann.x + (ann.number > 9 ? s * 0.2 : s * 0.35),
+                        y: height - (ann.y + s * 0.65),
+                        size: fontSize,
+                        color: rgb(1, 1, 1), // White text on colored background
+                        opacity: ann.opacity
+                    });
                 } else if (ann.type === 'text') {
                     const lines = ann.text.split('\n');
 
@@ -834,7 +948,7 @@ export const AnnotateTool: React.FC = () => {
 
                     {/* Floating Sidebar Toolbar */}
                     <div className="p-4 flex flex-col items-center gap-3 z-20">
-                        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-2 rounded-2xl shadow-2xl border border-white/20 dark:border-slate-800 flex flex-col gap-2">
+                        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-2 rounded-2xl shadow-2xl border border-white/20 dark:border-slate-800 grid grid-cols-2 gap-2">
                             {[
                                 { id: 'select', icon: Move, label: 'Select' },
                                 { id: 'pen', icon: PenTool, label: 'Pen' },
@@ -847,6 +961,9 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'line', icon: Minus, label: 'Solid Line' },
                                 { id: 'arrow', icon: ArrowUpRight, label: 'Arrow' },
                                 { id: 'double-arrow', icon: ArrowLeftRight, label: 'Double Arrow' },
+                                { id: 'checkmark', icon: CheckCircle2, label: 'Checkmark' },
+                                { id: 'cross', icon: X, label: 'X-Mark' },
+                                { id: 'numbering', icon: Hash, label: 'Numbering' },
                                 { id: 'sign', icon: Stamp, label: 'Sign' },
                                 { id: 'eraser', icon: Eraser, label: 'Eraser' }
                             ].map(tool => (
@@ -968,6 +1085,40 @@ export const AnnotateTool: React.FC = () => {
                                                             />
                                                         );
                                                     })()}
+                                                </g>
+                                            ) : ann.type === 'checkmark' ? (
+                                                <polyline
+                                                    points={`${ann.x + ann.width * 0.2},${ann.y + ann.height * 0.5} ${ann.x + ann.width * 0.45},${ann.y + ann.height * 0.8} ${ann.x + ann.width * 0.9},${ann.y + ann.height * 0.2}`}
+                                                    fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth}
+                                                    strokeLinecap="round" strokeLinejoin="round" opacity={ann.opacity}
+                                                />
+                                            ) : ann.type === 'cross' ? (
+                                                <g opacity={ann.opacity}>
+                                                    <line
+                                                        x1={ann.x + ann.width * 0.2} y1={ann.y + ann.width * 0.2}
+                                                        x2={ann.x + ann.width * 0.8} y2={ann.y + ann.width * 0.8}
+                                                        stroke={ann.color} strokeWidth={ann.strokeWidth} strokeLinecap="round"
+                                                    />
+                                                    <line
+                                                        x1={ann.x + ann.width * 0.8} y1={ann.y + ann.width * 0.2}
+                                                        x2={ann.x + ann.width * 0.2} y2={ann.y + ann.width * 0.8}
+                                                        stroke={ann.color} strokeWidth={ann.strokeWidth} strokeLinecap="round"
+                                                    />
+                                                </g>
+                                            ) : ann.type === 'numbering' ? (
+                                                <g opacity={ann.opacity}>
+                                                    {ann.shape === 'circle' ? (
+                                                        <circle cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2} r={ann.width / 2} fill={ann.color} />
+                                                    ) : (
+                                                        <rect x={ann.x} y={ann.y} width={ann.width} height={ann.height} fill={ann.color} />
+                                                    )}
+                                                    <text
+                                                        x={ann.x + ann.width / 2} y={ann.y + ann.height / 2}
+                                                        fill="white" fontSize={ann.width * 0.5} fontWeight="bold"
+                                                        textAnchor="middle" dominantBaseline="central"
+                                                    >
+                                                        {ann.number}
+                                                    </text>
                                                 </g>
                                             ) : ann.type === 'text' ? (
                                                 <text
@@ -1334,6 +1485,41 @@ export const AnnotateTool: React.FC = () => {
                                                     }));
                                                 }
                                             }} />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTool === 'numbering' && (
+                                <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                    <div className="space-y-3">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Numbering Settings</label>
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold text-slate-500">Start At</span>
+                                            <input
+                                                type="number"
+                                                value={nextNumber}
+                                                onChange={(e) => setNextNumber(parseInt(e.target.value) || 1)}
+                                                className="w-20 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
+                                                min="1"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Stamp Shape</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button
+                                                onClick={() => setNumberingShape('circle')}
+                                                className={`p-2 rounded-xl border-2 transition-all flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest ${numberingShape === 'circle' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200'}`}
+                                            >
+                                                <Circle size={14} fill={numberingShape === 'circle' ? 'currentColor' : 'none'} /> Circle
+                                            </button>
+                                            <button
+                                                onClick={() => setNumberingShape('square')}
+                                                className={`p-2 rounded-xl border-2 transition-all flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest ${numberingShape === 'square' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200'}`}
+                                            >
+                                                <Square size={14} fill={numberingShape === 'square' ? 'currentColor' : 'none'} /> Square
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
