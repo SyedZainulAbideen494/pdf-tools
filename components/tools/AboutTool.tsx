@@ -32,14 +32,15 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
     ];
 
     const techStack = [
-        { name: "React", purpose: "User Interface" },
-        { name: "TypeScript", purpose: "Type Safety" },
-        { name: "PDF-lib", purpose: "PDF Manipulation" },
-        { name: "Tailwind CSS", purpose: "Styling" },
-        { name: "Lucide React", purpose: "Modern Icon System" },
-        { name: "Canvas API", purpose: "Annotation & Emoji Rendering" },
-        { name: "Vite", purpose: "Build Tool" },
-        { name: "Node Forge", purpose: "Cryptographic Hashing" }
+        { name: "React 19.2", purpose: "User Interface" },
+        { name: "TypeScript 5.8", purpose: "Strict Typing" },
+        { name: "@cantoo/pdf-lib 2.5", purpose: "PDF Manipulation" },
+        { name: "PDF.js 4.10", purpose: "PDF Rendering" },
+        { name: "Vite 6.2", purpose: "Modern Build Tool" },
+        { name: "Node Forge 1.3", purpose: "Crypto Operations" },
+        { name: "Tailwind CSS 3.4", purpose: "Responsive Design" },
+        { name: "Lucide 0.561", purpose: "Iconography" },
+        { name: "Workbox 7.3", purpose: "Offline PWA" }
     ];
 
     return (
@@ -104,18 +105,18 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                 <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Built With Modern Technology</h2>
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
                     <p className="text-slate-600 dark:text-slate-400 mb-4">
-                        PDF Gator is built using cutting-edge web technologies to deliver a fast, reliable, and secure experience:
+                        PDF Gator is built using cutting-edge, enterprise-grade web technologies:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                         {techStack.map((tech, index) => (
                             <div
                                 key={index}
-                                className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg"
+                                className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-100 dark:border-slate-600/50"
                             >
                                 <div className="w-2 h-2 bg-indigo-600 dark:bg-indigo-400 rounded-full"></div>
                                 <div>
-                                    <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{tech.name}</div>
-                                    <div className="text-xs text-slate-500 dark:text-slate-400">{tech.purpose}</div>
+                                    <div className="font-black text-slate-800 dark:text-slate-100 text-xs tracking-tight">{tech.name}</div>
+                                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{tech.purpose}</div>
                                 </div>
                             </div>
                         ))}
@@ -125,19 +126,19 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
             {/* Version & Stats */}
             <div className="mb-10">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Version Information</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Release Information</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center">
-                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">v1.5.0</div>
-                        <div className="text-sm text-slate-600 dark:text-slate-400">Current Version</div>
+                    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center shadow-sm">
+                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">v1.2.0</div>
+                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">PWA Build</div>
                     </div>
-                    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center">
-                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">12+</div>
-                        <div className="text-sm text-slate-600 dark:text-slate-400">PDF Tools</div>
+                    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center shadow-sm">
+                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">20+</div>
+                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">PDF Engines</div>
                     </div>
-                    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center">
-                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">100%</div>
-                        <div className="text-sm text-slate-600 dark:text-slate-400">Client-Side</div>
+                    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center shadow-sm">
+                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">100%</div>
+                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">Privacy Kept</div>
                     </div>
                 </div>
             </div>

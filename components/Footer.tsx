@@ -40,7 +40,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
               GitHub
             </a>
             <span className="text-slate-300 dark:text-slate-600">•</span>
-            <span className="text-slate-400 dark:text-slate-500">v1.3.0</span>
+            <span className="text-slate-400 dark:text-slate-500">v1.5.0</span>
           </div>
         </div>
 

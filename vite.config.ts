@@ -82,7 +82,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            'pdf-lib': ['pdf-lib'],
+            '@cantoo/pdf-lib': ['@cantoo/pdf-lib'],
             'pdfjs': ['pdfjs-dist'],
             'react-vendor': ['react', 'react-dom'],
             'lucide': ['lucide-react'],

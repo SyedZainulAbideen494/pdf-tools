@@ -1,4 +1,4 @@
-import { PDFDocument, degrees, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, degrees, StandardFonts, rgb } from '@cantoo/pdf-lib';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';

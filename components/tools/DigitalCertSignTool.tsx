@@ -3,7 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { Loader2, Download, ShieldCheck, Key, Lock, AlertCircle, FileDigit, Check, RefreshCw, Info } from 'lucide-react';
 import forge from 'node-forge';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
 
 /**

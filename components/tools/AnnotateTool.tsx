@@ -45,7 +45,7 @@ import {
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
-import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
+import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
 
 // Set up PDF.js worker
