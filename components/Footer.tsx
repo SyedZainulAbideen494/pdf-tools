@@ -1,6 +1,11 @@
 import React from 'react';
+import { ToolType } from '../types';
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  onSelectTool?: (tool: ToolType) => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
   const currentYear = new Date().getFullYear();
 
   return (
@@ -19,6 +24,13 @@ export const Footer: React.FC = () => {
 
           {/* Right Section - Links */}
           <div className="flex items-center gap-4 text-sm">
+            <button
+              onClick={() => onSelectTool?.(ToolType.GUIDES)}
+              className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+            >
+              Privacy Guides
+            </button>
+            <span className="text-slate-300 dark:text-slate-600">•</span>
             <a
               href="https://github.com"
               target="_blank"
@@ -26,15 +38,6 @@ export const Footer: React.FC = () => {
               className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
             >
               GitHub
-            </a>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <a
-              href="https://www.privacypolicy.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-            >
-              Privacy
             </a>
             <span className="text-slate-300 dark:text-slate-600">•</span>
             <span className="text-slate-400 dark:text-slate-500">v1.3.0</span>

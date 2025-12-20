@@ -417,7 +417,7 @@ export const ReorganizeTool = () => {
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
                     <div className="text-center space-y-3">
-                        <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Reorganize PDF</h2>
+                        <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Reorganize PDF</h1>
                         <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
                             Rearrange, delete, or duplicate pages with drag & drop precision for a perfectly ordered document.
                         </p>
@@ -459,7 +459,7 @@ export const ReorganizeTool = () => {
             {/* Header Controls */}
             <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 p-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
-                    <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Reorganize PDF</h2>
+                    <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Reorganize PDF</h1>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">
                         Working with: <span className="text-indigo-600">{file.name}</span> • {pages.length} Pages
                     </p>

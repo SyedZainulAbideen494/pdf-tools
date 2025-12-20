@@ -17,12 +17,11 @@ if %ERRORLEVEL% NEQ 0 (
 echo.
 echo ✓ Build successful!
 echo.
-echo Files built in: dist\
+echo Files are located in the "dist/" folder.
+echo The .htaccess file is configured to serve them automatically.
 echo.
 echo Next steps:
-echo 1. Restart Apache in XAMPP Control Panel (Stop, then Start)
-echo 2. Access your app at: https://localhost/pdf-tools/
-echo.
-echo The .htaccess file will automatically serve files from the dist folder.
+echo 1. Make sure Apache is running in XAMPP Control Panel
+echo 2. Access your app at: http://localhost/pdf-tools/
 echo.
 pause

@@ -97,7 +97,7 @@ export const MetadataTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <div className="text-center space-y-3">
-            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Properties</h2>
+            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Properties</h1>
             <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
               View detailed document information or modify hidden properties for better organization and SEO.
             </p>
@@ -139,7 +139,7 @@ export const MetadataTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
           <div>
-            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">Document Intelligence</h2>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">Document Intelligence</h1>
             <div className="flex items-center gap-2 mt-1">
               <Info size={14} className="text-cyan-500" />
               <span className="text-slate-500 text-xs font-black uppercase tracking-widest">{file.name}</span>

@@ -170,7 +170,7 @@ export const ConvertTool = () => {
             <ArrowRightLeft size={28} />
           </div>
           <div>
-            <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Convert Files</h2>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Convert Files</h1>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Transform documents & images</p>
           </div>
         </div>

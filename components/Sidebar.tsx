@@ -1,7 +1,8 @@
 import React from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
+import { usePWA } from '../hooks/usePWA';
 import adventHealthLogo from './AdventHealth.png';
 
 interface SidebarProps {
@@ -13,6 +14,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose }) => {
   const { theme, toggleTheme } = useTheme();
+  const { isInstallable, installApp } = usePWA();
 
   const menuItems = [
     { id: ToolType.VIEW, label: 'PDF Viewer', icon: Eye, desc: 'Read, zoom & print' },
@@ -29,6 +31,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     { id: ToolType.CONVERT, label: 'Convert', icon: FileText, desc: 'PDF, Word, Images' },
     { id: ToolType.HELP, label: 'Help', icon: HelpCircle, desc: 'FAQs & Guide' },
     { id: ToolType.ABOUT, label: 'About', icon: Info, desc: 'About PDF Gator' },
+    { id: ToolType.GUIDES, label: 'Privacy Guides', icon: ShieldCheck, desc: 'How to use securely' },
   ];
 
   return (
@@ -119,9 +122,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
             ))}
           </nav>
 
+          {/* Install Section */}
+          {isInstallable && (
+            <div className="px-4 pb-2">
+              <button
+                onClick={installApp}
+                className="w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/20 hover:shadow-indigo-600/40 hover:scale-[1.02] active:scale-95 transition-all duration-200 group"
+              >
+                <div className="p-2 bg-white/20 rounded-xl group-hover:bg-white/30 transition-colors">
+                  <MonitorDown size={20} />
+                </div>
+                <div className="text-left">
+                  <div className="font-bold text-sm leading-tight">Install App</div>
+                  <div className="text-[10px] text-indigo-100 font-medium">Use offline anytime</div>
+                </div>
+              </button>
+            </div>
+          )}
+
           {/* Footer */}
           <div className="p-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 transition-colors">
-            <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+            <p className="text-xs text-slate-400 dark:text-slate-500 text-center uppercase tracking-widest font-bold">
               v1.3.0 • Client-side Only
             </p>
           </div>

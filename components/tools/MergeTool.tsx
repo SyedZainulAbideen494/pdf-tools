@@ -5,6 +5,7 @@ import { EmailGenerator } from '../EmailGenerator';
 import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge } from 'lucide-react';
+import { ShareButtons } from '../ShareButtons';
 
 export const MergeTool = () => {
   const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -108,10 +109,13 @@ export const MergeTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <div className="text-center space-y-3">
-            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Merge PDF</h2>
+            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Merge PDF</h1>
             <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
               Combine multiple PDF files into a single document in your preferred order with optional compression.
             </p>
+            <div className="flex justify-center mt-6">
+              <ShareButtons title="Merge PDF Files - Secure & Private" />
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
@@ -149,41 +153,44 @@ export const MergeTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
-            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">Merge Files</h2>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Merge Files</h1>
             <p className="text-slate-500 text-sm font-medium">Arrange your documents in the exact order you need.</p>
           </div>
-          <div className="flex gap-3">
-            <button
-              onClick={() => document.getElementById('add-more-input-merge')?.click()}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all active:scale-95"
-            >
-              Add More
-            </button>
-            <input
-              type="file"
-              id="add-more-input-merge"
-              className="hidden"
-              multiple
-              accept="application/pdf"
-              onChange={(e) => {
-                if (e.target.files) {
-                  const newFiles: UploadedFile[] = Array.from(e.target.files).map((file: File) => ({
-                    id: Math.random().toString(36).substring(7),
-                    file,
-                    name: file.name,
-                    size: formatFileSize(file.size)
-                  }));
-                  handleFilesSelected(newFiles);
-                  e.target.value = '';
-                }
-              }}
-            />
-            <button
-              onClick={handleReset}
-              className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm"
-            >
-              Reset
-            </button>
+          <div className="flex items-center gap-6">
+            <ShareButtons title="Merging PDFs with PDF Gator" />
+            <div className="flex gap-3">
+              <button
+                onClick={() => document.getElementById('add-more-input-merge')?.click()}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all active:scale-95"
+              >
+                Add More
+              </button>
+              <input
+                type="file"
+                id="add-more-input-merge"
+                className="hidden"
+                multiple
+                accept="application/pdf"
+                onChange={(e) => {
+                  if (e.target.files) {
+                    const newFiles: UploadedFile[] = Array.from(e.target.files).map((file: File) => ({
+                      id: Math.random().toString(36).substring(7),
+                      file,
+                      name: file.name,
+                      size: formatFileSize(file.size)
+                    }));
+                    handleFilesSelected(newFiles);
+                    e.target.value = '';
+                  }
+                }}
+              />
+              <button
+                onClick={handleReset}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm"
+              >
+                Reset
+              </button>
+            </div>
           </div>
         </div>
 

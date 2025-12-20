@@ -3,6 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key } from 'lucide-react';
+import { ShareButtons } from '../ShareButtons';
 
 type SecurityMode = 'protect' | 'unlock';
 
@@ -105,10 +106,13 @@ export const EncryptTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <div className="text-center space-y-3">
-            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Security</h2>
+            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Security</h1>
             <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
               Secure your documents with encryption or remove protection from existing files.
             </p>
+            <div className="flex justify-center mt-6">
+              <ShareButtons title="Securely Encrypt PDFs Offline" />
+            </div>
           </div>
 
           <div className="flex justify-center">
@@ -170,7 +174,7 @@ export const EncryptTool = () => {
               {mode === 'protect' ? <Lock size={28} /> : <Unlock size={28} />}
             </div>
             <div>
-              <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">{mode === 'protect' ? 'Protect Document' : 'Unlock Document'}</h2>
+              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{mode === 'protect' ? 'Protect Document' : 'Unlock Document'}</h1>
               <p className="text-slate-500 text-sm font-medium">{mode === 'protect' ? 'Set passwords and permissions' : 'Enter password to remove protection'}</p>
             </div>
           </div>

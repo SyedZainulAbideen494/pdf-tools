@@ -48,6 +48,7 @@ export enum ToolType {
   SIGN = 'SIGN',
   HELP = 'HELP',
   ABOUT = 'ABOUT',
+  GUIDES = 'GUIDES',
 }
 
 export interface EmailDraftRequest {

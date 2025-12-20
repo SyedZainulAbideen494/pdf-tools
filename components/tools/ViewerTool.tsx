@@ -954,7 +954,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         <div className="w-full max-w-4xl space-y-12">
           {!hideHeader && (
             <div className="text-center space-y-3 font-sans">
-              <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Viewer & Signer</h2>
+              <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Viewer & Signer</h1>
               <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
                 {initialSigning
                   ? "Open any document and apply legally-binding signatures with ease."

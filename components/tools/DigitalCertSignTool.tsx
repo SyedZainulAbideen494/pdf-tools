@@ -115,7 +115,7 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
                 <div className="w-full max-w-4xl space-y-12">
                     {!hideHeader && (
                         <div className="text-center space-y-3">
-                            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Digital Cert Sign</h2>
+                            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Digital Cert Sign</h1>
                             <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
                                 Apply an industrial-grade cryptographic seal using your SSL or professional Digital ID. Ensure absolute document integrity.
                             </p>
@@ -157,7 +157,7 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
         <div className="space-y-6 max-w-6xl mx-auto py-8 px-4">
             <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
                 <div>
-                    <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">Certificate Configuration</h2>
+                    <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Certificate Configuration</h1>
                     <p className="text-slate-500 text-sm font-medium">Verify your ID and apply the digital seal.</p>
                 </div>
                 <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">

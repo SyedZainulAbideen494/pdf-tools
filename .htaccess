@@ -1,24 +1,25 @@
-# Set correct MIME types for JavaScript modules
-AddType application/javascript .js
-AddType text/css .css
-
+# Enable rewrite engine
 RewriteEngine On
 RewriteBase /pdf-tools/
 
-# Serve assets directly from dist/assets/
-RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
+# 1. Set correct MIME types for JavaScript modules
+<IfModule mod_mime.c>
+  AddType application/javascript .js .mjs
+  AddType text/css .css
+  AddType application/manifest+json .webmanifest
+  AddType application/json .json
+</IfModule>
 
-
-# If requesting the root, serve dist/index.html
+# 2. Redirect root request to dist/index.html
 RewriteRule ^$ dist/index.html [L]
 
-# If the actual file exists in the current directory, serve it
-RewriteCond %{REQUEST_FILENAME} -f
-RewriteRule ^ - [L]
+# 3. Check if the file exists in dist/ directory
+# For example: assets/index.js -> dist/assets/index.js
+RewriteCond %{DOCUMENT_ROOT}/pdf-tools/dist/$1 -f
+RewriteRule ^(.*)$ dist/$1 [L]
 
-# Serve public assets from dist
-RewriteRule ^(favicon\.jpeg|gator\.svg|pdf-gator\.png|AdventHealth\.png|test-pdf\.html)$ dist/$1 [L]
-
-# For all other requests, serve dist/index.html (SPA routing)
+# 4. SPA Routing: For any other paths that aren't physical files,
+# serve dist/index.html so React Router can handle them.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ dist/index.html [L]
-

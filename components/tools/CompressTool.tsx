@@ -3,6 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus, CompressionLevel, CompressionConfig, CompressionEstimate } from '../../types';
 import { compressPdf, estimateCompressionSize, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw } from 'lucide-react';
+import { ShareButtons } from '../ShareButtons';
 
 export const CompressTool = () => {
   const [file, setFile] = useState<UploadedFile | null>(null);
@@ -89,10 +90,13 @@ export const CompressTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <div className="text-center space-y-3">
-            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Compress PDF</h2>
+            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Compress PDF</h1>
             <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
               Reduce the file size of your PDF while maintaining optimal quality for web or email.
             </p>
+            <div className="flex justify-center mt-6">
+              <ShareButtons title="Compress PDF Files Online - Secure & Fast" />
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
@@ -131,7 +135,7 @@ export const CompressTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
-            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">Compression Settings</h2>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Compression Settings</h1>
             <p className="text-slate-500 text-sm font-medium">Fine-tune the size and quality of your document.</p>
           </div>
           <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">

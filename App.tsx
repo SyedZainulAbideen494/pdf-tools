@@ -14,6 +14,7 @@ import { HelpTool } from './components/tools/HelpTool';
 import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
+import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { Footer } from './components/Footer';
 import { ToolType } from './types';
 import { Menu } from 'lucide-react';
@@ -21,12 +22,17 @@ import { Menu } from 'lucide-react';
 export default function App() {
   // Load active tool from localStorage or default to VIEW
   const [activeTool, setActiveTool] = useState<ToolType>(() => {
+    // Priority: 1. URL Hash, 2. Local Storage, 3. Default
+    const hash = window.location.hash.replace('#', '').toUpperCase();
+    if (Object.values(ToolType).includes(hash as ToolType)) {
+      return hash as ToolType;
+    }
     const savedTool = localStorage.getItem('pdf-gator-active-tool');
     return (savedTool as ToolType) || ToolType.VIEW;
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Update document title based on active tool for SEO and UX
+  // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
     const toolTitles: Record<ToolType, string> = {
       [ToolType.VIEW]: "PDF Viewer & Editor",
@@ -43,15 +49,72 @@ export default function App() {
       [ToolType.METADATA]: "Edit & View PDF Metadata",
       [ToolType.HELP]: "Help & Support",
       [ToolType.ABOUT]: "About PDF Gator",
+      [ToolType.GUIDES]: "Privacy & Security Guides",
     };
 
-    document.title = `${toolTitles[activeTool] || "All-in-One PDF Tools"} | PDF Gator`;
+    const toolDescriptions: Record<ToolType, string> = {
+      [ToolType.VIEW]: "View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required.",
+      [ToolType.SIGN]: "Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily.",
+      [ToolType.MERGE]: "Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging.",
+      [ToolType.SPLIT]: "Split a PDF file into multiple documents by page ranges or extract all pages into separate files.",
+      [ToolType.REORGANIZE]: "Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool.",
+      [ToolType.ROTATE]: "Rotate PDF pages vertically or horizontally. Rotate all pages or specific ones with ease.",
+      [ToolType.CONVERT]: "Convert PDFs to Word, Excel, JPG, and more, or convert other file types to PDF format.",
+      [ToolType.COMPRESS]: "Reduce PDF file size without losing quality. Optimize your PDFs for web and email delivery.",
+      [ToolType.NUMBER_PAGES]: "Add page numbers to your PDF documents. Customize position, font, and size of page numbering.",
+      [ToolType.WATERMARK]: "Add text or image watermarks to your PDF files. Protect your documents with custom watermarks.",
+      [ToolType.ENCRYPT]: "Secure your PDF files with passwords and encryption. Protect sensitive information easily.",
+      [ToolType.METADATA]: "View and edit PDF metadata like title, author, subject, and keywords for better organization.",
+      [ToolType.HELP]: "Find answers to frequently asked questions and learn how to use PDF Gator tools effectively.",
+      [ToolType.ABOUT]: "Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions.",
+      [ToolType.GUIDES]: "Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server.",
+    };
+
+    const title = `${toolTitles[activeTool] || "All-in-One PDF Tools"} | PDF Gator`;
+    const description = toolDescriptions[activeTool] || "Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate and unlock PDFs online.";
+
+    document.title = title;
+
+    // Update meta tags
+    const updateMeta = (id: string, content: string, attr: string = 'content') => {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute(attr, content);
+    };
+
+    updateMeta('meta-title-tag', title);
+    updateMeta('meta-description', description);
+    updateMeta('og-title', title);
+    updateMeta('og-description', description);
+    updateMeta('twitter-title', title);
+    updateMeta('twitter-description', description);
+
+    // Update canonical and URL tags (using current location)
+    const currentUrl = window.location.href;
+    updateMeta('og-url', currentUrl);
+    updateMeta('twitter-url', currentUrl);
+    const canonical = document.getElementById('canonical-url');
+    if (canonical) canonical.setAttribute('href', currentUrl);
+
+    // Update JSON-LD URL dynamically
+    const jsonLdScript = document.querySelector('script[type="application/ld+json"]');
+    if (jsonLdScript) {
+      try {
+        const jsonLd = JSON.parse(jsonLdScript.innerHTML);
+        jsonLd.url = window.location.origin + window.location.pathname;
+        jsonLd.description = description;
+        jsonLdScript.innerHTML = JSON.stringify(jsonLd, null, 2);
+      } catch (e) {
+        console.warn("Could not update JSON-LD automatically", e);
+      }
+    }
   }, [activeTool]);
 
   // Save active tool to localStorage whenever it changes
   const handleToolChange = (tool: ToolType) => {
     setActiveTool(tool);
     localStorage.setItem('pdf-gator-active-tool', tool);
+    // Sync with URL hash for deep linking and dynamic sharing
+    window.location.hash = tool.toLowerCase();
   };
 
   const renderTool = () => {
@@ -70,6 +133,7 @@ export default function App() {
       case ToolType.METADATA: return <MetadataTool />;
       case ToolType.HELP: return <HelpTool />;
       case ToolType.ABOUT: return <AboutTool />;
+      case ToolType.GUIDES: return <PrivacyGuides />;
       default: return <MergeTool />;
     }
   };
@@ -104,7 +168,7 @@ export default function App() {
           </div>
         </main>
 
-        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && <Footer />}
+        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && <Footer onSelectTool={handleToolChange} />}
       </div>
     </div>
   );

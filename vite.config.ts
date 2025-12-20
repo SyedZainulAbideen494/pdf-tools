@@ -2,17 +2,69 @@ import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import basicSsl from '@vitejs/plugin-basic-ssl';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
+  const isProd = mode === 'production';
+  const base = isProd ? (env.VITE_BASE_PATH || '/') : '/';
+
   return {
-    base: env.VITE_BASE_PATH || './',
+    base,
     server: {
       port: 3000,
       host: '0.0.0.0',
-
     },
-    plugins: [react(), basicSsl()],
+    plugins: [
+      react(),
+      basicSsl(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: 'inline',
+        includeAssets: ['favicon.jpeg', 'pdf-gator.png', 'gator.svg'],
+        manifest: {
+          name: 'PDF Gator',
+          short_name: 'PDFGator',
+          description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
+          theme_color: '#4f46e5',
+          background_color: '#ffffff',
+          display: 'standalone',
+          orientation: 'portrait',
+          start_url: base,
+          scope: base,
+          icons: [
+            {
+              src: 'pdf-gator.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any'
+            },
+            {
+              src: 'pdf-gator.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any'
+            },
+            {
+              src: 'gator.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'maskable any'
+            }
+          ]
+        },
+        workbox: {
+          globPatterns: isProd ? ['**/*.{js,css,html,ico,png,svg,jpeg}'] : [],
+          maximumFileSizeToCacheInBytes: 7 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          sourcemap: false
+        },
+        devOptions: {
+          enabled: true,
+          type: 'module'
+        }
+      })
+    ],
     define: {
       'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)

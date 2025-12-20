@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { ThemeProvider } from './hooks/useTheme';
+import { registerSW } from 'virtual:pwa-register';
+
+// Register service worker for PWA support
+// registerSW({ immediate: true });
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

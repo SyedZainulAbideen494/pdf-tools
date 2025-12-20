@@ -91,7 +91,7 @@ export const SignTool = () => {
                         <ShieldCheck size={28} />
                     </div>
                     <div>
-                        <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Sign & Verify</h2>
+                        <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Sign & Verify</h1>
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Digital Authentication Suite</p>
                     </div>
                 </div>

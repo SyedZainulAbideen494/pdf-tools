@@ -4,6 +4,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { splitPdf, splitPdfToMultiple } from '../../services/pdfService';
 import JSZip from 'jszip';
+import { ShareButtons } from '../ShareButtons';
 import {
   Download,
   Loader2,
@@ -375,10 +376,13 @@ export const SplitTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <div className="text-center space-y-3">
-            <h2 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Split PDF</h2>
+            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Split PDF</h1>
             <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
               Extract specific pages or separate your entire document into individual PDF files with ease.
             </p>
+            <div className="flex justify-center mt-6">
+              <ShareButtons title="Split PDF Pages Online - Fast & Private" />
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
