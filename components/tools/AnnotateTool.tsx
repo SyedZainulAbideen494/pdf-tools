@@ -961,37 +961,39 @@ export const AnnotateTool: React.FC = () => {
 
     if (!file) {
         return (
-            <div className="max-w-4xl mx-auto p-12 text-slate-900 dark:text-slate-100">
-                <div className="text-center mb-12">
-                    <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl border border-indigo-100 dark:border-indigo-800">
-                        <PenTool size={40} />
+            <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors font-sans">
+                <div className="w-full max-w-4xl space-y-12">
+                    <div className="text-center space-y-3">
+                        <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Professional Annotation</h1>
+                        <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
+                            Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease.
+                        </p>
                     </div>
-                    <h1 className="text-4xl font-black mb-4 tracking-tight">Professional Annotation</h1>
-                    <p className="text-slate-500 dark:text-slate-400 text-lg max-w-xl mx-auto">
-                        Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease.
-                    </p>
-                </div>
 
-                <FileUploader
-                    onFilesSelected={handleFileSelected}
-                    title="Upload PDF to Annotate"
-                    subtitle="All processing is done locally and securely"
-                />
+                    <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
+                        <FileUploader
+                            onFilesSelected={handleFileSelected}
+                            title="Upload PDF to Annotate"
+                            subtitle="All processing is done locally and securely"
+                            allowMultiple={false}
+                        />
+                    </div>
 
-                <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
-                    {[
-                        { icon: Highlighter, title: 'Smart Highlighting', desc: 'Precision highlighting for research and review.' },
-                        { icon: TypeIcon, title: 'Rich Text Markup', desc: 'Add notes, comments, and form data anywhere.' },
-                        { icon: CheckCircle2, title: 'Legal Grade', desc: 'Compliant and secure digital annotations.' }
-                    ].map((feature, i) => (
-                        <div key={i} className="bg-white dark:bg-slate-800 p-8 rounded-[2rem] shadow-lg border border-slate-100 dark:border-slate-700 hover:scale-105 transition-all">
-                            <div className="w-12 h-12 bg-slate-50 dark:bg-slate-900 text-indigo-500 rounded-xl flex items-center justify-center mb-4 shadow-inner">
-                                <feature.icon size={24} />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        {[
+                            { icon: Highlighter, title: 'Smart Highlighting', desc: 'Precision highlighting for research and review.' },
+                            { icon: TypeIcon, title: 'Rich Text Markup', desc: 'Add notes, comments, and form data anywhere.' },
+                            { icon: CheckCircle2, title: 'Legal Grade', desc: 'Compliant and secure digital annotations.' }
+                        ].map((feature, i) => (
+                            <div key={i} className="flex flex-col items-center text-center p-4">
+                                <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl flex items-center justify-center mb-4 transition-transform hover:scale-110">
+                                    <feature.icon size={24} />
+                                </div>
+                                <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{feature.title}</h4>
+                                <p className="text-xs text-slate-400">{feature.desc}</p>
                             </div>
-                            <h3 className="font-bold mb-2">{feature.title}</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{feature.desc}</p>
-                        </div>
-                    ))}
+                        ))}
+                    </div>
                 </div>
             </div>
         );
