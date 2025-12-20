@@ -20,6 +20,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { reorderPdfPages } from '../../services/pdfService';
 import { Loader2, Download, Trash2, GripVertical, RotateCw, CheckCircle2, Circle, MousePointer2, Maximize2, ZoomIn, ZoomOut, X, Layout, Grip } from 'lucide-react';
+import { GoogleAd } from '../GoogleAd';
 
 // Set worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -449,6 +450,12 @@ export const ReorganizeTool = () => {
                             <p className="text-xs text-slate-400">Remove unwanted pages in one click.</p>
                         </div>
                     </div>
+
+                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+                        </div>
+                    )}
                 </div>
             </div>
         );

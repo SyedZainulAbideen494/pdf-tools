@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud } from 'lucide-react';
+import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon } from 'lucide-react';
 import { ToolType } from '../../types';
 
 interface HelpToolProps {
@@ -37,6 +37,11 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
             question: "Is there a file size limit?",
             answer: "Since processing happens in your browser, the limit depends on your device's available memory. Most modern devices can handle PDFs up to several hundred megabytes.",
             icon: Upload
+        },
+        {
+            question: "How does PDF Hash work?",
+            answer: "The 'PDF Hash' tool generates a unique SHA-256 fingerprint for your file. You can download this hash as a JSON file and use it later in 'Verify' mode to ensure the file hasn't been modified.",
+            icon: HashIcon
         }
     ];
 
@@ -51,6 +56,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: "Protect PDF", desc: "Encrypt and set permissions for your PDFs", id: ToolType.ENCRYPT },
         { name: "Edit Metadata", desc: "Update title, author, subject, and keywords", id: ToolType.METADATA },
         { name: "Annotate PDF", desc: "Add text, emojis, and shapes to your documents", id: ToolType.ANNOTATE },
+        { name: "PDF Hash & Verify", desc: "Generate SHA-256 fingerprints to verify integrity", id: ToolType.HASH },
         { name: "PDF to Word/HTML", desc: "Convert PDFs to editable formats", id: ToolType.CONVERT }
     ];
 

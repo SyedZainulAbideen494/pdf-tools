@@ -16,6 +16,7 @@ import {
     Loader2
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
+import { GoogleAd } from '../GoogleAd';
 
 type SignTab = 'digital' | 'verify';
 
@@ -228,6 +229,12 @@ export const SignTool = () => {
                         </div>
                     )}
                 </div>
+
+                {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+                    <div className="max-w-7xl mx-auto w-full px-8 mb-8">
+                        <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+                    </div>
+                )}
             </div>
 
             {/* Sticky Footnote */}

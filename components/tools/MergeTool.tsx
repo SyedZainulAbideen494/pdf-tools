@@ -6,6 +6,7 @@ import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
+import { GoogleAd } from '../GoogleAd';
 
 export const MergeTool = () => {
   const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -143,6 +144,12 @@ export const MergeTool = () => {
               <p className="text-xs text-slate-400">Reduce size while combining.</p>
             </div>
           </div>
+
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+            </div>
+          )}
         </div>
       </div>
     );

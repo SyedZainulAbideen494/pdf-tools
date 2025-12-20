@@ -5,6 +5,7 @@ import { UploadedFile, MergeStatus } from '../../types';
 import { splitPdf, splitPdfToMultiple } from '../../services/pdfService';
 import JSZip from 'jszip';
 import { ShareButtons } from '../ShareButtons';
+import { GoogleAd } from '../GoogleAd';
 import {
   Download,
   Loader2,
@@ -412,6 +413,12 @@ export const SplitTool = () => {
             </div>
           </div>
         </div>
+
+        {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+          <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+          </div>
+        )}
       </div>
     );
   }

@@ -25,11 +25,19 @@ import { Menu } from 'lucide-react';
 export default function App() {
   // Load active tool from localStorage or default to VIEW
   const [activeTool, setActiveTool] = useState<ToolType>(() => {
-    // Priority: 1. URL Hash, 2. Local Storage, 3. Default
+    // Priority: 1. URL Hash, 2. First visit check, 3. Local Storage, 4. Default
     const hash = window.location.hash.replace('#', '').toUpperCase();
     if (Object.values(ToolType).includes(hash as ToolType)) {
       return hash as ToolType;
     }
+
+    const hasVisited = localStorage.getItem('pdf-gator-has-visited');
+    if (!hasVisited) {
+      // First time user - set flag and return GUIDES
+      localStorage.setItem('pdf-gator-has-visited', 'true');
+      return ToolType.GUIDES;
+    }
+
     const savedTool = localStorage.getItem('pdf-gator-active-tool');
     return (savedTool as ToolType) || ToolType.VIEW;
   });
@@ -71,14 +79,14 @@ export default function App() {
       [ToolType.WATERMARK]: "Add text or image watermarks to your PDF files. Protect your documents with custom watermarks.",
       [ToolType.ENCRYPT]: "Secure your PDF files with passwords and encryption. Protect sensitive information easily.",
       [ToolType.METADATA]: "View and edit PDF metadata like title, author, subject, and keywords for better organization.",
-      [ToolType.HASH]: "Generate cryptographic hash values for PDF files to verify integrity and detect tampering. Export hash in JSON format.",
+      [ToolType.HASH]: "Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format.",
       [ToolType.HELP]: "Find answers to frequently asked questions and learn how to use PDF Gator tools effectively.",
       [ToolType.ABOUT]: "Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions.",
       [ToolType.GUIDES]: "Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server.",
     };
 
     const title = `${toolTitles[activeTool] || "All-in-One PDF Tools"} | PDF Gator`;
-    const description = toolDescriptions[activeTool] || "Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate and unlock PDFs online.";
+    const description = toolDescriptions[activeTool] || "Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.";
 
     document.title = title;
 
@@ -176,7 +184,7 @@ export default function App() {
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}
-            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && ![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) && (
+            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
               <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8">
                 <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
               </div>

@@ -3,6 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { rotatePdf } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Trash2, RotateCw } from 'lucide-react';
+import { GoogleAd } from '../GoogleAd';
 
 export const RotateTool = () => {
   const [file, setFile] = useState<UploadedFile | null>(null);
@@ -81,6 +82,12 @@ export const RotateTool = () => {
               <p className="text-xs text-slate-400">Download your corrected PDF instantly.</p>
             </div>
           </div>
+
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+            </div>
+          )}
         </div>
       </div>
     );

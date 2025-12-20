@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe } from 'lucide-react';
+import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 
@@ -72,6 +72,22 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             icon: Zap,
             color: "text-orange-600",
             bgColor: "bg-orange-50"
+        },
+        {
+            id: 'hash-guide',
+            toolId: ToolType.HASH,
+            title: "PDF Hash & Integrity Verification",
+            description: "Verify that your documents haven't been modified or corrupted without exposing their content to anyone.",
+            steps: [
+                "Open 'Generate PDF Hash' tool.",
+                "Upload your sensitive PDF files—hashes are generated in your RAM.",
+                "Export the hashes as a JSON file or copy them to your secure notes.",
+                "To verify later, upload both the PDF and the JSON reference.",
+                "The tool compares fingerprints locally to ensure zero tampering."
+            ],
+            icon: Hash,
+            color: "text-emerald-500",
+            bgColor: "bg-emerald-50/50"
         }
     ];
 

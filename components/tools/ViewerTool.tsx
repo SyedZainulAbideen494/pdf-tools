@@ -11,6 +11,7 @@ import {
   BookOpen, RefreshCcw
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
+import { GoogleAd } from '../GoogleAd';
 
 // Ensure worker is set
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -989,6 +990,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               <p className="text-xs text-slate-400">Adopt and place your signature anywhere.</p>
             </div>
           </div>
+
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+            </div>
+          )}
         </div>
       </div>
     );

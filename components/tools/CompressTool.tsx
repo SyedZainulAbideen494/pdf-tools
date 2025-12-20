@@ -5,6 +5,7 @@ import { compressPdf, estimateCompressionSize, formatFileSize } from '../../serv
 import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ShareButtons } from '../ShareButtons';
+import { GoogleAd } from '../GoogleAd';
 
 export const CompressTool = () => {
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
@@ -208,6 +209,12 @@ export const CompressTool = () => {
               <p className="text-xs text-slate-400">Maximum compression for small files.</p>
             </div>
           </div>
+
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -345,9 +352,9 @@ export const CompressTool = () => {
                   <div>
                     <div className="text-[9px] font-black uppercase text-slate-500 mb-1">Savings</div>
                     <div className={`text-lg font-black transition-colors ${(status === MergeStatus.SUCCESS && actualCompressedSize && actualCompressedSize < totalInputSize) ||
-                        (status !== MergeStatus.SUCCESS && totalEstimatedSize < totalInputSize)
-                        ? 'text-indigo-400'
-                        : 'text-slate-400'
+                      (status !== MergeStatus.SUCCESS && totalEstimatedSize < totalInputSize)
+                      ? 'text-indigo-400'
+                      : 'text-slate-400'
                       }`}>
                       {(() => {
                         const val = status === MergeStatus.SUCCESS && actualCompressedSize

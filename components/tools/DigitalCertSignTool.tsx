@@ -4,6 +4,7 @@ import { UploadedFile } from '../../types';
 import { Loader2, Download, ShieldCheck, Key, Lock, AlertCircle, FileDigit, Check, RefreshCw, Info } from 'lucide-react';
 import forge from 'node-forge';
 import { PDFDocument } from 'pdf-lib';
+import { GoogleAd } from '../GoogleAd';
 
 /**
  * DigitalCertSignTool allows users to cryptographically sign a PDF 
@@ -148,6 +149,12 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
                             <p className="text-xs text-slate-400">Your private keys never leave your browser.</p>
                         </div>
                     </div>
+
+                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+                        </div>
+                    )}
                 </div>
             </div>
         );
