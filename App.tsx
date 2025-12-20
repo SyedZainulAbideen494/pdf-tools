@@ -16,6 +16,7 @@ import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { Footer } from './components/Footer';
+import { GoogleAd } from './components/GoogleAd';
 import { ToolType } from './types';
 import { Menu } from 'lucide-react';
 
@@ -165,6 +166,13 @@ export default function App() {
         <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
           <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
+
+            {/* Ad Slot - Content Bottom */}
+            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && ![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && (
+              <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8">
+                <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+              </div>
+            )}
           </div>
         </main>
 

@@ -3,6 +3,7 @@ import { ToolType } from '../types';
 import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { usePWA } from '../hooks/usePWA';
+import { GoogleAd } from './GoogleAd';
 import adventHealthLogo from './AdventHealth.png';
 
 interface SidebarProps {
@@ -137,6 +138,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                   <div className="text-[10px] text-indigo-100 font-medium">Use offline anytime</div>
                 </div>
               </button>
+            </div>
+          )}
+
+          {/* Ad Slot - Sidebar */}
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR && (
+            <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-700">
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR} format="auto" />
             </div>
           )}
 

@@ -76,6 +76,20 @@
       ]
     }
   </script>
+
+  <!-- Google AdSense -->
+  <script>
+    (function () {
+      const client = "%VITE_GOOGLE_ADSENSE_CLIENT%";
+      if (client && client.startsWith('ca-pub-')) {
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+        script.crossOrigin = "anonymous";
+        document.head.appendChild(script);
+      }
+    })();
+  </script>
 </head>
 
 <body class="bg-slate-50 text-slate-900 antialiased">

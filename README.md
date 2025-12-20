@@ -44,6 +44,19 @@ The built files will be in the `dist` folder. Deploy the contents to your web se
 
 **Note:** The base path must start and end with a forward slash (e.g., `/pdf-tools/`)
 
+## Revenue Generation (Google AdSense)
+
+To enable Google AdSense for revenue generation:
+
+1. Open your `.env` (for local development) or `.env.production` (for production) file.
+2. Provide your AdSense Publisher ID in `VITE_GOOGLE_ADSENSE_CLIENT` (e.g., `ca-pub-XXXXXXXXXXXXXXXX`).
+3. (Optional) Provide specific Ad Unit Slot IDs for the sidebar and footer:
+   - `VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR`
+   - `VITE_GOOGLE_ADSENSE_SLOT_FOOTER`
+4. Rebuild the application for the changes to take effect in production.
+
+Ad units will only be rendered if a valid `VITE_GOOGLE_ADSENSE_CLIENT` is provided.
+
 ## Features
 
 - **Merge PDFs** - Combine multiple PDF files into one
