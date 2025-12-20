@@ -85,16 +85,16 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
   } else {
     switch (level) {
       case CompressionLevel.HIGH:
-        dpi = 72;
-        quality = 0.5;
+        dpi = 96; // Standard low-res for screen
+        quality = 0.4; // Aggressive JPEG compression
         break;
       case CompressionLevel.MEDIUM:
-        dpi = 150;
-        quality = 0.7;
+        dpi = 120; // Improved "Balanced"
+        quality = 0.55; // Better savings than 0.7
         break;
       default:
-        dpi = 150;
-        quality = 0.7;
+        dpi = 120;
+        quality = 0.6;
     }
   }
 
@@ -138,7 +138,18 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
     }
   }
 
-  return mergedPdf.save();
+  const outputBytes = await mergedPdf.save();
+
+  // Safeguard: If we are compressing only ONE file and it got bigger (due to rasterization), return original
+  if (files.length === 1) {
+    const originalBytes = await files[0].arrayBuffer();
+    if (outputBytes.length > originalBytes.byteLength) {
+      console.log('Compression increased size, returning original file');
+      return new Uint8Array(originalBytes);
+    }
+  }
+
+  return outputBytes;
 };
 
 // --- Compress Logic (Single File) ---
@@ -163,27 +174,27 @@ export const estimateCompressionSize = async (file: File, config: CompressionCon
 
   // Estimation based on compression level
   if (level === CompressionLevel.LOSSLESS) {
-    // Lossless typically achieves 10-30% reduction
-    compressionRatio = 0.75;
+    // Lossless typically achieves 5-15% reduction
+    compressionRatio = 0.9;
     estimatedSize = Math.round(originalSize * compressionRatio);
-  } else if (level === CompressionLevel.MEDIUM || (level === CompressionLevel.CUSTOM && dpi === 150)) {
-    // Medium (150 DPI) typically achieves 40-60% reduction
-    compressionRatio = 0.5;
+  } else if (level === CompressionLevel.MEDIUM || (level === CompressionLevel.CUSTOM && dpi === 120)) {
+    // Medium rasterization is hit or miss on text PDFs
+    compressionRatio = 0.7;
     estimatedSize = Math.round(originalSize * compressionRatio);
-  } else if (level === CompressionLevel.HIGH || (level === CompressionLevel.CUSTOM && dpi === 72)) {
-    // High (72 DPI) typically achieves 60-80% reduction
-    compressionRatio = 0.3;
+  } else if (level === CompressionLevel.HIGH || (level === CompressionLevel.CUSTOM && dpi === 96)) {
+    // High rasterization (96 DPI)
+    compressionRatio = 0.45;
     estimatedSize = Math.round(originalSize * compressionRatio);
   } else if (level === CompressionLevel.CUSTOM && dpi) {
     // Custom DPI estimation
     if (dpi >= 300) {
-      compressionRatio = 0.6;
+      compressionRatio = 1.2; // Likely expands for text-heavy PDFs
     } else if (dpi >= 150) {
-      compressionRatio = 0.5;
+      compressionRatio = 0.9;
     } else if (dpi >= 100) {
-      compressionRatio = 0.4;
+      compressionRatio = 0.7;
     } else {
-      compressionRatio = 0.3;
+      compressionRatio = 0.5;
     }
     estimatedSize = Math.round(originalSize * compressionRatio);
   }
