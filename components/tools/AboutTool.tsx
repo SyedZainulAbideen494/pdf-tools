@@ -35,6 +35,8 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
         { name: "TypeScript", purpose: "Type Safety" },
         { name: "PDF-lib", purpose: "PDF Manipulation" },
         { name: "Tailwind CSS", purpose: "Styling" },
+        { name: "Lucide React", purpose: "Modern Icon System" },
+        { name: "Canvas API", purpose: "Annotation & Emoji Rendering" },
         { name: "Vite", purpose: "Build Tool" }
     ];
 
@@ -124,11 +126,11 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                 <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Version Information</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center">
-                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">v1.3.0</div>
+                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">v1.4.0</div>
                         <div className="text-sm text-slate-600 dark:text-slate-400">Current Version</div>
                     </div>
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center">
-                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">10+</div>
+                        <div className="text-3xl font-bold text-indigo-600 dark:text-indigo-400 mb-1">12+</div>
                         <div className="text-sm text-slate-600 dark:text-slate-400">PDF Tools</div>
                     </div>
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center">

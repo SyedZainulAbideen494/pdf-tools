@@ -50,6 +50,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: "Page Numbers", desc: "Add custom page numbers to your documents", id: ToolType.NUMBER_PAGES },
         { name: "Protect PDF", desc: "Encrypt and set permissions for your PDFs", id: ToolType.ENCRYPT },
         { name: "Edit Metadata", desc: "Update title, author, subject, and keywords", id: ToolType.METADATA },
+        { name: "Annotate PDF", desc: "Add text, emojis, and shapes to your documents", id: ToolType.ANNOTATE },
         { name: "PDF to Word/HTML", desc: "Convert PDFs to editable formats", id: ToolType.CONVERT }
     ];
 

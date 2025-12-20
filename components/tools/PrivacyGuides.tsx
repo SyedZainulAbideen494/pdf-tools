@@ -56,6 +56,22 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             icon: ShieldCheck,
             color: "text-sky-600",
             bgColor: "bg-sky-50"
+        },
+        {
+            id: 'annotate-guide',
+            toolId: ToolType.ANNOTATE,
+            title: "Private PDF Annotation",
+            description: "Adding notes, highlights, or emojis to sensitive documents shouldn't expose their content to anyone else.",
+            steps: [
+                "Open 'Annotate PDF' tool.",
+                "Add text, shapes, or emojis directly in the browser.",
+                "Resize and reposition elements with real-time feedback.",
+                "Exporting rasterizes emojis to PNG for universal support.",
+                "Your annotations stay in your browser until you download."
+            ],
+            icon: Zap,
+            color: "text-orange-600",
+            bgColor: "bg-orange-50"
         }
     ];
 
