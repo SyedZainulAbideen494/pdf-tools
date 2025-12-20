@@ -1,0 +1,1497 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+    PenTool,
+    Type,
+    Square,
+    Circle,
+    ArrowUpRight,
+    Move,
+    Eraser,
+    Undo2,
+    Redo2,
+    Download,
+    Trash2,
+    Maximize,
+    Minimize,
+    Highlighter,
+    Image as ImageIcon,
+    Palette,
+    Minus,
+    Settings2,
+    CheckCircle2,
+    Info,
+    Loader2,
+    Plus,
+    Calendar,
+    Bold,
+    Italic,
+    Underline,
+    Type as TypeIcon,
+    Stamp,
+    Layout,
+    BookOpen,
+    X,
+    Search,
+    ChevronLeft,
+    ChevronRight,
+    FileText
+} from 'lucide-react';
+import { FileUploader } from '../FileUploader';
+import { UploadedFile } from '../../types';
+import * as pdfjsLib from 'pdfjs-dist';
+import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
+import { GoogleAd } from '../GoogleAd';
+
+// Set up PDF.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
+
+interface BaseAnnotation {
+    id: string;
+    pageIndex: number;
+}
+
+interface PathAnnotation extends BaseAnnotation {
+    type: 'pen' | 'highlighter';
+    points: { x: number; y: number }[];
+    color: string;
+    width: number;
+    opacity: number;
+}
+
+interface ShapeAnnotation extends BaseAnnotation {
+    type: 'rect' | 'circle' | 'arrow';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    color: string;
+    strokeWidth: number;
+    opacity: number;
+}
+
+interface TextAnnotation extends BaseAnnotation {
+    type: 'text';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    text: string;
+    color: string;
+    fontSize: number;
+    fontFamily: string;
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+}
+
+interface ImageAnnotation extends BaseAnnotation {
+    type: 'image';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    dataUrl: string;
+}
+
+type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | ImageAnnotation;
+
+const COLORS = [
+    { name: 'Red', hex: '#ef4444' },
+    { name: 'Blue', hex: '#3b82f6' },
+    { name: 'Green', hex: '#22c55e' },
+    { name: 'Black', hex: '#0f172a' },
+    { name: 'Yellow', hex: '#eab308' },
+];
+
+const FONTS = [
+    // Sans-Serif Fonts
+    'Helvetica',
+    'Arial',
+    'Verdana',
+    'Tahoma',
+    'Trebuchet MS',
+    'Calibri',
+    'Segoe UI',
+    'Open Sans',
+    'Roboto',
+    'Lato',
+    'Montserrat',
+    'Poppins',
+    'Inter',
+    'Nunito',
+
+    // Serif Fonts
+    'TimesRoman',
+    'Georgia',
+    'Garamond',
+    'Palatino',
+    'Baskerville',
+    'Merriweather',
+    'Playfair Display',
+    'Crimson Text',
+    'Libre Baskerville',
+
+    // Monospace Fonts
+    'Courier',
+    'Courier New',
+    'Consolas',
+    'Monaco',
+    'Lucida Console',
+    'Source Code Pro',
+    'Fira Code',
+    'JetBrains Mono',
+
+    // Display/Decorative Fonts
+    'Impact',
+    'Comic Sans MS',
+    'Brush Script MT',
+    'Lucida Handwriting',
+    'Oswald',
+    'Bebas Neue',
+    'Righteous',
+    'Anton',
+
+    // Symbol Fonts
+    'Symbol',
+    'ZapfDingbats'
+];
+
+// --- SIGNATURE CLONE FROM VIEWER ---
+const SIGNATURE_FONTS = [
+    // Classic Script Fonts
+    'Rochester',
+    'Allura',
+    'Qwigley',
+    'Parisienne',
+    'Petit Formal Script',
+    'Bad Script',
+    'Calligraffitti',
+    'Homemade Apple',
+    'Reenie Beanie',
+    'La Belle Aurore',
+    'Mrs Saint Delafield',
+    'Monsieur La Doulaise',
+    'Herr Von Muellerhoff',
+    'Dancing Script',
+    'Pacifico',
+    'Satisfy',
+    'Caveat',
+    'Great Vibes',
+    'Alex Brush',
+    'Cookie',
+    'Yellowtail',
+    'Kaushan Script',
+    'Marck Script',
+    'MonteCarlo',
+    'Pinyon Script',
+    'Mr De Haviland',
+    'Arizonia',
+
+    // Additional Elegant Scripts
+    'Tangerine',
+    'Courgette',
+    'Sacramento',
+    'Damion',
+    'Lobster Two',
+    'Shadows Into Light',
+    'Indie Flower',
+    'Permanent Marker',
+    'Architects Daughter',
+    'Patrick Hand',
+    'Amatic SC',
+    'Gloria Hallelujah',
+    'Handlee',
+    'Covered By Your Grace',
+    'Kalam',
+    'Gochi Hand',
+    'Neucha',
+    'Schoolbell',
+
+    // Formal Signature Styles
+    'Italianno',
+    'Tangerine',
+    'Euphoria Script',
+    'Meddon',
+    'Norican',
+    'Rouge Script',
+    'Stalemate',
+    'Waiting for the Sunrise',
+    'Zeyada',
+    'Bilbo',
+    'Bilbo Swash Caps',
+    'Engagement',
+    'Mea Culpa',
+    'Send Flowers',
+    'Luxurious Script',
+    'Petemoss',
+    'Updock',
+    'Whisper',
+    'Kolker Brush',
+    'Fuzzy Bubbles'
+];
+
+const SIGNATURE_COLORS = [
+    { name: 'Black', value: '#0f172a' },
+    { name: 'Royal Blue', value: '#2563eb' },
+    { name: 'Deep Red', value: '#dc2626' }
+];
+
+const FontLoader = () => (
+    <style dangerouslySetInnerHTML={{
+        __html: `
+      @import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amatic+SC&family=Architects+Daughter&family=Arizonia&family=Bad+Script&family=Bilbo&family=Bilbo+Swash+Caps&family=Calligraffitti&family=Caveat&family=Cookie&family=Courgette&family=Covered+By+Your+Grace&family=Crimson+Text&family=Damion&family=Dancing+Script&family=Engagement&family=Euphoria+Script&family=Fira+Code&family=Fuzzy+Bubbles&family=Gloria+Hallelujah&family=Gochi+Hand&family=Great+Vibes&family=Handlee&family=Herr+Von+Muellerhoff&family=Homemade+Apple&family=Indie+Flower&family=Inter&family=Italianno&family=JetBrains+Mono&family=Kalam&family=Kaushan+Script&family=Kolker+Brush&family=La+Belle+Aurore&family=Lato&family=Libre+Baskerville&family=Lobster+Two&family=Luxurious+Script&family=Marck+Script&family=Mea+Culpa&family=Meddon&family=Merriweather&family=Monsieur+La+Doulaise&family=MonteCarlo&family=Montserrat&family=Mr+De+Haviland&family=Mrs+Saint+Delafield&family=Neucha&family=Norican&family=Nunito&family=Open+Sans&family=Oswald&family=Pacifico&family=Parisienne&family=Patrick+Hand&family=Permanent+Marker&family=Petemoss&family=Petit+Formal+Script&family=Pinyon+Script&family=Playfair+Display&family=Poppins&family=Qwigley&family=Reenie+Beanie&family=Righteous&family=Rochester&family=Rouge+Script&family=Sacramento&family=Satisfy&family=Schoolbell&family=Send+Flowers&family=Shadows+Into+Light&family=Source+Code+Pro&family=Stalemate&family=Tangerine&family=Updock&family=Waiting+for+the+Sunrise&family=Whisper&family=Yellowtail&family=Zeyada&display=swap');
+    `}} />
+);
+// --- END SIGNATURE CLONE ---
+
+export const AnnotateTool: React.FC = () => {
+    const [file, setFile] = useState<UploadedFile | null>(null);
+    const [pdfDoc, setPdfDoc] = useState<any>(null);
+    const [pages, setPages] = useState<any[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [activeTool, setActiveTool] = useState<AnnotationType>('select');
+    const [annotations, setAnnotations] = useState<Annotation[]>([]);
+    const [undoStack, setUndoStack] = useState<Annotation[][]>([]);
+    const [redoStack, setRedoStack] = useState<Annotation[][]>([]);
+    const [scale, setScale] = useState(1.0);
+    const [currentPage, setCurrentPage] = useState(0);
+
+    // Tool Config
+    const [currentColor, setCurrentColor] = useState(COLORS[0].hex);
+    const [brushWidth, setBrushWidth] = useState(3);
+    const [currentText, setCurrentText] = useState('Type something...');
+    const [fontSize, setFontSize] = useState(16);
+    const [currentFontFamily, setCurrentFontFamily] = useState('Helvetica');
+    const [isBold, setIsBold] = useState(false);
+    const [isItalic, setIsItalic] = useState(false);
+    const [isUnderline, setIsUnderline] = useState(false);
+
+    const getTextDimensions = (text: string, fontSize: number, fontFamily: string, bold?: boolean) => {
+        const lines = text.split('\n');
+        // Heuristics for standard PDF fonts
+        const charWidth = fontFamily === 'Courier' ? 0.6 : (bold ? 0.55 : 0.5);
+        return {
+            width: Math.max(...lines.map(l => l.length), 1) * (fontSize * charWidth),
+            height: lines.length * (fontSize * 1.2)
+        };
+    };
+
+    // Interaction State
+    const [isDrawing, setIsDrawing] = useState(false);
+    const [currentPath, setCurrentPath] = useState<{ x: number; y: number }[]>([]);
+    const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [signatureData, setSignatureData] = useState<string | null>(null);
+    const [showSignaturePad, setShowSignaturePad] = useState(false);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
+    const [isMoving, setIsMoving] = useState<string | null>(null);
+    const [isResizing, setIsResizing] = useState<string | null>(null);
+
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    const handleFileSelected = async (files: UploadedFile[]) => {
+        if (files.length > 0) {
+            loadFile(files[0]);
+        }
+    };
+
+    const loadFile = async (uploadedFile: UploadedFile) => {
+        setLoading(true);
+        setFile(uploadedFile);
+        try {
+            const buffer = await uploadedFile.file.arrayBuffer();
+            const loadingTask = pdfjsLib.getDocument({ data: buffer });
+            const pdf = await loadingTask.promise;
+            setPdfDoc(pdf);
+
+            const loadedPages = [];
+            for (let i = 1; i <= pdf.numPages; i++) {
+                loadedPages.push(await pdf.getPage(i));
+            }
+            setPages(loadedPages);
+            setAnnotations([]);
+            setUndoStack([]);
+            setRedoStack([]);
+        } catch (err) {
+            console.error(err);
+            alert('Error loading PDF');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const saveToUndo = useCallback(() => {
+        setUndoStack(prev => [...prev, [...annotations]]);
+        setRedoStack([]);
+    }, [annotations]);
+
+    const undo = () => {
+        if (undoStack.length === 0) return;
+        const previous = undoStack[undoStack.length - 1];
+        setRedoStack(prev => [...prev, [...annotations]]);
+        setAnnotations(previous);
+        setUndoStack(prev => prev.slice(0, -1));
+    };
+
+    const redo = () => {
+        if (redoStack.length === 0) return;
+        const next = redoStack[redoStack.length - 1];
+        setUndoStack(prev => [...prev, [...annotations]]);
+        setAnnotations(next);
+        setRedoStack(prev => prev.slice(0, -1));
+    };
+
+    const handleMouseDown = (e: React.MouseEvent, pageIndex: number) => {
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        const x = (e.clientX - rect.left) / scale;
+        const y = (e.clientY - rect.top) / scale;
+
+        if (activeTool === 'pen' || activeTool === 'highlighter') {
+            saveToUndo();
+            setIsDrawing(true);
+            setCurrentPath([{ x, y }]);
+        } else if (activeTool === 'rect' || activeTool === 'circle' || activeTool === 'arrow') {
+            saveToUndo();
+            setDragStart({ x, y });
+            const newAnnotation: ShapeAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: activeTool,
+                pageIndex,
+                x,
+                y,
+                width: 0,
+                height: 0,
+                color: currentColor,
+                strokeWidth: brushWidth,
+                opacity: 1
+            };
+            setAnnotations(prev => [...prev, newAnnotation]);
+            setSelectedId(newAnnotation.id);
+        } else if (activeTool === 'text') {
+            saveToUndo();
+            const { width, height } = getTextDimensions(currentText, fontSize, currentFontFamily, isBold);
+            const newText: TextAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: 'text',
+                pageIndex,
+                x,
+                y,
+                width,
+                height,
+                text: currentText,
+                color: currentColor,
+                fontSize: fontSize,
+                fontFamily: currentFontFamily,
+                bold: isBold,
+                italic: isItalic,
+                underline: isUnderline
+            };
+            setAnnotations(prev => [...prev, newText]);
+            setActiveTool('select');
+            setSelectedId(newText.id);
+        } else if (activeTool === 'sign') {
+            if (!signatureData) {
+                setShowSignaturePad(true);
+            } else {
+                saveToUndo();
+                const newSig: ImageAnnotation = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    type: 'image',
+                    pageIndex,
+                    x: x - 100, // Center it on click
+                    y: y - 50,
+                    width: 200,
+                    height: 100,
+                    dataUrl: signatureData
+                };
+                setAnnotations(prev => [...prev, newSig]);
+                setActiveTool('select');
+                setSelectedId(newSig.id);
+            }
+        } else if (activeTool === 'select') {
+            const found = [...annotations].reverse().find(ann => {
+                if (ann.pageIndex !== pageIndex) return false;
+                if ('x' in ann && 'width' in ann) {
+                    return x >= ann.x && x <= ann.x + ann.width && y >= ann.y && y <= ann.y + ann.height;
+                }
+                return false;
+            });
+            if (found) {
+                setSelectedId(found.id);
+                setIsMoving(found.id);
+                setDragStart({ x, y });
+            } else {
+                setSelectedId(null);
+            }
+        }
+    };
+
+    const handleMouseMove = (e: React.MouseEvent) => {
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        const x = (e.clientX - rect.left) / scale;
+        const y = (e.clientY - rect.top) / scale;
+
+        setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+
+        if (isDrawing) {
+            setCurrentPath(prev => [...prev, { x, y }]);
+            return;
+        }
+
+        if (isMoving && dragStart) {
+            setAnnotations(prev => prev.map(ann => {
+                if (ann.id === isMoving && 'x' in ann) {
+                    return {
+                        ...ann,
+                        x: ann.x + (x - dragStart.x),
+                        y: ann.y + (y - dragStart.y)
+                    } as any;
+                }
+                return ann;
+            }));
+            setDragStart({ x, y });
+            return;
+        }
+
+        if (isResizing && dragStart) {
+            setAnnotations(prev => prev.map(ann => {
+                if (ann.id === isResizing && 'width' in ann) {
+                    const newWidth = Math.max(20, x - ann.x);
+                    const newHeight = ann.type === 'image' ? (newWidth * (ann.height / ann.width)) : Math.max(20, y - ann.y);
+                    return {
+                        ...ann,
+                        width: newWidth,
+                        height: newHeight
+                    } as any;
+                }
+                return ann;
+            }));
+            setDragStart({ x, y });
+            return;
+        }
+
+        if (dragStart && selectedId && activeTool !== 'select') {
+            setAnnotations(prev => prev.map(ann => {
+                if (ann.id === selectedId && 'width' in ann) {
+                    return {
+                        ...ann,
+                        width: x - dragStart.x,
+                        height: y - dragStart.y
+                    } as ShapeAnnotation;
+                }
+                return ann;
+            }));
+        }
+    };
+
+    const handleMouseUp = (pageIndex: number) => {
+        if (isDrawing) {
+            const newPath: PathAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: activeTool === 'pen' ? 'pen' : 'highlighter',
+                pageIndex,
+                points: currentPath,
+                color: currentColor,
+                width: brushWidth,
+                opacity: activeTool === 'highlighter' ? 0.3 : 1
+            };
+            setAnnotations(prev => [...prev, newPath]);
+            setIsDrawing(false);
+            setCurrentPath([]);
+        }
+        setDragStart(null);
+        setIsMoving(null);
+        setIsResizing(null);
+    };
+
+    const removeAnnotation = (id: string) => {
+        saveToUndo();
+        setAnnotations(prev => prev.filter(a => a.id !== id));
+        setSelectedId(null);
+    };
+
+    const downloadAnnotatedPdf = async () => {
+        if (!file) return;
+        setLoading(true);
+        try {
+            const buffer = await file.file.arrayBuffer();
+            const pdfDoc = await PDFDocument.load(buffer);
+            const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+            const pdfPages = pdfDoc.getPages();
+
+            for (const ann of annotations) {
+                const page = pdfPages[ann.pageIndex];
+                const { height } = page.getSize();
+
+                // Convert hex to RGB (simplified)
+                const r = parseInt(ann.color.slice(1, 3), 16) / 255;
+                const g = parseInt(ann.color.slice(3, 5), 16) / 255;
+                const b = parseInt(ann.color.slice(5, 7), 16) / 255;
+
+                if (ann.type === 'pen' || ann.type === 'highlighter') {
+                    // Drawing paths in pdf-lib is complex
+                    for (let i = 0; i < ann.points.length - 1; i++) {
+                        page.drawLine({
+                            start: { x: ann.points[i].x, y: height - ann.points[i].y },
+                            end: { x: ann.points[i + 1].x, y: height - ann.points[i + 1].y },
+                            thickness: ann.width,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                    }
+                } else if (ann.type === 'rect') {
+                    page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.height,
+                        width: ann.width,
+                        height: ann.height,
+                        borderColor: rgb(r, g, b),
+                        borderWidth: ann.strokeWidth,
+                        opacity: ann.opacity
+                    });
+                } else if (ann.type === 'circle') {
+                    page.drawEllipse({
+                        x: ann.x + ann.width / 2,
+                        y: height - (ann.y + ann.height / 2),
+                        xScale: Math.abs(ann.width / 2),
+                        yScale: Math.abs(ann.height / 2),
+                        borderColor: rgb(r, g, b),
+                        borderWidth: ann.strokeWidth,
+                        opacity: ann.opacity
+                    });
+                } else if (ann.type === 'text') {
+                    const lines = ann.text.split('\n');
+
+                    // Choose font variation
+                    let fontToUse = StandardFonts.Helvetica;
+                    if (ann.fontFamily === 'Courier') {
+                        if (ann.bold && ann.italic) fontToUse = StandardFonts.CourierBoldOblique;
+                        else if (ann.bold) fontToUse = StandardFonts.CourierBold;
+                        else if (ann.italic) fontToUse = StandardFonts.CourierOblique;
+                        else fontToUse = StandardFonts.Courier;
+                    } else if (ann.fontFamily === 'TimesRoman' || ann.fontFamily === 'Georgia') {
+                        if (ann.bold && ann.italic) fontToUse = StandardFonts.TimesRomanBoldItalic;
+                        else if (ann.bold) fontToUse = StandardFonts.TimesRomanBold;
+                        else if (ann.italic) fontToUse = StandardFonts.TimesRomanItalic;
+                        else fontToUse = StandardFonts.TimesRoman;
+                    } else {
+                        if (ann.bold && ann.italic) fontToUse = StandardFonts.HelveticaBoldOblique;
+                        else if (ann.bold) fontToUse = StandardFonts.HelveticaBold;
+                        else if (ann.italic) fontToUse = StandardFonts.HelveticaOblique;
+                        else fontToUse = StandardFonts.Helvetica;
+                    }
+                    const embeddedFont = await pdfDoc.embedFont(fontToUse);
+
+                    for (let i = 0; i < lines.length; i++) {
+                        const yPos = height - ann.y - (ann.fontSize * 0.8) - (i * ann.fontSize * 1.2);
+                        page.drawText(lines[i], {
+                            x: ann.x,
+                            y: yPos,
+                            size: ann.fontSize,
+                            font: embeddedFont,
+                            color: rgb(r, g, b)
+                        });
+
+                        if (ann.underline) {
+                            const lineWidth = embeddedFont.widthOfTextAtSize(lines[i], ann.fontSize);
+                            page.drawLine({
+                                start: { x: ann.x, y: yPos - 2 },
+                                end: { x: ann.x + lineWidth, y: yPos - 2 },
+                                thickness: 1,
+                                color: rgb(r, g, b)
+                            });
+                        }
+                    }
+                } else if (ann.type === 'image') {
+                    const img = await pdfDoc.embedPng(ann.dataUrl);
+                    page.drawImage(img, {
+                        x: ann.x,
+                        y: height - ann.y - ann.height,
+                        width: ann.width,
+                        height: ann.height
+                    });
+                }
+            }
+
+            const pdfBytes = await pdfDoc.save();
+            const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `annotated-${file.name}`;
+            link.click();
+        } catch (err) {
+            console.error(err);
+            alert('Error saving PDF');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (!file) {
+        return (
+            <div className="max-w-4xl mx-auto p-12 text-slate-900 dark:text-slate-100">
+                <div className="text-center mb-12">
+                    <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl border border-indigo-100 dark:border-indigo-800">
+                        <PenTool size={40} />
+                    </div>
+                    <h1 className="text-4xl font-black mb-4 tracking-tight">Professional Annotation</h1>
+                    <p className="text-slate-500 dark:text-slate-400 text-lg max-w-xl mx-auto">
+                        Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease.
+                    </p>
+                </div>
+
+                <FileUploader
+                    onFilesSelected={handleFileSelected}
+                    title="Upload PDF to Annotate"
+                    subtitle="All processing is done locally and securely"
+                />
+
+                <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
+                    {[
+                        { icon: Highlighter, title: 'Smart Highlighting', desc: 'Precision highlighting for research and review.' },
+                        { icon: TypeIcon, title: 'Rich Text Markup', desc: 'Add notes, comments, and form data anywhere.' },
+                        { icon: CheckCircle2, title: 'Legal Grade', desc: 'Compliant and secure digital annotations.' }
+                    ].map((feature, i) => (
+                        <div key={i} className="bg-white dark:bg-slate-800 p-8 rounded-[2rem] shadow-lg border border-slate-100 dark:border-slate-700 hover:scale-105 transition-all">
+                            <div className="w-12 h-12 bg-slate-50 dark:bg-slate-900 text-indigo-500 rounded-xl flex items-center justify-center mb-4 shadow-inner">
+                                <feature.icon size={24} />
+                            </div>
+                            <h3 className="font-bold mb-2">{feature.title}</h3>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{feature.desc}</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <FontLoader />
+            <div className="flex flex-col h-full bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
+                {/* Top Header */}
+                <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between shadow-sm z-30 transition-colors">
+                    <div className="flex items-center gap-4">
+                        <button onClick={() => setFile(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 group transition-all">
+                            <Trash2 size={20} className="group-hover:text-rose-500" />
+                        </button>
+                        <div className="h-8 w-[1px] bg-slate-200 dark:bg-slate-800" />
+                        <div>
+                            <h2 className="text-lg font-black leading-tight truncate max-w-[200px]">{file.name}</h2>
+                            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">{pages.length} Pages • {file.size}</p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                        <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                            <button onClick={undo} disabled={undoStack.length === 0} className="p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30">
+                                <Undo2 size={18} />
+                            </button>
+                            <button onClick={redo} disabled={redoStack.length === 0} className="p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30">
+                                <Redo2 size={18} />
+                            </button>
+                        </div>
+                        <button
+                            onClick={downloadAnnotatedPdf}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/20 active:scale-95 transition-all"
+                        >
+                            <Download size={18} /> Finish & Download
+                        </button>
+                    </div>
+                </div>
+
+                <div className="flex-1 flex overflow-hidden relative">
+                    {/* Left Sidebar - Thumbnails */}
+                    {isSidebarOpen && (
+                        <div className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transition-all duration-300">
+                            <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/20">
+                                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Document Pages</span>
+                                <BookOpen size={14} className="text-slate-400" />
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+                                {pages.map((page, idx) => (
+                                    <div
+                                        key={idx}
+                                        onClick={() => {
+                                            setCurrentPage(idx);
+                                            const el = document.getElementById(`ann-page-${idx}`);
+                                            el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }}
+                                        className={`group cursor-pointer rounded-2xl border-2 transition-all duration-300 overflow-hidden ${currentPage === idx ? 'border-indigo-500 shadow-xl scale-[1.02]' : 'border-transparent hover:border-slate-200 dark:hover:border-slate-700'}`}
+                                    >
+                                        <div className="relative">
+                                            <ThumbnailCanvas page={page} />
+                                            <div className={`absolute inset-0 bg-indigo-600/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center ${currentPage === idx ? 'opacity-100' : ''}`}>
+                                                <div className="bg-white dark:bg-slate-800 p-1.5 rounded-lg shadow-lg">
+                                                    <Layout size={14} className="text-indigo-600" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="bg-slate-50 dark:bg-slate-800/50 py-2 text-center text-[10px] font-black text-slate-500 uppercase tracking-tighter">Page {idx + 1}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Floating Sidebar Toolbar */}
+                    <div className="p-4 flex flex-col items-center gap-3 z-20">
+                        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-2 rounded-2xl shadow-2xl border border-white/20 dark:border-slate-800 flex flex-col gap-2">
+                            {[
+                                { id: 'select', icon: Move, label: 'Select' },
+                                { id: 'pen', icon: PenTool, label: 'Pen' },
+                                { id: 'highlighter', icon: Highlighter, label: 'Highlighter' },
+                                { id: 'text', icon: Type, label: 'Text' },
+                                { id: 'rect', icon: Square, label: 'Rectangle' },
+                                { id: 'circle', icon: Circle, label: 'Circle' },
+                                { id: 'arrow', icon: ArrowUpRight, label: 'Arrow' },
+                                { id: 'sign', icon: Stamp, label: 'Sign' },
+                                { id: 'eraser', icon: Eraser, label: 'Eraser' }
+                            ].map(tool => (
+                                <button
+                                    key={tool.id}
+                                    onClick={() => setActiveTool(tool.id as AnnotationType)}
+                                    className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${activeTool === tool.id ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
+                                    title={tool.label}
+                                >
+                                    <tool.icon size={20} />
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-2 rounded-2xl shadow-2xl border border-white/20 dark:border-slate-800 flex flex-col gap-2">
+                            <div className="p-2 flex flex-col gap-2">
+                                {COLORS.map(c => (
+                                    <button
+                                        key={c.hex}
+                                        onClick={() => {
+                                            setCurrentColor(c.hex);
+                                            if (selectedId) {
+                                                setAnnotations(prev => prev.map(ann =>
+                                                    ann.id === selectedId && ('color' in ann) ? { ...ann, color: c.hex } : ann
+                                                ));
+                                            }
+                                        }}
+                                        className={`w-6 h-6 rounded-full border-2 transition-all ${currentColor === c.hex ? 'border-white scale-125 shadow-md flex items-center justify-center' : 'border-transparent opacity-60'}`}
+                                        style={{ backgroundColor: c.hex }}
+                                    />
+                                ))}
+                            </div>
+                            <div className="h-[1px] bg-slate-200 dark:bg-slate-800 mx-2" />
+                            <button className="p-2 text-slate-400 hover:text-indigo-500"><Settings2 size={16} /></button>
+                        </div>
+                    </div>
+
+                    {/* PDF Viewport */}
+                    <div className="flex-1 overflow-auto p-8 flex flex-col items-center relative gap-8 scroll-smooth" ref={containerRef}>
+                        {pages.map((page, idx) => (
+                            <div
+                                key={idx}
+                                id={`ann-page-${idx}`}
+                                className={`relative shadow-2xl bg-white mb-12 rounded-sm transition-all duration-500 scale-in ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''}`}
+                                onMouseDown={(e) => { setCurrentPage(idx); handleMouseDown(e, idx); }}
+                                onMouseMove={handleMouseMove}
+                                onMouseUp={() => handleMouseUp(idx)}
+                            >
+                                <PageCanvas page={page} scale={scale} />
+
+                                {/* Annotation SVG Overlay */}
+                                <svg
+                                    className="absolute inset-0 w-full h-full pointer-events-none"
+                                    viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
+                                >
+                                    {annotations.filter(a => a.pageIndex === idx).map(ann => (
+                                        <g key={ann.id} className={activeTool === 'select' ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
+                                            {ann.type === 'pen' || ann.type === 'highlighter' ? (
+                                                <polyline
+                                                    points={ann.points.map(p => `${p.x},${p.y}`).join(' ')}
+                                                    fill="none"
+                                                    stroke={ann.color}
+                                                    strokeWidth={ann.width}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    opacity={ann.opacity}
+                                                />
+                                            ) : ann.type === 'rect' ? (
+                                                <rect
+                                                    x={ann.x} y={ann.y} width={ann.width} height={ann.height}
+                                                    fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                    opacity={ann.opacity}
+                                                />
+                                            ) : ann.type === 'circle' ? (
+                                                <ellipse
+                                                    cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2}
+                                                    rx={Math.abs(ann.width / 2)} ry={Math.abs(ann.height / 2)}
+                                                    fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                    opacity={ann.opacity}
+                                                />
+                                            ) : ann.type === 'text' ? (
+                                                <text
+                                                    x={ann.x} y={ann.y} fill={ann.color} fontSize={ann.fontSize}
+                                                    fontFamily={ann.fontFamily}
+                                                    fontWeight={ann.bold ? 'bold' : 'normal'}
+                                                    fontStyle={ann.italic ? 'italic' : 'normal'}
+                                                    textDecoration={ann.underline ? 'underline' : 'none'}
+                                                >
+                                                    {ann.text.split('\n').map((line, i) => (
+                                                        <tspan key={i} x={ann.x} dy={i === 0 ? '0.8em' : '1.2em'}>{line}</tspan>
+                                                    ))}
+                                                </text>
+                                            ) : ann.type === 'image' ? (
+                                                <image
+                                                    href={ann.dataUrl}
+                                                    x={ann.x} y={ann.y} width={ann.width} height={ann.height}
+                                                />
+                                            ) : null}
+                                        </g>
+                                    ))}
+
+                                    {/* Live Drawing Path */}
+                                    {isDrawing && currentPage === idx && (
+                                        <polyline
+                                            points={currentPath.map(p => `${p.x},${p.y}`).join(' ')}
+                                            fill="none"
+                                            stroke={currentColor}
+                                            strokeWidth={brushWidth}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            opacity={activeTool === 'highlighter' ? 0.3 : 1}
+                                        />
+                                    )}
+                                </svg>
+
+                                {/* --- INTERACTION LAYER (CLONED FROM NEXT-LEVEL VIEWER) --- */}
+                                <div className="absolute inset-0 pointer-events-none">
+                                    {/* Cursor Follower for Signature Tool */}
+                                    {activeTool === 'sign' && mousePos && signatureData && currentPage === idx && (
+                                        <div
+                                            className="absolute pointer-events-none z-[60]"
+                                            style={{
+                                                left: mousePos.x,
+                                                top: mousePos.y,
+                                                transform: 'translate(-50%, -50%)'
+                                            }}
+                                        >
+                                            <img
+                                                src={signatureData}
+                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-2xl"
+                                                style={{ width: `${200 * scale}px`, height: 'auto' }}
+                                            />
+                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                                Place Signature
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Cursor Follower for Text Tool */}
+                                    {activeTool === 'text' && mousePos && currentPage === idx && (
+                                        <div
+                                            className="absolute pointer-events-none z-[60]"
+                                            style={{
+                                                left: mousePos.x,
+                                                top: mousePos.y
+                                            }}
+                                        >
+                                            <div
+                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
+                                                style={{
+                                                    color: currentColor,
+                                                    fontSize: `${fontSize * scale}px`,
+                                                    fontFamily: currentFontFamily,
+                                                    fontWeight: isBold ? 'bold' : 'normal',
+                                                    fontStyle: isItalic ? 'italic' : 'normal',
+                                                    textDecoration: isUnderline ? 'underline' : 'none'
+                                                }}
+                                            >
+                                                {currentText || 'Type something...'}
+                                            </div>
+                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                                Place Text
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Interactive Handles for Selected Elements */}
+                                    {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
+                                        if (!('x' in ann) || !('width' in ann)) return null;
+                                        return (
+                                            <div
+                                                key={`ui-${ann.id}`}
+                                                className="absolute pointer-events-none"
+                                                style={{
+                                                    left: ann.x * scale,
+                                                    top: ann.y * scale,
+                                                    width: ann.width * scale,
+                                                    height: ann.height * scale,
+                                                    zIndex: 50
+                                                }}
+                                            >
+                                                <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm" />
+
+                                                {/* Resize Handle (Bottom-Right) */}
+                                                <div
+                                                    className="absolute -right-3 -bottom-3 w-6 h-6 bg-white dark:bg-slate-900 border-2 border-indigo-600 rounded-full cursor-nwse-resize pointer-events-auto shadow-xl flex items-center justify-center hover:scale-125 transition-transform"
+                                                    onMouseDown={(e) => {
+                                                        e.stopPropagation();
+                                                        e.preventDefault();
+                                                        setIsResizing(ann.id);
+                                                        const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                        setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                    }}
+                                                >
+                                                    <div className="w-2 h-2 bg-indigo-600 rounded-full" />
+                                                </div>
+
+                                                {/* Floating Actions Tooltip */}
+                                                <div
+                                                    className="absolute -top-14 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900 border border-slate-700 p-1.5 rounded-2xl shadow-2xl pointer-events-auto animate-in zoom-in duration-200 backdrop-blur-md"
+                                                    onMouseDown={(e) => e.stopPropagation()}
+                                                >
+                                                    <div className="px-3 text-[10px] font-black uppercase text-slate-400 tracking-widest border-r border-slate-700">
+                                                        {ann.type} object
+                                                    </div>
+                                                    <button
+                                                        onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
+                                                        className="w-8 h-8 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all"
+                                                        title="Delete"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Right Property Sidebar */}
+                    <div className="w-80 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col gap-8 z-30 transition-colors">
+                        <div>
+                            <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">Current Tool</h3>
+                            <div className="flex items-center gap-3 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800">
+                                <div className="text-indigo-600 bg-white dark:bg-slate-800 p-2.5 rounded-xl shadow-sm">
+                                    {activeTool === 'pen' && <PenTool size={20} />}
+                                    {activeTool === 'highlighter' && <Highlighter size={20} />}
+                                    {activeTool === 'rect' && <Square size={20} />}
+                                    {activeTool === 'circle' && <Circle size={20} />}
+                                    {activeTool === 'text' && <Type size={20} />}
+                                    {activeTool === 'select' && <Move size={20} />}
+                                    {activeTool === 'sign' && <Stamp size={20} />}
+                                    {activeTool === 'eraser' && <Eraser size={20} />}
+                                </div>
+                                <div className="font-bold capitalize">{activeTool === 'sign' ? 'Signature' : activeTool} Tool</div>
+                            </div>
+                            {activeTool === 'sign' && signatureData && (
+                                <button
+                                    onClick={() => setShowSignaturePad(true)}
+                                    className="mt-2 w-full py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-indigo-600 transition-all shadow-sm"
+                                >
+                                    Change Signature
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="space-y-6">
+                            <div className="space-y-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Brush Size</label>
+                                <input
+                                    type="range" min="1" max="20" value={brushWidth}
+                                    onChange={(e) => setBrushWidth(parseInt(e.target.value))}
+                                    className="w-full accent-indigo-600"
+                                />
+                                <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                                    <span>1px</span>
+                                    <span>{brushWidth}px</span>
+                                    <span>20px</span>
+                                </div>
+                            </div>
+
+                            {(activeTool === 'text' || (selectedId && annotations.find(a => a.id === selectedId)?.type === 'text')) && (
+                                <div className="space-y-4">
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Text Content</label>
+                                            <button
+                                                onClick={() => {
+                                                    const now = new Date();
+                                                    const timeStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                                                    if (selectedId) {
+                                                        setAnnotations(prev => prev.map(ann => {
+                                                            if (ann.id === selectedId && ann.type === 'text') {
+                                                                const newText = ann.text + timeStr;
+                                                                const { width, height } = getTextDimensions(newText, ann.fontSize, ann.fontFamily, ann.bold);
+                                                                return { ...ann, text: newText, width, height };
+                                                            }
+                                                            return ann;
+                                                        }));
+                                                    } else {
+                                                        setCurrentText(prev => prev + timeStr);
+                                                    }
+                                                }}
+                                                className="text-[10px] bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 px-2 py-0.5 rounded-lg hover:bg-indigo-100 transition-colors flex items-center gap-1 font-bold"
+                                            >
+                                                <Calendar size={10} /> Insert Date/Time
+                                            </button>
+                                        </div>
+                                        <textarea
+                                            value={selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
+                                                ? (annotations.find(a => a.id === selectedId) as TextAnnotation).text
+                                                : currentText}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                if (selectedId) {
+                                                    setAnnotations(prev => prev.map(ann => {
+                                                        if (ann.id === selectedId && ann.type === 'text') {
+                                                            const { width, height } = getTextDimensions(val, ann.fontSize, ann.fontFamily, ann.bold);
+                                                            return { ...ann, text: val, width, height };
+                                                        }
+                                                        return ann;
+                                                    }));
+                                                } else {
+                                                    setCurrentText(val);
+                                                }
+                                            }}
+                                            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                                            rows={3}
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Font Family</label>
+                                            <select
+                                                value={selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
+                                                    ? (annotations.find(a => a.id === selectedId) as TextAnnotation).fontFamily
+                                                    : currentFontFamily}
+                                                onChange={(e) => {
+                                                    const f = e.target.value;
+                                                    if (selectedId) {
+                                                        setAnnotations(prev => prev.map(ann => {
+                                                            if (ann.id === selectedId && ann.type === 'text') {
+                                                                const { width, height } = getTextDimensions(ann.text, ann.fontSize, f, ann.bold);
+                                                                return { ...ann, fontFamily: f, width, height };
+                                                            }
+                                                            return ann;
+                                                        }));
+                                                    } else {
+                                                        setCurrentFontFamily(f);
+                                                    }
+                                                }}
+                                                className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:ring-2 focus:ring-indigo-500 outline-none font-bold"
+                                            >
+                                                {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+                                            </select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Styles</label>
+                                            <div className="flex gap-1">
+                                                {[
+                                                    { id: 'bold', icon: Bold },
+                                                    { id: 'italic', icon: Italic },
+                                                    { id: 'underline', icon: Underline }
+                                                ].map(style => (
+                                                    <button
+                                                        key={style.id}
+                                                        onClick={() => {
+                                                            if (selectedId) {
+                                                                setAnnotations(prev => prev.map(ann => {
+                                                                    if (ann.id === selectedId && ann.type === 'text') {
+                                                                        const updated = { ...ann, [style.id]: !((ann as any)[style.id]) };
+                                                                        const { width, height } = getTextDimensions(updated.text, updated.fontSize, updated.fontFamily, updated.bold);
+                                                                        return { ...updated, width, height };
+                                                                    }
+                                                                    return ann;
+                                                                }));
+                                                            } else {
+                                                                if (style.id === 'bold') setIsBold(!isBold);
+                                                                if (style.id === 'italic') setIsItalic(!isItalic);
+                                                                if (style.id === 'underline') setIsUnderline(!isUnderline);
+                                                            }
+                                                        }}
+                                                        className={`p-2 rounded-lg border transition-all ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
+                                                            ? (annotations.find(a => a.id === selectedId) as any)[style.id]
+                                                            : (style.id === 'bold' ? isBold : style.id === 'italic' ? isItalic : isUnderline))
+                                                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
+                                                            : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'
+                                                            }`}
+                                                    >
+                                                        <style.icon size={14} />
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Font Size</label>
+                                        <div className="flex items-center gap-4">
+                                            <Minus size={16} className="cursor-pointer" onClick={() => {
+                                                const newSize = Math.max(8, fontSize - 2);
+                                                setFontSize(newSize);
+                                                if (selectedId) {
+                                                    setAnnotations(prev => prev.map(ann => {
+                                                        if (ann.id === selectedId && ann.type === 'text') {
+                                                            const { width, height } = getTextDimensions(ann.text, newSize, ann.fontFamily, ann.bold);
+                                                            return { ...ann, fontSize: newSize, width, height };
+                                                        }
+                                                        return ann;
+                                                    }));
+                                                }
+                                            }} />
+                                            <span className="font-bold">{fontSize}</span>
+                                            <Plus size={16} className="cursor-pointer" onClick={() => {
+                                                const newSize = Math.min(72, fontSize + 2);
+                                                setFontSize(newSize);
+                                                if (selectedId) {
+                                                    setAnnotations(prev => prev.map(ann => {
+                                                        if (ann.id === selectedId && ann.type === 'text') {
+                                                            const { width, height } = getTextDimensions(ann.text, newSize, ann.fontFamily, ann.bold);
+                                                            return { ...ann, fontSize: newSize, width, height };
+                                                        }
+                                                        return ann;
+                                                    }));
+                                                }
+                                            }} />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="mt-auto p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800/50 flex gap-3">
+                            <Info size={16} className="text-indigo-500 shrink-0" />
+                            <p className="text-[10px] text-slate-500 leading-relaxed font-medium">
+                                Annotations are stored in your browser session and only applied to the PDF when you click "Finish & Download".
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                {
+                    showSignaturePad && (
+                        <SignatureModal
+                            onSave={(dataUrl) => {
+                                setSignatureData(dataUrl);
+                                setShowSignaturePad(false);
+                            }}
+                            onCancel={() => setShowSignaturePad(false)}
+                        />
+                    )
+                }
+
+                {
+                    loading && (
+                        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-4">
+                            <Loader2 className="animate-spin text-white" size={48} />
+                            <p className="text-white font-black uppercase tracking-widest animate-pulse">Processing Document...</p>
+                        </div>
+                    )
+                }
+            </div >
+        </>
+    );
+};
+
+// Full Signature Modal Cloned from ViewerTool
+interface SignatureModalProps {
+    onSave: (dataUrl: string) => void;
+    onCancel: () => void;
+    initialName?: string;
+}
+
+const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initialName = "" }) => {
+    const [tab, setTab] = useState<'draw' | 'type' | 'upload'>('draw');
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const [isDrawing, setIsDrawing] = useState(false);
+    const [typedName, setTypedName] = useState(initialName);
+    const [selectedFont, setSelectedFont] = useState(SIGNATURE_FONTS[0]);
+    const [selectedColor, setSelectedColor] = useState(SIGNATURE_COLORS[0].value);
+
+    useEffect(() => {
+        if (tab === 'draw') {
+            const canvas = canvasRef.current;
+            if (canvas) {
+                canvas.width = canvas.offsetWidth * 2;
+                canvas.height = canvas.offsetHeight * 2;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.scale(2, 2);
+                    ctx.strokeStyle = selectedColor;
+                    ctx.lineWidth = 3;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                }
+            }
+        }
+    }, [tab, selectedColor]);
+
+    const getPos = (e: React.MouseEvent | React.TouchEvent | any) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return { x: 0, y: 0 };
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+    };
+
+    const startDrawing = (e: React.MouseEvent | React.TouchEvent | any) => {
+        setIsDrawing(true);
+        const ctx = canvasRef.current?.getContext('2d');
+        const pos = getPos(e);
+        ctx?.beginPath();
+        ctx?.moveTo(pos.x, pos.y);
+    };
+
+    const draw = (e: React.MouseEvent | React.TouchEvent | any) => {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const ctx = canvasRef.current?.getContext('2d');
+        const pos = getPos(e);
+        ctx?.lineTo(pos.x, pos.y);
+        ctx?.stroke();
+    };
+
+    const stopDrawing = () => {
+        if (isDrawing) {
+            setIsDrawing(false);
+            const ctx = canvasRef.current?.getContext('2d');
+            ctx?.closePath();
+        }
+    };
+
+    const clear = () => {
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (canvas && ctx) {
+            ctx.clearRect(0, 0, canvas.width / 2, canvas.height / 2);
+        }
+    };
+
+    const handleCreateFromText = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 600;
+        canvas.height = 200;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            ctx.fillStyle = 'transparent';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = `60px "${selectedFont}", cursive`;
+            ctx.fillStyle = selectedColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(typedName || "Signature", canvas.width / 2, canvas.height / 2);
+            onSave(canvas.toDataURL('image/png'));
+        }
+    };
+
+    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                onSave(event.target?.result as string);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const handleSave = () => {
+        if (tab === 'draw' && canvasRef.current) {
+            const canvas = canvasRef.current;
+            const blank = document.createElement('canvas');
+            blank.width = canvas.width;
+            blank.height = canvas.height;
+            if (canvas.toDataURL() === blank.toDataURL()) {
+                alert("Please draw your signature first.");
+                return;
+            }
+            onSave(canvas.toDataURL('image/png'));
+        } else if (tab === 'type') {
+            handleCreateFromText();
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
+            <FontLoader />
+            <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-800 scale-in transition-all duration-300">
+                <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                    <div>
+                        <h3 className="font-black text-2xl text-slate-800 dark:text-white tracking-tight">Adopt Signature</h3>
+                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mt-1">Cloned from Professional Viewer</p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <div className="flex bg-slate-200 dark:bg-slate-800 p-1 rounded-full border border-slate-300 dark:border-slate-700">
+                            {SIGNATURE_COLORS.map(color => (
+                                <button
+                                    key={color.value}
+                                    onClick={() => setSelectedColor(color.value)}
+                                    title={color.name}
+                                    className={`w-8 h-8 rounded-full border-2 transition-all ${selectedColor === color.value ? 'scale-110 border-white shadow-lg z-10' : 'border-transparent opacity-60 hover:opacity-100'}`}
+                                    style={{ backgroundColor: color.value }}
+                                />
+                            ))}
+                        </div>
+                        <button onClick={onCancel} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 transition-colors">
+                            <X size={24} />
+                        </button>
+                    </div>
+                </div>
+
+                <div className="p-8">
+                    <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl mb-8">
+                        <button
+                            onClick={() => setTab('draw')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black uppercase tracking-widest rounded-xl transition-all ${tab === 'draw' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            <PenTool size={18} /> Draw
+                        </button>
+                        <button
+                            onClick={() => setTab('type')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black uppercase tracking-widest rounded-xl transition-all ${tab === 'type' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            <FileText size={18} /> Type
+                        </button>
+                        <button
+                            onClick={() => setTab('upload')}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black uppercase tracking-widest rounded-xl transition-all ${tab === 'upload' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'}`}
+                        >
+                            <Download size={18} /> Upload
+                        </button>
+                    </div>
+
+                    <div className="min-h-[280px] flex flex-col">
+                        {tab === 'draw' && (
+                            <div className="flex-1 flex flex-col">
+                                <div className="flex-1 bg-slate-50 dark:bg-slate-950 rounded-[2rem] border-2 border-dashed border-slate-200 dark:border-slate-800 relative group overflow-hidden shadow-inner">
+                                    <canvas
+                                        ref={canvasRef}
+                                        className="w-full h-64 touch-none cursor-crosshair block"
+                                        onMouseDown={startDrawing}
+                                        onMouseMove={draw}
+                                        onMouseUp={stopDrawing}
+                                        onMouseLeave={stopDrawing}
+                                        onTouchStart={startDrawing}
+                                        onTouchMove={draw}
+                                        onTouchEnd={stopDrawing}
+                                    />
+                                    <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button onClick={clear} className="bg-white/90 dark:bg-slate-800/90 shadow-lg p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors">
+                                            <Trash2 size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+                                <p className="text-center text-[10px] font-bold text-slate-400 mt-4 uppercase tracking-widest">Draw your signature above</p>
+                            </div>
+                        )}
+
+                        {tab === 'type' && (
+                            <div className="space-y-6 flex-1">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Your Name</label>
+                                    <input
+                                        type="text"
+                                        value={typedName}
+                                        onChange={(e) => setTypedName(e.target.value)}
+                                        placeholder="Enter your name..."
+                                        className="w-full px-6 py-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none font-bold"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Select Style</label>
+                                    <div className="grid grid-cols-2 gap-3 max-h-[200px] overflow-y-auto p-1">
+                                        {SIGNATURE_FONTS.map(font => (
+                                            <button
+                                                key={font}
+                                                onClick={() => setSelectedFont(font)}
+                                                style={{ fontFamily: font }}
+                                                className={`p-6 rounded-2xl border-2 text-2xl transition-all text-left ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200'}`}
+                                            >
+                                                {typedName || "Signature"}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {tab === 'upload' && (
+                            <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-[2rem] bg-slate-50 dark:bg-slate-950 p-12 shadow-inner">
+                                <div className="bg-white dark:bg-slate-800 p-6 rounded-[1.5rem] shadow-xl mb-6 text-indigo-500">
+                                    <Download size={48} />
+                                </div>
+                                <h4 className="font-black text-slate-800 dark:text-white mb-2 uppercase tracking-tight">Upload Signature Image</h4>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-8 uppercase font-bold tracking-widest leading-relaxed">PNG, JPG or SVG formats supported.<br />Transparency works best.</p>
+                                <label className="bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-4 rounded-2xl font-black text-xs uppercase tracking-widest cursor-pointer transition-all shadow-xl shadow-indigo-500/20 active:scale-95">
+                                    Select Image
+                                    <input type="file" className="hidden" accept="image/*" onChange={handleFileUpload} />
+                                </label>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                <div className="p-8 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+                    <button onClick={onCancel} className="px-8 py-4 rounded-2xl text-slate-500 font-black text-xs uppercase tracking-widest hover:bg-slate-100 transition-all">Cancel</button>
+                    <button
+                        onClick={handleSave}
+                        disabled={tab === 'type' && !typedName}
+                        className="px-10 py-4 rounded-2xl bg-indigo-600 text-white font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-indigo-500/25 hover:bg-indigo-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none"
+                    >
+                        Create & Adopt
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const ThumbnailCanvas: React.FC<{ page: any }> = ({ page }) => {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    useEffect(() => {
+        const render = async () => {
+            if (!canvasRef.current) return;
+            const viewport = page.getViewport({ scale: 0.15 });
+            const canvas = canvasRef.current;
+            const context = canvas.getContext('2d');
+            if (!context) return;
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvasContext: context, viewport }).promise;
+        };
+        render();
+    }, [page]);
+
+    return <canvas ref={canvasRef} className="w-full grayscale group-hover:grayscale-0 transition-all duration-500" />;
+};
+
+const PageCanvas: React.FC<{ page: any; scale: number }> = ({ page, scale }) => {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    useEffect(() => {
+        const render = async () => {
+            if (!canvasRef.current) return;
+            const viewport = page.getViewport({ scale });
+            const canvas = canvasRef.current;
+            const context = canvas.getContext('2d');
+            if (!context) return;
+
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+
+            await page.render({ canvasContext: context, viewport }).promise;
+        };
+        render();
+    }, [page, scale]);
+
+    return <canvas ref={canvasRef} className="block shadow-lg" />;
+};

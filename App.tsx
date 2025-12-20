@@ -14,6 +14,7 @@ import { HelpTool } from './components/tools/HelpTool';
 import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
+import { AnnotateTool } from './components/tools/AnnotateTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { Footer } from './components/Footer';
 import { GoogleAd } from './components/GoogleAd';
@@ -38,6 +39,7 @@ export default function App() {
     const toolTitles: Record<ToolType, string> = {
       [ToolType.VIEW]: "PDF Viewer & Editor",
       [ToolType.SIGN]: "Sign & Verify PDF",
+      [ToolType.ANNOTATE]: "Annotate & Edit PDF",
       [ToolType.MERGE]: "Merge PDF Files",
       [ToolType.SPLIT]: "Split PDF Pages",
       [ToolType.REORGANIZE]: "Reorganize & Reorder PDF",
@@ -56,6 +58,7 @@ export default function App() {
     const toolDescriptions: Record<ToolType, string> = {
       [ToolType.VIEW]: "View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required.",
       [ToolType.SIGN]: "Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily.",
+      [ToolType.ANNOTATE]: "Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone.",
       [ToolType.MERGE]: "Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging.",
       [ToolType.SPLIT]: "Split a PDF file into multiple documents by page ranges or extract all pages into separate files.",
       [ToolType.REORGANIZE]: "Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool.",
@@ -122,6 +125,7 @@ export default function App() {
     switch (activeTool) {
       case ToolType.VIEW: return <ViewerTool />;
       case ToolType.SIGN: return <SignTool />;
+      case ToolType.ANNOTATE: return <AnnotateTool />;
       case ToolType.MERGE: return <MergeTool />;
       case ToolType.SPLIT: return <SplitTool />;
       case ToolType.REORGANIZE: return <ReorganizeTool />;
@@ -168,7 +172,7 @@ export default function App() {
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}
-            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && ![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && (
+            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && ![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) && (
               <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8">
                 <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
               </div>
@@ -176,7 +180,7 @@ export default function App() {
           </div>
         </main>
 
-        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) && <Footer onSelectTool={handleToolChange} />}
+        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) && <Footer onSelectTool={handleToolChange} />}
       </div>
     </div>
   );
