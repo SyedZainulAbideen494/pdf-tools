@@ -34,7 +34,11 @@ import {
     Search,
     ChevronLeft,
     ChevronRight,
-    FileText
+    FileText,
+    ZoomIn,
+    ZoomOut,
+    ArrowLeftRight,
+    LineChart
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -45,7 +49,7 @@ import { GoogleAd } from '../GoogleAd';
 // Set up PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
 
 interface BaseAnnotation {
     id: string;
@@ -61,7 +65,7 @@ interface PathAnnotation extends BaseAnnotation {
 }
 
 interface ShapeAnnotation extends BaseAnnotation {
-    type: 'rect' | 'circle' | 'arrow';
+    type: 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled';
     x: number;
     y: number;
     width: number;
@@ -103,6 +107,13 @@ const COLORS = [
     { name: 'Green', hex: '#22c55e' },
     { name: 'Black', hex: '#0f172a' },
     { name: 'Yellow', hex: '#eab308' },
+    { name: 'Orange', hex: '#f97316' },
+    { name: 'Purple', hex: '#a855f7' },
+    { name: 'Pink', hex: '#ec4899' },
+    { name: 'Indigo', hex: '#6366f1' },
+    { name: 'Cyan', hex: '#06b6d4' },
+    { name: 'Teal', hex: '#14b8a6' },
+    { name: 'Silver', hex: '#94a3b8' },
 ];
 
 const FONTS = [
@@ -353,12 +364,12 @@ export const AnnotateTool: React.FC = () => {
             saveToUndo();
             setIsDrawing(true);
             setCurrentPath([{ x, y }]);
-        } else if (activeTool === 'rect' || activeTool === 'circle' || activeTool === 'arrow') {
+        } else if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled'].includes(activeTool)) {
             saveToUndo();
             setDragStart({ x, y });
             const newAnnotation: ShapeAnnotation = {
                 id: Math.random().toString(36).substr(2, 9),
-                type: activeTool,
+                type: activeTool as any,
                 pageIndex,
                 x,
                 y,
@@ -411,18 +422,38 @@ export const AnnotateTool: React.FC = () => {
                 setActiveTool('select');
                 setSelectedId(newSig.id);
             }
-        } else if (activeTool === 'select') {
+        } else if (activeTool === 'eraser' || activeTool === 'select') {
             const found = [...annotations].reverse().find(ann => {
                 if (ann.pageIndex !== pageIndex) return false;
+
+                // Hit detection for shapes, text, images
                 if ('x' in ann && 'width' in ann) {
-                    return x >= ann.x && x <= ann.x + ann.width && y >= ann.y && y <= ann.y + ann.height;
+                    const xStart = Math.min(ann.x, ann.x + ann.width);
+                    const xEnd = Math.max(ann.x, ann.x + ann.width);
+                    const yStart = Math.min(ann.y, ann.y + ann.height);
+                    const yEnd = Math.max(ann.y, ann.y + ann.height);
+                    return x >= xStart && x <= xEnd && y >= yStart && y <= yEnd;
+                }
+
+                // Hit detection for pen/highlighter paths
+                if ('points' in ann) {
+                    // Check if click is near any point (with some padding for easier erasing)
+                    const padding = 15;
+                    return ann.points.some(p =>
+                        Math.abs(p.x - x) < padding && Math.abs(p.y - y) < padding
+                    );
                 }
                 return false;
             });
+
             if (found) {
-                setSelectedId(found.id);
-                setIsMoving(found.id);
-                setDragStart({ x, y });
+                if (activeTool === 'eraser') {
+                    removeAnnotation(found.id);
+                } else {
+                    setSelectedId(found.id);
+                    setIsMoving(found.id);
+                    setDragStart({ x, y });
+                }
             } else {
                 setSelectedId(null);
             }
@@ -543,7 +574,7 @@ export const AnnotateTool: React.FC = () => {
                             opacity: ann.opacity
                         });
                     }
-                } else if (ann.type === 'rect') {
+                } else if (ann.type === 'rect' || ann.type === 'rect-filled') {
                     page.drawRectangle({
                         x: ann.x,
                         y: height - ann.y - ann.height,
@@ -551,9 +582,10 @@ export const AnnotateTool: React.FC = () => {
                         height: ann.height,
                         borderColor: rgb(r, g, b),
                         borderWidth: ann.strokeWidth,
+                        color: ann.type === 'rect-filled' ? rgb(r, g, b) : undefined,
                         opacity: ann.opacity
                     });
-                } else if (ann.type === 'circle') {
+                } else if (ann.type === 'circle' || ann.type === 'circle-filled') {
                     page.drawEllipse({
                         x: ann.x + ann.width / 2,
                         y: height - (ann.y + ann.height / 2),
@@ -561,8 +593,69 @@ export const AnnotateTool: React.FC = () => {
                         yScale: Math.abs(ann.height / 2),
                         borderColor: rgb(r, g, b),
                         borderWidth: ann.strokeWidth,
+                        color: ann.type === 'circle-filled' ? rgb(r, g, b) : undefined,
                         opacity: ann.opacity
                     });
+                } else if (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') {
+                    const angle = Math.atan2(ann.height, ann.width);
+                    const headSize = (ann.strokeWidth || 2) * 4;
+                    const x2 = ann.x + ann.width;
+                    const y2 = ann.y + ann.height;
+
+                    // Draw shaft
+                    page.drawLine({
+                        start: { x: ann.x, y: height - ann.y },
+                        end: { x: x2, y: height - y2 },
+                        thickness: ann.strokeWidth,
+                        color: rgb(r, g, b),
+                        opacity: ann.opacity
+                    });
+
+                    if (ann.type === 'arrow' || ann.type === 'double-arrow') {
+                        // Forward head
+                        const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6);
+                        const yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
+                        const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6);
+                        const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
+
+                        page.drawLine({
+                            start: { x: x2, y: height - y2 },
+                            end: { x: xHead1, y: height - yHead1 },
+                            thickness: ann.strokeWidth,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                        page.drawLine({
+                            start: { x: x2, y: height - y2 },
+                            end: { x: xHead2, y: height - yHead2 },
+                            thickness: ann.strokeWidth,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                    }
+
+                    if (ann.type === 'double-arrow') {
+                        // Backward head
+                        const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6);
+                        const yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
+                        const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6);
+                        const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
+
+                        page.drawLine({
+                            start: { x: ann.x, y: height - ann.y },
+                            end: { x: xHead1, y: height - yHead1 },
+                            thickness: ann.strokeWidth,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                        page.drawLine({
+                            start: { x: ann.x, y: height - ann.y },
+                            end: { x: xHead2, y: height - yHead2 },
+                            thickness: ann.strokeWidth,
+                            color: rgb(r, g, b),
+                            opacity: ann.opacity
+                        });
+                    }
                 } else if (ann.type === 'text') {
                     const lines = ann.text.split('\n');
 
@@ -748,8 +841,12 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'highlighter', icon: Highlighter, label: 'Highlighter' },
                                 { id: 'text', icon: Type, label: 'Text' },
                                 { id: 'rect', icon: Square, label: 'Rectangle' },
+                                { id: 'rect-filled', icon: Square, label: 'Filled Rectangle', fill: true },
                                 { id: 'circle', icon: Circle, label: 'Circle' },
+                                { id: 'circle-filled', icon: Circle, label: 'Filled Circle', fill: true },
+                                { id: 'line', icon: Minus, label: 'Solid Line' },
                                 { id: 'arrow', icon: ArrowUpRight, label: 'Arrow' },
+                                { id: 'double-arrow', icon: ArrowLeftRight, label: 'Double Arrow' },
                                 { id: 'sign', icon: Stamp, label: 'Sign' },
                                 { id: 'eraser', icon: Eraser, label: 'Eraser' }
                             ].map(tool => (
@@ -759,13 +856,13 @@ export const AnnotateTool: React.FC = () => {
                                     className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${activeTool === tool.id ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
                                     title={tool.label}
                                 >
-                                    <tool.icon size={20} />
+                                    <tool.icon size={20} fill={(tool as any).fill ? 'currentColor' : 'none'} />
                                 </button>
                             ))}
                         </div>
 
                         <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-2 rounded-2xl shadow-2xl border border-white/20 dark:border-slate-800 flex flex-col gap-2">
-                            <div className="p-2 flex flex-col gap-2">
+                            <div className="p-2 grid grid-cols-2 gap-2">
                                 {COLORS.map(c => (
                                     <button
                                         key={c.hex}
@@ -777,7 +874,8 @@ export const AnnotateTool: React.FC = () => {
                                                 ));
                                             }
                                         }}
-                                        className={`w-6 h-6 rounded-full border-2 transition-all ${currentColor === c.hex ? 'border-white scale-125 shadow-md flex items-center justify-center' : 'border-transparent opacity-60'}`}
+                                        title={c.name}
+                                        className={`w-6 h-6 rounded-full border-2 transition-all ${currentColor === c.hex ? 'border-indigo-600 scale-125 shadow-md flex items-center justify-center' : 'border-white/50 dark:border-slate-800 opacity-60'}`}
                                         style={{ backgroundColor: c.hex }}
                                     />
                                 ))}
@@ -806,7 +904,7 @@ export const AnnotateTool: React.FC = () => {
                                     viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
                                 >
                                     {annotations.filter(a => a.pageIndex === idx).map(ann => (
-                                        <g key={ann.id} className={activeTool === 'select' ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
+                                        <g key={ann.id} className={(activeTool === 'select' || activeTool === 'eraser') ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
                                             {ann.type === 'pen' || ann.type === 'highlighter' ? (
                                                 <polyline
                                                     points={ann.points.map(p => `${p.x},${p.y}`).join(' ')}
@@ -817,19 +915,60 @@ export const AnnotateTool: React.FC = () => {
                                                     strokeLinejoin="round"
                                                     opacity={ann.opacity}
                                                 />
-                                            ) : ann.type === 'rect' ? (
+                                            ) : (ann.type === 'rect' || ann.type === 'rect-filled') ? (
                                                 <rect
                                                     x={ann.x} y={ann.y} width={ann.width} height={ann.height}
-                                                    fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                    fill={ann.type === 'rect-filled' ? ann.color : "none"}
+                                                    stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
                                                     opacity={ann.opacity}
                                                 />
-                                            ) : ann.type === 'circle' ? (
+                                            ) : (ann.type === 'circle' || ann.type === 'circle-filled') ? (
                                                 <ellipse
                                                     cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2}
                                                     rx={Math.abs(ann.width / 2)} ry={Math.abs(ann.height / 2)}
-                                                    fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                    fill={ann.type === 'circle-filled' ? ann.color : "none"}
+                                                    stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
                                                     opacity={ann.opacity}
                                                 />
+                                            ) : (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') ? (
+                                                <g opacity={ann.opacity}>
+                                                    <line
+                                                        x1={ann.x} y1={ann.y}
+                                                        x2={ann.x + ann.width} y2={ann.y + ann.height}
+                                                        stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                        strokeLinecap="round"
+                                                    />
+                                                    {(ann.type === 'arrow' || ann.type === 'double-arrow') && (() => {
+                                                        const angle = Math.atan2(ann.height, ann.width);
+                                                        const headSize = (ann.strokeWidth || 2) * 4;
+                                                        const x2 = ann.x + ann.width;
+                                                        const y2 = ann.y + ann.height;
+                                                        const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6);
+                                                        const yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
+                                                        const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6);
+                                                        const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
+                                                        return (
+                                                            <polygon
+                                                                points={`${x2},${y2} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
+                                                                fill={ann.color}
+                                                            />
+                                                        );
+                                                    })()}
+                                                    {ann.type === 'double-arrow' && (() => {
+                                                        const angle = Math.atan2(ann.height, ann.width);
+                                                        const headSize = (ann.strokeWidth || 2) * 4;
+                                                        const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6);
+                                                        const yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
+                                                        const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6);
+                                                        const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
+                                                        return (
+                                                            <polygon
+                                                                points={`${ann.x},${ann.y} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
+                                                                fill={ann.color}
+                                                            />
+                                                        );
+                                                    })()}
+                                                </g>
                                             ) : ann.type === 'text' ? (
                                                 <text
                                                     x={ann.x} y={ann.y} fill={ann.color} fontSize={ann.fontSize}
@@ -999,6 +1138,41 @@ export const AnnotateTool: React.FC = () => {
                         </div>
 
                         <div className="space-y-6">
+                            {/* Zoom Control */}
+                            <div className="space-y-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                    <ZoomIn size={14} /> Document Zoom
+                                </label>
+                                <div className="flex items-center gap-3">
+                                    <button
+                                        onClick={() => setScale(Math.max(0.5, scale - 0.1))}
+                                        className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all"
+                                        title="Zoom Out"
+                                    >
+                                        <ZoomOut size={16} />
+                                    </button>
+                                    <div className="flex-1">
+                                        <input
+                                            type="range" min="0.5" max="3" step="0.1" value={scale}
+                                            onChange={(e) => setScale(parseFloat(e.target.value))}
+                                            className="w-full accent-indigo-600"
+                                        />
+                                    </div>
+                                    <button
+                                        onClick={() => setScale(Math.min(3, scale + 0.1))}
+                                        className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all"
+                                        title="Zoom In"
+                                    >
+                                        <ZoomIn size={16} />
+                                    </button>
+                                </div>
+                                <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                                    <span>50%</span>
+                                    <span className="text-indigo-600 dark:text-indigo-400">{Math.round(scale * 100)}%</span>
+                                    <span>300%</span>
+                                </div>
+                            </div>
+
                             <div className="space-y-3">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Brush Size</label>
                                 <input
@@ -1085,8 +1259,9 @@ export const AnnotateTool: React.FC = () => {
                                                     }
                                                 }}
                                                 className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:ring-2 focus:ring-indigo-500 outline-none font-bold"
+                                                style={{ fontFamily: selectedId && annotations.find(a => a.id === selectedId)?.type === 'text' ? (annotations.find(a => a.id === selectedId) as TextAnnotation).fontFamily : currentFontFamily }}
                                             >
-                                                {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+                                                {FONTS.map(f => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
                                             </select>
                                         </div>
                                         <div className="space-y-2">
@@ -1407,15 +1582,15 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
 
                                 <div className="space-y-2">
                                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Select Style</label>
-                                    <div className="grid grid-cols-2 gap-3 max-h-[200px] overflow-y-auto p-1">
+                                    <div className="grid grid-cols-1 gap-3 max-h-[200px] overflow-y-auto p-1">
                                         {SIGNATURE_FONTS.map(font => (
                                             <button
                                                 key={font}
                                                 onClick={() => setSelectedFont(font)}
-                                                style={{ fontFamily: font }}
-                                                className={`p-6 rounded-2xl border-2 text-2xl transition-all text-left ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200'}`}
+                                                className={`p-4 rounded-2xl border-2 transition-all text-left flex items-center justify-between ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200'}`}
                                             >
-                                                {typedName || "Signature"}
+                                                <span style={{ fontFamily: font }} className="text-2xl">{typedName || "Signature"}</span>
+                                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{font}</span>
                                             </button>
                                         ))}
                                     </div>
