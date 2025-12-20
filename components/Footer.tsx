@@ -32,7 +32,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
             </button>
             <span className="text-slate-300 dark:text-slate-600">•</span>
             <a
-              href="https://github.com"
+              href="https://github.com/zafrullakhan001/pdf-tools"
               target="_blank"
               rel="noopener noreferrer"
               className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"

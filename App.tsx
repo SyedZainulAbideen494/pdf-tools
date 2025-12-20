@@ -131,9 +131,9 @@ export default function App() {
       case ToolType.WATERMARK: return <WatermarkTool />;
       case ToolType.ENCRYPT: return <EncryptTool />;
       case ToolType.METADATA: return <MetadataTool />;
-      case ToolType.HELP: return <HelpTool />;
-      case ToolType.ABOUT: return <AboutTool />;
-      case ToolType.GUIDES: return <PrivacyGuides />;
+      case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
+      case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
+      case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
       default: return <MergeTool />;
     }
   };

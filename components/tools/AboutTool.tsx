@@ -1,7 +1,12 @@
 import React from 'react';
-import { Info, Shield, Zap, Globe, Heart } from 'lucide-react';
+import { Info, Shield, Zap, Globe, Heart, Smartphone, Download } from 'lucide-react';
+import { ToolType } from '../../types';
 
-export const AboutTool: React.FC = () => {
+interface AboutToolProps {
+    onSelectTool?: (tool: ToolType) => void;
+}
+
+export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
     const features = [
         {
             icon: Shield,
@@ -48,7 +53,24 @@ export const AboutTool: React.FC = () => {
                 </p>
             </div>
 
-
+            {/* PWA Promotion */}
+            <div className="mb-10 bg-indigo-600 rounded-[2rem] p-8 text-white flex flex-col md:flex-row items-center gap-8 shadow-xl shadow-indigo-600/20">
+                <div className="bg-white/10 p-6 rounded-[1.5rem] backdrop-blur-sm">
+                    <Smartphone size={48} />
+                </div>
+                <div className="flex-1 text-center md:text-left">
+                    <h2 className="text-2xl font-black mb-2">Install PDF Gator as an App</h2>
+                    <p className="text-indigo-100 font-medium mb-4">
+                        Enjoy a faster, standalone experience with offline access by installing our Progressive Web App.
+                    </p>
+                    <button
+                        onClick={() => onSelectTool?.(ToolType.HELP)}
+                        className="px-6 py-2 bg-white text-indigo-600 rounded-xl font-bold text-sm hover:bg-indigo-50 transition-colors flex items-center gap-2 mx-auto md:mx-0"
+                    >
+                        <Download size={16} /> Learn How to Install
+                    </button>
+                </div>
+            </div>
 
             {/* Key Features */}
             <div className="mb-10">

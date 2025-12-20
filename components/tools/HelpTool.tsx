@@ -1,7 +1,12 @@
 import React from 'react';
-import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock } from 'lucide-react';
+import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud } from 'lucide-react';
+import { ToolType } from '../../types';
 
-export const HelpTool: React.FC = () => {
+interface HelpToolProps {
+    onSelectTool?: (tool: ToolType) => void;
+}
+
+export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
     const faqs = [
         {
             question: "Is my data safe?",
@@ -36,16 +41,16 @@ export const HelpTool: React.FC = () => {
     ];
 
     const features = [
-        { name: "PDF Viewer", desc: "Read, zoom, and print PDFs with a clean interface" },
-        { name: "Merge PDF", desc: "Combine multiple PDFs into one document" },
-        { name: "Compress PDF", desc: "Reduce file size while maintaining quality" },
-        { name: "Split PDF", desc: "Extract specific pages or split into multiple files" },
-        { name: "Rotate PDF", desc: "Rotate pages to the correct orientation" },
-        { name: "Watermark", desc: "Add text or image watermarks to your PDFs" },
-        { name: "Page Numbers", desc: "Add custom page numbers to your documents" },
-        { name: "Protect PDF", desc: "Encrypt and set permissions for your PDFs" },
-        { name: "Edit Metadata", desc: "Update title, author, subject, and keywords" },
-        { name: "PDF to Word/HTML", desc: "Convert PDFs to editable formats" }
+        { name: "PDF Viewer", desc: "Read, zoom, and print PDFs with a clean interface", id: ToolType.VIEW },
+        { name: "Merge PDF", desc: "Combine multiple PDFs into one document", id: ToolType.MERGE },
+        { name: "Compress PDF", desc: "Reduce file size while maintaining quality", id: ToolType.COMPRESS },
+        { name: "Split PDF", desc: "Extract specific pages or split into multiple files", id: ToolType.SPLIT },
+        { name: "Rotate PDF", desc: "Rotate pages to the correct orientation", id: ToolType.ROTATE },
+        { name: "Watermark", desc: "Add text or image watermarks to your PDFs", id: ToolType.WATERMARK },
+        { name: "Page Numbers", desc: "Add custom page numbers to your documents", id: ToolType.NUMBER_PAGES },
+        { name: "Protect PDF", desc: "Encrypt and set permissions for your PDFs", id: ToolType.ENCRYPT },
+        { name: "Edit Metadata", desc: "Update title, author, subject, and keywords", id: ToolType.METADATA },
+        { name: "PDF to Word/HTML", desc: "Convert PDFs to editable formats", id: ToolType.CONVERT }
     ];
 
     return (
@@ -93,18 +98,61 @@ export const HelpTool: React.FC = () => {
                 </ol>
             </div>
 
+            {/* PWA Section */}
+            <div className="mb-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-8 overflow-hidden relative">
+                <div className="absolute top-0 right-0 p-8 opacity-5">
+                    <DownloadCloud size={160} />
+                </div>
+                <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-3">
+                    <Smartphone className="text-indigo-600" />
+                    Install as an App (PWA)
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-3">
+                            <Monitor size={20} className="text-slate-400" />
+                            <h3 className="font-bold text-slate-800 dark:text-white">Desktop (Chrome/Edge)</h3>
+                        </div>
+                        <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-5">
+                            <li>Look for the <span className="p-1 bg-slate-100 dark:bg-slate-700 rounded text-xs font-mono">Install</span> icon in the address bar.</li>
+                            <li>Or click the three-dot menu and select <span className="font-bold italic">"Install PDF Gator"</span>.</li>
+                            <li>The app will launch in its own window without browser toolbars.</li>
+                        </ul>
+                    </div>
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-3">
+                            <Smartphone size={20} className="text-slate-400" />
+                            <h3 className="font-bold text-slate-800 dark:text-white">Mobile (iOS/Android)</h3>
+                        </div>
+                        <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-5">
+                            <li>On iOS Safari: Tap the <span className="font-bold text-blue-500 italic">Share</span> button and select <span className="font-bold italic">"Add to Home Screen"</span>.</li>
+                            <li>On Android Chrome: Tap the three dots and select <span className="font-bold italic">"Install App"</span>.</li>
+                        </ul>
+                    </div>
+                    <div className="md:col-span-2 pt-4 border-t border-slate-100 dark:border-slate-700">
+                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                            <span className="text-emerald-500 font-bold">Why install?</span> Once installed, PDF Gator works offline, loads instantly, and provides a native app experience on all your devices.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
             {/* Available Features */}
             <div className="mb-10">
                 <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Available Features</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {features.map((feature, index) => (
-                        <div
+                        <button
                             key={index}
-                            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 hover:shadow-md transition-shadow"
+                            onClick={() => onSelectTool?.(feature.id)}
+                            className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-left group"
                         >
-                            <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-1">{feature.name}</h3>
+                            <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 flex items-center justify-between">
+                                {feature.name}
+                                <span className="opacity-0 group-hover:opacity-100 transition-opacity"><Zap size={14} /></span>
+                            </h3>
                             <p className="text-sm text-slate-600 dark:text-slate-400">{feature.desc}</p>
-                        </div>
+                        </button>
                     ))}
                 </div>
             </div>
