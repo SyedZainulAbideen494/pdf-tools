@@ -297,11 +297,43 @@ export const addPageNumbers = async (
   file: File,
   startFrom: number,
   position: PageNumberPosition,
-  format: PageNumberFormat
+  format: PageNumberFormat,
+  fontFamily: string = 'Helvetica',
+  isBold: boolean = false,
+  isItalic: boolean = false,
+  isUnderline: boolean = false,
+  colorHex: string = '#000000'
 ): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
-  const helveticaFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+  const color = hexToRgb(colorHex);
+
+  // Map font family + styles to StandardFonts
+  let family = 'Helvetica'; // Default
+
+  const sansSerifFonts = ['Helvetica', 'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Open Sans', 'Roboto', 'Lato', 'Montserrat', 'Poppins', 'Inter', 'Impact', 'Bebas Neue', 'Righteous', 'Comic Sans MS'];
+  const serifFonts = ['TimesRoman', 'Georgia', 'Garamond', 'Palatino', 'Merriweather', 'Oswald'];
+  const monoFonts = ['Courier', 'Courier New', 'Consolas', 'Monaco', 'Source Code Pro', 'Fira Code', 'JetBrains Mono'];
+
+  if (serifFonts.includes(fontFamily)) family = 'TimesRoman';
+  else if (monoFonts.includes(fontFamily)) family = 'Courier';
+  else if (fontFamily === 'Symbol' || fontFamily === 'ZapfDingbats') family = fontFamily;
+  else family = 'Helvetica';
+
+  let fontKey = family;
+  if (family !== 'Symbol' && family !== 'ZapfDingbats') {
+    if (isBold && isItalic) {
+      fontKey = family === 'TimesRoman' ? 'TimesRomanBoldItalic' : `${family}BoldOblique`;
+    } else if (isBold) {
+      fontKey = `${family}Bold`;
+    } else if (isItalic) {
+      fontKey = family === 'TimesRoman' ? 'TimesRomanItalic' : `${family}Oblique`;
+    }
+  }
+
+  const fontToEmbed = (StandardFonts as any)[fontKey] || StandardFonts.Helvetica;
+  const selectedFont = await pdfDoc.embedFont(fontToEmbed);
 
   const pages = pdfDoc.getPages();
   const totalPages = pages.length;
@@ -317,8 +349,8 @@ export const addPageNumbers = async (
     else if (format === 'p-n-of-total') text = `Page ${pageNum} of ${totalPages + startFrom - 1}`;
 
     const fontSize = 10;
-    const textWidth = helveticaFont.widthOfTextAtSize(text, fontSize);
-    const textHeight = helveticaFont.heightAtSize(fontSize);
+    const textWidth = selectedFont.widthOfTextAtSize(text, fontSize);
+    const textHeight = selectedFont.heightAtSize(fontSize);
 
     const margin = 20;
     let x = 0;
@@ -344,9 +376,18 @@ export const addPageNumbers = async (
       x,
       y,
       size: fontSize,
-      font: helveticaFont,
-      color: rgb(0, 0, 0),
+      font: selectedFont,
+      color: rgb(color.r, color.g, color.b),
     });
+
+    if (isUnderline) {
+      page.drawLine({
+        start: { x, y: y - 2 },
+        end: { x: x + textWidth, y: y - 2 },
+        thickness: 1,
+        color: rgb(color.r, color.g, color.b),
+      });
+    }
   }
 
   return pdfDoc.save();

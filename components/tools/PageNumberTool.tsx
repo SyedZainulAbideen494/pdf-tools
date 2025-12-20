@@ -14,6 +14,11 @@ export const PageNumberTool = () => {
   const [startFrom, setStartFrom] = useState<number>(1);
   const [position, setPosition] = useState<PageNumberPosition>('bc'); // bottom-center
   const [format, setFormat] = useState<PageNumberFormat>('p-n-of-total');
+  const [fontFamily, setFontFamily] = useState<string>('Helvetica');
+  const [isBold, setIsBold] = useState<boolean>(false);
+  const [isItalic, setIsItalic] = useState<boolean>(false);
+  const [isUnderline, setIsUnderline] = useState<boolean>(false);
+  const [color, setColor] = useState<string>('#0f172a');
 
   const handleFileSelected = (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -30,7 +35,7 @@ export const PageNumberTool = () => {
     setError(null);
 
     try {
-      const pdfBytes = await addPageNumbers(file.file, startFrom, position, format);
+      const pdfBytes = await addPageNumbers(file.file, startFrom, position, format, fontFamily, isBold, isItalic, isUnderline, color);
       const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
@@ -135,6 +140,132 @@ export const PageNumberTool = () => {
                       min="1"
                     />
                     <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase">TIP: Useful for multi-part documents</p>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">Color Palette</label>
+                  </div>
+                  <div className="flex flex-wrap gap-2 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                    {[
+                      { name: 'Red', hex: '#ef4444' },
+                      { name: 'Blue', hex: '#3b82f6' },
+                      { name: 'Green', hex: '#22c55e' },
+                      { name: 'Black', hex: '#0f172a' },
+                      { name: 'Yellow', hex: '#eab308' },
+                      { name: 'Orange', hex: '#f97316' },
+                      { name: 'Purple', hex: '#a855f7' },
+                      { name: 'Pink', hex: '#ec4899' },
+                      { name: 'Indigo', hex: '#6366f1' },
+                      { name: 'Cyan', hex: '#06b6d4' },
+                      { name: 'Teal', hex: '#14b8a6' },
+                      { name: 'Silver', hex: '#94a3b8' },
+                    ].map((c) => (
+                      <button
+                        key={c.hex}
+                        onClick={() => setColor(c.hex)}
+                        className={`w-8 h-8 rounded-full border-2 transition-all ${color === c.hex ? 'border-indigo-500 scale-125 shadow-lg' : 'border-transparent hover:scale-110'}`}
+                        style={{ backgroundColor: c.hex }}
+                        title={c.name}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">Font Style</label>
+                    <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+                      <button
+                        onClick={() => setIsBold(!isBold)}
+                        className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all font-bold ${isBold ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                        title="Bold"
+                      >
+                        B
+                      </button>
+                      <button
+                        onClick={() => setIsItalic(!isItalic)}
+                        className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all italic font-serif ${isItalic ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                        title="Italic"
+                      >
+                        I
+                      </button>
+                      <button
+                        onClick={() => setIsUnderline(!isUnderline)}
+                        className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all underline ${isUnderline ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                        title="Underline"
+                      >
+                        U
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[320px] overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-inner">
+                    {[
+                      // Sans-Serif Fonts
+                      { id: 'Helvetica', label: 'Helvetica', css: 'sans-serif' },
+                      { id: 'Arial', label: 'Arial', css: 'Arial' },
+                      { id: 'Verdana', label: 'Verdana', css: 'Verdana' },
+                      { id: 'Tahoma', label: 'Tahoma', css: 'Tahoma' },
+                      { id: 'Trebuchet MS', label: 'Trebuchet', css: 'Trebuchet MS' },
+                      { id: 'Open Sans', label: 'Open Sans', css: 'Open Sans' },
+                      { id: 'Roboto', label: 'Roboto', css: 'Roboto' },
+                      { id: 'Lato', label: 'Lato', css: 'Lato' },
+                      { id: 'Montserrat', label: 'Montserrat', css: 'Montserrat' },
+                      { id: 'Poppins', label: 'Poppins', css: 'Poppins' },
+                      { id: 'Inter', label: 'Inter', css: 'Inter' },
+
+                      // Serif Fonts
+                      { id: 'TimesRoman', label: 'Times Roman', css: 'serif' },
+                      { id: 'Georgia', label: 'Georgia', css: 'Georgia' },
+                      { id: 'Garamond', label: 'Garamond', css: 'Garamond' },
+                      { id: 'Palatino', label: 'Palatino', css: 'Palatino' },
+                      { id: 'Merriweather', label: 'Merriweather', css: 'Merriweather' },
+
+                      // Monospace Fonts
+                      { id: 'Courier', label: 'Monospace', css: 'monospace' },
+                      { id: 'Courier New', label: 'Courier New', css: 'Courier New' },
+                      { id: 'Consolas', label: 'Consolas', css: 'Consolas' },
+                      { id: 'Monaco', label: 'Monaco', css: 'Monaco' },
+                      { id: 'Source Code Pro', label: 'Source Code Pro', css: 'Source Code Pro' },
+                      { id: 'Fira Code', label: 'Fira Code', css: 'Fira Code' },
+
+                      // Decorative
+                      { id: 'Impact', label: 'Impact', css: 'Impact' },
+                      { id: 'Comic Sans MS', label: 'Comic Sans', css: 'Comic Sans MS' },
+                      { id: 'Oswald', label: 'Oswald', css: 'Oswald' },
+                      { id: 'Bebas Neue', label: 'Bebas Neue', css: 'Bebas Neue' },
+                      { id: 'Righteous', label: 'Righteous', css: 'Righteous' },
+
+                      // Symbols
+                      { id: 'Symbol', label: 'Symbolic', css: 'serif' },
+                      { id: 'ZapfDingbats', label: 'Decorative', css: 'serif' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setFontFamily(f.id)}
+                        className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all gap-2 ${fontFamily === f.id
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-indigo-300'
+                          }`}
+                      >
+                        <span
+                          style={{
+                            fontFamily: f.css,
+                            fontWeight: isBold ? 'bold' : 'normal',
+                            fontStyle: isItalic ? 'italic' : 'normal',
+                            textDecoration: isUnderline ? 'underline' : 'none',
+                            color: fontFamily === f.id ? 'white' : color
+                          }}
+                          className="text-2xl"
+                        >
+                          {f.id === 'Symbol' ? 'αβγ' : f.id === 'ZapfDingbats' ? '✂✁✃' : '123'}
+                        </span>
+                        <span className={`text-[10px] font-bold uppercase tracking-[0.15em] ${fontFamily === f.id ? 'text-indigo-100' : 'text-slate-400'}`}>
+                          {f.label}
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
 
