@@ -189,7 +189,7 @@ export const MetadataTool = () => {
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                            placeholder="e.g. Annual Financial Report 2024"
+                            placeholder={t("e.g. Annual Financial Report 2024")}
                           />
                         </div>
                         <div className="space-y-2">
@@ -199,7 +199,7 @@ export const MetadataTool = () => {
                             value={author}
                             onChange={(e) => setAuthor(e.target.value)}
                             className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                            placeholder="e.g. John Doe"
+                            placeholder={t("e.g. John Doe")}
                           />
                         </div>
                         <div className="space-y-2">
@@ -224,7 +224,7 @@ export const MetadataTool = () => {
                             value={keywords}
                             onChange={(e) => setKeywords(e.target.value)}
                             className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                            placeholder="tax, finance, 2024, confidential"
+                            placeholder={t("tax, finance, 2024, confidential")}
                           />
                           <p className="text-[10px] text-slate-400 font-bold uppercase">{t("Split by commas")}</p>
                         </div>
@@ -324,11 +324,11 @@ export const MetadataTool = () => {
                           <div className="space-y-3">
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-bold text-slate-500">{t("Creator")}</span>
-                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || 'Unknown'}</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || t('Unknown')}</span>
                             </div>
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-bold text-slate-500">{t("Producer")}</span>
-                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || 'Unknown'}</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || t('Unknown')}</span>
                             </div>
                           </div>
                         </div>
@@ -338,13 +338,13 @@ export const MetadataTool = () => {
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-bold text-slate-500">{t("Created")}</span>
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300">
-                                {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : 'N/A'}
+                                {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : t('N/A')}
                               </span>
                             </div>
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-bold text-slate-500">{t("Modified")}</span>
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300">
-                                {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : 'N/A'}
+                                {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : t('N/A')}
                               </span>
                             </div>
                           </div>
@@ -364,7 +364,7 @@ export const MetadataTool = () => {
                               {originalMeta?.pageSize?.width || '0'} × {originalMeta?.pageSize?.height || '0'} pts
                               <span className="ml-2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[9px]">
                                 {originalMeta?.pageSize && (Math.abs(originalMeta.pageSize.width - 612) < 5 && Math.abs(originalMeta.pageSize.height - 792) < 5) ? 'Letter' :
-                                  (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4' : 'Custom'}
+                                  (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4' : t('Custom')}
                               </span>
                             </p>
                           </div>
@@ -380,12 +380,12 @@ export const MetadataTool = () => {
                         </h4>
                         <div className="space-y-3">
                           <div className="text-xs font-black text-slate-700 dark:text-slate-200">
-                            This file is {parseInt(file.size) > 1024 * 1024 ? 'relatively large' : 'compact'}.
+                            {t("This file is {{size_desc}}.", { size_desc: parseInt(file.size) > 1024 * 1024 ? t('relatively large') : t('compact_size') })}
                           </div>
                           <p className="text-[11px] text-slate-500 leading-relaxed italic">
                             {parseInt(file.size) > 1024 * 1024
-                              ? "Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this via email."
-                              : "Documents under 1MB are ideal for web sharing and mobile viewing."}
+                              ? t("Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this via email.")
+                              : t("Documents under 1MB are ideal for web sharing and mobile viewing.")}
                           </p>
                         </div>
                       </div>
