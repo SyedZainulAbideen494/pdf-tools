@@ -3,6 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw } from 'lucide-react';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 export const WatermarkTool = () => {
   const [file, setFile] = useState<UploadedFile | null>(null);
@@ -88,12 +89,11 @@ export const WatermarkTool = () => {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
-          <div className="text-center space-y-3">
-            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Watermark PDF</h1>
-            <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-              Protect your documents with professional stamps, seals, or banners. Fully customizable text and positioning.
-            </p>
-          </div>
+          <ToolInitialHeader
+            title="Watermark PDF"
+            subtitle="Protect your documents with professional stamps, seals, or banners. Fully customizable text and positioning."
+            icon={Stamp}
+          />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader

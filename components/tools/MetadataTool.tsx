@@ -3,6 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag } from 'lucide-react';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 export const MetadataTool = () => {
   const [activeTab, setActiveTab] = useState<'edit' | 'view'>('edit');
@@ -96,12 +97,11 @@ export const MetadataTool = () => {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
-          <div className="text-center space-y-3">
-            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Properties</h1>
-            <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-              View detailed document information or modify hidden properties for better organization and SEO.
-            </p>
-          </div>
+          <ToolInitialHeader
+            title="PDF Properties"
+            subtitle="View or edit hidden document properties including title, author, and creation metadata."
+            icon={Info}
+          />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader

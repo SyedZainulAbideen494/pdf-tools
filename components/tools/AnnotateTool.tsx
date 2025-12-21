@@ -47,6 +47,7 @@ import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 // Set up PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -963,12 +964,11 @@ export const AnnotateTool: React.FC = () => {
         return (
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors font-sans">
                 <div className="w-full max-w-4xl space-y-12">
-                    <div className="text-center space-y-3">
-                        <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Professional Annotation</h1>
-                        <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-                            Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease.
-                        </p>
-                    </div>
+                    <ToolInitialHeader
+                        title="Professional Annotation"
+                        subtitle="Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease."
+                        icon={PenTool}
+                    />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader

@@ -16,6 +16,7 @@ import {
     Loader2
 } from 'lucide-react';
 import { PDFDocument, PDFDict, PDFName, PDFString, PDFHexString } from '@cantoo/pdf-lib';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 import forge from 'node-forge';
 import { GoogleAd } from '../GoogleAd';
 
@@ -240,28 +241,11 @@ export const SignTool = () => {
                     {activeTab === 'verify' && (
                         <div className="space-y-8">
                             <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-700 p-12 space-y-10">
-                                <div className="text-center space-y-4 max-w-2xl mx-auto">
-                                    <div className="w-16 h-16 bg-sky-50 dark:bg-sky-900/20 text-sky-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
-                                        <SearchCheck size={32} />
-                                    </div>
-                                    <h3 className="text-3xl font-black text-slate-800 dark:text-white">Verify Certificates</h3>
-                                    <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-                                        Audit the cryptographic identity seals on this document. We decode the X.509 certificates to show you
-                                        <strong> who</strong> signed it, <strong>when</strong>, and their <strong>official credentials</strong>.
-                                    </p>
-
-                                    <div className="flex flex-wrap justify-center gap-2 mt-4">
-                                        <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 dark:bg-slate-900 rounded-full text-[10px] font-black uppercase tracking-tight text-slate-500">
-                                            <ShieldCheck size={12} className="text-emerald-500" /> Identity Audit
-                                        </div>
-                                        <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 dark:bg-slate-900 rounded-full text-[10px] font-black uppercase tracking-tight text-slate-500">
-                                            <Lock size={12} className="text-indigo-500" /> Integrity Check
-                                        </div>
-                                        <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-100 dark:bg-slate-900 rounded-full text-[10px] font-black uppercase tracking-tight text-slate-500">
-                                            <User size={12} className="text-sky-500" /> Signer Info
-                                        </div>
-                                    </div>
-                                </div>
+                                <ToolInitialHeader
+                                    title="Verify Certificates"
+                                    subtitle="Audit the cryptographic identity seals on this document. We decode the X.509 certificates to show you who signed it, when, and their official credentials."
+                                    icon={SearchCheck}
+                                />
 
                                 {verificationFile ? (
                                     <div className="flex flex-col gap-4">
@@ -507,6 +491,6 @@ export const SignTool = () => {
                     </div>
                 </div>
             </div>
-        </div>
+        </div >
     );
 };

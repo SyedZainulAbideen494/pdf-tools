@@ -41,7 +41,7 @@ export default function App() {
     const savedTool = localStorage.getItem('pdf-gator-active-tool');
     return (savedTool as ToolType) || ToolType.VIEW;
   });
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
@@ -128,8 +128,12 @@ export default function App() {
   const handleToolChange = (tool: ToolType) => {
     setActiveTool(tool);
     localStorage.setItem('pdf-gator-active-tool', tool);
-    // Sync with URL hash for deep linking and dynamic sharing
     window.location.hash = tool.toLowerCase();
+
+    // Auto-close sidebar on mobile after selection
+    if (window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
   };
 
   const renderTool = () => {
@@ -163,6 +167,7 @@ export default function App() {
         onSelectTool={handleToolChange}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
       />
 
       {/* Main Content */}
@@ -179,6 +184,17 @@ export default function App() {
           <div className="w-8" /> {/* Spacer */}
         </header>
 
+        {/* Desktop Sidebar Toggle Button (Floating) */}
+        {!sidebarOpen && (
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="hidden lg:flex fixed top-6 left-6 z-[60] p-3 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 hover:scale-110 active:scale-95 transition-all duration-300 group"
+            title="Open Menu"
+          >
+            <Menu size={20} className="group-hover:rotate-180 transition-transform duration-500" />
+          </button>
+        )}
+
         <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
           <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
@@ -192,7 +208,7 @@ export default function App() {
           </div>
         </main>
 
-        {![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) && <Footer onSelectTool={handleToolChange} />}
+        <Footer onSelectTool={handleToolChange} />
       </div>
     </div>
   );

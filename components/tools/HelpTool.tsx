@@ -1,6 +1,7 @@
 import React from 'react';
 import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck } from 'lucide-react';
 import { ToolType } from '../../types';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 interface HelpToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -69,17 +70,11 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
             {/* Header */}
-            <div className="text-center space-y-4 mb-16">
-                <div className="flex justify-center">
-                    <div className="p-4 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400 shadow-inner">
-                        <HelpCircle size={40} />
-                    </div>
-                </div>
-                <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Help Center</h1>
-                <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-                    Everything you need to know about using PDF Gator's privacy-first tools.
-                </p>
-            </div>
+            <ToolInitialHeader
+                title="Help Center"
+                subtitle="Everything you need to know about using PDF Gator's privacy-first tools."
+                icon={HelpCircle}
+            />
 
             {/* Quick Start Guide */}
             <div className="mb-10 bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-900/20 dark:to-blue-900/20 rounded-2xl p-6 border border-indigo-100 dark:border-indigo-800">

@@ -11,9 +11,10 @@ interface SidebarProps {
   onSelectTool: (tool: ToolType) => void;
   isOpen: boolean;
   onClose: () => void;
+  onToggle?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle }) => {
   const { theme, toggleTheme } = useTheme();
   const { isInstallable, installApp } = usePWA();
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,8 +96,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       {/* Sidebar Container */}
       <aside
         className={`
-          fixed top-0 left-0 z-50 h-screen w-72 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out lg:translate-x-0 lg:static lg:h-auto lg:min-h-screen
-          ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+          fixed top-0 left-0 z-50 h-screen bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out lg:static lg:h-auto lg:min-h-screen
+          ${isOpen ? 'translate-x-0 w-72' : '-translate-x-full lg:translate-x-0 lg:w-0 overflow-hidden border-none'}
         `}
       >
         <div className="flex flex-col h-full">
@@ -123,8 +124,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                 >
                   {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
                 </button>
-                <button onClick={onClose} className="lg:hidden text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
-                  <X size={24} />
+                <button onClick={onToggle || onClose} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+                  <div className="lg:hidden">
+                    <X size={24} />
+                  </div>
+                  <div className="hidden lg:block">
+                    <Menu size={24} />
+                  </div>
                 </button>
               </div>
             </div>
@@ -170,7 +176,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                           key={item.id}
                           onClick={() => {
                             onSelectTool(item.id);
-                            onClose();
                           }}
                           className={`
                             w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-left group

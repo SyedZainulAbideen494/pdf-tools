@@ -33,6 +33,7 @@ import {
   FlipHorizontal
 } from 'lucide-react';
 import JSZip from 'jszip';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf';
 
@@ -203,37 +204,31 @@ export const ConvertTool = () => {
         <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500">
           {files.length === 0 ? (
             <div className="space-y-10">
-              <div className="text-center space-y-4 max-w-2xl mx-auto">
-                <div className="w-16 h-16 bg-white dark:bg-slate-800 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-xl border border-slate-100 dark:border-slate-700">
-                  {activeTab === 'img-to-pdf' ? <ImageIcon size={32} /> :
-                    activeTab === 'pdf-to-img' ? <Images size={32} /> :
-                      activeTab === 'pdfa-archive' ? <Archive size={32} /> :
-                        activeTab === 'text-extract' ? <AlignLeft size={32} /> :
-                          activeTab === 'mirror-pdf' ? <FlipHorizontal size={32} /> :
-                            <FileText size={32} />}
-                </div>
-                <h3 className="text-3xl font-black text-slate-800 dark:text-white">
-                  {activeTab === 'img-to-pdf' ? 'Images to PDF' :
-                    activeTab === 'pdf-to-img' ? 'PDF to Images' :
-                      activeTab === 'pdfa-archive' ? 'PDF Archiving (PDF/A)' :
-                        activeTab === 'text-extract' ? 'Text Extraction' :
-                          activeTab === 'mirror-pdf' ? 'Mirror PDF Document' :
-                            'PDF to Office'}
-                </h3>
-                <p className="text-slate-500 dark:text-slate-400 font-medium">
-                  {activeTab === 'img-to-pdf'
-                    ? 'Convert JPG, PNG, WebP and other image formats into a single, high-quality PDF document.'
-                    : activeTab === 'pdf-to-img'
-                      ? 'Extract individual pages from your PDF and save them as crisp JPG or PNG images.'
-                      : activeTab === 'pdfa-archive'
-                        ? 'Standardize your PDFs for long-term preservation by converting to PDF/A or back to standard PDF.'
-                        : activeTab === 'text-extract'
-                          ? 'Extract raw text from your PDF documents for easy copying and analysis.'
-                          : activeTab === 'mirror-pdf'
-                            ? 'Create a horizontally flipped version of your entire PDF document. Useful for correct mirror-reading or printing.'
-                            : 'Transform your PDF into editable Microsoft Word documents or clean semantic HTML code.'}
-                </p>
-              </div>
+              <ToolInitialHeader
+                title={activeTab === 'img-to-pdf' ? 'Images to PDF' :
+                  activeTab === 'pdf-to-img' ? 'PDF to Images' :
+                    activeTab === 'pdfa-archive' ? 'PDF Archiving (PDF/A)' :
+                      activeTab === 'text-extract' ? 'Text Extraction' :
+                        activeTab === 'mirror-pdf' ? 'Mirror PDF' :
+                          'PDF to Office'}
+                subtitle={activeTab === 'img-to-pdf'
+                  ? 'Convert JPG, PNG, WebP and other image formats into a single, high-quality PDF document.'
+                  : activeTab === 'pdf-to-img'
+                    ? 'Extract individual pages from your PDF and save them as crisp JPG or PNG images.'
+                    : activeTab === 'pdfa-archive'
+                      ? 'Standardize your PDFs for long-term preservation by converting to PDF/A or back to standard PDF.'
+                      : activeTab === 'text-extract'
+                        ? 'Extract raw text from your PDF documents for easy copying and analysis.'
+                        : activeTab === 'mirror-pdf'
+                          ? 'Create a horizontally flipped version of your entire PDF document.'
+                          : 'Transform your PDF into editable Microsoft Word documents or clean semantic HTML code.'}
+                icon={activeTab === 'img-to-pdf' ? ImageIcon :
+                  activeTab === 'pdf-to-img' ? Images :
+                    activeTab === 'pdfa-archive' ? Archive :
+                      activeTab === 'text-extract' ? AlignLeft :
+                        activeTab === 'mirror-pdf' ? FlipHorizontal :
+                          FileText}
+              />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
                 <FileUploader

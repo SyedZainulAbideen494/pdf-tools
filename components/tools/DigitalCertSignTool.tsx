@@ -6,6 +6,7 @@ import forge from 'node-forge';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
 import JSZip from 'jszip';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 /**
  * DigitalCertSignTool allows users to cryptographically sign a PDF 
@@ -145,12 +146,11 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
                     {!hideHeader && (
-                        <div className="text-center space-y-3">
-                            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Digital Cert Sign</h1>
-                            <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-                                Apply an industrial-grade cryptographic seal using your SSL or professional Digital ID. Ensure absolute document integrity.
-                            </p>
-                        </div>
+                        <ToolInitialHeader
+                            title="Digital Cert Sign"
+                            subtitle="Apply an industrial-grade cryptographic seal using your SSL or professional Digital ID. Ensure absolute document integrity."
+                            icon={ShieldCheck}
+                        />
                     )}
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">

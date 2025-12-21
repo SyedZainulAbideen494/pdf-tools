@@ -21,6 +21,7 @@ import { UploadedFile } from '../../types';
 import { reorderPdfPages } from '../../services/pdfService';
 import { Loader2, Download, Trash2, GripVertical, RotateCw, CheckCircle2, Circle, MousePointer2, Maximize2, ZoomIn, ZoomOut, X, Layout, Grip } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 // Set worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -417,12 +418,11 @@ export const ReorganizeTool = () => {
         return (
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
-                    <div className="text-center space-y-3">
-                        <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Reorganize PDF</h1>
-                        <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-                            Rearrange, delete, or duplicate pages with drag & drop precision for a perfectly ordered document.
-                        </p>
-                    </div>
+                    <ToolInitialHeader
+                        title="Reorganize PDF"
+                        subtitle="Rearrange, delete, or duplicate pages with drag & drop precision for a perfectly ordered document."
+                        icon={Layout}
+                    />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader

@@ -2,6 +2,7 @@ import React from 'react';
 import { Info, Shield, Zap, Globe, Heart, Smartphone, Download } from 'lucide-react';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 interface AboutToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -46,17 +47,11 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
             {/* Header */}
-            <div className="text-center space-y-4 mb-16">
-                <div className="flex justify-center">
-                    <div className="p-4 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400 shadow-inner">
-                        <Info size={40} />
-                    </div>
-                </div>
-                <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">About PDF Gator</h1>
-                <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-                    A powerful, privacy-first PDF toolkit that runs entirely in your browser.
-                </p>
-            </div>
+            <ToolInitialHeader
+                title="About PDF Gator"
+                subtitle="A powerful, privacy-first PDF toolkit that runs entirely in your browser."
+                icon={Info}
+            />
 
             {/* PWA Promotion */}
             <div className="mb-10 bg-indigo-600 rounded-[2rem] p-8 text-white flex flex-col md:flex-row items-center gap-8 shadow-xl shadow-indigo-600/20">

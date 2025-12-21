@@ -4,6 +4,7 @@ import { UploadedFile } from '../../types';
 import { generatePdfHash, HashResult } from '../../services/pdfService';
 import { Shield, Download, Copy, Check, Loader2, FileCheck, Hash as HashIcon, AlertCircle, Trash2, Files, Upload, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 interface VerificationResult {
     filename: string;
@@ -270,41 +271,35 @@ export const HashTool = () => {
     return (
         <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
             {/* Header */}
-            <div className="mb-8 text-center">
-                <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl mb-4 shadow-lg shadow-emerald-500/25">
-                    <Shield className="text-white" size={32} />
-                </div>
-                <h1 className="text-3xl sm:text-4xl font-bold text-slate-800 dark:text-white mb-3">
-                    {mode === 'generate' ? 'Generate Cryptographic Hash' : 'Verify File Integrity'}
-                </h1>
-                <p className="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto mb-6">
-                    {mode === 'generate'
-                        ? 'Generate cryptographic hash values for your PDF files to verify integrity and detect tampering. Upload multiple files and export all hashes in JSON format.'
-                        : 'Upload a reference JSON file with previous hashes and verify your PDF files to detect any tampering or modifications.'
-                    }
-                </p>
+            <ToolInitialHeader
+                title={mode === 'generate' ? "Cryptographic Hash" : "Verify Integrity"}
+                subtitle={mode === 'generate'
+                    ? "Generate industrial-grade hashes for your documents to track tampering and ensure absolute authenticity."
+                    : "Upload your reference JSON and PDFs to instantly verify if any modifications have been made."}
+                icon={Shield}
+            />
 
-                {/* Mode Toggle */}
-                <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex justify-center -mt-6 mb-12">
+                <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">
                     <button
                         onClick={() => { setMode('generate'); resetAll(); }}
-                        className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold transition-all ${mode === 'generate'
-                            ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${mode === 'generate'
+                            ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                             }`}
                     >
                         <HashIcon size={18} />
-                        Generate Hash
+                        Generate Mode
                     </button>
                     <button
                         onClick={() => { setMode('verify'); resetAll(); }}
-                        className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-semibold transition-all ${mode === 'verify'
-                            ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                        className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${mode === 'verify'
+                            ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm'
+                            : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                             }`}
                     >
                         <CheckCircle size={18} />
-                        Verify Integrity
+                        Verify Mode
                     </button>
                 </div>
             </div>

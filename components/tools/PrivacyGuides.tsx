@@ -2,6 +2,7 @@ import React from 'react';
 import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 interface PrivacyGuidesProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -112,18 +113,13 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
     return (
         <div className="max-w-6xl mx-auto py-16 px-6 space-y-20">
             {/* Hero Section */}
-            <div className="text-center space-y-6">
-                <div className="flex justify-center">
-                    <div className="p-4 bg-emerald-100 dark:bg-emerald-900/30 rounded-3xl text-emerald-600 dark:text-emerald-400 shadow-inner">
-                        <Shield size={48} />
-                    </div>
-                </div>
-                <h1 className="text-5xl font-black text-slate-800 dark:text-slate-100 tracking-tight">100% Private PDF Guides</h1>
-                <p className="text-slate-500 dark:text-slate-400 text-xl font-medium max-w-3xl mx-auto">
-                    Stop compromising your privacy. Learn how to manage your most sensitive
-                    documents without ever sending them to a server.
-                </p>
-                <div className="flex justify-center pt-4">
+            <div className="space-y-6">
+                <ToolInitialHeader
+                    title="100% Private PDF Guides"
+                    subtitle="Stop compromising your privacy. Learn how to manage your most sensitive documents without ever sending them to a server."
+                    icon={Shield}
+                />
+                <div className="flex justify-center -mt-8">
                     <ShareButtons title="PDF Gator - Privacy First PDF Tools" />
                 </div>
             </div>

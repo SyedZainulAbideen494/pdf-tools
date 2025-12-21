@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 // Ensure worker is set
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -954,14 +955,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           {!hideHeader && (
-            <div className="text-center space-y-3 font-sans">
-              <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">PDF Viewer & Signer</h1>
-              <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-                {initialSigning
-                  ? "Open any document and apply legally-binding signatures with ease."
-                  : "Experience a premium reading experience with built-in search, night mode, and navigation."}
-              </p>
-            </div>
+            <ToolInitialHeader
+              title="PDF Viewer & Signer"
+              subtitle={initialSigning
+                ? "Open any document and apply legally-binding signatures with ease."
+                : "Experience a premium reading experience with built-in search, night mode, and navigation."}
+              icon={Eye}
+            />
           )}
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">

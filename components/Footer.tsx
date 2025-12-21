@@ -1,5 +1,6 @@
 import React from 'react';
 import { ToolType } from '../types';
+import { Shield, Github, HelpCircle, Info, Lock } from 'lucide-react';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -8,47 +9,76 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
   const currentYear = new Date().getFullYear();
 
+  const handleLinkClick = (tool: ToolType) => {
+    onSelectTool?.(tool);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <footer className="mt-auto border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-colors">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-12 py-6">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* Left Section - Copyright */}
-          <div className="text-sm text-slate-600 dark:text-slate-400">
-            <p>© {currentYear} PDF Gator. All rights reserved.</p>
-          </div>
-
-          {/* Center Section - Design Credit */}
-          <div className="text-sm text-slate-600 dark:text-slate-400 font-medium">
-            Designed by AIT Architecture Team
-          </div>
-
-          {/* Right Section - Links */}
-          <div className="flex items-center gap-4 text-sm">
-            <button
-              onClick={() => onSelectTool?.(ToolType.GUIDES)}
-              className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+    <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          {/* Brand & Tagline */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <div
+              onClick={() => handleLinkClick(ToolType.VIEW)}
+              className="flex items-center gap-2 font-black text-sm text-slate-800 dark:text-white cursor-pointer hover:opacity-80 transition-opacity"
             >
-              Privacy Guides
-            </button>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
+              <span className="bg-indigo-600 text-white p-1 rounded-md">
+                <Shield size={14} />
+              </span>
+              PDF GATOR
+            </div>
+            <div className="hidden sm:block w-px h-4 bg-slate-200 dark:border-slate-700" />
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight">
+              100% Client-Side Privacy
+            </p>
+          </div>
+
+          {/* Quick Links Group */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="flex items-center gap-4">
+              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Tools:</span>
+              <button onClick={() => handleLinkClick(ToolType.MERGE)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Merge</button>
+              <button onClick={() => handleLinkClick(ToolType.COMPRESS)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Compress</button>
+              <button onClick={() => handleLinkClick(ToolType.ENCRYPT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Protect</button>
+            </div>
+
+            <div className="hidden md:block w-px h-3 bg-slate-200 dark:border-slate-700" />
+
+            <div className="flex items-center gap-4">
+              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Support:</span>
+              <button onClick={() => handleLinkClick(ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Help</button>
+              <button onClick={() => handleLinkClick(ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">About</button>
+              <button onClick={() => handleLinkClick(ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Privacy</button>
+            </div>
+          </div>
+
+          {/* Project & Meta */}
+          <div className="flex items-center gap-4">
             <a
               href="https://github.com/zafrullakhan001/pdf-tools"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+              className="flex items-center gap-2 group"
             >
-              GitHub
+              <Github size={14} className="text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors" />
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors">zafrulla/pdf-tools</span>
             </a>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <span className="text-slate-400 dark:text-slate-500">v1.5.0</span>
+            <div className="text-[9px] font-bold text-slate-400 uppercase bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+              v1.5.0
+            </div>
           </div>
         </div>
 
-        {/* Bottom Section - Security Notice */}
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
-          <p className="text-xs text-center text-slate-500 dark:text-slate-400">
-            🔒 All processing happens locally in your browser. Your files never leave your device.
+        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+            © {currentYear} PDF Gator • Built for Privacy
           </p>
+          <div className="flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest">
+            <Lock size={10} />
+            Verified Local Sandbox
+          </div>
         </div>
       </div>
     </footer>

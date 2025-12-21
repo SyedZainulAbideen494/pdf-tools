@@ -6,6 +6,7 @@ import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, File
 import JSZip from 'jszip';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
 
 export const CompressTool = () => {
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
@@ -153,34 +154,33 @@ export const CompressTool = () => {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
-          <div className="text-center space-y-3">
-            <h1 className="text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Compress PDF</h1>
-            <p className="text-slate-500 dark:text-slate-400 text-lg font-medium max-w-2xl mx-auto">
-              Reduce the file size of your PDF while maintaining optimal quality for web or email.
-            </p>
+          <ToolInitialHeader
+            title="Compress PDF"
+            subtitle="Reduce the file size of your PDF while maintaining optimal quality for web or email."
+            icon={Minimize2}
+          />
 
-            <div className="flex justify-center mt-8">
-              <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700">
-                <button
-                  onClick={() => setActiveTab('single')}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'single' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                >
-                  <FileIcon size={18} />
-                  Single Mode
-                </button>
-                <button
-                  onClick={() => setActiveTab('batch')}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'batch' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                >
-                  <Files size={18} />
-                  Batch Mode
-                </button>
-              </div>
+          <div className="flex justify-center -mt-6">
+            <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">
+              <button
+                onClick={() => setActiveTab('single')}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'single' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              >
+                <FileIcon size={18} />
+                Single Mode
+              </button>
+              <button
+                onClick={() => setActiveTab('batch')}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'batch' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              >
+                <Files size={18} />
+                Batch Mode
+              </button>
             </div>
+          </div>
 
-            <div className="flex justify-center mt-6">
-              <ShareButtons title="Compress PDF Files Online - Secure & Fast" />
-            </div>
+          <div className="flex justify-center mt-6">
+            <ShareButtons title="Compress PDF Files Online - Secure & Fast" />
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
