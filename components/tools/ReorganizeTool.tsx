@@ -422,15 +422,15 @@ export const ReorganizeTool = () => {
                 <div className="w-full max-w-4xl space-y-12">
                     <ToolInitialHeader
                         title={t('Reorganize PDF')}
-                        subtitle="Rearrange, delete, or duplicate pages with drag & drop precision for a perfectly ordered document."
+                        subtitle={t('reorganize_tool.subtitle')}
                         icon={Layout}
                     />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
                             onFilesSelected={handleFileSelected}
-                            title="Upload your PDF"
-                            subtitle="Select the document you want to reorganize"
+                            title={t('reorganize_tool.upload_title')}
+                            subtitle={t('reorganize_tool.upload_subtitle')}
                             allowMultiple={false}
                         />
                     </div>
@@ -438,18 +438,18 @@ export const ReorganizeTool = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                         <div className="flex flex-col items-center text-center p-4">
                             <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Layout size={24} /></div>
-                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Grid View</h4>
-                            <p className="text-xs text-slate-400">See all pages at once for easy mapping.</p>
+                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('reorganize_tool.grid_view')}</h4>
+                            <p className="text-xs text-slate-400">{t('reorganize_tool.grid_view_desc')}</p>
                         </div>
                         <div className="flex flex-col items-center text-center p-4">
                             <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Grip size={24} /></div>
-                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Drag & Drop</h4>
-                            <p className="text-xs text-slate-400">Move single or multiple pages instantly.</p>
+                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('reorganize_tool.drag_drop')}</h4>
+                            <p className="text-xs text-slate-400">{t('reorganize_tool.drag_drop_desc')}</p>
                         </div>
                         <div className="flex flex-col items-center text-center p-4">
                             <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Trash2 size={24} /></div>
-                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Fast Delete</h4>
-                            <p className="text-xs text-slate-400">Remove unwanted pages in one click.</p>
+                            <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('reorganize_tool.fast_delete')}</h4>
+                            <p className="text-xs text-slate-400">{t('reorganize_tool.fast_delete_desc')}</p>
                         </div>
                     </div>
 
@@ -481,7 +481,7 @@ export const ReorganizeTool = () => {
                             className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800"
                         >
                             <Trash2 size={18} />
-                            <span className="hidden sm:inline">Remove Selected</span> ({selectedIds.length})
+                            <span className="hidden sm:inline">{t('reorganize_tool.remove_selected')}</span> ({selectedIds.length})
                         </button>
                     )}
                     <button
@@ -490,7 +490,7 @@ export const ReorganizeTool = () => {
                         className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-700"
                     >
                         <RotateCw size={18} className={loading ? 'animate-spin' : ''} />
-                        <span className="hidden sm:inline">Reset Order</span>
+                        <span className="hidden sm:inline">{t('reorganize_tool.reset_order')}</span>
                     </button>
                     <button
                         onClick={handleSave}
@@ -498,7 +498,7 @@ export const ReorganizeTool = () => {
                         className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all flex items-center gap-2 disabled:bg-indigo-400 active:scale-95"
                     >
                         {processing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
-                        Download PDF
+                        {t('reorganize_tool.download_pdf')}
                     </button>
                     <button
                         onClick={() => setFile(null)}
@@ -515,15 +515,15 @@ export const ReorganizeTool = () => {
                 {!loading && pages.length > 0 && (
                     <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 pl-4 pr-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm mb-8">
                         <div className="flex items-center gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
-                            Selection:
+                            {t('reorganize_tool.selection')}
                             <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-1">
-                                <button onClick={handleSelectAll} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-indigo-600 transition-all">All</button>
-                                <button onClick={handleClearSelection} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-slate-600 dark:text-slate-400 transition-all">None</button>
+                                <button onClick={handleSelectAll} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-indigo-600 transition-all">{t('reorganize_tool.all')}</button>
+                                <button onClick={handleClearSelection} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-slate-600 dark:text-slate-400 transition-all">{t('reorganize_tool.none')}</button>
                             </div>
                         </div>
                         <div className="hidden md:flex items-center gap-2 text-[10px] font-black uppercase text-indigo-500/60 bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2 rounded-xl">
                             <MousePointer2 size={14} />
-                            <span>Pro Tip: Drag any selected page to move the whole group.</span>
+                            <span>{t('reorganize_tool.pro_tip')}</span>
                         </div>
                     </div>
                 )}
@@ -573,13 +573,13 @@ export const ReorganizeTool = () => {
                                 <div className="mb-6 p-10 bg-slate-100 dark:bg-slate-800/50 rounded-full">
                                     <Trash2 size={80} className="opacity-10" />
                                 </div>
-                                <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">Document is Empty</h3>
-                                <p className="text-slate-500 mb-6">You've removed all pages from this document.</p>
+                                <h3 className="text-2xl font-black text-slate-800 dark:text-white mb-2">{t('reorganize_tool.document_empty')}</h3>
+                                <p className="text-slate-500 mb-6">{t('reorganize_tool.document_empty_desc')}</p>
                                 <button
                                     onClick={handleReset}
                                     className="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-black shadow-xl shadow-indigo-600/20 hover:bg-indigo-700 transition-all active:scale-95"
                                 >
-                                    Restore All Pages
+                                    {t('reorganize_tool.restore_all')}
                                 </button>
                             </div>
                         )}

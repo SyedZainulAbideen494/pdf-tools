@@ -214,16 +214,16 @@ export const ConvertTool = () => {
                         activeTab === 'mirror-pdf' ? t('Mirror PDF') :
                           t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
-                  ? 'Convert JPG, PNG, WebP and other image formats into a single, high-quality PDF document.'
+                  ? t('convert_tool.subtitle_img_to_pdf')
                   : activeTab === 'pdf-to-img'
-                    ? 'Extract individual pages from your PDF and save them as crisp JPG or PNG images.'
+                    ? t('convert_tool.subtitle_pdf_to_img')
                     : activeTab === 'pdfa-archive'
-                      ? 'Standardize your PDFs for long-term preservation by converting to PDF/A or back to standard PDF.'
+                      ? t('convert_tool.subtitle_pdfa')
                       : activeTab === 'text-extract'
-                        ? 'Extract raw text from your PDF documents for easy copying and analysis.'
+                        ? t('convert_tool.subtitle_text')
                         : activeTab === 'mirror-pdf'
-                          ? 'Create a horizontally flipped version of your entire PDF document.'
-                          : 'Transform your PDF into editable Microsoft Word documents or clean semantic HTML code.'}
+                          ? t('convert_tool.subtitle_mirror')
+                          : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
                     activeTab === 'pdfa-archive' ? Archive :
@@ -235,8 +235,8 @@ export const ConvertTool = () => {
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
                 <FileUploader
                   onFilesSelected={handleFilesSelected}
-                  title={activeTab === 'img-to-pdf' ? "Drop images here" : "Drop PDF here"}
-                  subtitle={activeTab === 'img-to-pdf' ? "Supports JPG, PNG, WebP, GIF" : "Supports standard PDF documents"}
+                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : t('convert_tool.drop_pdf')}
+                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : t('convert_tool.supports_pdf')}
                   allowMultiple={activeTab === 'img-to-pdf'}
                   accept={activeTab === 'img-to-pdf' ? "image/*" : "application/pdf"}
                 />
@@ -246,22 +246,22 @@ export const ConvertTool = () => {
                 <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-start gap-4">
                   <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl flex items-center justify-center shrink-0"><CheckCircle2 size={20} /></div>
                   <div>
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">High Quality</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Preserves resolution and layout integrity during conversion.</p>
+                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">{t('convert_tool.monitor_quality')}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t('convert_tool.monitor_quality_desc')}</p>
                   </div>
                 </div>
                 <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-start gap-4">
                   <div className="w-10 h-10 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-xl flex items-center justify-center shrink-0"><Lock size={20} /></div>
                   <div>
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">Privacy First</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">All processing is done in your browser. No files are uploaded.</p>
+                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">{t('convert_tool.monitor_privacy')}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t('convert_tool.monitor_privacy_desc')}</p>
                   </div>
                 </div>
                 <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-start gap-4">
                   <div className="w-10 h-10 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-xl flex items-center justify-center shrink-0"><FlipHorizontal size={20} /></div>
                   <div>
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">Instant Mirror</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Horizontally flip entire documents in seconds, locally.</p>
+                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">{t('convert_tool.monitor_mirror')}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t('convert_tool.monitor_mirror_desc')}</p>
                   </div>
                 </div>
               </div>
@@ -275,7 +275,7 @@ export const ConvertTool = () => {
                   </div>
                   <div>
                     <h3 className="text-xl font-black text-slate-800 dark:text-white">
-                      {status === MergeStatus.SUCCESS ? 'Ready to Download' : 'Conversion Settings'}
+                      {status === MergeStatus.SUCCESS ? t('Ready to Download') : t('convert_tool.settings')}
                     </h3>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
                       {files.length} {files.length === 1 ? 'file' : 'files'} selected
@@ -283,14 +283,14 @@ export const ConvertTool = () => {
                   </div>
                 </div>
                 <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-                  Change {files.length > 1 ? 'Files' : 'File'}
+                  {t('Change File')}
                 </button>
               </div>
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-700 overflow-hidden">
                 <div className="p-8 space-y-8">
                   <div className="space-y-3">
-                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Input {files.length > 1 ? 'Files' : 'File'}</label>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.input_files')}</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {files.map((file) => (
                         <div key={file.id} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 group">
@@ -327,13 +327,13 @@ export const ConvertTool = () => {
 
                   {status !== MergeStatus.SUCCESS && (
                     <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Target Format</label>
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {activeTab === 'img-to-pdf' ? (
                           <div className="p-6 rounded-2xl border-2 border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 flex items-center justify-between col-span-2">
                             <div className="text-left">
-                              <div className="font-black text-lg">PDF Document</div>
-                              <div className="text-xs font-bold opacity-60">High-quality portable document (.pdf)</div>
+                              <div className="font-black text-lg">{t('convert_tool.fmt_pdf_doc')}</div>
+                              <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdf_desc')}</div>
                             </div>
                             <FileText size={32} className="text-indigo-500" />
                           </div>
@@ -346,8 +346,8 @@ export const ConvertTool = () => {
                                 : 'border-slate-100 dark:border-slate-800 hover:border-amber-200 text-slate-600 dark:text-slate-400 hover:bg-amber-50/30'}`}
                             >
                               <div className="text-left">
-                                <div className="font-black text-lg">JPG Image</div>
-                                <div className="text-xs font-bold opacity-60">Compressed Photo Format</div>
+                                <div className="font-black text-lg">{t('convert_tool.fmt_jpg')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_jpg_desc')}</div>
                               </div>
                               <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'jpeg' ? 'text-amber-500' : 'text-slate-300'}`} />
                             </button>
@@ -358,8 +358,8 @@ export const ConvertTool = () => {
                                 : 'border-slate-100 dark:border-slate-800 hover:border-sky-200 text-slate-600 dark:text-slate-400 hover:bg-sky-50/30'}`}
                             >
                               <div className="text-left">
-                                <div className="font-black text-lg">PNG Image</div>
-                                <div className="text-xs font-bold opacity-60">Lossless Transparent Format</div>
+                                <div className="font-black text-lg">{t('convert_tool.fmt_png')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_png_desc')}</div>
                               </div>
                               <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'png' ? 'text-sky-500' : 'text-slate-300'}`} />
                             </button>
@@ -373,8 +373,8 @@ export const ConvertTool = () => {
                                 : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400 hover:bg-indigo-50/30'}`}
                             >
                               <div className="text-left">
-                                <div className="font-black text-lg">Convert to PDF/A</div>
-                                <div className="text-xs font-bold opacity-60">Standard for Archiving</div>
+                                <div className="font-black text-lg">{t('convert_tool.fmt_pdfa')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdfa_desc')}</div>
                               </div>
                               <ShieldCheck size={32} className={`transition-transform group-hover:scale-110 ${format === 'pdfa' ? 'text-indigo-500' : 'text-slate-300'}`} />
                             </button>
@@ -385,8 +385,8 @@ export const ConvertTool = () => {
                                 : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400 hover:bg-indigo-50/30'}`}
                             >
                               <div className="text-left">
-                                <div className="font-black text-lg">Standard PDF</div>
-                                <div className="text-xs font-bold opacity-60">Regular Portable Document</div>
+                                <div className="font-black text-lg">{t('convert_tool.fmt_standard')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_standard_desc')}</div>
                               </div>
                               <Zap size={32} className={`transition-transform group-hover:scale-110 ${format === 'standard' ? 'text-indigo-500' : 'text-slate-300'}`} />
                             </button>
@@ -394,16 +394,16 @@ export const ConvertTool = () => {
                         ) : activeTab === 'text-extract' ? (
                           <div className="p-6 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-700 flex items-center justify-between col-span-2">
                             <div className="text-left">
-                              <div className="font-black text-lg">Plain Text (.txt)</div>
-                              <div className="text-xs font-bold opacity-60">Raw text extraction from all pages</div>
+                              <div className="font-black text-lg">{t('convert_tool.fmt_txt')}</div>
+                              <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_txt_desc')}</div>
                             </div>
                             <AlignLeft size={32} className="text-emerald-500" />
                           </div>
                         ) : activeTab === 'mirror-pdf' ? (
                           <div className="p-6 rounded-2xl border-2 border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 flex items-center justify-between col-span-2">
                             <div className="text-left">
-                              <div className="font-black text-lg">Mirrored PDF Document</div>
-                              <div className="text-xs font-bold opacity-60">Horizontally flipped output</div>
+                              <div className="font-black text-lg">{t('convert_tool.fmt_mirror')}</div>
+                              <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_mirror_desc')}</div>
                             </div>
                             <FlipHorizontal size={32} className="text-indigo-500" />
                           </div>
@@ -416,8 +416,8 @@ export const ConvertTool = () => {
                                 : 'border-slate-100 dark:border-slate-800 hover:border-blue-200 text-slate-600 dark:text-slate-400 hover:bg-blue-50/30'}`}
                             >
                               <div className="text-left">
-                                <div className="font-black text-lg">Word Document</div>
-                                <div className="text-xs font-bold opacity-60">Editable Doc (.doc)</div>
+                                <div className="font-black text-lg">{t('convert_tool.fmt_word')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_word_desc')}</div>
                               </div>
                               <FileText size={32} className={`transition-transform group-hover:scale-110 ${format === 'doc' ? 'text-blue-500' : 'text-slate-300'}`} />
                             </button>
@@ -428,8 +428,8 @@ export const ConvertTool = () => {
                                 : 'border-slate-100 dark:border-slate-800 hover:border-emerald-200 text-slate-600 dark:text-slate-400 hover:bg-emerald-50/30'}`}
                             >
                               <div className="text-left">
-                                <div className="font-black text-lg">Web Page</div>
-                                <div className="text-xs font-bold opacity-60">Structured HTML (.html)</div>
+                                <div className="font-black text-lg">{t('convert_tool.fmt_html')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_html_desc')}</div>
                               </div>
                               <Globe size={32} className={`transition-transform group-hover:scale-110 ${format === 'html' ? 'text-emerald-500' : 'text-slate-300'}`} />
                             </button>
@@ -445,8 +445,8 @@ export const ConvertTool = () => {
                                 <ArrowRightLeft size={20} className={mirror ? 'rotate-180 transition-transform' : ''} />
                               </div>
                               <div>
-                                <div className="font-black text-sm text-slate-800 dark:text-white">Mirror Image</div>
-                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Flip horizontal horizontally</div>
+                                <div className="font-black text-sm text-slate-800 dark:text-white">{t('convert_tool.mirror_image')}</div>
+                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{t('convert_tool.mirror_image_desc')}</div>
                               </div>
                             </div>
                             <button
@@ -474,7 +474,7 @@ export const ConvertTool = () => {
                         </a>
                         <button onClick={reset} className="px-8 py-5 rounded-3xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black transition-all hover:bg-slate-200">
                           <RefreshCw size={22} className="mr-2 inline" />
-                          Start Over
+                          {t('Start Over')}
                         </button>
                       </div>
                     ) : (
@@ -495,12 +495,12 @@ export const ConvertTool = () => {
                           </>
                         ) : (
                           <>
-                            {activeTab === 'img-to-pdf' ? 'Generate PDF' :
-                              activeTab === 'pdf-to-img' ? 'Export Images' :
-                                activeTab === 'pdfa-archive' ? (format === 'pdfa' ? 'Convert to PDF/A' : 'Standardize PDF') :
-                                  activeTab === 'text-extract' ? 'Extract Text' :
-                                    activeTab === 'mirror-pdf' ? 'Mirror PDF' :
-                                      `Convert to ${format.toUpperCase()}`}
+                            {activeTab === 'img-to-pdf' ? t('convert_tool.btn_generate_pdf') :
+                              activeTab === 'pdf-to-img' ? t('convert_tool.btn_export_images') :
+                                activeTab === 'pdfa-archive' ? (format === 'pdfa' ? t('convert_tool.btn_convert_pdfa') : t('convert_tool.btn_standardize')) :
+                                  activeTab === 'text-extract' ? t('convert_tool.btn_extract_text') :
+                                    activeTab === 'mirror-pdf' ? t('convert_tool.btn_mirror_pdf') :
+                                      t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
                             <ArrowRightLeft size={22} className="group-hover:translate-x-1 transition-transform" />
                           </>
                         )}

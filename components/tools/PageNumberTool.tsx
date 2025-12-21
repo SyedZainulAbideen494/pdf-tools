@@ -63,15 +63,15 @@ export const PageNumberTool = () => {
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
             title={t('Add Page Numbers')}
-            subtitle="Number your PDF pages automatically with customizable positions and formats for professional reports."
+            subtitle={t('page_number_tool.subtitle')}
             icon={Hash}
           />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title="Upload your PDF"
-              subtitle="Select the document you want to number"
+              title={t('page_number_tool.upload_title')}
+              subtitle={t('page_number_tool.upload_subtitle')}
               allowMultiple={false}
             />
           </div>
@@ -79,18 +79,18 @@ export const PageNumberTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Hash size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Total Control</h4>
-              <p className="text-xs text-slate-400">Choose where the numbers appear on every page.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('page_number_tool.total_control')}</h4>
+              <p className="text-xs text-slate-400">{t('page_number_tool.total_control_desc')}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><LayoutTemplate size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Easy Format</h4>
-              <p className="text-xs text-slate-400">Use "Page 1", "Page 1 of N", or just numbers.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('page_number_tool.easy_format')}</h4>
+              <p className="text-xs text-slate-400">{t('page_number_tool.easy_format_desc')}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Download size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Instant Save</h4>
-              <p className="text-xs text-slate-400">Download your numbered document in seconds.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('page_number_tool.instant_save')}</h4>
+              <p className="text-xs text-slate-400">{t('page_number_tool.instant_save_desc')}</p>
             </div>
           </div>
         </div>
@@ -103,11 +103,11 @@ export const PageNumberTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Page Numbering</h1>
-            <p className="text-slate-500 text-sm font-medium">Configure how and where numbering will be applied.</p>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('page_number_tool.header')}</h1>
+            <p className="text-slate-500 text-sm font-medium">{t('page_number_tool.header_desc')}</p>
           </div>
           <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            Change File
+            {t('Change File')}
           </button>
         </div>
 
@@ -131,9 +131,9 @@ export const PageNumberTool = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
               <div className="space-y-6">
                 <div>
-                  <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">Basic Configuration</label>
+                  <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.basic_config')}</label>
                   <div className="bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">Start Numbering From</label>
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">{t('page_number_tool.start_from')}</label>
                     <input
                       type="number"
                       value={startFrom}
@@ -141,13 +141,13 @@ export const PageNumberTool = () => {
                       className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-xl"
                       min="1"
                     />
-                    <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase">TIP: Useful for multi-part documents</p>
+                    <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase">{t('page_number_tool.tip_multipart')}</p>
                   </div>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">Color Palette</label>
+                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">{t('page_number_tool.color_palette')}</label>
                   </div>
                   <div className="flex flex-wrap gap-2 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
                     {[
@@ -177,7 +177,7 @@ export const PageNumberTool = () => {
 
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">Font Style</label>
+                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">{t('page_number_tool.font_style')}</label>
                     <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
                       <button
                         onClick={() => setIsBold(!isBold)}
@@ -272,12 +272,12 @@ export const PageNumberTool = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">Text Format</label>
+                  <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.text_format')}</label>
                   <div className="grid grid-cols-1 gap-3">
                     {[
-                      { id: 'n', label: 'Simple Number', example: '1, 2, 3...' },
-                      { id: 'p-n', label: 'Page Tag', example: 'Page 1, Page 2...' },
-                      { id: 'p-n-of-total', label: 'Progressive', example: `Page 1 of ${file.pageCount || 'N'}` }
+                      { id: 'n', label: t('page_number_tool.simple_number'), example: '1, 2, 3...' },
+                      { id: 'p-n', label: t('page_number_tool.page_tag'), example: 'Page 1, Page 2...' },
+                      { id: 'p-n-of-total', label: t('page_number_tool.progressive'), example: `Page 1 of ${file.pageCount || 'N'}` }
                     ].map((opt) => (
                       <button
                         key={opt.id}
@@ -299,7 +299,7 @@ export const PageNumberTool = () => {
               </div>
 
               <div className="space-y-6">
-                <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">Positioning</label>
+                <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.positioning')}</label>
                 <div className="aspect-square bg-slate-50 dark:bg-slate-900 rounded-[2.5rem] border-2 border-dashed border-slate-200 dark:border-slate-800 p-8 flex flex-col items-center justify-center gap-8 group">
                   <div className="relative w-48 h-64 bg-white dark:bg-slate-800 rounded shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col justify-between p-4 transition-transform group-hover:scale-105 duration-500">
                     <div className="flex justify-between">
@@ -349,14 +349,14 @@ export const PageNumberTool = () => {
                   className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
                 >
                   <Download size={22} />
-                  Download PDF
+                  {t('page_number_tool.download_button')}
                 </a>
                 <button
                   onClick={reset}
                   className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200"
                 >
                   <RefreshCw size={22} className="mr-2 inline" />
-                  Start Over
+                  {t('Start Over')}
                 </button>
               </div>
             ) : (

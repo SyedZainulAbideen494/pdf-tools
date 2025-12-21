@@ -8,7 +8,7 @@ import {
   Trash2, Loader2, Maximize, Minimize, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
-  BookOpen, RefreshCcw
+  BookOpen, RefreshCcw, Save, XCircle, Calendar
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -299,8 +299,16 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
 PdfPage.displayName = 'PdfPage';
 
-// Google Fonts for signatures
-const SIGNATURE_FONTS = [
+// Saved signature interface
+interface SavedSignature {
+  id: string;
+  name: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
+// Google Fonts for signatures (Cursive/Handwriting)
+const CURSIVE_FONTS = [
   'Dancing Script',
   'Pacifico',
   'Satisfy',
@@ -317,10 +325,30 @@ const SIGNATURE_FONTS = [
   'Arizonia'
 ];
 
+// Normal text fonts
+const NORMAL_FONTS = [
+  'Arial',
+  'Times New Roman',
+  'Courier New',
+  'Georgia',
+  'Verdana',
+  'Helvetica'
+];
+
 const SIGNATURE_COLORS = [
   { name: 'Black', value: '#0f172a' },
   { name: 'Royal Blue', value: '#2563eb' },
-  { name: 'Deep Red', value: '#dc2626' }
+  { name: 'Deep Red', value: '#dc2626' },
+  { name: 'Dark Green', value: '#15803d' },
+  { name: 'Purple', value: '#7c3aed' },
+  { name: 'Brown', value: '#92400e' }
+];
+
+const FONT_SIZES = [
+  { label: 'Small', value: 40 },
+  { label: 'Medium', value: 60 },
+  { label: 'Large', value: 80 },
+  { label: 'X-Large', value: 100 }
 ];
 
 const FontLoader = () => (
@@ -335,16 +363,35 @@ interface SignatureModalProps {
   onSave: (dataUrl: string) => void;
   onCancel: () => void;
   initialName?: string;
+  savedSignatures: SavedSignature[];
+  onSaveSignature: (signature: SavedSignature) => void;
+  onDeleteSignature: (id: string) => void;
+  onSelectSavedSignature: (dataUrl: string) => void;
 }
 
-const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initialName = "" }) => {
+const SignatureModal: React.FC<SignatureModalProps> = ({
+  onSave,
+  onCancel,
+  initialName = "",
+  savedSignatures,
+  onSaveSignature,
+  onDeleteSignature,
+  onSelectSavedSignature
+}) => {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'draw' | 'type' | 'upload'>('draw');
+  const [tab, setTab] = useState<'draw' | 'type' | 'upload' | 'saved'>('saved');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [typedName, setTypedName] = useState(initialName);
-  const [selectedFont, setSelectedFont] = useState(SIGNATURE_FONTS[0]);
+  const [fontStyle, setFontStyle] = useState<'cursive' | 'normal'>('cursive');
+  const [selectedFont, setSelectedFont] = useState(CURSIVE_FONTS[0]);
   const [selectedColor, setSelectedColor] = useState(SIGNATURE_COLORS[0].value);
+  const [fontSize, setFontSize] = useState(FONT_SIZES[1].value);
+  const [isBold, setIsBold] = useState(false);
+  const [isItalic, setIsItalic] = useState(false);
+  const [isUnderline, setIsUnderline] = useState(false);
+  const [signatureName, setSignatureName] = useState('');
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
 
   useEffect(() => {
     if (tab === 'draw') {
@@ -363,6 +410,15 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
       }
     }
   }, [tab, selectedColor]);
+
+  // Update selected font when font style changes
+  useEffect(() => {
+    if (fontStyle === 'cursive') {
+      setSelectedFont(CURSIVE_FONTS[0]);
+    } else {
+      setSelectedFont(NORMAL_FONTS[0]);
+    }
+  }, [fontStyle]);
 
   const getPos = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = canvasRef.current;
@@ -417,13 +473,43 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
     if (ctx) {
       ctx.fillStyle = 'transparent';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.font = `60px "${selectedFont}", cursive`;
+
+      // Build font string
+      let fontString = '';
+      if (isBold) fontString += 'bold ';
+      if (isItalic) fontString += 'italic ';
+      fontString += `${fontSize}px `;
+
+      if (fontStyle === 'cursive') {
+        fontString += `"${selectedFont}", cursive`;
+      } else {
+        fontString += `"${selectedFont}", sans-serif`;
+      }
+
+      ctx.font = fontString;
       ctx.fillStyle = selectedColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(typedName || "Signature", canvas.width / 2, canvas.height / 2);
-      onSave(canvas.toDataURL('image/png'));
+
+      const text = typedName || "Signature";
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      // Add underline if needed
+      if (isUnderline) {
+        const metrics = ctx.measureText(text);
+        const textWidth = metrics.width;
+        const y = canvas.height / 2 + fontSize / 3;
+        ctx.beginPath();
+        ctx.strokeStyle = selectedColor;
+        ctx.lineWidth = 2;
+        ctx.moveTo((canvas.width - textWidth) / 2, y);
+        ctx.lineTo((canvas.width + textWidth) / 2, y);
+        ctx.stroke();
+      }
+
+      return canvas.toDataURL('image/png');
     }
+    return null;
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -450,40 +536,107 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
       }
       onSave(canvas.toDataURL('image/png'));
     } else if (tab === 'type') {
-      handleCreateFromText();
+      const dataUrl = handleCreateFromText();
+      if (dataUrl) {
+        onSave(dataUrl);
+      }
     }
   };
+
+  const handleSaveToLibrary = () => {
+    let dataUrl: string | null = null;
+
+    if (tab === 'draw' && canvasRef.current) {
+      const canvas = canvasRef.current;
+      const blank = document.createElement('canvas');
+      blank.width = canvas.width;
+      blank.height = canvas.height;
+      if (canvas.toDataURL() === blank.toDataURL()) {
+        alert("Please draw your signature first.");
+        return;
+      }
+      dataUrl = canvas.toDataURL('image/png');
+    } else if (tab === 'type') {
+      dataUrl = handleCreateFromText();
+    }
+
+    if (dataUrl && signatureName.trim()) {
+      const newSignature: SavedSignature = {
+        id: Math.random().toString(36).substr(2, 9),
+        name: signatureName.trim(),
+        dataUrl: dataUrl,
+        createdAt: Date.now()
+      };
+      onSaveSignature(newSignature);
+      setSignatureName('');
+      setShowSaveDialog(false);
+      setTab('saved');
+    } else if (!signatureName.trim()) {
+      alert("Please enter a name for this signature.");
+    }
+  };
+
+  const handleReset = () => {
+    if (confirm("Are you sure you want to reset? This will clear your current work.")) {
+      setTypedName('');
+      setIsBold(false);
+      setIsItalic(false);
+      setIsUnderline(false);
+      setFontSize(FONT_SIZES[1].value);
+      setSelectedColor(SIGNATURE_COLORS[0].value);
+      setFontStyle('cursive');
+      clear();
+    }
+  };
+
+  const availableFonts = fontStyle === 'cursive' ? CURSIVE_FONTS : NORMAL_FONTS;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
       <FontLoader />
-      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
-        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+      <div className="bg-white dark:bg-slate-900 shadow-2xl w-full max-w-4xl overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300 max-h-[90vh] overflow-y-auto">
+        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50 sticky top-0 z-10">
           <div>
             <h3 className="font-bold text-xl text-slate-800 dark:text-white">{t('Adopt Your Signature')}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Choose how you want to sign your document')}</p>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex bg-slate-200 dark:bg-slate-800 p-1 rounded-full border border-slate-300 dark:border-slate-700">
-              {SIGNATURE_COLORS.map(color => (
-                <button
-                  key={color.value}
-                  onClick={() => setSelectedColor(color.value)}
-                  title={color.name}
-                  className={`w-8 h-8 rounded-full border-2 transition-all ${selectedColor === color.value ? 'scale-110 border-white shadow-lg z-10' : 'border-transparent opacity-60 hover:opacity-100'}`}
-                  style={{ backgroundColor: color.value }}
-                />
-              ))}
-            </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleReset}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors"
+              title="Reset signature"
+            >
+              <RefreshCcw size={16} />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
             <button onClick={onCancel} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
               <X size={20} />
             </button>
           </div>
         </div>
 
+        {/* Info banner when changing signature */}
+        {initialName && (
+          <div className="mx-6 mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-start gap-3">
+            <div className="flex-shrink-0 mt-0.5">
+              <Check className="text-blue-600 dark:text-blue-400" size={18} />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">Signature Selected</p>
+              <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">You can select a different saved signature or create a new one below.</p>
+            </div>
+          </div>
+        )}
+
         <div className="p-6">
           {/* Tabs */}
           <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-6">
+            <button
+              onClick={() => setTab('saved')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'saved' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+            >
+              <Save size={18} /> {t('Saved')} ({savedSignatures.length})
+            </button>
             <button
               onClick={() => setTab('draw')}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'draw' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
@@ -504,7 +657,62 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
             </button>
           </div>
 
-          <div className="min-h-[260px] flex flex-col">
+          <div className="min-h-[320px] flex flex-col">
+            {/* Saved Signatures Tab */}
+            {tab === 'saved' && (
+              <div className="flex-1">
+                {savedSignatures.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-64 text-center">
+                    <div className="bg-slate-100 dark:bg-slate-800 p-6 rounded-2xl mb-4">
+                      <Save size={48} className="text-slate-400" />
+                    </div>
+                    <h4 className="font-bold text-slate-700 dark:text-slate-300 mb-2">No Saved Signatures</h4>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Create and save signatures for quick reuse</p>
+                    <button
+                      onClick={() => setTab('type')}
+                      className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors"
+                    >
+                      Create First Signature
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {savedSignatures.map(sig => (
+                      <div
+                        key={sig.id}
+                        className="border-2 border-slate-200 dark:border-slate-700 rounded-xl p-4 hover:border-indigo-500 transition-all group cursor-pointer"
+                        onClick={() => {
+                          onSelectSavedSignature(sig.dataUrl);
+                          onSave(sig.dataUrl);
+                        }}
+                      >
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <h4 className="font-bold text-slate-800 dark:text-white">{sig.name}</h4>
+                            <p className="text-xs text-slate-400">{new Date(sig.createdAt).toLocaleDateString()}</p>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (confirm(`Delete "${sig.name}"?`)) {
+                                onDeleteSignature(sig.id);
+                              }
+                            }}
+                            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4 flex items-center justify-center h-24">
+                          <img src={sig.dataUrl} alt={sig.name} className="max-h-full max-w-full object-contain" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {tab === 'draw' && (
               <div className="flex-1 flex flex-col">
                 <div className="flex-1 bg-slate-50 dark:bg-slate-950 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 relative group overflow-hidden">
@@ -530,31 +738,196 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
             )}
 
             {tab === 'type' && (
-              <div className="space-y-6 flex-1">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Your Name')}</label>
-                  <input
-                    type="text"
-                    value={typedName}
-                    onChange={(e) => setTypedName(e.target.value)}
-                    placeholder={t('Enter your name...')}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none"
-                  />
+              <div className="space-y-5 flex-1">
+                {/* Signature Text Input with Date/Time Buttons */}
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <PenTool size={16} className="text-indigo-600" />
+                    Signature Text
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={typedName}
+                      onChange={(e) => setTypedName(e.target.value)}
+                      placeholder="Enter your signature text..."
+                      className="w-full px-4 py-3.5 pr-12 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all outline-none font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                      <button
+                        onClick={() => setTypedName(typedName + (typedName ? ' - ' : '') + new Date().toLocaleDateString())}
+                        className="p-2 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors"
+                        title="Insert current date"
+                      >
+                        <Calendar size={18} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Quick Date/Time Insert Buttons */}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => setTypedName(typedName + (typedName ? '\n' : '') + new Date().toLocaleDateString())}
+                      className="px-3 py-1.5 text-xs font-medium bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 text-blue-700 dark:text-blue-300 rounded-lg hover:from-blue-100 hover:to-indigo-100 dark:hover:from-blue-900/30 dark:hover:to-indigo-900/30 transition-all border border-blue-200 dark:border-blue-800"
+                    >
+                      + Date
+                    </button>
+                    <button
+                      onClick={() => setTypedName(typedName + (typedName ? ' ' : '') + new Date().toLocaleTimeString())}
+                      className="px-3 py-1.5 text-xs font-medium bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 text-purple-700 dark:text-purple-300 rounded-lg hover:from-purple-100 hover:to-pink-100 dark:hover:from-purple-900/30 dark:hover:to-pink-900/30 transition-all border border-purple-200 dark:border-purple-800"
+                    >
+                      + Time
+                    </button>
+                    <button
+                      onClick={() => setTypedName(typedName + (typedName ? '\n' : '') + new Date().toLocaleString())}
+                      className="px-3 py-1.5 text-xs font-medium bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 text-emerald-700 dark:text-emerald-300 rounded-lg hover:from-emerald-100 hover:to-teal-100 dark:hover:from-emerald-900/30 dark:hover:to-teal-900/30 transition-all border border-emerald-200 dark:border-emerald-800"
+                    >
+                      + Date & Time
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Select Style')}</label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {SIGNATURE_FONTS.map(font => (
+                {/* Font Style Toggle - Enhanced */}
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <Sparkles size={16} className="text-indigo-600" />
+                    Font Style
+                  </label>
+                  <div className="grid grid-cols-2 gap-3 p-1 bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <button
+                      onClick={() => setFontStyle('cursive')}
+                      className={`px-4 py-3 rounded-lg font-semibold transition-all ${fontStyle === 'cursive' ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30' : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'}`}
+                    >
+                      ✍️ Cursive
+                    </button>
+                    <button
+                      onClick={() => setFontStyle('normal')}
+                      className={`px-4 py-3 rounded-lg font-semibold transition-all ${fontStyle === 'normal' ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30' : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'}`}
+                    >
+                      📝 Normal
+                    </button>
+                  </div>
+                </div>
+
+                {/* Text Formatting (only for normal fonts) - Enhanced */}
+                {fontStyle === 'normal' && (
+                  <div className="space-y-3">
+                    <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                      <Layout size={16} className="text-indigo-600" />
+                      Text Formatting
+                    </label>
+                    <div className="grid grid-cols-3 gap-2 p-1 bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <button
+                        onClick={() => setIsBold(!isBold)}
+                        className={`px-4 py-3 rounded-lg font-bold text-lg transition-all ${isBold ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                      >
+                        B
+                      </button>
+                      <button
+                        onClick={() => setIsItalic(!isItalic)}
+                        className={`px-4 py-3 rounded-lg italic text-lg transition-all ${isItalic ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                      >
+                        I
+                      </button>
+                      <button
+                        onClick={() => setIsUnderline(!isUnderline)}
+                        className={`px-4 py-3 rounded-lg underline text-lg transition-all ${isUnderline ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                      >
+                        U
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Font Size - Enhanced */}
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <ZoomIn size={16} className="text-indigo-600" />
+                    Font Size
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {FONT_SIZES.map(size => (
+                      <button
+                        key={size.value}
+                        onClick={() => setFontSize(size.value)}
+                        className={`px-3 py-3 rounded-xl font-semibold text-sm transition-all ${fontSize === size.value ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 scale-105' : 'bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-900 text-slate-600 dark:text-slate-300 hover:scale-105 border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        {size.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Color Picker - Enhanced */}
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <Brush size={16} className="text-indigo-600" />
+                    Signature Color
+                  </label>
+                  <div className="flex gap-3 p-3 bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-800 dark:to-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {SIGNATURE_COLORS.map(color => (
+                      <button
+                        key={color.value}
+                        onClick={() => setSelectedColor(color.value)}
+                        title={color.name}
+                        className={`w-12 h-12 rounded-xl border-3 transition-all hover:scale-110 ${selectedColor === color.value ? 'scale-125 border-white shadow-2xl ring-4 ring-indigo-500/50' : 'border-slate-300 dark:border-slate-600 opacity-70 hover:opacity-100'}`}
+                        style={{ backgroundColor: color.value }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Font Selection - Enhanced */}
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <FileText size={16} className="text-indigo-600" />
+                    Select Font
+                  </label>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-56 overflow-y-auto p-3 bg-gradient-to-br from-slate-50 to-white dark:from-slate-900 dark:to-slate-800 rounded-xl border-2 border-slate-200 dark:border-slate-700">
+                    {availableFonts.map(font => (
                       <button
                         key={font}
                         onClick={() => setSelectedFont(font)}
-                        style={{ fontFamily: font }}
-                        className={`p-4 rounded-xl border-2 text-xl transition-all ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200'}`}
+                        style={{
+                          fontFamily: fontStyle === 'cursive' ? font : font,
+                          fontWeight: fontStyle === 'normal' && isBold ? 'bold' : 'normal',
+                          fontStyle: fontStyle === 'normal' && isItalic ? 'italic' : 'normal',
+                          textDecoration: fontStyle === 'normal' && isUnderline ? 'underline' : 'none'
+                        }}
+                        className={`p-4 rounded-xl border-2 text-lg transition-all hover:scale-105 ${selectedFont === font ? 'border-indigo-500 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/30 dark:to-purple-900/30 text-indigo-700 dark:text-indigo-300 shadow-lg' : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200'}`}
                       >
                         {typedName || "Signature"}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* Preview - Enhanced */}
+                <div className="space-y-3">
+                  <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                    <Eye size={16} className="text-indigo-600" />
+                    Live Preview
+                  </label>
+                  <div className="relative bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 rounded-2xl p-8 flex items-center justify-center min-h-[140px] border-2 border-dashed border-indigo-200 dark:border-indigo-800 overflow-hidden">
+                    {/* Decorative background pattern */}
+                    <div className="absolute inset-0 opacity-5">
+                      <div className="absolute top-0 left-0 w-full h-full" style={{ backgroundImage: 'radial-gradient(circle, #6366f1 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
+                    </div>
+
+                    <div
+                      className="relative z-10 text-center max-w-full break-words px-4"
+                      style={{
+                        fontFamily: fontStyle === 'cursive' ? `"${selectedFont}", cursive` : `"${selectedFont}", sans-serif`,
+                        fontSize: `${fontSize}px`,
+                        color: selectedColor,
+                        fontWeight: fontStyle === 'normal' && isBold ? 'bold' : 'normal',
+                        fontStyle: fontStyle === 'normal' && isItalic ? 'italic' : 'normal',
+                        textDecoration: fontStyle === 'normal' && isUnderline ? 'underline' : 'none',
+                        whiteSpace: 'pre-wrap'
+                      }}
+                    >
+                      {typedName || "Signature"}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -576,21 +949,67 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
           </div>
         </div>
 
-        <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
-          <button
-            onClick={onCancel}
-            className="px-6 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
-          >
-            {t('Cancel')}
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={tab === 'type' && !typedName}
-            className={`px-8 py-2.5 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg shadow-indigo-500/25 hover:bg-indigo-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none`}
-          >
-            {t('Create & Adopt')}
-          </button>
+        <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/50 sticky bottom-0">
+          <div>
+            {(tab === 'draw' || tab === 'type') && (
+              <button
+                onClick={() => setShowSaveDialog(!showSaveDialog)}
+                className="px-4 py-2.5 rounded-xl text-indigo-600 dark:text-indigo-400 font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all flex items-center gap-2"
+              >
+                <Save size={18} />
+                Save to Library
+              </button>
+            )}
+          </div>
+          <div className="flex gap-3">
+            <button
+              onClick={onCancel}
+              className="px-6 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+            >
+              {t('Cancel')}
+            </button>
+            {tab !== 'saved' && (
+              <button
+                onClick={handleSave}
+                disabled={tab === 'type' && !typedName}
+                className={`px-8 py-2.5 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg shadow-indigo-500/25 hover:bg-indigo-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none`}
+              >
+                {t('Create & Adopt')}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Save to Library Dialog */}
+        {showSaveDialog && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white dark:bg-slate-800 p-6 w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700">
+              <h4 className="font-bold text-lg mb-4 text-slate-800 dark:text-white">Save Signature to Library</h4>
+              <input
+                type="text"
+                value={signatureName}
+                onChange={(e) => setSignatureName(e.target.value)}
+                placeholder="Enter signature name (e.g., Sign-1, Work Signature)"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none mb-4"
+                autoFocus
+              />
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => { setShowSaveDialog(false); setSignatureName(''); }}
+                  className="px-4 py-2 rounded-lg text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveToLibrary}
+                  className="px-6 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-all"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -700,6 +1119,38 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [pendingSignatures, setPendingSignatures] = useState<PendingSignature[]>([]);
   const [pageDimensions, setPageDimensions] = useState<{ width: number, height: number }>({ width: 595, height: 842 });
+
+  // Saved Signatures
+  const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() => {
+    try {
+      const saved = localStorage.getItem('pdfGatorSavedSignatures');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Persist saved signatures to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdfGatorSavedSignatures', JSON.stringify(savedSignatures));
+    } catch (error) {
+      console.error('Failed to save signatures to localStorage:', error);
+    }
+  }, [savedSignatures]);
+
+  // Handlers for saved signatures
+  const handleSaveSignature = (signature: SavedSignature) => {
+    setSavedSignatures(prev => [...prev, signature]);
+  };
+
+  const handleDeleteSignature = (id: string) => {
+    setSavedSignatures(prev => prev.filter(sig => sig.id !== id));
+  };
+
+  const handleSelectSavedSignature = (dataUrl: string) => {
+    setSignatureData(dataUrl);
+  };
 
   // Auto-fit reader mode on enter
   useEffect(() => {
@@ -926,11 +1377,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   };
 
   const initiateSigning = () => {
-    if (!signatureData) {
-      setShowSignaturePad(true);
-    } else {
-      setIsSigningMode(!isSigningMode);
-    }
+    // Always show signature pad to allow changing signatures
+    setShowSignaturePad(true);
+  };
+
+  const resetSignature = () => {
+    setSignatureData(null);
+    setIsSigningMode(false);
+    setPendingSignatures([]);
   };
 
   const handleSignatureCreated = (data: string) => {
@@ -1069,10 +1523,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         <div className="flex items-center gap-2">
           <button
             onClick={() => setFile(null)}
-            className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
+            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
             title={t('Switch / Close File')}
           >
-            <Trash2 size={20} />
+            <XCircle size={20} />
           </button>
           <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
           <button
@@ -1196,13 +1650,27 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
           <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
 
-          <button
-            onClick={initiateSigning}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
-          >
-            <PenTool size={18} />
-            <span className="hidden lg:inline">{t('Sign')}</span>
-          </button>
+          {/* Signature Controls */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={initiateSigning}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+              title={signatureData ? 'Change Signature' : 'Sign Document'}
+            >
+              <PenTool size={18} />
+              <span className="hidden lg:inline">{signatureData ? t('Change') : t('Sign')}</span>
+            </button>
+
+            {signatureData && (
+              <button
+                onClick={resetSignature}
+                className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
+                title="Reset Signature"
+              >
+                <RefreshCcw size={18} />
+              </button>
+            )}
+          </div>
 
           <button
             onClick={() => window.print()}
@@ -1520,6 +1988,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <SignatureModal
             onSave={handleSignatureCreated}
             onCancel={() => { setShowSignaturePad(false); setIsSigningMode(false); }}
+            initialName={signatureData ? "existing" : ""}
+            savedSignatures={savedSignatures}
+            onSaveSignature={handleSaveSignature}
+            onDeleteSignature={handleDeleteSignature}
+            onSelectSavedSignature={handleSelectSavedSignature}
           />
         )
       }

@@ -968,24 +968,24 @@ export const AnnotateTool: React.FC = () => {
                 <div className="w-full max-w-4xl space-y-12">
                     <ToolInitialHeader
                         title={t('Professional Annotation')}
-                        subtitle="Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease."
+                        subtitle={t('annotate_tool.subtitle')}
                         icon={PenTool}
                     />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
                             onFilesSelected={handleFileSelected}
-                            title="Upload PDF to Annotate"
-                            subtitle="All processing is done locally and securely"
+                            title={t('annotate_tool.upload_title')}
+                            subtitle={t('annotate_tool.upload_subtitle')}
                             allowMultiple={false}
                         />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                         {[
-                            { icon: Highlighter, title: 'Smart Highlighting', desc: 'Precision highlighting for research and review.' },
-                            { icon: TypeIcon, title: 'Rich Text Markup', desc: 'Add notes, comments, and form data anywhere.' },
-                            { icon: CheckCircle2, title: 'Legal Grade', desc: 'Compliant and secure digital annotations.' }
+                            { icon: Highlighter, title: t('annotate_tool.smart_highlighting'), desc: t('annotate_tool.smart_highlighting_desc') },
+                            { icon: TypeIcon, title: t('annotate_tool.rich_text_markup'), desc: t('annotate_tool.rich_text_markup_desc') },
+                            { icon: CheckCircle2, title: t('annotate_tool.legal_grade'), desc: t('annotate_tool.legal_grade_desc') }
                         ].map((feature, i) => (
                             <div key={i} className="flex flex-col items-center text-center p-4">
                                 <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl flex items-center justify-center mb-4 transition-transform hover:scale-110">
@@ -1037,7 +1037,7 @@ export const AnnotateTool: React.FC = () => {
                             onClick={downloadAnnotatedPdf}
                             className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/20 active:scale-95 transition-all"
                         >
-                            <Download size={18} /> Finish & Download
+                            <Download size={18} /> {t('annotate_tool.finish_download')}
                         </button>
                     </div>
                 </div>
@@ -1047,7 +1047,7 @@ export const AnnotateTool: React.FC = () => {
                     {isSidebarOpen && (
                         <div className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transition-all duration-300">
                             <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/20">
-                                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Document Pages</span>
+                                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{t('annotate_tool.document_pages')}</span>
                                 <BookOpen size={14} className="text-slate-400" />
                             </div>
                             <div className="flex-1 overflow-y-auto p-4 space-y-6">

@@ -110,11 +110,11 @@ export const EncryptTool = () => {
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
             title={t('PDF Security')}
-            subtitle="Secure your documents with encryption or remove protection from existing files."
+            subtitle={t('encrypt_tool.subtitle')}
             icon={Lock}
           />
           <div className="flex justify-center -mt-6">
-            <ShareButtons title="Securely Encrypt PDFs Offline" />
+            <ShareButtons title={t('encrypt_tool.share_title')} />
           </div>
 
           <div className="flex justify-center">
@@ -124,14 +124,14 @@ export const EncryptTool = () => {
                 className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'protect' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
               >
                 <Lock size={18} />
-                Protect PDF
+                {t('encrypt_tool.protect_pdf')}
               </button>
               <button
                 onClick={() => setMode('unlock')}
                 className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'unlock' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
               >
                 <Unlock size={18} />
-                Unlock PDF
+                {t('encrypt_tool.unlock_pdf')}
               </button>
             </div>
           </div>
@@ -139,8 +139,8 @@ export const EncryptTool = () => {
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title={mode === 'protect' ? "Upload to Protect" : "Upload to Unlock"}
-              subtitle={mode === 'protect' ? "Select the document you want to encrypt" : "Select the document you want to unprotect"}
+              title={mode === 'protect' ? t('encrypt_tool.upload_protect') : t('encrypt_tool.upload_unlock')}
+              subtitle={mode === 'protect' ? t('encrypt_tool.select_protect') : t('encrypt_tool.select_unlock')}
               allowMultiple={false}
             />
           </div>
@@ -148,18 +148,18 @@ export const EncryptTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Key size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Industrial Grade</h4>
-              <p className="text-xs text-slate-400">Secure AES & RC4 encryption standards supported.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('encrypt_tool.industrial_grade')}</h4>
+              <p className="text-xs text-slate-400">{t('encrypt_tool.industrial_grade_desc')}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><ShieldCheck size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Privacy First</h4>
-              <p className="text-xs text-slate-400">Everything happens in your browser. No files are uploaded.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('encrypt_tool.privacy_first')}</h4>
+              <p className="text-xs text-slate-400">{t('encrypt_tool.privacy_first_desc')}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Unlock size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Easy Unlock</h4>
-              <p className="text-xs text-slate-400">Remove passwords and restrictions in seconds.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('encrypt_tool.easy_unlock')}</h4>
+              <p className="text-xs text-slate-400">{t('encrypt_tool.easy_unlock_desc')}</p>
             </div>
           </div>
         </div>
@@ -176,12 +176,12 @@ export const EncryptTool = () => {
               {mode === 'protect' ? <Lock size={28} /> : <Unlock size={28} />}
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{mode === 'protect' ? 'Protect Document' : 'Unlock Document'}</h1>
+              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{mode === 'protect' ? t('encrypt_tool.protect_doc') : t('encrypt_tool.unlock_doc')}</h1>
               <p className="text-slate-500 text-sm font-medium">{mode === 'protect' ? 'Set passwords and permissions' : 'Enter password to remove protection'}</p>
             </div>
           </div>
           <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            Change File
+            {t('Change File')}
           </button>
         </div>
 
@@ -202,10 +202,10 @@ export const EncryptTool = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
                   <div className="space-y-8">
                     <div>
-                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">Passwords</label>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('encrypt_tool.passwords')}</label>
                       <div className="space-y-6">
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 mb-2">User Password (to open file)</label>
+                          <label className="block text-xs font-bold text-slate-500 mb-2">{t('encrypt_tool.user_pass')}</label>
                           <div className="relative">
                             <input
                               type={showUserPass ? "text" : "password"}
@@ -224,7 +224,7 @@ export const EncryptTool = () => {
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 mb-2">Owner Password (optional, for permissions)</label>
+                          <label className="block text-xs font-bold text-slate-500 mb-2">{t('encrypt_tool.owner_pass')}</label>
                           <div className="relative">
                             <input
                               type={showOwnerPass ? "text" : "password"}
@@ -247,12 +247,12 @@ export const EncryptTool = () => {
 
                   <div className="space-y-8">
                     <div>
-                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">Permission Controls</label>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('encrypt_tool.permissions')}</label>
                       <div className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-6 space-y-2 border border-slate-100 dark:border-slate-800">
                         {[
-                          { state: allowPrinting, setter: setAllowPrinting, label: 'High Quality Printing' },
-                          { state: allowCopying, setter: setAllowCopying, label: 'Content Copying/Extract' },
-                          { state: allowModifying, setter: setAllowModifying, label: 'Modifying Content' }
+                          { state: allowPrinting, setter: setAllowPrinting, label: t('encrypt_tool.perm_print') },
+                          { state: allowCopying, setter: setAllowCopying, label: t('encrypt_tool.perm_copy') },
+                          { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify') }
                         ].map((perm, i) => (
                           <button
                             key={i}
@@ -272,12 +272,12 @@ export const EncryptTool = () => {
               ) : (
                 <div className="max-w-xl mx-auto space-y-8 py-8">
                   <div className="text-center space-y-2">
-                    <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">Unlock PDF</h3>
+                    <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('encrypt_tool.unlock_pdf')}</h3>
                     <p className="text-sm text-slate-500 font-medium">If the document requires a password to open, please enter it below.</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2">Password</label>
+                    <label className="block text-xs font-bold text-slate-500 mb-2">{t('encrypt_tool.unlock_pass')}</label>
                     <div className="relative">
                       <input
                         type={showUnlockPass ? "text" : "password"}
@@ -297,7 +297,7 @@ export const EncryptTool = () => {
 
                   <div className="p-4 bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 rounded-2xl flex gap-3 text-amber-700 dark:text-amber-400">
                     <Key size={18} className="shrink-0 mt-0.5" />
-                    <p className="text-[10px] font-black uppercase tracking-widest leading-relaxed">Tip: Some PDFs are protected only by owner passwords (restrictions). If the PDF opens in your viewer without a password, you can leave this field blank to remove those restrictions.</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest leading-relaxed">{t('encrypt_tool.unlock_tip')}</p>
                   </div>
                 </div>
               )}
@@ -310,8 +310,8 @@ export const EncryptTool = () => {
                 <div className="p-6 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 rounded-2xl flex items-center gap-4">
                   <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl shadow-sm"><Check className="text-emerald-500" size={24} /></div>
                   <div>
-                    <h3 className="font-black text-emerald-900 dark:text-emerald-400">{mode === 'protect' ? 'PDF Protected Successfully' : 'PDF Unlocked Successfully'}</h3>
-                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest">{mode === 'protect' ? 'The document is now encrypted and safe for sharing.' : 'All passwords and restrictions have been removed.'}</p>
+                    <h3 className="font-black text-emerald-900 dark:text-emerald-400">{mode === 'protect' ? t('encrypt_tool.success_protect') : t('encrypt_tool.success_unlock')}</h3>
+                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest">{mode === 'protect' ? t('encrypt_tool.success_protect_desc') : t('encrypt_tool.success_unlock_desc')}</p>
                   </div>
                 </div>
 
@@ -322,11 +322,11 @@ export const EncryptTool = () => {
                     className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
                   >
                     <Download size={22} />
-                    Download {mode === 'protect' ? 'Protected' : 'Unlocked'} PDF
+                    {mode === 'protect' ? t('encrypt_tool.download_protected') : t('encrypt_tool.download_unlocked')}
                   </a>
                   <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
                     <RefreshCw size={22} className="mr-2 inline" />
-                    Start Over
+                    {t('Start Over')}
                   </button>
                 </div>
               </div>
@@ -342,11 +342,11 @@ export const EncryptTool = () => {
                 {status === MergeStatus.PROCESSING ? (
                   <>
                     <Loader2 size={24} className="animate-spin" />
-                    {mode === 'protect' ? 'Encrypting Document...' : 'Unlocking Document...'}
+                    {mode === 'protect' ? t('encrypt_tool.btn_encrypting') : t('encrypt_tool.btn_unlocking')}
                   </>
                 ) : (
                   <>
-                    {mode === 'protect' ? 'Encrypt & Protect' : 'Unlock & Save'}
+                    {mode === 'protect' ? t('encrypt_tool.btn_encrypt_protect') : t('encrypt_tool.btn_unlock_save')}
                     {mode === 'protect' ? <Lock size={22} className="group-hover:translate-x-1 transition-transform" /> : <Unlock size={22} className="group-hover:translate-x-1 transition-transform" />}
                   </>
                 )}
