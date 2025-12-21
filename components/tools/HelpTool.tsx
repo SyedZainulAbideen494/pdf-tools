@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon } from 'lucide-react';
+import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck } from 'lucide-react';
 import { ToolType } from '../../types';
 
 interface HelpToolProps {
@@ -42,6 +42,11 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
             question: "How does PDF Hash work?",
             answer: "The 'PDF Hash' tool generates a unique SHA-256 fingerprint for your file. You can download this hash as a JSON file and use it later in 'Verify' mode to ensure the file hasn't been modified.",
             icon: HashIcon
+        },
+        {
+            question: "What is Cert Sign & Verify?",
+            answer: "This tool applies industrial-grade cryptographic seals using professional Digital IDs (P12/PFX files). It proves document authorship and ensures the PDF remains unchanged. Use verify to inspect the certificate details of a signed document.",
+            icon: ShieldCheck
         }
     ];
 
@@ -56,6 +61,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: "Protect PDF", desc: "Encrypt and set permissions for your PDFs", id: ToolType.ENCRYPT },
         { name: "Edit Metadata", desc: "Update title, author, subject, and keywords", id: ToolType.METADATA },
         { name: "Annotate PDF", desc: "Add text, emojis, and shapes to your documents", id: ToolType.ANNOTATE },
+        { name: "Cert Sign & Verify", desc: "Apply and audit cryptographic digital signatures", id: ToolType.SIGN },
         { name: "PDF Hash & Verify", desc: "Generate SHA-256 fingerprints to verify integrity", id: ToolType.HASH },
         { name: "PDF to Word/HTML", desc: "Convert PDFs to editable formats", id: ToolType.CONVERT }
     ];

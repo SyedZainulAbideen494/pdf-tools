@@ -5,24 +5,30 @@ import { Loader2, Download, ShieldCheck, Key, Lock, AlertCircle, FileDigit, Chec
 import forge from 'node-forge';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
+import JSZip from 'jszip';
 
 /**
  * DigitalCertSignTool allows users to cryptographically sign a PDF 
  * using an X.509 certificate (SSL/Digital ID) from a .p12 or .pfx file.
  */
 export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boolean }) => {
-    const [pdfFile, setPdfFile] = useState<UploadedFile | null>(null);
+    const [pdfFiles, setPdfFiles] = useState<UploadedFile[]>([]);
     const [certFile, setCertFile] = useState<File | null>(null);
     const [password, setPassword] = useState('');
     const [reason, setReason] = useState('I am the author of this document');
     const [location, setLocation] = useState('');
     const [contactInfo, setContactInfo] = useState('');
     const [loading, setLoading] = useState(false);
+    const [progress, setProgress] = useState(0);
     const [status, setStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
     const [errorMessage, setErrorMessage] = useState('');
 
     const handlePdfSelected = (files: UploadedFile[]) => {
-        if (files.length > 0) setPdfFile(files[0]);
+        setPdfFiles(prev => [...prev, ...files]);
+    };
+
+    const removeFile = (id: string) => {
+        setPdfFiles(prev => prev.filter(f => f.id !== id));
     };
 
     const handleCertSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -32,15 +38,14 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
     };
 
     const handleSign = async () => {
-        if (!pdfFile || !certFile || !password) return;
+        if (pdfFiles.length === 0 || !certFile || !password) return;
 
         setLoading(true);
         setErrorMessage('');
+        setProgress(0);
 
         try {
-            const pdfBuffer = await pdfFile.file.arrayBuffer();
             const p12Buffer = await certFile.arrayBuffer();
-
             const p12Der = forge.util.createBuffer(p12Buffer);
             const p12Asn1 = forge.asn1.fromDer(p12Der);
             const p12 = (forge.pkcs12 as any).pkcs12FromAsn1(p12Asn1, password);
@@ -63,26 +68,50 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
             if (!privateKey) throw new Error("Private key not found in certificate file. Check your password.");
             if (certificates.length === 0) throw new Error("Certificate not found in file.");
 
-            const signedPdfBytes = await performDigitalSign(
-                new Uint8Array(pdfBuffer),
-                privateKey,
-                certificates,
-                { reason, location, contact: contactInfo }
-            );
+            const zip = new JSZip();
 
-            const blob = new Blob([signedPdfBytes as any], { type: 'application/pdf' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `digitally_signed_${pdfFile.name}`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            for (let i = 0; i < pdfFiles.length; i++) {
+                const pdfFile = pdfFiles[i];
+                const pdfBuffer = await pdfFile.file.arrayBuffer();
+
+                const signedPdfBytes = await performDigitalSign(
+                    new Uint8Array(pdfBuffer),
+                    privateKey,
+                    certificates,
+                    { reason, location, contact: contactInfo }
+                );
+
+                if (pdfFiles.length === 1) {
+                    const blob = new Blob([signedPdfBytes as any], { type: 'application/pdf' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `digitally_signed_${pdfFile.name}`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                } else {
+                    zip.file(`signed_${pdfFile.name}`, signedPdfBytes as any);
+                }
+
+                setProgress(Math.round(((i + 1) / pdfFiles.length) * 100));
+            }
+
+            if (pdfFiles.length > 1) {
+                const content = await zip.generateAsync({ type: "blob" });
+                const url = URL.createObjectURL(content);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `signed_documents_batch.zip`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
 
             setStatus('success');
         } catch (err: any) {
             console.error(err);
-            setErrorMessage(err.message || "Failed to sign PDF. Ensure the certificate password is correct.");
+            setErrorMessage(err.message || "Failed to sign PDFs. Ensure the certificate password is correct.");
             setStatus('error');
         } finally {
             setLoading(false);
@@ -104,13 +133,14 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
     };
 
     const reset = () => {
-        setPdfFile(null);
+        setPdfFiles([]);
         setCertFile(null);
         setPassword('');
         setStatus('idle');
+        setProgress(0);
     };
 
-    if (!pdfFile) {
+    if (pdfFiles.length === 0) {
         return (
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
@@ -126,9 +156,9 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
                             onFilesSelected={handlePdfSelected}
-                            title="Upload PDF to Sign"
-                            subtitle="Choose the document for cryptographic sealing"
-                            allowMultiple={false}
+                            title="Upload PDFs to Sign"
+                            subtitle="Choose documents for cryptographic batch sealing"
+                            allowMultiple={true}
                         />
                     </div>
 
@@ -174,13 +204,55 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
-                    <div className="p-6 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-4">
-                        <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-2xl flex items-center justify-center shadow-inner">
-                            <FileDigit size={24} />
+                    <div className="p-6 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-2xl flex items-center justify-center shadow-inner">
+                                    <FileDigit size={24} />
+                                </div>
+                                <h3 className="font-black text-slate-800 dark:text-white uppercase tracking-widest text-xs">Files to Sign ({pdfFiles.length})</h3>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    const input = document.createElement('input');
+                                    input.type = 'file';
+                                    input.accept = '.pdf';
+                                    input.multiple = true;
+                                    input.onchange = (e: any) => {
+                                        const files = Array.from(e.target.files as FileList).map(f => ({
+                                            id: Math.random().toString(36).substr(2, 9),
+                                            name: f.name,
+                                            size: (f.size / 1024 / 1024).toFixed(2) + ' MB',
+                                            file: f
+                                        }));
+                                        handlePdfSelected(files as any);
+                                    };
+                                    input.click();
+                                }}
+                                className="p-2 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-100 transition-colors"
+                            >
+                                <Info size={18} />
+                            </button>
                         </div>
-                        <div>
-                            <div className="font-black text-slate-800 dark:text-white truncate max-w-xs">{pdfFile.name}</div>
-                            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{pdfFile.size}</div>
+
+                        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                            {pdfFiles.map((file) => (
+                                <div key={file.id} className="group flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 hover:border-indigo-300 transition-all shadow-sm">
+                                    <div className="flex items-center gap-3 overflow-hidden">
+                                        <div className="p-2 bg-slate-50 dark:bg-slate-900 rounded-lg"><FileDigit size={16} className="text-slate-400" /></div>
+                                        <div className="truncate">
+                                            <div className="text-[11px] font-black text-slate-700 dark:text-slate-200 truncate">{file.name}</div>
+                                            <div className="text-[9px] font-bold text-slate-400 uppercase">{file.size}</div>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => removeFile(file.id)}
+                                        className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                                    >
+                                        <RefreshCw size={14} className="rotate-45" />
+                                    </button>
+                                </div>
+                            ))}
                         </div>
                     </div>
 
@@ -277,19 +349,27 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
                             ) : (
                                 <button
                                     onClick={handleSign}
-                                    disabled={loading || !pdfFile || !certFile || !password}
-                                    className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95 group"
+                                    disabled={loading || pdfFiles.length === 0 || !certFile || !password}
+                                    className="w-full flex flex-col items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black shadow-2xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95 group"
                                 >
                                     {loading ? (
                                         <>
-                                            <Loader2 size={24} className="animate-spin" />
-                                            Signing...
+                                            <div className="flex items-center gap-3 text-xl">
+                                                <Loader2 size={24} className="animate-spin" />
+                                                Signing {pdfFiles.length > 1 ? 'Batch...' : '...'}
+                                            </div>
+                                            <div className="w-full bg-indigo-500/30 h-1.5 rounded-full mt-2 overflow-hidden">
+                                                <div
+                                                    className="bg-white h-full transition-all duration-300"
+                                                    style={{ width: `${progress}%` }}
+                                                />
+                                            </div>
                                         </>
                                     ) : (
-                                        <>
-                                            Adopt & Sign
+                                        <div className="flex items-center gap-3 text-xl">
+                                            {pdfFiles.length > 1 ? `Batch Adopt & Sign (${pdfFiles.length})` : 'Adopt & Sign'}
                                             <ShieldCheck size={22} className="group-hover:scale-110 transition-transform" />
-                                        </>
+                                        </div>
                                     )}
                                 </button>
                             )}
