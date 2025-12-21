@@ -4,6 +4,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { splitPdf, splitPdfToMultiple } from '../../services/pdfService';
 import JSZip from 'jszip';
+import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -140,6 +141,7 @@ const PreviewModal: React.FC<{ file: File; pageIndex: number; onClose: () => voi
 };
 
 export const SplitTool = () => {
+  const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [totalPages, setTotalPages] = useState(0);
   const [pages, setPages] = useState<PageItem[]>([]);
@@ -378,19 +380,19 @@ export const SplitTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="Split PDF"
-            subtitle="Extract specific pages or separate your entire document into individual PDF files with ease."
+            title={t("Split PDF")}
+            subtitle={t("Extract specific pages or separate your entire document into individual PDF files with ease.")}
             icon={Split}
           />
           <div className="flex justify-center -mt-6">
-            <ShareButtons title="Split PDF Pages Online - Fast & Private" />
+            <ShareButtons title={t("Split PDF Pages Online - Fast & Private")} />
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title="Upload your PDF"
-              subtitle="Select the document you want to split"
+              title={t("Upload your PDF")}
+              subtitle={t("Select the document you want to split")}
               allowMultiple={false}
             />
           </div>
@@ -398,18 +400,18 @@ export const SplitTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mb-4"><Split size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Split by Range</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500">Extract custom page groups into new files.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Split by Range")}</h4>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{t("Extract custom page groups into new files.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 rounded-2xl flex items-center justify-center mb-4"><Files size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Every Page</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500">Turn every single page into its own PDF.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Every Page")}</h4>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{t("Turn every single page into its own PDF.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-4"><LayoutGrid size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Split by Size</h4>
-              <p className="text-xs text-slate-400 dark:text-slate-500">Separate files based on target megabytes.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Split by Size")}</h4>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{t("Separate files based on target megabytes.")}</p>
             </div>
           </div>
         </div>

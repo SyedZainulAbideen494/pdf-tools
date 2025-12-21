@@ -5,8 +5,10 @@ import { rotatePdf } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Trash2, RotateCw } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
 
 export const RotateTool = () => {
+  const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [rotation, setRotation] = useState(0);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -51,16 +53,16 @@ export const RotateTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="Rotate PDF"
-            subtitle="Correct the orientation of your document pages permanently. Rotate 90°, 180°, or 270° clockwise."
+            title={t("Rotate PDF")}
+            subtitle={t("Correct the orientation of your document pages permanently. Rotate 90°, 180°, or 270° clockwise.")}
             icon={RefreshCw}
           />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title="Upload your PDF"
-              subtitle="Select the document you want to rotate"
+              title={t("Upload your PDF")}
+              subtitle={t("Select the document you want to rotate")}
               allowMultiple={false}
             />
           </div>
@@ -68,18 +70,18 @@ export const RotateTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">90° Rotation</h4>
-              <p className="text-xs text-slate-400">Perfect for misaligned scans.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Rotate 90°")}</h4>
+              <p className="text-xs text-slate-400">{t("Perfect for misaligned scans.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw className="rotate-180" size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Bulk Action</h4>
-              <p className="text-xs text-slate-400">Rotates all pages in the PDF at once.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Bulk Action")}</h4>
+              <p className="text-xs text-slate-400">{t("Rotates all pages in the PDF at once.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Download size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Fast Export</h4>
-              <p className="text-xs text-slate-400">Download your corrected PDF instantly.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Fast Export")}</h4>
+              <p className="text-xs text-slate-400">{t("Download your corrected PDF instantly.")}</p>
             </div>
           </div>
 
@@ -98,11 +100,11 @@ export const RotateTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Rotate Pages</h1>
-            <p className="text-slate-500 text-sm font-medium">Fine-tune the rotation of your PDF document.</p>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t("Rotate Pages")}</h1>
+            <p className="text-slate-500 text-sm font-medium">{t("Fine-tune the rotation of your PDF document.")}</p>
           </div>
           <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            Change File
+            {t("Change File")}
           </button>
         </div>
 
@@ -143,14 +145,14 @@ export const RotateTool = () => {
                 className="flex items-center gap-3 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 px-8 py-4 rounded-2xl font-black shadow-lg border border-slate-100 dark:border-slate-700 hover:border-indigo-300 hover:scale-[1.02] active:scale-95 transition-all"
               >
                 <RotateCw size={22} />
-                Rotate 90°
+                {t("Rotate 90°")}
               </button>
               {rotation !== 0 && (
                 <button
                   onClick={() => setRotation(0)}
                   className="px-6 py-4 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-bold hover:bg-slate-200 transition-all"
                 >
-                  Reset
+                  {t("Reset")}
                 </button>
               )}
             </div>
@@ -165,14 +167,14 @@ export const RotateTool = () => {
                   className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
                 >
                   <Download size={22} />
-                  Download PDF
+                  {t("Download PDF")}
                 </a>
                 <button
                   onClick={reset}
                   className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200"
                 >
                   <RefreshCw size={22} className="mr-2 inline" />
-                  Start Over
+                  {t("Start Over")}
                 </button>
               </div>
             ) : (
@@ -184,11 +186,11 @@ export const RotateTool = () => {
                 {status === MergeStatus.PROCESSING ? (
                   <>
                     <Loader2 size={24} className="animate-spin" />
-                    Processing PDF...
+                    {t("Processing PDF...")}
                   </>
                 ) : (
                   <>
-                    Save Rotation
+                    {t("Save Rotation")}
                     <Download size={22} className="group-hover:translate-y-1 transition-transform" />
                   </>
                 )}

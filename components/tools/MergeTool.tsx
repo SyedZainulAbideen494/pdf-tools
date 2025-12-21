@@ -236,10 +236,10 @@ export const MergeTool = () => {
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      { level: CompressionLevel.NONE, label: 'None', desc: 'Max Quality' },
-                      { level: CompressionLevel.LOSSLESS, label: 'Lossless', desc: 'Optimized' },
-                      { level: CompressionLevel.MEDIUM, label: 'Medium', desc: 'Balanced' },
-                      { level: CompressionLevel.HIGH, label: 'High', desc: 'Compact' }
+                      { level: CompressionLevel.NONE, label: t('None'), desc: t('Max Quality') },
+                      { level: CompressionLevel.LOSSLESS, label: t('Lossless'), desc: t('Optimized') },
+                      { level: CompressionLevel.MEDIUM, label: t('Medium'), desc: t('Balanced') },
+                      { level: CompressionLevel.HIGH, label: t('High'), desc: t('Compact') }
                     ].map((opt) => (
                       <button
                         key={opt.level}

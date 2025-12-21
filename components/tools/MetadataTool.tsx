@@ -4,8 +4,10 @@ import { UploadedFile, MergeStatus } from '../../types';
 import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
 
 export const MetadataTool = () => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'edit' | 'view'>('edit');
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -43,7 +45,7 @@ export const MetadataTool = () => {
         setProducer(meta.producer || '');
       } catch (err) {
         console.error("Error reading metadata:", err);
-        setError("Could not read PDF metadata. The file might be corrupted.");
+        setError(t("Could not read PDF metadata. The file might be corrupted."));
       } finally {
         setLoadingMetadata(false);
       }
@@ -73,7 +75,7 @@ export const MetadataTool = () => {
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
       console.error(err);
-      setError("Failed to save metadata.");
+      setError(t("Failed to save metadata."));
       setStatus(MergeStatus.ERROR);
     }
   };
@@ -98,16 +100,16 @@ export const MetadataTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="PDF Properties"
-            subtitle="View or edit hidden document properties including title, author, and creation metadata."
+            title={t("PDF Properties")}
+            subtitle={t("View or edit hidden document properties including title, author, and creation metadata.")}
             icon={Info}
           />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title="Upload your PDF"
-              subtitle="Select a document to view or edit metadata"
+              title={t("Upload your PDF")}
+              subtitle={t("Select a document to view or edit metadata")}
               allowMultiple={false}
             />
           </div>
@@ -115,18 +117,18 @@ export const MetadataTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Layers size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Deep Analysis</h4>
-              <p className="text-xs text-slate-400">View page counts, sizes, and security status.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Deep Analysis")}</h4>
+              <p className="text-xs text-slate-400">{t("View page counts, sizes, and security status.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><User size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Author Identity</h4>
-              <p className="text-xs text-slate-400">Set professional authorship on your documents.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Author Identity")}</h4>
+              <p className="text-xs text-slate-400">{t("Set professional authorship on your documents.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Tag size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">SEO Ready</h4>
-              <p className="text-xs text-slate-400">Add keywords and subjects for search crawlers.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("SEO Ready")}</h4>
+              <p className="text-xs text-slate-400">{t("Add keywords and subjects for search crawlers.")}</p>
             </div>
           </div>
         </div>
@@ -139,7 +141,7 @@ export const MetadataTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">Document Intelligence</h1>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">{t("Document Intelligence")}</h1>
             <div className="flex items-center gap-2 mt-1">
               <Info size={14} className="text-cyan-500" />
               <span className="text-slate-500 text-xs font-black uppercase tracking-widest">{file.name}</span>
@@ -151,17 +153,17 @@ export const MetadataTool = () => {
                 onClick={() => setActiveTab('view')}
                 className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'view' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
               >
-                View Info
+                {t("View Info")}
               </button>
               <button
                 onClick={() => setActiveTab('edit')}
                 className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'edit' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
               >
-                Edit Metadata
+                {t("Edit Metadata")}
               </button>
             </div>
             <button onClick={reset} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-xs uppercase tracking-widest border border-slate-200 dark:border-slate-600">
-              Change
+              {t("Change")}
             </button>
           </div>
         </div>
@@ -170,7 +172,7 @@ export const MetadataTool = () => {
           {loadingMetadata ? (
             <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-4">
               <Loader2 size={48} className="animate-spin text-cyan-500" />
-              <p className="font-black uppercase tracking-widest text-xs">Parsing DocumentDNA...</p>
+              <p className="font-black uppercase tracking-widest text-xs">{t("Parsing DocumentDNA...")}</p>
             </div>
           ) : (
             <div className="p-8">
@@ -178,10 +180,10 @@ export const MetadataTool = () => {
                 <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2 duration-500">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
                     <div className="space-y-6">
-                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">Public Information</label>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">{t("Public Information")}</label>
                       <div className="space-y-5">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Document Title</label>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Document Title")}</label>
                           <input
                             type="text"
                             value={title}
@@ -191,7 +193,7 @@ export const MetadataTool = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Primary Author</label>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Primary Author")}</label>
                           <input
                             type="text"
                             value={author}
@@ -201,22 +203,22 @@ export const MetadataTool = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Final Subject</label>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Final Subject")}</label>
                           <textarea
                             value={subject}
                             onChange={(e) => setSubject(e.target.value)}
                             className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none h-32 resize-none font-bold transition-all"
-                            placeholder="Describe the content briefly..."
+                            placeholder={t("Describe the content briefly...")}
                           />
                         </div>
                       </div>
                     </div>
 
                     <div className="space-y-6">
-                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">Technical Metadata</label>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">{t("Technical Metadata")}</label>
                       <div className="space-y-5">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Search Keywords</label>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Search Keywords")}</label>
                           <input
                             type="text"
                             value={keywords}
@@ -224,10 +226,10 @@ export const MetadataTool = () => {
                             className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
                             placeholder="tax, finance, 2024, confidential"
                           />
-                          <p className="text-[10px] text-slate-400 font-bold uppercase">Split by commas</p>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase">{t("Split by commas")}</p>
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Creator Tool</label>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Creator Tool")}</label>
                           <input
                             type="text"
                             value={creator}
@@ -236,7 +238,7 @@ export const MetadataTool = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">PDF Producer</label>
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("PDF Producer")}</label>
                           <input
                             type="text"
                             value={producer}
@@ -257,11 +259,11 @@ export const MetadataTool = () => {
                           className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
                         >
                           <Download size={22} />
-                          Download Updated PDF
+                          {t("Download Updated PDF")}
                         </a>
                         <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
                           <RefreshCw size={18} className="mr-2 inline" />
-                          Start Over
+                          {t("Start Over")}
                         </button>
                       </div>
                     ) : (
@@ -273,11 +275,11 @@ export const MetadataTool = () => {
                         {status === MergeStatus.PROCESSING ? (
                           <>
                             <Loader2 size={24} className="animate-spin" />
-                            Applying Changes...
+                            {t("Applying Changes...")}
                           </>
                         ) : (
                           <>
-                            Update Document Properties
+                            {t("Update Document Properties")}
                             <Save size={22} className="group-hover:translate-y-0.5 transition-transform" />
                           </>
                         )}
@@ -292,25 +294,25 @@ export const MetadataTool = () => {
                     <div className="lg:col-span-2 space-y-8">
                       <div className="bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-8 border border-slate-100 dark:border-slate-800">
                         <h3 className="text-xs font-black uppercase tracking-[0.2em] text-cyan-600 mb-6 flex items-center gap-2">
-                          <Layers size={14} /> Document Architecture
+                          <Layers size={14} /> {t("Document Architecture")}
                         </h3>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
                           <div className="space-y-1">
-                            <p className="text-[10px] font-black text-slate-400 uppercase">Pages</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("Pages")}</p>
                             <p className="text-2xl font-black text-slate-800 dark:text-white">{originalMeta?.pageCount || '?'}</p>
                           </div>
                           <div className="space-y-1">
-                            <p className="text-[10px] font-black text-slate-400 uppercase">File Size</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("File Size")}</p>
                             <p className="text-2xl font-black text-slate-800 dark:text-white">{file.size}</p>
                           </div>
                           <div className="space-y-1">
-                            <p className="text-[10px] font-black text-slate-400 uppercase">Encryption</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("Encryption")}</p>
                             <p className={`text-sm font-black uppercase px-2 py-0.5 rounded-full inline-block ${originalMeta?.isEncrypted ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                              {originalMeta?.isEncrypted ? 'Protected' : 'None'}
+                              {originalMeta?.isEncrypted ? t('Protected') : t('None')}
                             </p>
                           </div>
                           <div className="space-y-1">
-                            <p className="text-[10px] font-black text-slate-400 uppercase">Unit</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("Unit")}</p>
                             <p className="text-2xl font-black text-slate-800 dark:text-white uppercase">{originalMeta?.pageSize?.unit || 'pt'}</p>
                           </div>
                         </div>
@@ -318,29 +320,29 @@ export const MetadataTool = () => {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div className="space-y-4">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Internal IDs</h4>
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Internal IDs")}</h4>
                           <div className="space-y-3">
                             <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-slate-500">Creator</span>
+                              <span className="text-xs font-bold text-slate-500">{t("Creator")}</span>
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || 'Unknown'}</span>
                             </div>
                             <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-slate-500">Producer</span>
+                              <span className="text-xs font-bold text-slate-500">{t("Producer")}</span>
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || 'Unknown'}</span>
                             </div>
                           </div>
                         </div>
                         <div className="space-y-4">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Timeline</h4>
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Timeline")}</h4>
                           <div className="space-y-3">
                             <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-slate-500">Created</span>
+                              <span className="text-xs font-bold text-slate-500">{t("Created")}</span>
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300">
                                 {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : 'N/A'}
                               </span>
                             </div>
                             <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-slate-500">Modified</span>
+                              <span className="text-xs font-bold text-slate-500">{t("Modified")}</span>
                               <span className="text-xs font-black text-slate-700 dark:text-slate-300">
                                 {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : 'N/A'}
                               </span>
@@ -350,14 +352,14 @@ export const MetadataTool = () => {
                       </div>
 
                       <div className="space-y-4">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">Page Geometry</h4>
+                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Page Geometry")}</h4>
                         <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl flex items-center gap-6">
                           <div className="w-16 h-20 bg-white dark:bg-slate-800 rounded-lg border-2 border-cyan-500/20 flex items-center justify-center relative overflow-hidden group">
                             <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors" />
                             <span className="text-[10px] font-black text-cyan-500 rotate-90 whitespace-nowrap">PREVIEW</span>
                           </div>
                           <div className="space-y-1">
-                            <p className="text-sm font-black text-slate-700 dark:text-white">Primary Page Size</p>
+                            <p className="text-sm font-black text-slate-700 dark:text-white">{t("Primary Page Size")}</p>
                             <p className="text-xs font-bold text-slate-500">
                               {originalMeta?.pageSize?.width || '0'} × {originalMeta?.pageSize?.height || '0'} pts
                               <span className="ml-2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[9px]">
@@ -374,7 +376,7 @@ export const MetadataTool = () => {
                     <div className="space-y-8">
                       <div className="p-6 bg-cyan-50 dark:bg-cyan-900/20 rounded-3xl border border-cyan-100 dark:border-cyan-800/50 space-y-4">
                         <h4 className="text-[10px] font-black text-cyan-600 dark:text-cyan-400 uppercase tracking-widest flex items-center gap-2">
-                          <RefreshCw size={12} /> Optimization Insight
+                          <RefreshCw size={12} /> {t("Optimization Insight")}
                         </h4>
                         <div className="space-y-3">
                           <div className="text-xs font-black text-slate-700 dark:text-slate-200">
@@ -390,24 +392,24 @@ export const MetadataTool = () => {
 
                       <div className="p-6 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800 space-y-4">
                         <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                          <Save size={12} /> SEO Checklist
+                          <Save size={12} /> {t("SEO Checklist")}
                         </h4>
                         <div className="space-y-3">
                           <div className="flex items-center gap-2">
                             <div className={`w-2 h-2 rounded-full ${originalMeta?.title ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Document Title</span>
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Document Title")}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <div className={`w-2 h-2 rounded-full ${originalMeta?.author ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Author Credit</span>
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Author Credit")}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <div className={`w-2 h-2 rounded-full ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Search Keywords</span>
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Search Keywords")}</span>
                           </div>
                         </div>
                         <p className="text-[10px] text-slate-400 mt-2">
-                          Filled items improve search engine visibility and accessibility.
+                          {t("Filled items improve search engine visibility and accessibility.")}
                         </p>
                       </div>
                     </div>

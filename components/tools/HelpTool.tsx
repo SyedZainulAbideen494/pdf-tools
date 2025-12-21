@@ -1,5 +1,6 @@
 import React from 'react';
 import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
@@ -8,71 +9,73 @@ interface HelpToolProps {
 }
 
 export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
+    const { t } = useTranslation();
+
     const faqs = [
         {
-            question: "Is my data safe?",
-            answer: "Absolutely! All PDF processing happens entirely in your browser. Your files never leave your device and are not uploaded to any server.",
+            question: t('help.faqs.data_safe.q'),
+            answer: t('help.faqs.data_safe.a'),
             icon: Shield
         },
         {
-            question: "How do I merge PDFs?",
-            answer: "Select 'Merge PDF' from the sidebar, upload multiple PDF files, arrange them in your desired order by dragging, and click 'Merge PDFs' to combine them into a single file.",
+            question: t('help.faqs.merge.q'),
+            answer: t('help.faqs.merge.a'),
             icon: FileText
         },
         {
-            question: "Can I compress large PDFs?",
-            answer: "Yes! Use the 'Compress PDF' tool to reduce file size. Choose from different compression levels (Lossless, Medium, High) based on your quality requirements.",
+            question: t('help.faqs.compress.q'),
+            answer: t('help.faqs.compress.a'),
             icon: Zap
         },
         {
-            question: "How do I protect my PDF?",
-            answer: "Use the 'Protect PDF' tool to add password encryption and set permissions like printing, copying, or editing restrictions.",
+            question: t('help.faqs.protect.q'),
+            answer: t('help.faqs.protect.a'),
             icon: Lock
         },
         {
-            question: "What file formats are supported?",
-            answer: "PDF Gator works exclusively with PDF files. You can convert PDFs to Word or HTML using the 'PDF to Word/HTML' tool.",
+            question: t('help.faqs.formats.q'),
+            answer: t('help.faqs.formats.a'),
             icon: Download
         },
         {
-            question: "Is there a file size limit?",
-            answer: "Since processing happens in your browser, the limit depends on your device's available memory. Most modern devices can handle PDFs up to several hundred megabytes.",
+            question: t('help.faqs.limit.q'),
+            answer: t('help.faqs.limit.a'),
             icon: Upload
         },
         {
-            question: "How does PDF Hash work?",
-            answer: "The 'PDF Hash' tool generates a unique SHA-256 fingerprint for your file. You can download this hash as a JSON file and use it later in 'Verify' mode to ensure the file hasn't been modified.",
+            question: t('help.faqs.hash.q'),
+            answer: t('help.faqs.hash.a'),
             icon: HashIcon
         },
         {
-            question: "What is Cert Sign & Verify?",
-            answer: "This tool applies industrial-grade cryptographic seals using professional Digital IDs (P12/PFX files). It proves document authorship and ensures the PDF remains unchanged. Use verify to inspect the certificate details of a signed document.",
+            question: t('help.faqs.cert.q'),
+            answer: t('help.faqs.cert.a'),
             icon: ShieldCheck
         }
     ];
 
     const features = [
-        { name: "PDF Viewer & Signer", desc: "Read, zoom, and print PDFs with a clean interface", id: ToolType.VIEW },
-        { name: "Merge PDF", desc: "Combine multiple PDFs into one document", id: ToolType.MERGE },
-        { name: "Compress PDF", desc: "Reduce file size while maintaining quality", id: ToolType.COMPRESS },
-        { name: "Split PDF", desc: "Extract specific pages or split into multiple files", id: ToolType.SPLIT },
-        { name: "Rotate PDF", desc: "Rotate pages to the correct orientation", id: ToolType.ROTATE },
-        { name: "Watermark", desc: "Add text or image watermarks to your PDFs", id: ToolType.WATERMARK },
-        { name: "Page Numbers", desc: "Add custom page numbers to your documents", id: ToolType.NUMBER_PAGES },
-        { name: "Protect PDF", desc: "Encrypt and set permissions for your PDFs", id: ToolType.ENCRYPT },
-        { name: "Edit Metadata", desc: "Update title, author, subject, and keywords", id: ToolType.METADATA },
-        { name: "Annotate PDF", desc: "Add text, emojis, and shapes to your documents", id: ToolType.ANNOTATE },
-        { name: "Cert Sign & Verify", desc: "Apply and audit cryptographic digital signatures", id: ToolType.SIGN },
-        { name: "PDF Hash & Verify", desc: "Generate SHA-256 fingerprints to verify integrity", id: ToolType.HASH },
-        { name: "PDF to Word/HTML", desc: "Convert PDFs to editable formats", id: ToolType.CONVERT }
+        { name: t('PDF Viewer & Signer'), desc: t('View, zoom & print'), id: ToolType.VIEW },
+        { name: t('Merge PDF'), desc: t('Combine multiple files'), id: ToolType.MERGE },
+        { name: t('Compress PDF'), desc: t('Reduce file size'), id: ToolType.COMPRESS },
+        { name: t('Split PDF'), desc: t('Extract specific pages'), id: ToolType.SPLIT },
+        { name: t('Rotate PDF'), desc: t('Fix page orientation'), id: ToolType.ROTATE },
+        { name: t('Watermark'), desc: t('Add stamps or text'), id: ToolType.WATERMARK },
+        { name: t('Page Numbers'), desc: t('Add numbering'), id: ToolType.NUMBER_PAGES },
+        { name: t('Protect & Unlock'), desc: t('Secure or unprotect'), id: ToolType.ENCRYPT },
+        { name: t('Metadata & Info'), desc: t('Edit file properties'), id: ToolType.METADATA },
+        { name: t('Annotate'), desc: t('Draw, Text & Shapes'), id: ToolType.ANNOTATE },
+        { name: t('Cert Sign and Verify'), desc: t('Digital & e-Signatures'), id: ToolType.SIGN },
+        { name: t('Generate Hash'), desc: t('Verify file integrity'), id: ToolType.HASH },
+        { name: t('Convert'), desc: t('To/From PDF formats'), id: ToolType.CONVERT }
     ];
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
             {/* Header */}
             <ToolInitialHeader
-                title="Help Center"
-                subtitle="Everything you need to know about using PDF Gator's privacy-first tools."
+                title={t('help.title')}
+                subtitle={t('help.subtitle')}
                 icon={HelpCircle}
             />
 
@@ -80,28 +83,28 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
             <div className="mb-10 bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-900/20 dark:to-blue-900/20 rounded-2xl p-6 border border-indigo-100 dark:border-indigo-800">
                 <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
                     <Zap size={24} className="text-indigo-600 dark:text-indigo-400" />
-                    Quick Start Guide
+                    {t('help.quick_start.title')}
                 </h2>
                 <ol className="space-y-3 text-slate-700 dark:text-slate-300">
                     <li className="flex gap-3">
                         <span className="font-bold text-indigo-600 dark:text-indigo-400 min-w-[24px]">1.</span>
-                        <span>Select a tool from the sidebar based on what you want to do</span>
+                        <span>{t('help.quick_start.step1')}</span>
                     </li>
                     <li className="flex gap-3">
                         <span className="font-bold text-indigo-600 min-w-[24px]">2.</span>
-                        <span>Upload your PDF file(s) by clicking or dragging them into the upload area</span>
+                        <span>{t('help.quick_start.step2')}</span>
                     </li>
                     <li className="flex gap-3">
                         <span className="font-bold text-indigo-600 min-w-[24px]">3.</span>
-                        <span>Configure any options (if applicable) for your selected tool</span>
+                        <span>{t('help.quick_start.step3')}</span>
                     </li>
                     <li className="flex gap-3">
                         <span className="font-bold text-indigo-600 min-w-[24px]">4.</span>
-                        <span>Click the action button to process your PDF</span>
+                        <span>{t('help.quick_start.step4')}</span>
                     </li>
                     <li className="flex gap-3">
                         <span className="font-bold text-indigo-600 min-w-[24px]">5.</span>
-                        <span>Download your processed PDF file</span>
+                        <span>{t('help.quick_start.step5')}</span>
                     </li>
                 </ol>
             </div>
@@ -113,33 +116,33 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
                 </div>
                 <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-3">
                     <Smartphone className="text-indigo-600" />
-                    Install as an App (PWA)
+                    {t('help.pwa.title')}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
                     <div className="space-y-4">
                         <div className="flex items-center gap-3">
                             <Monitor size={20} className="text-slate-400" />
-                            <h3 className="font-bold text-slate-800 dark:text-white">Desktop (Chrome/Edge)</h3>
+                            <h3 className="font-bold text-slate-800 dark:text-white">{t('help.pwa.desktop.title')}</h3>
                         </div>
                         <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-5">
-                            <li>Look for the <span className="p-1 bg-slate-100 dark:bg-slate-700 rounded text-xs font-mono">Install</span> icon in the address bar.</li>
-                            <li>Or click the three-dot menu and select <span className="font-bold italic">"Install PDF Gator"</span>.</li>
-                            <li>The app will launch in its own window without browser toolbars.</li>
+                            <li>{t('help.pwa.desktop.step1')}</li>
+                            <li>{t('help.pwa.desktop.step2')}</li>
+                            <li>{t('help.pwa.desktop.step3')}</li>
                         </ul>
                     </div>
                     <div className="space-y-4">
                         <div className="flex items-center gap-3">
                             <Smartphone size={20} className="text-slate-400" />
-                            <h3 className="font-bold text-slate-800 dark:text-white">Mobile (iOS/Android)</h3>
+                            <h3 className="font-bold text-slate-800 dark:text-white">{t('help.pwa.mobile.title')}</h3>
                         </div>
                         <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-5">
-                            <li>On iOS Safari: Tap the <span className="font-bold text-blue-500 italic">Share</span> button and select <span className="font-bold italic">"Add to Home Screen"</span>.</li>
-                            <li>On Android Chrome: Tap the three dots and select <span className="font-bold italic">"Install App"</span>.</li>
+                            <li>{t('help.pwa.mobile.step1')}</li>
+                            <li>{t('help.pwa.mobile.step2')}</li>
                         </ul>
                     </div>
                     <div className="md:col-span-2 pt-4 border-t border-slate-100 dark:border-slate-700">
                         <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                            <span className="text-emerald-500 font-bold">Why install?</span> Once installed, PDF Gator works offline, loads instantly, and provides a native app experience on all your devices.
+                            <span className="text-emerald-500 font-bold">{t('help.pwa.why.title')}</span> {t('help.pwa.why.desc')}
                         </p>
                     </div>
                 </div>
@@ -147,7 +150,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
 
             {/* Available Features */}
             <div className="mb-10">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Available Features</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">{t('help.features.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {features.map((feature, index) => (
                         <button
@@ -167,7 +170,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
 
             {/* FAQs */}
             <div>
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Frequently Asked Questions</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">{t('help.faqs.title')}</h2>
                 <div className="space-y-4">
                     {faqs.map((faq, index) => (
                         <div

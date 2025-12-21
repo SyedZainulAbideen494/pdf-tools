@@ -4,8 +4,10 @@ import { UploadedFile, MergeStatus } from '../../types';
 import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
 
 export const WatermarkTool = () => {
+  const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -29,10 +31,10 @@ export const WatermarkTool = () => {
   ];
 
   const styleOptions = [
-    { value: 'text' as WatermarkStyle, label: 'Text', icon: Type, desc: 'Simple text overlay' },
-    { value: 'circle' as WatermarkStyle, label: 'Seal', icon: Circle, desc: 'Circular stamp' },
-    { value: 'rectangle' as WatermarkStyle, label: 'Stamp', icon: Square, desc: 'Rectangular style' },
-    { value: 'diagonal' as WatermarkStyle, label: 'Banner', icon: Slash, desc: 'Diagonal overlay' },
+    { value: 'text' as WatermarkStyle, label: t('Text'), icon: Type, desc: t('Simple text overlay') },
+    { value: 'circle' as WatermarkStyle, label: t('Seal'), icon: Circle, desc: t('Circular stamp') },
+    { value: 'rectangle' as WatermarkStyle, label: t('Stamp'), icon: Square, desc: t('Rectangular style') },
+    { value: 'diagonal' as WatermarkStyle, label: t('Banner'), icon: Slash, desc: t('Diagonal overlay') },
   ];
 
   const handleFileSelected = (files: UploadedFile[]) => {
@@ -73,7 +75,7 @@ export const WatermarkTool = () => {
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
       console.error(err);
-      setError("Failed to add watermark.");
+      setError(t("Failed to add watermark."));
       setStatus(MergeStatus.ERROR);
     }
   };
@@ -90,16 +92,16 @@ export const WatermarkTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="Watermark PDF"
-            subtitle="Protect your documents with professional stamps, seals, or banners. Fully customizable text and positioning."
+            title={t("Watermark PDF")}
+            subtitle={t("Protect your documents with professional stamps, seals, or banners. Fully customizable text and positioning.")}
             icon={Stamp}
           />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title="Upload your PDF"
-              subtitle="Select the document you want to watermark"
+              title={t("Upload your PDF")}
+              subtitle={t("Select the document you want to watermark")}
               allowMultiple={false}
             />
           </div>
@@ -107,18 +109,18 @@ export const WatermarkTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Type size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Custom Text</h4>
-              <p className="text-xs text-slate-400">Add CONFIDENTIAL, DRAFT, or any text you like.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Custom Text")}</h4>
+              <p className="text-xs text-slate-400">{t("Add CONFIDENTIAL, DRAFT, or any text you like.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Stamp size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Seal Styles</h4>
-              <p className="text-xs text-slate-400">Choose from circular seals, stamps, or banners.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Seal Styles")}</h4>
+              <p className="text-xs text-slate-400">{t("Choose from circular seals, stamps, or banners.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><CheckCircle2 size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Ownership</h4>
-              <p className="text-xs text-slate-400">Mark approved documents with a professional look.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Ownership")}</h4>
+              <p className="text-xs text-slate-400">{t("Mark approved documents with a professional look.")}</p>
             </div>
           </div>
         </div>
@@ -131,11 +133,11 @@ export const WatermarkTool = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Watermark Configuration</h1>
-            <p className="text-slate-500 text-sm font-medium">Customize the appearance and position of your watermark.</p>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t("Watermark Configuration")}</h1>
+            <p className="text-slate-500 text-sm font-medium">{t("Customize the appearance and position of your watermark.")}</p>
           </div>
           <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            Change File
+            {t("Change File")}
           </button>
         </div>
 
@@ -146,18 +148,18 @@ export const WatermarkTool = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-6">
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">Watermark Text</label>
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Watermark Text")}</label>
                     <input
                       type="text"
                       value={text}
                       onChange={(e) => setText(e.target.value)}
                       className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none font-black uppercase tracking-wider text-lg"
-                      placeholder="ENTER TEXT..."
+                      placeholder={t("ENTER TEXT...")}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest text-[10px]">Style Selection</label>
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest text-[10px]">{t("Style Selection")}</label>
                     <div className="grid grid-cols-2 gap-3">
                       {styleOptions.map((opt) => (
                         <button
@@ -177,7 +179,7 @@ export const WatermarkTool = () => {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">Color</label>
+                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Color")}</label>
                       <div className="flex items-center gap-3 p-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
                         <input
                           type="color"
@@ -189,7 +191,7 @@ export const WatermarkTool = () => {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">Opacity</label>
+                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Opacity")}</label>
                       <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-4">
                         <input
                           type="range"
@@ -208,7 +210,7 @@ export const WatermarkTool = () => {
 
                 <div className="space-y-6">
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest text-[10px]">Presets</label>
+                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest text-[10px]">{t("Presets")}</label>
                     <div className="grid grid-cols-2 gap-2">
                       {presets.map((preset) => (
                         <button
@@ -227,11 +229,11 @@ export const WatermarkTool = () => {
                   </div>
 
                   <div className="p-6 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl space-y-4 border border-indigo-100 dark:border-indigo-900/30">
-                    <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest">Advanced Layout</span>
+                    <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest">{t("Advanced Layout")}</span>
                     <div className="space-y-2">
                       <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
-                        <span>Font Size</span>
-                        <span className="text-indigo-600">{fontSize === 0 ? 'Auto Scaling' : `${fontSize}px`}</span>
+                        <span>{t("Font Size")}</span>
+                        <span className="text-indigo-600">{fontSize === 0 ? t('Auto Scaling') : `${fontSize}px`}</span>
                       </div>
                       <input
                         type="range"
@@ -247,7 +249,7 @@ export const WatermarkTool = () => {
                     {(style === 'diagonal' || (style === 'text' && position === 'center')) && (
                       <div className="space-y-2 pt-2">
                         <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
-                          <span>Rotation Range</span>
+                          <span>{t("Rotation Range")}</span>
                           <span className="text-indigo-600">{rotation}°</span>
                         </div>
                         <input
@@ -274,11 +276,11 @@ export const WatermarkTool = () => {
                       className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
                     >
                       <Download size={22} />
-                      Download PDF
+                      {t("Download PDF")}
                     </a>
                     <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
                       <RefreshCw size={22} className="mr-2 inline" />
-                      Start Over
+                      {t("Start Over")}
                     </button>
                   </div>
                 ) : (
@@ -290,11 +292,11 @@ export const WatermarkTool = () => {
                     {status === MergeStatus.PROCESSING ? (
                       <>
                         <Loader2 size={24} className="animate-spin" />
-                        Stamping PDF...
+                        {t("Stamping PDF...")}
                       </>
                     ) : (
                       <>
-                        Apply Watermark
+                        {t("Apply Watermark")}
                         <Stamp size={22} className="group-hover:translate-x-1 transition-transform" />
                       </>
                     )}
@@ -307,7 +309,7 @@ export const WatermarkTool = () => {
           {/* Right: Preview & Position */}
           <div className="lg:col-span-4 space-y-6">
             <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-6">
-              <h3 className="font-bold text-slate-800 dark:text-white text-sm">Visual Preview</h3>
+              <h3 className="font-bold text-slate-800 dark:text-white text-sm">{t("Visual Preview")}</h3>
 
               <div className="relative aspect-[3/4] bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-6">
                 <div className="relative w-full h-full bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 rounded-sm flex flex-col justify-between p-4 overflow-hidden">
@@ -334,6 +336,7 @@ export const WatermarkTool = () => {
                         ...(position === 'tl' && { top: '15px', left: '15px' }),
                         ...(position === 'tr' && { top: '15px', right: '15px' }),
                         ...(position === 'bl' && { bottom: '15px', left: '15px' }),
+                        ...(position === 'tr' && { top: '15px', right: '15px' }),
                         ...(position === 'br' && { bottom: '15px', right: '15px' }),
                       }}
                       className={style === 'seal' || style === 'circle' ? 'border-4 border-current rounded-full p-2 aspect-square flex items-center justify-center' : (style === 'rectangle' ? 'border-4 border-current p-2' : '')}
@@ -362,7 +365,7 @@ export const WatermarkTool = () => {
               <div className="bg-amber-50 dark:bg-amber-900/10 p-4 rounded-2xl border border-amber-100 dark:border-amber-900/30">
                 <div className="flex gap-3 text-amber-700 dark:text-amber-400">
                   <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                  <p className="text-[10px] font-bold leading-relaxed uppercase tracking-widest">Permanent Stamp: This process will flatten the watermark into the document structure.</p>
+                  <p className="text-[10px] font-bold leading-relaxed uppercase tracking-widest">{t("Permanent Stamp: This process will flatten the watermark into the document structure.")}</p>
                 </div>
               </div>
             </div>

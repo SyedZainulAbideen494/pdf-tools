@@ -7,8 +7,10 @@ import JSZip from 'jszip';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
 
 export const CompressTool = () => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -155,8 +157,8 @@ export const CompressTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="Compress PDF"
-            subtitle="Reduce the file size of your PDF while maintaining optimal quality for web or email."
+            title={t("Compress PDF")}
+            subtitle={t("Reduce PDF file size while maintaining the best possible quality for your needs.")}
             icon={Minimize2}
           />
 
@@ -167,27 +169,27 @@ export const CompressTool = () => {
                 className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'single' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
               >
                 <FileIcon size={18} />
-                Single Mode
+                {t("Single Mode")}
               </button>
               <button
                 onClick={() => setActiveTab('batch')}
                 className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'batch' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
               >
                 <Files size={18} />
-                Batch Mode
+                {t("Batch Mode")}
               </button>
             </div>
           </div>
 
           <div className="flex justify-center mt-6">
-            <ShareButtons title="Compress PDF Files Online - Secure & Fast" />
+            <ShareButtons title={t("Compress PDF Online - Fast & Private")} />
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFilesSelected}
-              title={activeTab === 'single' ? "Upload your PDF" : "Upload your PDF Batch"}
-              subtitle={activeTab === 'single' ? "Select the document you want to compress" : "Select multiple documents to compress in one go"}
+              title={activeTab === 'single' ? t("Upload your PDF") : t("Upload your PDF Batch")}
+              subtitle={activeTab === 'single' ? t("Select the document you want to compress") : t("Select multiple documents to compress in one go")}
               allowMultiple={activeTab === 'batch'}
             />
           </div>
@@ -195,18 +197,18 @@ export const CompressTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><FileCheck size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Lossless</h4>
-              <p className="text-xs text-slate-400">Structural cleanup without quality loss.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Extreme Compression")}</h4>
+              <p className="text-xs text-slate-400">{t("Smallest file size, lower quality.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Image size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Balanced</h4>
-              <p className="text-xs text-slate-400">Great for scans and image heavy PDFs.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Recommended")}</h4>
+              <p className="text-xs text-slate-400">{t("Good size and high quality.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Minimize2 size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Strong</h4>
-              <p className="text-xs text-slate-400">Maximum compression for small files.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Less Compression")}</h4>
+              <p className="text-xs text-slate-400">{t("Higher quality, larger file size.")}</p>
             </div>
           </div>
 

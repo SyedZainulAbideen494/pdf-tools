@@ -1,5 +1,6 @@
 import React from 'react';
 import { Info, Shield, Zap, Globe, Heart, Smartphone, Download } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -9,26 +10,28 @@ interface AboutToolProps {
 }
 
 export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
+    const { t } = useTranslation();
+
     const features = [
         {
             icon: Shield,
-            title: "100% Private & Secure",
-            description: "All PDF processing happens locally in your browser. Your files never leave your device, ensuring complete privacy and security."
+            title: t('about.features.secure.title'),
+            description: t('about.features.secure.desc')
         },
         {
             icon: Zap,
-            title: "Lightning Fast",
-            description: "No server uploads or downloads means instant processing. Work with your PDFs at the speed of your device."
+            title: t('about.features.fast.title'),
+            description: t('about.features.fast.desc')
         },
         {
             icon: Globe,
-            title: "Works Offline",
-            description: "Once loaded, PDF Gator works completely offline. No internet connection required for processing your documents."
+            title: t('about.features.offline.title'),
+            description: t('about.features.offline.desc')
         },
         {
             icon: Heart,
-            title: "Free & Open Source",
-            description: "PDF Gator is completely free to use with no hidden costs, ads, or premium features. Built with love for the community."
+            title: t('about.features.free.title'),
+            description: t('about.features.free.desc')
         }
     ];
 
@@ -48,8 +51,8 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
         <div className="max-w-4xl mx-auto py-16 px-6">
             {/* Header */}
             <ToolInitialHeader
-                title="About PDF Gator"
-                subtitle="A powerful, privacy-first PDF toolkit that runs entirely in your browser."
+                title={t('about.title')}
+                subtitle={t('about.subtitle')}
                 icon={Info}
             />
 
@@ -59,22 +62,22 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                     <Smartphone size={48} />
                 </div>
                 <div className="flex-1 text-center md:text-left">
-                    <h2 className="text-2xl font-black mb-2">Install PDF Gator as an App</h2>
+                    <h2 className="text-2xl font-black mb-2">{t('about.pwa.title')}</h2>
                     <p className="text-indigo-100 font-medium mb-4">
-                        Enjoy a faster, standalone experience with offline access by installing our Progressive Web App.
+                        {t('about.pwa.desc')}
                     </p>
                     <button
                         onClick={() => onSelectTool?.(ToolType.HELP)}
                         className="px-6 py-2 bg-white text-indigo-600 rounded-xl font-bold text-sm hover:bg-indigo-50 transition-colors flex items-center gap-2 mx-auto md:mx-0"
                     >
-                        <Download size={16} /> Learn How to Install
+                        <Download size={16} /> {t('about.pwa.button')}
                     </button>
                 </div>
             </div>
 
             {/* Key Features */}
             <div className="mb-10">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Why PDF Gator?</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">{t('about.features.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {features.map((feature, index) => (
                         <div
@@ -97,10 +100,10 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
             {/* Technology Stack */}
             <div className="mb-10">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Built With Modern Technology</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">{t('about.tech.title')}</h2>
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
                     <p className="text-slate-600 dark:text-slate-400 mb-4">
-                        PDF Gator is built using cutting-edge, enterprise-grade web technologies:
+                        {t('about.tech.desc')}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                         {techStack.map((tech, index) => (
@@ -121,19 +124,19 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
             {/* Version & Stats */}
             <div className="mb-10">
-                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Release Information</h2>
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">{t('about.release.title')}</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center shadow-sm">
-                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">v1.2.0</div>
-                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">PWA Build</div>
+                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">{t('about.release.v1')}</div>
+                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">{t('about.release.v1_desc')}</div>
                     </div>
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center shadow-sm">
-                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">20+</div>
-                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">PDF Engines</div>
+                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">{t('about.release.engines')}</div>
+                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">{t('about.release.engines_desc')}</div>
                     </div>
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 text-center shadow-sm">
-                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">100%</div>
-                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">Privacy Kept</div>
+                        <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mb-1">{t('about.release.privacy')}</div>
+                        <div className="text-xs font-black uppercase tracking-widest text-slate-400">{t('about.release.privacy_desc')}</div>
                     </div>
                 </div>
             </div>
@@ -142,7 +145,7 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
             {/* License */}
             <div className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                <p>© {new Date().getFullYear()} PDF Gator. Released under the MIT License.</p>
+                <p>{t('about.license', { year: new Date().getFullYear() })}</p>
             </div>
 
             {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (

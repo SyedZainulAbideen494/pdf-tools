@@ -1,5 +1,6 @@
 import React from 'react';
 import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -9,18 +10,20 @@ interface PrivacyGuidesProps {
 }
 
 export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) => {
+    const { t } = useTranslation();
+
     const guides = [
         {
             id: 'merge-guide',
             toolId: ToolType.MERGE,
-            title: "How to Merge PDFs Privately",
-            description: "Traditional online tools upload your sensitive documents to their servers. Learn how PDF Gator keeps your files local.",
+            title: t('privacy.guides.merge.title'),
+            description: t('privacy.guides.merge.desc'),
             steps: [
-                "Select 'Merge PDF' from the sidebar.",
-                "Drag and drop your PDF files. Processing starts immediately.",
-                "Rearrange pages as needed—all data stays in your RAM.",
-                "Click 'Merge' and download your new file instantly.",
-                "Close the tab: all temporary data is wiped from your browser memory."
+                t('privacy.guides.merge.step1'),
+                t('privacy.guides.merge.step2'),
+                t('privacy.guides.merge.step3'),
+                t('privacy.guides.merge.step4'),
+                t('privacy.guides.merge.step5')
             ],
             icon: FileText,
             color: "text-indigo-600",
@@ -29,14 +32,14 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         {
             id: 'security-guide',
             toolId: ToolType.ENCRYPT,
-            title: "Securing Documents without Server Risk",
-            description: "Adding passwords often means sharing that password with a web service. With us, encryption happens on your CPU.",
+            title: t('privacy.guides.security.title'),
+            description: t('privacy.guides.security.desc'),
             steps: [
-                "Navigate to 'PDF Security'.",
-                "Set your master password for encryption.",
-                "Choose restrictions (Printing, Copying, Editing).",
-                "Apply the lock—the encrypted PDF is generated in-browser.",
-                "Your password never touches a network cable."
+                t('privacy.guides.security.step1'),
+                t('privacy.guides.security.step2'),
+                t('privacy.guides.security.step3'),
+                t('privacy.guides.security.step4'),
+                t('privacy.guides.security.step5')
             ],
             icon: Lock,
             color: "text-emerald-600",
@@ -45,14 +48,14 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         {
             id: 'signing-guide',
             toolId: ToolType.SIGN,
-            title: "Private Digital Signatures",
-            description: "Signing contracts shouldn't involve uploading them to a third-party cloud. Keep your identity and documents local.",
+            title: t('privacy.guides.signing.title'),
+            description: t('privacy.guides.signing.desc'),
             steps: [
-                "Use the 'Cert Sign and Verify' tool.",
-                "Draw or upload your signature.",
-                "Place it on the document using our offline viewer.",
-                "The signature is embedded into the PDF structure locally.",
-                "Download the signed copy—integrity guaranteed without cloud storage."
+                t('privacy.guides.signing.step1'),
+                t('privacy.guides.signing.step2'),
+                t('privacy.guides.signing.step3'),
+                t('privacy.guides.signing.step4'),
+                t('privacy.guides.signing.step5')
             ],
             icon: ShieldCheck,
             color: "text-sky-600",
@@ -61,14 +64,14 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         {
             id: 'annotate-guide',
             toolId: ToolType.ANNOTATE,
-            title: "Private PDF Annotation",
-            description: "Adding notes, highlights, or emojis to sensitive documents shouldn't expose their content to anyone else.",
+            title: t('privacy.guides.annotate.title'),
+            description: t('privacy.guides.annotate.desc'),
             steps: [
-                "Open 'Annotate PDF' tool.",
-                "Add text, shapes, or emojis directly in the browser.",
-                "Resize and reposition elements with real-time feedback.",
-                "Exporting rasterizes emojis to PNG for universal support.",
-                "Your annotations stay in your browser until you download."
+                t('privacy.guides.annotate.step1'),
+                t('privacy.guides.annotate.step2'),
+                t('privacy.guides.annotate.step3'),
+                t('privacy.guides.annotate.step4'),
+                t('privacy.guides.annotate.step5')
             ],
             icon: Zap,
             color: "text-orange-600",
@@ -77,14 +80,14 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         {
             id: 'hash-guide',
             toolId: ToolType.HASH,
-            title: "PDF Hash & Integrity Verification",
-            description: "Verify that your documents haven't been modified or corrupted without exposing their content to anyone.",
+            title: t('privacy.guides.hash.title'),
+            description: t('privacy.guides.hash.desc'),
             steps: [
-                "Open 'Generate PDF Hash' tool.",
-                "Upload your sensitive PDF files—hashes are generated in your RAM.",
-                "Export the hashes as a JSON file or copy them to your secure notes.",
-                "To verify later, upload both the PDF and the JSON reference.",
-                "The tool compares fingerprints locally to ensure zero tampering."
+                t('privacy.guides.hash.step1'),
+                t('privacy.guides.hash.step2'),
+                t('privacy.guides.hash.step3'),
+                t('privacy.guides.hash.step4'),
+                t('privacy.guides.hash.step5')
             ],
             icon: Hash,
             color: "text-emerald-500",
@@ -94,18 +97,18 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
 
     const principles = [
         {
-            title: "Zero-Server Policy",
-            desc: "Files are never uploaded. We use WebAssembly to process PDFs locally.",
+            title: t('privacy.principles.zero_server.title'),
+            desc: t('privacy.principles.zero_server.desc'),
             icon: ServerOff
         },
         {
-            title: "Browser Isolation",
-            desc: "Each session is isolated. Once you refresh or close, all data is gone.",
+            title: t('privacy.principles.isolation.title'),
+            desc: t('privacy.principles.isolation.desc'),
             icon: EyeOff
         },
         {
-            title: "Offline Freedom (PWA)",
-            desc: "Once installed, PDF Gator works 100% offline. No leaky network connections.",
+            title: t('privacy.principles.offline.title'),
+            desc: t('privacy.principles.offline.desc'),
             icon: Globe
         }
     ];
@@ -115,8 +118,8 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             {/* Hero Section */}
             <div className="space-y-6">
                 <ToolInitialHeader
-                    title="100% Private PDF Guides"
-                    subtitle="Stop compromising your privacy. Learn how to manage your most sensitive documents without ever sending them to a server."
+                    title={t('privacy.title')}
+                    subtitle={t('privacy.subtitle')}
                     icon={Shield}
                 />
                 <div className="flex justify-center -mt-8">
@@ -144,18 +147,18 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                 </div>
                 <div className="relative z-10 p-12 space-y-6 max-w-2xl">
                     <div className="px-4 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-black uppercase tracking-widest inline-block mb-4">
-                        PWA Feature
+                        {t('privacy.pwa.badge')}
                     </div>
-                    <h2 className="text-4xl font-black tracking-tight leading-tight">Install for Maximum Privacy</h2>
+                    <h2 className="text-4xl font-black tracking-tight leading-tight">{t('privacy.pwa.title')}</h2>
                     <p className="text-indigo-50 text-xl font-medium">
-                        By installing PDF Gator as a Progressive Web App, you can process documents without any internet connection. This guarantees that no data can ever leak outside your device.
+                        {t('privacy.pwa.desc')}
                     </p>
                     <div className="flex flex-wrap gap-4 pt-4">
                         <button
                             onClick={() => onSelectTool?.(ToolType.HELP)}
                             className="px-8 py-4 bg-white text-indigo-600 rounded-2xl font-black shadow-lg hover:scale-105 transition-all flex items-center gap-2"
                         >
-                            <Zap size={20} /> View Install Guide
+                            <Zap size={20} /> {t('privacy.pwa.button')}
                         </button>
                     </div>
                 </div>
@@ -165,7 +168,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             <div className="space-y-12">
                 <div className="flex items-center gap-4">
                     <div className="h-0.5 flex-1 bg-slate-100 dark:bg-slate-800" />
-                    <h2 className="text-2xl font-black text-slate-400 uppercase tracking-[0.2em] text-sm">Step-by-Step Security</h2>
+                    <h2 className="text-2xl font-black text-slate-400 uppercase tracking-[0.2em] text-sm">{t('privacy.guides.step_by_step')}</h2>
                     <div className="h-0.5 flex-1 bg-slate-100 dark:bg-slate-800" />
                 </div>
 
@@ -196,7 +199,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                                     onClick={() => onSelectTool?.(guide.toolId)}
                                     className="mt-10 px-6 py-3 bg-slate-50 dark:bg-slate-900 rounded-2xl text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center gap-2 group-hover:bg-indigo-600 group-hover:text-white transition-all"
                                 >
-                                    Try this Tool <ArrowRight size={16} />
+                                    {t('privacy.guides.try_tool')} <ArrowRight size={16} />
                                 </button>
                             </div>
                         </div>
@@ -213,10 +216,9 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                     <div className="flex justify-center mb-6">
                         <HelpCircle size={48} className="opacity-50" />
                     </div>
-                    <h2 className="text-3xl font-black tracking-tight">Need a custom private solution?</h2>
+                    <h2 className="text-3xl font-black tracking-tight">{t('privacy.trust.title')}</h2>
                     <p className="text-indigo-100 text-lg font-medium max-w-2xl mx-auto">
-                        PDF Gator is open-source. For enterprise deployments or high-sensitivity
-                        environments, you can host your own instance within your own intranet.
+                        {t('privacy.trust.desc')}
                     </p>
                     <div className="flex justify-center gap-4 pt-8">
                         <a
@@ -225,7 +227,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                             rel="noopener noreferrer"
                             className="px-8 py-4 bg-white text-indigo-600 rounded-2xl font-black shadow-lg hover:scale-105 transition-all flex items-center gap-2"
                         >
-                            View source on GitHub
+                            {t('privacy.trust.button')}
                         </a>
                     </div>
                 </div>

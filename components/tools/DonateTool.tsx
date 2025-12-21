@@ -14,7 +14,7 @@ export const DonateTool: React.FC = () => {
             gradient: 'from-[#003087] to-[#0070ba]',
             text: 'text-white',
             link: 'https://paypal.me/yourusername',
-            desc: 'Quick and secure one-time donation.'
+            desc: t('support.platforms.paypal_desc')
         },
         {
             id: 'coffee',
@@ -23,7 +23,7 @@ export const DonateTool: React.FC = () => {
             gradient: 'from-[#FFDD00] to-[#FFBE00]',
             text: 'text-black',
             link: 'https://buymeacoffee.com/yourusername',
-            desc: 'Show your appreciation with a virtual brew.'
+            desc: t('support.platforms.coffee_desc')
         },
         {
             id: 'venmo',
@@ -32,7 +32,7 @@ export const DonateTool: React.FC = () => {
             gradient: 'from-[#3d95ce] to-[#008CFF]',
             text: 'text-white',
             link: 'https://venmo.com/yourusername',
-            desc: 'Mobile-first support for easy payments.'
+            desc: t('support.platforms.venmo_desc')
         },
         {
             id: 'patreon',
@@ -41,7 +41,7 @@ export const DonateTool: React.FC = () => {
             gradient: 'from-[#FF424D] to-[#E6461A]',
             text: 'text-white',
             link: 'https://patreon.com/yourusername',
-            desc: 'Join our inner circle of monthly patrons.'
+            desc: t('support.platforms.patreon_desc')
         }
     ];
 
@@ -92,13 +92,13 @@ export const DonateTool: React.FC = () => {
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-700 shadow-sm">
                         <h3 className="text-xl font-black text-slate-800 dark:text-white mb-6 flex items-center gap-3">
                             <Zap className="text-amber-500" />
-                            Why Your Support Matters
+                            {t('support.matters.title')}
                         </h3>
                         <ul className="space-y-5">
                             {[
-                                { icon: Code2, text: 'Directly supports independent developer labor', color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
-                                { icon: Zap, text: 'Powers the creation of new innovative tools', color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
-                                { icon: Users2, text: 'Helps maintain accessibility for all users globally', color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+                                { icon: Code2, text: t('support.matters.dev'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
+                                { icon: Zap, text: t('support.matters.tools'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+                                { icon: Users2, text: t('support.matters.access'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
                             ].map((item, idx) => (
                                 <li key={idx} className="flex items-start gap-4">
                                     <div className={`mt-1 p-2 rounded-lg ${item.color}`}>
@@ -146,7 +146,7 @@ export const DonateTool: React.FC = () => {
 
                     <div className="sm:col-span-2 mt-4 p-6 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center">
                         <p className="text-sm font-bold text-slate-400 dark:text-slate-500 italic">
-                            "Every contribution, no matter the size, makes a difference in keeping this project alive and thriving."
+                            {t('support.quote')}
                         </p>
                     </div>
                 </div>
