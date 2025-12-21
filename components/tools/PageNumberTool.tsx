@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { addPageNumbers, PageNumberPosition, PageNumberFormat } from '../../services/pdfService';
@@ -6,6 +7,7 @@ import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
 export const PageNumberTool = () => {
+  const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export const PageNumberTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="Add Page Numbers"
+            title={t('Add Page Numbers')}
             subtitle="Number your PDF pages automatically with customizable positions and formats for professional reports."
             icon={Hash}
           />

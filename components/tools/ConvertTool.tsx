@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import {
@@ -38,6 +39,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf';
 
 export const ConvertTool = () => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<ConvertTab>('img-to-pdf');
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -171,7 +173,7 @@ export const ConvertTool = () => {
             <ArrowRightLeft size={28} />
           </div>
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Convert Files</h1>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">{t('Convert Files')}</h1>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Transform documents & images</p>
           </div>
         </div>
@@ -205,12 +207,12 @@ export const ConvertTool = () => {
           {files.length === 0 ? (
             <div className="space-y-10">
               <ToolInitialHeader
-                title={activeTab === 'img-to-pdf' ? 'Images to PDF' :
-                  activeTab === 'pdf-to-img' ? 'PDF to Images' :
-                    activeTab === 'pdfa-archive' ? 'PDF Archiving (PDF/A)' :
-                      activeTab === 'text-extract' ? 'Text Extraction' :
-                        activeTab === 'mirror-pdf' ? 'Mirror PDF' :
-                          'PDF to Office'}
+                title={activeTab === 'img-to-pdf' ? t('Images to PDF') :
+                  activeTab === 'pdf-to-img' ? t('PDF to Images') :
+                    activeTab === 'pdfa-archive' ? t('PDF Archiving (PDF/A)') :
+                      activeTab === 'text-extract' ? t('Text Extraction') :
+                        activeTab === 'mirror-pdf' ? t('Mirror PDF') :
+                          t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
                   ? 'Convert JPG, PNG, WebP and other image formats into a single, high-quality PDF document.'
                   : activeTab === 'pdf-to-img'

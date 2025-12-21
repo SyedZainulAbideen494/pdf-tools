@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf } from '../../services/pdfService';
@@ -9,6 +10,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 type SecurityMode = 'protect' | 'unlock';
 
 export const EncryptTool = () => {
+  const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export const EncryptTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="PDF Security"
+            title={t('PDF Security')}
             subtitle="Secure your documents with encryption or remove protection from existing files."
             icon={Lock}
           />

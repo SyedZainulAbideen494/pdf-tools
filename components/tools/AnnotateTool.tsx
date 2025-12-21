@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
     PenTool,
     Type,
@@ -323,6 +324,7 @@ const FontLoader = () => (
 // --- END SIGNATURE CLONE ---
 
 export const AnnotateTool: React.FC = () => {
+    const { t } = useTranslation();
     const [file, setFile] = useState<UploadedFile | null>(null);
     const [pdfDoc, setPdfDoc] = useState<any>(null);
     const [pages, setPages] = useState<any[]>([]);
@@ -965,7 +967,7 @@ export const AnnotateTool: React.FC = () => {
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors font-sans">
                 <div className="w-full max-w-4xl space-y-12">
                     <ToolInitialHeader
-                        title="Professional Annotation"
+                        title={t('Professional Annotation')}
                         subtitle="Experience the ultimate PDF markup tool. Highlight, draw, add text and shapes with precision and ease."
                         icon={PenTool}
                     />

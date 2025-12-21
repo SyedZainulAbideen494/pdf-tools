@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
     DndContext,
     closestCenter,
@@ -258,6 +259,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, onClose })
 };
 
 export const ReorganizeTool = () => {
+    const { t } = useTranslation();
     const [file, setFile] = useState<UploadedFile | null>(null);
     const [pages, setPages] = useState<PageItem[]>([]);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -419,7 +421,7 @@ export const ReorganizeTool = () => {
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
                     <ToolInitialHeader
-                        title="Reorganize PDF"
+                        title={t('Reorganize PDF')}
                         subtitle="Rearrange, delete, or duplicate pages with drag & drop precision for a perfectly ordered document."
                         icon={Layout}
                     />
