@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
-import adventHealthLogo from './AdventHealth.png';
+import gatorLogo from '../gator.svg';
+
 
 interface SidebarProps {
   activeTool: ToolType;
@@ -107,15 +108,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="p-5 border-b border-slate-100 dark:border-slate-700 transition-colors">
-            <div className="flex justify-center mb-3">
-              <img src={adventHealthLogo} alt="AdventHealth" className="h-8 w-auto opacity-80" />
-            </div>
-            <hr className="mb-4 border-slate-100 dark:border-slate-700" />
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
               <div className="flex items-center gap-3 px-1">
-                <div className="w-9 h-9 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-lg shadow-indigo-200 dark:shadow-none transition-all">
-                  <Files size={20} className="dark:text-indigo-600" />
+                <div className="w-10 h-10 bg-indigo-600 dark:bg-indigo-50 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200 dark:shadow-none transition-all overflow-hidden group">
+                  <img src={gatorLogo} alt="PDF Gator" className="w-7 h-7 object-contain group-hover:scale-110 transition-transform" />
                 </div>
                 <h1 className="font-extrabold text-xl text-slate-800 dark:text-slate-100 tracking-tight">
                   {t('PDF Gator')}
@@ -273,7 +270,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
             </p>
           </div>
         </div>
-      </aside>
+      </aside >
     </>
   );
 };

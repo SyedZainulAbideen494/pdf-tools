@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'inline',
-        includeAssets: ['favicon.jpeg', 'pdf-gator.png', 'gator.svg'],
+        includeAssets: ['pdf-gator.png', 'gator.svg'],
         manifest: {
           name: 'PDF Gator',
           short_name: 'PDFGator',

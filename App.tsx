@@ -25,6 +25,7 @@ import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { ToolType } from './types';
 import { Menu, Files, Moon, Sun } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
+import gatorLogo from './gator.svg';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW
@@ -187,8 +188,8 @@ export default function App() {
           <div className="flex flex-col gap-4">
             {/* Top Row: Brand */}
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none transition-all">
-                <Files size={18} className="dark:text-indigo-600" />
+              <div className="w-9 h-9 bg-indigo-600 dark:bg-indigo-50 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none transition-all overflow-hidden group">
+                <img src={gatorLogo} alt="PDF Gator" className="w-6 h-6 object-contain" />
               </div>
               <span className="font-extrabold text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDF Gator</span>
             </div>

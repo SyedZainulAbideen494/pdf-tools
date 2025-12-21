@@ -1,6 +1,7 @@
 import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock } from 'lucide-react';
+import gatorLogo from '../gator.svg';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -24,9 +25,9 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
               onClick={() => handleLinkClick(ToolType.VIEW)}
               className="flex items-center gap-2 font-black text-sm text-slate-800 dark:text-white cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <span className="bg-indigo-600 text-white p-1 rounded-md">
-                <Shield size={14} />
-              </span>
+              <div className="w-6 h-6 bg-indigo-600 dark:bg-indigo-50 rounded-md flex items-center justify-center text-white shadow-sm overflow-hidden group">
+                <img src={gatorLogo} alt="PDF Gator" className="w-4 h-4 object-contain" />
+              </div>
               PDF GATOR
             </div>
             <div className="hidden sm:block w-px h-4 bg-slate-200 dark:border-slate-700" />
