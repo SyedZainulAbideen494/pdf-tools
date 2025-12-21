@@ -79,11 +79,11 @@ export const DonateTool: React.FC = () => {
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
                                     <div className="font-black text-2xl">100%</div>
-                                    <div className="text-xs font-bold uppercase tracking-wider opacity-60">Private</div>
+                                    <div className="text-xs font-bold uppercase tracking-wider opacity-60">{t('support.private')}</div>
                                 </div>
                                 <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-                                    <div className="font-black text-2xl">Open</div>
-                                    <div className="text-xs font-bold uppercase tracking-wider opacity-60">Source</div>
+                                    <div className="font-black text-2xl">{t('support.open')}</div>
+                                    <div className="text-xs font-bold uppercase tracking-wider opacity-60">{t('support.source')}</div>
                                 </div>
                             </div>
                         </div>
@@ -139,7 +139,7 @@ export const DonateTool: React.FC = () => {
                             </p>
 
                             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-indigo-500 group-hover:gap-4 transition-all transition-colors">
-                                Support Now <ExternalLink size={14} />
+                                {t('support.now')} <ExternalLink size={14} />
                             </div>
                         </a>
                     ))}

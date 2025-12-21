@@ -11,8 +11,10 @@ import {
   BookOpen, RefreshCcw
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
+import { useTranslation } from 'react-i18next';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { PWAInstallBanner } from '../PWAInstallBanner';
 
 // Ensure worker is set
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -47,6 +49,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignatures,
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults
 }, ref) => {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
   const [isResizing, setIsResizing] = useState<string | false>(false);
@@ -55,9 +58,18 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const [loading, setLoading] = useState(true);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
 
+  const renderTaskRef = useRef<any>(null);
+
   useEffect(() => {
+    let isCurrent = true;
     const renderPage = async () => {
       if (!canvasRef.current || !page) return;
+
+      // Cancel any previous task
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
 
       setLoading(true);
 
@@ -67,9 +79,11 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         await Promise.resolve();
       }
 
+      if (!isCurrent) return;
+
       const viewport = page.getViewport({ scale, rotation });
       const canvas = canvasRef.current;
-      if (!canvas) return; // Re-check after delay
+      if (!canvas) return;
       const context = canvas.getContext('2d');
 
       if (!context) return;
@@ -77,19 +91,33 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       // Set canvas dimensions
       canvas.height = viewport.height;
       canvas.width = viewport.width;
+
       try {
-        await page.render({
+        renderTaskRef.current = page.render({
           canvasContext: context,
           viewport: viewport
-        }).promise;
-      } catch (err) {
-        console.error("Page render error:", err);
+        });
+        await renderTaskRef.current.promise;
+      } catch (err: any) {
+        if (isCurrent && err.name !== 'RenderingCancelledException') {
+          console.error("Page render error:", err);
+        }
       } finally {
-        setLoading(false);
+        if (isCurrent) {
+          setLoading(false);
+          renderTaskRef.current = null;
+        }
       }
     };
 
     renderPage();
+
+    return () => {
+      isCurrent = false;
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+      }
+    };
   }, [page, scale, rotation]);
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -216,7 +244,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             style={{ width: `${200 * scale}px`, height: 'auto' }}
           />
           <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap shadow-xl font-bold animate-pulse">
-            Click to Place
+            {t('Click to Place')}
           </div>
         </div>
       )}
@@ -247,7 +275,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
           </div>
           <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm shadow-2xl">
-            <span>Drag to Move • Resize Handle →</span>
+            <span>{t('Drag to Move • Resize Handle →')}</span>
             <div className="w-[1px] h-3 bg-slate-700 mx-1" />
             <button
               onClick={(e) => {
@@ -256,14 +284,14 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               }}
               className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
             >
-              <Trash2 size={14} /> Remove
+              <Trash2 size={14} /> {t('Remove')}
             </button>
           </div>
         </div>
       ))}
 
       <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] px-2 py-1 rounded backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity">
-        Page {pageIndex + 1}
+        {t('Page')} {pageIndex + 1}
       </div>
     </div>
   );
@@ -310,6 +338,7 @@ interface SignatureModalProps {
 }
 
 const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initialName = "" }) => {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<'draw' | 'type' | 'upload'>('draw');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -431,8 +460,8 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
         <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
           <div>
-            <h3 className="font-bold text-xl text-slate-800 dark:text-white">Adopt Your Signature</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Choose how you want to sign your document</p>
+            <h3 className="font-bold text-xl text-slate-800 dark:text-white">{t('Adopt Your Signature')}</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Choose how you want to sign your document')}</p>
           </div>
           <div className="flex items-center gap-4">
             <div className="flex bg-slate-200 dark:bg-slate-800 p-1 rounded-full border border-slate-300 dark:border-slate-700">
@@ -459,19 +488,19 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
               onClick={() => setTab('draw')}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'draw' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
             >
-              <PenTool size={18} /> Draw
+              <PenTool size={18} /> {t('Draw')}
             </button>
             <button
               onClick={() => setTab('type')}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'type' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
             >
-              <FileText size={18} /> Type
+              <FileText size={18} /> {t('Type')}
             </button>
             <button
               onClick={() => setTab('upload')}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition-all ${tab === 'upload' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
             >
-              <Download size={18} /> Upload
+              <Download size={18} /> {t('Upload')}
             </button>
           </div>
 
@@ -491,30 +520,30 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                     onTouchEnd={stopDrawing}
                   />
                   <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={clear} className="bg-white/90 dark:bg-slate-800/90 shadow-lg p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors" title="Clear Canvas">
+                    <button onClick={clear} className="bg-white/90 dark:bg-slate-800/90 shadow-lg p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 transition-colors" title={t('Clear Canvas')}>
                       <Trash2 size={18} />
                     </button>
                   </div>
                 </div>
-                <p className="text-center text-xs text-slate-400 mt-4">Draw your signature in the area above</p>
+                <p className="text-center text-xs text-slate-400 mt-4">{t('Draw your signature in the area above')}</p>
               </div>
             )}
 
             {tab === 'type' && (
               <div className="space-y-6 flex-1">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Your Name</label>
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Your Name')}</label>
                   <input
                     type="text"
                     value={typedName}
                     onChange={(e) => setTypedName(e.target.value)}
-                    placeholder="Enter your name..."
+                    placeholder={t('Enter your name...')}
                     className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Select Style</label>
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('Select Style')}</label>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {SIGNATURE_FONTS.map(font => (
                       <button
@@ -536,10 +565,10 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                 <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-xl mb-4 text-indigo-500">
                   <Download size={48} />
                 </div>
-                <h4 className="font-bold text-slate-800 dark:text-white mb-2">Upload Signature Image</h4>
-                <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">PNG, JPG or SVG formats supported.<br />Transparency works best.</p>
+                <h4 className="font-bold text-slate-800 dark:text-white mb-2">{t('Upload Signature Image')}</h4>
+                <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">{t('PNG, JPG or SVG formats supported. Transparency works best.')}</p>
                 <label className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-semibold cursor-pointer transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
-                  Select Image
+                  {t('Select Image')}
                   <input type="file" className="hidden" accept="image/*" onChange={handleFileUpload} />
                 </label>
               </div>
@@ -552,14 +581,14 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
             onClick={onCancel}
             className="px-6 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             onClick={handleSave}
             disabled={tab === 'type' && !typedName}
             className={`px-8 py-2.5 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg shadow-indigo-500/25 hover:bg-indigo-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none`}
           >
-            Create & Adopt
+            {t('Create & Adopt')}
           </button>
         </div>
       </div>
@@ -568,11 +597,20 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
 };
 
 const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onClick: (idx: number) => void }> = ({ page, pageIndex, isActive, onClick }) => {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderTaskRef = useRef<any>(null);
 
   useEffect(() => {
+    let isCurrent = true;
     const renderThumbnail = async () => {
       if (!canvasRef.current || !page) return;
+
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+
       const viewport = page.getViewport({ scale: 0.2 });
       const canvas = canvasRef.current;
       const context = canvas.getContext('2d');
@@ -581,9 +619,29 @@ const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onC
       canvas.height = viewport.height;
       canvas.width = viewport.width;
 
-      await page.render({ canvasContext: context, viewport }).promise;
+      if (!isCurrent) return;
+
+      try {
+        renderTaskRef.current = page.render({ canvasContext: context, viewport });
+        await renderTaskRef.current.promise;
+      } catch (err: any) {
+        if (isCurrent && err.name !== 'RenderingCancelledException') {
+          console.error("Thumbnail render error:", err);
+        }
+      } finally {
+        if (isCurrent) {
+          renderTaskRef.current = null;
+        }
+      }
     };
     renderThumbnail();
+
+    return () => {
+      isCurrent = false;
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+      }
+    };
   }, [page]);
 
   return (
@@ -594,12 +652,13 @@ const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onC
       <div className="bg-white shadow-sm border border-slate-200 overflow-hidden rounded-sm flex justify-center">
         <canvas ref={canvasRef} className="max-w-full" />
       </div>
-      <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">Page {pageIndex + 1}</div>
+      <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>
     </div>
   );
 };
 
 export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { initialSigning?: boolean, hideHeader?: boolean }) => {
+  const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [pages, setPages] = useState<any[]>([]);
@@ -758,7 +817,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
     } catch (error) {
       console.error("Error loading PDF:", error);
-      alert("Could not load PDF. It might be corrupted or encrypted.");
+      alert(t("Could not load PDF. It might be corrupted or encrypted."));
     } finally {
       setLoading(false);
     }
@@ -944,7 +1003,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       await loadFile(newFileObj, newUploadedFile);
     } catch (e) {
       console.error(e);
-      alert("Failed to burn signature into PDF.");
+      alert(t("Failed to burn signature into PDF."));
     } finally {
       setLoading(false);
     }
@@ -956,19 +1015,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         <div className="w-full max-w-4xl space-y-12">
           {!hideHeader && (
             <ToolInitialHeader
-              title="PDF Viewer & Signer"
+              title={t('PDF Viewer & Signer Title')}
               subtitle={initialSigning
-                ? "Open any document and apply legally-binding signatures with ease."
-                : "Experience a premium reading experience with built-in search, night mode, and navigation."}
+                ? t('Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily.')
+                : t('View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required.')}
               icon={Eye}
             />
           )}
 
+          <PWAInstallBanner />
+
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title={initialSigning ? "Upload PDF to Sign" : "Upload PDF to View"}
-              subtitle="Select the document you want to work with"
+              title={initialSigning ? t('Upload PDF to Sign') : t('Upload PDF to View')}
+              subtitle={t('Select the document you want to work with')}
               allowMultiple={false}
             />
           </div>
@@ -976,18 +1037,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 font-sans">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Columns size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Sidebar Nav</h4>
-              <p className="text-xs text-slate-400">Thumbnails and outline for quick jumping.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('viewer.feature.sidebar.title')}</h4>
+              <p className="text-xs text-slate-400">{t('viewer.feature.sidebar.desc')}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Search size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Deep Search</h4>
-              <p className="text-xs text-slate-400">Find any text instantly across all pages.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('viewer.feature.search.title')}</h4>
+              <p className="text-xs text-slate-400">{t('viewer.feature.search.desc')}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Brush size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Visual Sign</h4>
-              <p className="text-xs text-slate-400">Adopt and place your signature anywhere.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('viewer.feature.sign.title')}</h4>
+              <p className="text-xs text-slate-400">{t('viewer.feature.sign.desc')}</p>
             </div>
           </div>
 
@@ -1009,7 +1070,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <button
             onClick={() => setFile(null)}
             className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
-            title="Switch / Close File"
+            title={t('Switch / Close File')}
           >
             <Trash2 size={20} />
           </button>
@@ -1017,7 +1078,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title="Toggle Sidebar"
+            title={t('Toggle Sidebar')}
           >
             <Columns size={20} />
           </button>
@@ -1058,7 +1119,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             <button
               onClick={() => setScale(1.0)}
               className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${scale === 1 ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
-              title="Reset Zoom"
+              title={t('Reset Zoom')}
             >
               <RefreshCcw size={12} className={scale !== 1 ? 'animate-pulse' : ''} />
               {Math.round(scale * 100)}%
@@ -1120,7 +1181,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               setShowSearchBar(!showSearchBar);
             }}
             className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title="Search"
+            title={t('Search')}
           >
             <Search size={20} />
           </button>
@@ -1128,7 +1189,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <button
             onClick={() => setIsNightMode(!isNightMode)}
             className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-50 text-amber-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title="Night Mode"
+            title={t('Night Mode')}
           >
             <Moon size={20} />
           </button>
@@ -1140,13 +1201,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
           >
             <PenTool size={18} />
-            <span className="hidden lg:inline">Sign</span>
+            <span className="hidden lg:inline">{t('Sign')}</span>
           </button>
 
           <button
             onClick={() => window.print()}
             className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title="Print Document"
+            title={t('Print Document')}
           >
             <Printer size={20} />
           </button>
@@ -1161,7 +1222,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               }
             }}
             className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title="Open in Browser PDF Viewer"
+            title={t('Open in Browser PDF Viewer')}
           >
             <ExternalLink size={20} />
           </button>
@@ -1169,7 +1230,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <button
             onClick={() => setReaderMode(!readerMode)}
             className={`p-2 rounded-lg transition-colors ${readerMode ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title="Reader Mode (Book View)"
+            title={t('Reader Mode (Book View)')}
           >
             <BookOpen size={20} />
           </button>
@@ -1179,14 +1240,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               <button
                 onClick={() => setColumns(1)}
                 className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                title="Single Page"
+                title={t('Single Page')}
               >
                 <FileText size={16} />
               </button>
               <button
                 onClick={() => setColumns(2)}
                 className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                title="Two Pages Side-by-Side"
+                title={t('Two Pages Side-by-Side')}
               >
                 <Columns size={16} />
               </button>
@@ -1196,7 +1257,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <button
             onClick={toggleFullScreen}
             className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title="Fullscreen"
+            title={t('Fullscreen')}
           >
             {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
           </button>
@@ -1213,7 +1274,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder="Find text..."
+              placeholder={t('Find text...')}
               className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
             />
             {searchResults.length > 0 && (
@@ -1246,13 +1307,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 onClick={() => setSidebarTab('thumbnails')}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${sidebarTab === 'thumbnails' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
               >
-                Pages
+                {t('Pages')}
               </button>
               <button
                 onClick={() => setSidebarTab('outline')}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${sidebarTab === 'outline' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
               >
-                Outline
+                {t('Outline')}
               </button>
             </div>
 
@@ -1284,7 +1345,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   ) : (
                     <div className="py-20 text-center space-y-3">
                       <List size={40} className="mx-auto text-slate-200 dark:text-slate-800" />
-                      <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">No Outline Found</p>
+                      <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">{t('No Outline Found')}</p>
                     </div>
                   )}
                 </div>
@@ -1416,8 +1477,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   <span className="text-xs font-black">{pendingSignatures.length}</span>
                 </div>
                 <div>
-                  <p className="text-sm font-black">{pendingSignatures.length} {pendingSignatures.length === 1 ? 'Signature' : 'Signatures'} Placed</p>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">Ready to certify document</p>
+                  <p className="text-sm font-black">{t(pendingSignatures.length === 1 ? 'Signature Placed' : 'Signatures Placed', { count: pendingSignatures.length })}</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">{t('Ready to certify document')}</p>
                 </div>
               </div>
               <div className="h-8 w-[1px] bg-slate-700"></div>
@@ -1426,13 +1487,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   onClick={() => setPendingSignatures([])}
                   className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors"
                 >
-                  Clear All
+                  {t('Clear All')}
                 </button>
                 <button
                   onClick={burnSignature}
                   className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2 group"
                 >
-                  CERTIFY & DOWNLOAD
+                  {t('CERTIFY & DOWNLOAD')}
                   <Download size={14} className="group-hover:translate-y-0.5 transition-transform" />
                 </button>
               </div>
@@ -1448,7 +1509,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 <div className="absolute inset-0 bg-indigo-500 blur-xl opacity-20 animate-pulse"></div>
                 <Loader2 size={48} className="animate-spin text-indigo-600 relative" />
               </div>
-              <p className="font-black text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Processing Document</p>
+              <p className="font-black text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">{t('Processing Document')}</p>
             </div>
           </div>
         )}

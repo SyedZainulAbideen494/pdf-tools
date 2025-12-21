@@ -9,6 +9,7 @@ import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
+import { PWAInstallBanner } from '../PWAInstallBanner';
 
 export const MergeTool = () => {
   const { t } = useTranslation();
@@ -121,6 +122,8 @@ export const MergeTool = () => {
           <div className="flex justify-center -mt-6">
             <ShareButtons title={t("Merge PDF Files - Secure & Private")} />
           </div>
+
+          <PWAInstallBanner />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader

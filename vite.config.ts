@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      basicSsl(),
+      env.VITE_USE_SSL === 'true' ? basicSsl() : [],
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'inline',

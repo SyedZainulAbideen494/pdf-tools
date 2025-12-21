@@ -10,30 +10,32 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export const usePWA = () => {
-    const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+    const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
     const [isInstalled, setIsInstalled] = useState(false);
+    const [isDismissed, setIsDismissed] = useState(() => {
+        return localStorage.getItem('pwa-install-dismissed') === 'true';
+    });
 
     useEffect(() => {
         const handleBeforeInstallPrompt = (e: Event) => {
-            console.log('[PWA Hook] beforeinstallprompt fired');
+            console.log('[PWA Hook] beforeinstallprompt event fired. Stashing prompt for later.');
             // Prevent the mini-infobar from appearing on mobile
             e.preventDefault();
             // Stash the event so it can be triggered later.
-            setInstallPrompt(e as BeforeInstallPromptEvent);
+            setDeferredPrompt(e as BeforeInstallPromptEvent);
         };
 
         const handleAppInstalled = () => {
             console.log('[PWA Hook] App installed successfully');
-            setInstallPrompt(null);
+            setDeferredPrompt(null);
             setIsInstalled(true);
         };
 
-        console.log('[PWA Hook] Initializing listeners...');
         window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
         window.addEventListener('appinstalled', handleAppInstalled);
 
         // Check if already installed
-        if (window.matchMedia('(display-mode: standalone)').matches) {
+        if (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone) {
             setIsInstalled(true);
         }
 
@@ -44,22 +46,32 @@ export const usePWA = () => {
     }, []);
 
     const installApp = async () => {
-        if (!installPrompt) return;
+        if (!deferredPrompt) {
+            console.warn('[PWA Hook] No deferred prompt available.');
+            return;
+        }
 
         // Show the install prompt
-        await installPrompt.prompt();
+        await deferredPrompt.prompt();
 
         // Wait for the user to respond to the prompt
-        const { outcome } = await installPrompt.userChoice;
-        console.log(`User response to the install prompt: ${outcome}`);
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log(`[PWA Hook] User response to the install prompt: ${outcome}`);
 
         // We've used the prompt, and can't use it again, throw it away
-        setInstallPrompt(null);
+        setDeferredPrompt(null);
+    };
+
+    const dismissInstall = () => {
+        setIsDismissed(true);
+        localStorage.setItem('pwa-install-dismissed', 'true');
     };
 
     return {
-        isInstallable: !!installPrompt,
+        isInstallable: !!deferredPrompt && !isDismissed && !isInstalled,
         isInstalled,
-        installApp
+        installApp,
+        dismissInstall,
+        canShowBanner: !!deferredPrompt && !isDismissed && !isInstalled
     };
 };
