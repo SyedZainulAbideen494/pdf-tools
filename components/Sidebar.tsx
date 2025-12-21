@@ -240,17 +240,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
 
           {/* Install Section */}
           {isInstallable && (
-            <div className="px-4 pb-2">
+            <div className="px-4 pb-3">
               <button
                 onClick={installApp}
-                className="w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/20 hover:shadow-indigo-600/40 hover:scale-[1.02] active:scale-95 transition-all duration-200 group"
+                className="w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 text-white shadow-xl shadow-indigo-500/30 hover:shadow-2xl hover:shadow-indigo-500/50 hover:scale-[1.03] active:scale-95 transition-all duration-300 group relative overflow-hidden"
               >
-                <div className="p-2 bg-white/20 rounded-xl group-hover:bg-white/30 transition-colors">
-                  <MonitorDown size={20} />
+                {/* Animated background shimmer */}
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
+
+                <div className="relative p-2.5 bg-white/20 rounded-xl group-hover:bg-white/30 group-hover:rotate-12 transition-all duration-300 shadow-lg">
+                  <MonitorDown size={22} className="drop-shadow-sm" />
                 </div>
-                <div className="text-left">
-                  <div className="font-bold text-sm leading-tight">{t('Install App')}</div>
-                  <div className="text-[10px] text-indigo-100 font-medium">{t('Use offline anytime')}</div>
+                <div className="relative text-left flex-1">
+                  <div className="font-extrabold text-sm leading-tight mb-0.5 flex items-center gap-1.5">
+                    {t('Install App')}
+                    <span className="inline-block w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse shadow-lg shadow-green-400/50" />
+                  </div>
+                  <div className="text-[11px] text-indigo-100 font-semibold">{t('Use offline anytime')}</div>
                 </div>
               </button>
             </div>

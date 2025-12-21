@@ -77,9 +77,15 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
           <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
             © {currentYear} PDF Gator • Built for Privacy
           </p>
-          <div className="flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest">
+          <div className="group relative flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest cursor-help">
             <Lock size={10} />
             Verified Local Sandbox
+
+            {/* Tooltip */}
+            <div className="absolute right-0 bottom-full mb-2 w-60 p-3 bg-slate-900 dark:bg-slate-800 text-slate-50 dark:text-slate-200 text-[10px] font-medium normal-case leading-relaxed rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform translate-y-1 group-hover:translate-y-0 shadow-xl border border-slate-700/50 z-50 text-center">
+              Your files never leave your device. All processing is typically done locally in your browser for maximum privacy.
+              <div className="absolute -bottom-1 right-8 w-2 h-2 bg-slate-900 dark:bg-slate-800 rotate-45 border-r border-b border-slate-700/50"></div>
+            </div>
           </div>
         </div>
       </div>

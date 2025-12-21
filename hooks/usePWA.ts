@@ -68,7 +68,7 @@ export const usePWA = () => {
     };
 
     return {
-        isInstallable: !!deferredPrompt && !isDismissed && !isInstalled,
+        isInstallable: !!deferredPrompt && !isInstalled,
         isInstalled,
         installApp,
         dismissInstall,

@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   const isProd = mode === 'production';
-  const base = isProd ? (env.VITE_BASE_PATH || '/') : '/';
+  const base = isProd ? (env.VITE_BASE_PATH || './') : '/';
 
   return {
     base,

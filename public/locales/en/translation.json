@@ -536,5 +536,17 @@
     "Install PDF Gator App": "Install PDF Gator App",
     "Get a faster, standalone experience with offline access. Works just like a native app on your device.": "Get a faster, standalone experience with offline access. Works just like a native app on your device.",
     "Install Now": "Install Now",
-    "Not Now": "Not Now"
+    "Not Now": "Not Now",
+    "Professional Annotation": "Professional Annotation",
+    "annotate_tool.subtitle": "Add text, drawings, highlights, and shapes to your PDF documents",
+    "annotate_tool.upload_title": "Upload PDF to Annotate",
+    "annotate_tool.upload_subtitle": "Select the document you want to mark up",
+    "annotate_tool.smart_highlighting": "Smart Highlighting",
+    "annotate_tool.smart_highlighting_desc": "Highlight text with precision and clarity",
+    "annotate_tool.rich_text_markup": "Rich Text Markup",
+    "annotate_tool.rich_text_markup_desc": "Add formatted text annotations anywhere",
+    "annotate_tool.legal_grade": "Legal Grade",
+    "annotate_tool.legal_grade_desc": "Professional annotations for contracts",
+    "annotate_tool.finish_download": "Finish \u0026 Download",
+    "annotate_tool.document_pages": "Document Pages"
 }
