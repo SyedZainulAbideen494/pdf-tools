@@ -16,12 +16,15 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@google/genai": "^1.33.0",
     "@pdfsmaller/pdf-encrypt-lite": "^1.0.1",
+    "i18next": "^25.7.3",
+    "i18next-browser-languagedetector": "^8.2.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.561.0",
     "node-forge": "^1.3.3",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "react-i18next": "^16.5.0",
     "react-pageflip": "^2.0.3"
   },
   "devDependencies": {

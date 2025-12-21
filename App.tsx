@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
+import { useTranslation } from 'react-i18next';
 import { MergeTool } from './components/tools/MergeTool';
 import { SplitTool } from './components/tools/SplitTool';
 import { RotateTool } from './components/tools/RotateTool';
@@ -17,10 +18,13 @@ import { SignTool } from './components/tools/SignTool';
 import { AnnotateTool } from './components/tools/AnnotateTool';
 import { HashTool } from './components/tools/HashTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
+import { DonateTool } from './components/tools/DonateTool';
 import { Footer } from './components/Footer';
 import { GoogleAd } from './components/GoogleAd';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { ToolType } from './types';
-import { Menu } from 'lucide-react';
+import { Menu, Files, Moon, Sun } from 'lucide-react';
+import { useTheme } from './hooks/useTheme';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW
@@ -42,51 +46,56 @@ export default function App() {
     return (savedTool as ToolType) || ToolType.VIEW;
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { theme, toggleTheme } = useTheme();
+
+  const { t, i18n } = useTranslation();
 
   // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
     const toolTitles: Record<ToolType, string> = {
-      [ToolType.VIEW]: "PDF Viewer & Signer",
-      [ToolType.SIGN]: "Cert Sign and Verify PDF",
-      [ToolType.ANNOTATE]: "Annotate & Edit PDF",
-      [ToolType.MERGE]: "Merge PDF Files",
-      [ToolType.SPLIT]: "Split PDF Pages",
-      [ToolType.REORGANIZE]: "Reorganize & Reorder PDF",
-      [ToolType.ROTATE]: "Rotate PDF Pages",
-      [ToolType.CONVERT]: "Convert to/from PDF",
-      [ToolType.COMPRESS]: "Compress & Optimize PDF",
-      [ToolType.NUMBER_PAGES]: "Add PDF Page Numbers",
-      [ToolType.WATERMARK]: "Add PDF Watermark",
-      [ToolType.ENCRYPT]: "Protect & Encrypt PDF",
-      [ToolType.METADATA]: "Edit & View PDF Metadata",
-      [ToolType.HASH]: "Generate PDF Hash",
-      [ToolType.HELP]: "Help & Support",
-      [ToolType.ABOUT]: "About PDF Gator",
-      [ToolType.GUIDES]: "Privacy & Security Guides",
+      [ToolType.VIEW]: t("PDF Viewer & Signer Title"),
+      [ToolType.SIGN]: t("Cert Sign and Verify PDF Title"),
+      [ToolType.ANNOTATE]: t("Annotate & Edit PDF Title"),
+      [ToolType.MERGE]: t("Merge PDF Files Title"),
+      [ToolType.SPLIT]: t("Split PDF Pages Title"),
+      [ToolType.REORGANIZE]: t("Reorganize & Reorder PDF Title"),
+      [ToolType.ROTATE]: t("Rotate PDF Pages Title"),
+      [ToolType.CONVERT]: t("Convert to/from PDF Title"),
+      [ToolType.COMPRESS]: t("Compress & Optimize PDF Title"),
+      [ToolType.NUMBER_PAGES]: t("Add PDF Page Numbers Title"),
+      [ToolType.WATERMARK]: t("Add PDF Watermark Title"),
+      [ToolType.ENCRYPT]: t("Protect & Encrypt PDF Title"),
+      [ToolType.METADATA]: t("Edit & View PDF Metadata Title"),
+      [ToolType.HASH]: t("Generate PDF Hash Title"),
+      [ToolType.HELP]: t("Help & Support Title"),
+      [ToolType.ABOUT]: t("About PDF Gator Title"),
+      [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
+      [ToolType.DONATE]: t("Support Us"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
-      [ToolType.VIEW]: "View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required.",
-      [ToolType.SIGN]: "Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily.",
-      [ToolType.ANNOTATE]: "Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone.",
-      [ToolType.MERGE]: "Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging.",
-      [ToolType.SPLIT]: "Split a PDF file into multiple documents by page ranges or extract all pages into separate files.",
-      [ToolType.REORGANIZE]: "Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool.",
-      [ToolType.ROTATE]: "Rotate PDF pages vertically or horizontally. Rotate all pages or specific ones with ease.",
-      [ToolType.CONVERT]: "Convert PDFs to Word, Excel, JPG, and more, or convert other file types to PDF format.",
-      [ToolType.COMPRESS]: "Reduce PDF file size without losing quality. Optimize your PDFs for web and email delivery.",
-      [ToolType.NUMBER_PAGES]: "Add page numbers to your PDF documents. Customize position, font, and size of page numbering.",
-      [ToolType.WATERMARK]: "Add text or image watermarks to your PDF files. Protect your documents with custom watermarks.",
-      [ToolType.ENCRYPT]: "Secure your PDF files with passwords and encryption. Protect sensitive information easily.",
-      [ToolType.METADATA]: "View and edit PDF metadata like title, author, subject, and keywords for better organization.",
-      [ToolType.HASH]: "Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format.",
-      [ToolType.HELP]: "Find answers to frequently asked questions and learn how to use PDF Gator tools effectively.",
-      [ToolType.ABOUT]: "Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions.",
-      [ToolType.GUIDES]: "Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server.",
+      [ToolType.VIEW]: t("View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required."),
+      [ToolType.SIGN]: t("Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily."),
+      [ToolType.ANNOTATE]: t("Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone."),
+      [ToolType.MERGE]: t("Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging."),
+      [ToolType.SPLIT]: t("Split a PDF file into multiple documents by page ranges or extract all pages into separate files."),
+      [ToolType.REORGANIZE]: t("Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool."),
+      [ToolType.ROTATE]: t("Rotate PDF pages vertically or horizontally. Rotate all pages or specific ones with ease."),
+      [ToolType.CONVERT]: t("Convert PDFs to Word, Excel, JPG, and more, or convert other file types to PDF format."),
+      [ToolType.COMPRESS]: t("Reduce PDF file size without losing quality. Optimize your PDFs for web and email delivery."),
+      [ToolType.NUMBER_PAGES]: t("Add page numbers to your PDF documents. Customize position, font, and size of page numbering."),
+      [ToolType.WATERMARK]: t("Add text or image watermarks to your PDF files. Protect your documents with custom watermarks."),
+      [ToolType.ENCRYPT]: t("Secure your PDF files with passwords and encryption. Protect sensitive information easily."),
+      [ToolType.METADATA]: t("View and edit PDF metadata like title, author, subject, and keywords for better organization."),
+      [ToolType.HASH]: t("Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format."),
+      [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use PDF Gator tools effectively."),
+      [ToolType.ABOUT]: t("Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions."),
+      [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
+      [ToolType.DONATE]: t("Help keep PDF Gator free"),
     };
 
-    const title = `${toolTitles[activeTool] || "All-in-One PDF Tools"} | PDF Gator`;
-    const description = toolDescriptions[activeTool] || "Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.";
+    const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
+    const description = toolDescriptions[activeTool] || t("Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.");
 
     document.title = title;
 
@@ -155,6 +164,7 @@ export default function App() {
       case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
       case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
       case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
+      case ToolType.DONATE: return <DonateTool />;
       default: return <MergeTool />;
     }
   };
@@ -173,15 +183,37 @@ export default function App() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-screen transition-all duration-300 overflow-hidden">
         {/* Mobile Header */}
-        <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 flex items-center justify-between sticky top-0 z-30 transition-colors duration-200">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-          >
-            <Menu size={24} />
-          </button>
-          <span className="font-bold text-lg text-slate-800 dark:text-slate-100">PDF Gator</span>
-          <div className="w-8" /> {/* Spacer */}
+        <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 sticky top-0 z-30 transition-colors duration-200">
+          <div className="flex flex-col gap-4">
+            {/* Top Row: Brand */}
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none transition-all">
+                <Files size={18} className="dark:text-indigo-600" />
+              </div>
+              <span className="font-extrabold text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDF Gator</span>
+            </div>
+
+            {/* Bottom Row: Controls */}
+            <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/40 p-1 rounded-xl border border-slate-100 dark:border-slate-700/50">
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all"
+                  aria-label="Toggle menu"
+                >
+                  <Menu size={22} />
+                </button>
+                <button
+                  onClick={toggleTheme}
+                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all"
+                  aria-label="Toggle theme"
+                >
+                  {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+                </button>
+              </div>
+              <LanguageSwitcher />
+            </div>
+          </div>
         </header>
 
         {/* Desktop Sidebar Toggle Button (Floating) */}

@@ -8,8 +8,10 @@ import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
 
 export const MergeTool = () => {
+  const { t } = useTranslation();
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export const MergeTool = () => {
       setStatus(MergeStatus.SUCCESS);
     } catch (error) {
       console.error("Merge error:", error);
-      setErrorMessage("An error occurred while merging.");
+      setErrorMessage(t("An error occurred while merging."));
       setStatus(MergeStatus.ERROR);
     }
   };
@@ -111,38 +113,38 @@ export const MergeTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title="Merge PDF"
-            subtitle="Combine multiple PDF files into a single document in your preferred order with optional compression."
+            title={t("Merge PDF")}
+            subtitle={t("Combine multiple PDF files into a single document in your preferred order with optional compression.")}
             icon={Files}
           />
 
           <div className="flex justify-center -mt-6">
-            <ShareButtons title="Merge PDF Files - Secure & Private" />
+            <ShareButtons title={t("Merge PDF Files - Secure & Private")} />
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFilesSelected}
-              title="Upload your PDFs"
-              subtitle="Select the documents you want to combine"
+              title={t("Upload your PDFs")}
+              subtitle={t("Select the documents you want to combine")}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Download size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Easy Download</h4>
-              <p className="text-xs text-slate-400">Save your merged PDF instantly.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Easy Download")}</h4>
+              <p className="text-xs text-slate-400">{t("Save your merged PDF instantly.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Settings size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Smart Order</h4>
-              <p className="text-xs text-slate-400">Rearrange pages before merging.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Smart Order")}</h4>
+              <p className="text-xs text-slate-400">{t("Rearrange pages before merging.")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Gauge size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">Compression</h4>
-              <p className="text-xs text-slate-400">Reduce size while combining.</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Compression")}</h4>
+              <p className="text-xs text-slate-400">{t("Reduce size while combining.")}</p>
             </div>
           </div>
 
@@ -161,17 +163,17 @@ export const MergeTool = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">Merge Files</h1>
-            <p className="text-slate-500 text-sm font-medium">Arrange your documents in the exact order you need.</p>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t("Merge Files")}</h1>
+            <p className="text-slate-500 text-sm font-medium">{t("Arrange your documents in the exact order you need.")}</p>
           </div>
           <div className="flex items-center gap-6">
-            <ShareButtons title="Merging PDFs with PDF Gator" />
+            <ShareButtons title={t("Merging PDFs with PDF Gator")} />
             <div className="flex gap-3">
               <button
                 onClick={() => document.getElementById('add-more-input-merge')?.click()}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all active:scale-95"
               >
-                Add More
+                {t("Add More")}
               </button>
               <input
                 type="file"
@@ -196,7 +198,7 @@ export const MergeTool = () => {
                 onClick={handleReset}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm"
               >
-                Reset
+                {t("Reset")}
               </button>
             </div>
           </div>
@@ -213,7 +215,7 @@ export const MergeTool = () => {
           {files.length === 1 && (
             <div className="flex items-center gap-2 text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-900/20 p-4 rounded-2xl text-sm border border-amber-100">
               <AlertCircle size={18} />
-              <span className="font-medium">Please add at least one more file to enable merging.</span>
+              <span className="font-medium">{t("Please add at least one more file to enable merging.")}</span>
             </div>
           )}
 
@@ -223,12 +225,12 @@ export const MergeTool = () => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">Compression Settings</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Optimize file size while merging.</p>
+                      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("Compression Settings")}</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{t("Optimize file size while merging.")}</p>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1.5 rounded-full text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-100 dark:border-indigo-800">
                       <Gauge size={14} />
-                      <span>Est. Output: ~{getEstimatedSize(压缩)}</span>
+                      <span>{t("Est. Output")}: ~{getEstimatedSize(压缩)}</span>
                     </div>
                   </div>
 
@@ -265,7 +267,7 @@ export const MergeTool = () => {
                 <div className="w-full space-y-4 animate-in fade-in slide-in-from-bottom-2">
                   <div className="p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 rounded-2xl text-sm font-bold text-center flex items-center justify-center gap-3">
                     <div className="bg-emerald-100 dark:bg-emerald-800 p-1.5 rounded-full"><Gauge size={16} /></div>
-                    <span>Merged Success • Output Size: {finalSize}</span>
+                    <span>{t("Merged Success • Output Size: {{size}}", { size: finalSize })}</span>
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-4 w-full">
@@ -275,14 +277,14 @@ export const MergeTool = () => {
                       className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95"
                     >
                       <Download size={22} />
-                      Download PDF
+                      {t("Download PDF")}
                     </a>
                     <button
                       onClick={handleReset}
                       className="flex-initial flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-8 py-4 rounded-2xl font-bold transition-all hover:bg-slate-200"
                     >
                       <RefreshCw size={20} />
-                      Start Over
+                      {t("Start Over")}
                     </button>
                   </div>
                   <EmailGenerator files={files} />
@@ -296,11 +298,11 @@ export const MergeTool = () => {
                   {status === MergeStatus.PROCESSING ? (
                     <>
                       <Loader2 size={24} className="animate-spin" />
-                      Merging Documents...
+                      {t("Merging Documents...")}
                     </>
                   ) : (
                     <>
-                      Merge {files.length} Files
+                      {t("Merge {{count}} Files", { count: files.length })}
                       <Download size={22} className="group-hover:translate-y-0.5 transition-transform" />
                     </>
                   )}

@@ -48,9 +48,10 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
 
             <div className="flex items-center gap-4">
               <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Support:</span>
-              <button onClick={() => handleLinkClick(ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Help</button>
-              <button onClick={() => handleLinkClick(ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">About</button>
-              <button onClick={() => handleLinkClick(ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Privacy</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Help</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">About</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Privacy</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.DONATE)} className="text-[10px] font-bold text-rose-500 hover:text-rose-600 transition-colors">Donate</button>
             </div>
           </div>
 

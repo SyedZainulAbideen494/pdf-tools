@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { generatePdfHash, HashResult } from '../../services/pdfService';
@@ -15,6 +16,7 @@ interface VerificationResult {
 }
 
 export const HashTool = () => {
+    const { t } = useTranslation();
     const [mode, setMode] = useState<'generate' | 'verify'>('generate');
     const [files, setFiles] = useState<UploadedFile[]>([]);
     const [jsonFiles, setJsonFiles] = useState<UploadedFile[]>([]);
@@ -27,10 +29,10 @@ export const HashTool = () => {
     const [processingProgress, setProcessingProgress] = useState({ current: 0, total: 0 });
 
     const algorithms = [
-        { id: 'SHA-1', name: 'SHA-1', desc: 'Legacy (160-bit)' },
-        { id: 'SHA-256', name: 'SHA-256', desc: 'Recommended (256-bit)' },
-        { id: 'SHA-384', name: 'SHA-384', desc: 'High Security (384-bit)' },
-        { id: 'SHA-512', name: 'SHA-512', desc: 'Maximum Security (512-bit)' },
+        { id: 'SHA-1', name: 'SHA-1', desc: t('hash_tool.sha1_desc') },
+        { id: 'SHA-256', name: 'SHA-256', desc: t('hash_tool.sha256_desc') },
+        { id: 'SHA-384', name: 'SHA-384', desc: t('hash_tool.sha384_desc') },
+        { id: 'SHA-512', name: 'SHA-512', desc: t('hash_tool.sha512_desc') },
     ];
 
     const handleFileSelected = async (uploadedFiles: UploadedFile[]) => {
@@ -55,7 +57,7 @@ export const HashTool = () => {
             setHashResults(results);
         } catch (error) {
             console.error('Hash generation error:', error);
-            alert('Failed to generate hashes. Please try again.');
+            alert(t('hash_tool.error_generate'));
         } finally {
             setLoading(false);
             setProcessingProgress({ current: 0, total: 0 });
@@ -153,11 +155,11 @@ export const HashTool = () => {
 
     const handleVerifyAction = async () => {
         if (jsonFiles.length === 0) {
-            alert('Please upload at least one reference JSON file.');
+            alert(t('hash_tool.error_verify_json'));
             return;
         }
         if (files.length === 0) {
-            alert('Please upload at least one PDF file to verify.');
+            alert(t('hash_tool.error_verify_pdf'));
             return;
         }
 
@@ -213,7 +215,7 @@ export const HashTool = () => {
                     results.push({
                         filename: pdfFile.name,
                         status: 'not-found',
-                        message: 'No matching record found in JSON (checked name and file size)'
+                        message: t('hash_tool.status_not_found')
                     });
                     continue;
                 }
@@ -239,15 +241,15 @@ export const HashTool = () => {
                     expectedHashes: reference.hashes,
                     actualHashes: actualHash.hashes,
                     message: allMatch
-                        ? 'All hashes match - file is authentic'
-                        : 'Hash mismatch detected - file may be tampered'
+                        ? t('hash_tool.status_match')
+                        : t('hash_tool.status_mismatch')
                 });
             }
 
             setVerificationResults(results);
         } catch (error) {
             console.error('Verification error:', error);
-            alert('Failed to verify hashes. Please try again.');
+            alert(t('hash_tool.error_verify'));
         } finally {
             setLoading(false);
             setProcessingProgress({ current: 0, total: 0 });
@@ -272,10 +274,10 @@ export const HashTool = () => {
         <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
             {/* Header */}
             <ToolInitialHeader
-                title={mode === 'generate' ? "Cryptographic Hash" : "Verify Integrity"}
+                title={mode === 'generate' ? t('hash_tool.cryptographic_hash') : t('hash_tool.verify_integrity')}
                 subtitle={mode === 'generate'
-                    ? "Generate industrial-grade hashes for your documents to track tampering and ensure absolute authenticity."
-                    : "Upload your reference JSON and PDFs to instantly verify if any modifications have been made."}
+                    ? t('hash_tool.generate_desc')
+                    : t('hash_tool.verify_desc')}
                 icon={Shield}
             />
 
@@ -289,7 +291,7 @@ export const HashTool = () => {
                             }`}
                     >
                         <HashIcon size={18} />
-                        Generate Mode
+                        {t('hash_tool.generate_mode')}
                     </button>
                     <button
                         onClick={() => { setMode('verify'); resetAll(); }}
@@ -299,7 +301,7 @@ export const HashTool = () => {
                             }`}
                     >
                         <CheckCircle size={18} />
-                        Verify Mode
+                        {t('hash_tool.verify_mode')}
                     </button>
                 </div>
             </div>
@@ -309,7 +311,7 @@ export const HashTool = () => {
                 <div className="mb-6 bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-6">
                     <div className="flex items-center gap-2 mb-4">
                         <HashIcon className="text-emerald-600 dark:text-emerald-400" size={20} />
-                        <h2 className="text-lg font-bold text-slate-800 dark:text-white">Select Hash Algorithms</h2>
+                        <h2 className="text-lg font-bold text-slate-800 dark:text-white">{t('hash_tool.select_algorithms')}</h2>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         {algorithms.map(algo => (
@@ -350,9 +352,9 @@ export const HashTool = () => {
                             <div className="inline-flex items-center justify-center w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl mb-3">
                                 <FileCheck className="text-emerald-600 dark:text-emerald-400" size={24} />
                             </div>
-                            <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">Upload PDFs & JSON Reference</h3>
+                            <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">{t('hash_tool.upload_pdfs_json')}</h3>
                             <p className="text-sm text-slate-600 dark:text-slate-400">
-                                Drag and drop your PDF files along with the JSON hash file(s)
+                                {t('hash_tool.drag_drop_desc')}
                             </p>
                         </div>
                         <FileUploader
@@ -360,8 +362,8 @@ export const HashTool = () => {
                             accept=".pdf,.json"
                             multiple={true}
                             maxFiles={50}
-                            title="Drop PDF and JSON files here"
-                            subtitle="We'll match them automatically for verification"
+                            title={t('hash_tool.drop_here')}
+                            subtitle={t('hash_tool.match_automatically')}
                         />
                     </div>
 
@@ -373,12 +375,12 @@ export const HashTool = () => {
                                 <div className="flex items-center justify-between mb-4">
                                     <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                         <Upload className="text-blue-500" size={16} />
-                                        JSON References ({jsonFiles.length})
+                                        {t('hash_tool.json_references', { count: jsonFiles.length })}
                                     </h4>
                                 </div>
                                 <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
                                     {jsonFiles.length === 0 ? (
-                                        <p className="text-xs text-slate-500 italic">No JSON files uploaded yet</p>
+                                        <p className="text-xs text-slate-500 italic">{t('hash_tool.no_json_yet')}</p>
                                     ) : (
                                         jsonFiles.map((f, i) => (
                                             <div key={i} className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-100 dark:border-slate-700">
@@ -395,12 +397,12 @@ export const HashTool = () => {
                                 <div className="flex items-center justify-between mb-4">
                                     <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                         <Files className="text-emerald-500" size={16} />
-                                        PDFs to Verify ({files.length})
+                                        {t('hash_tool.pdfs_to_verify', { count: files.length })}
                                     </h4>
                                 </div>
                                 <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
                                     {files.length === 0 ? (
-                                        <p className="text-xs text-slate-500 italic">No PDF files uploaded yet</p>
+                                        <p className="text-xs text-slate-500 italic">{t('hash_tool.no_pdfs_yet')}</p>
                                     ) : (
                                         files.map((f, i) => (
                                             <div key={i} className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-100 dark:border-slate-700">
@@ -425,7 +427,7 @@ export const HashTool = () => {
                                 }`}
                         >
                             <Shield size={20} />
-                            Verify Integrity Now
+                            {t('hash_tool.verify_now')}
                         </button>
                     </div>
                 </div>
@@ -436,9 +438,9 @@ export const HashTool = () => {
                 <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-12">
                     <div className="flex flex-col items-center justify-center">
                         <Loader2 className="animate-spin text-emerald-600 dark:text-emerald-400 mb-4" size={48} />
-                        <p className="text-slate-600 dark:text-slate-400 font-medium mb-2">Generating hash values...</p>
+                        <p className="text-slate-600 dark:text-slate-400 font-medium mb-2">{t('hash_tool.generating_hashes')}</p>
                         <p className="text-sm text-slate-500 dark:text-slate-500">
-                            Processing file {processingProgress.current} of {processingProgress.total}
+                            {t('hash_tool.processing_progress', processingProgress)}
                         </p>
                         <div className="w-full max-w-md mt-4 bg-slate-200 dark:bg-slate-700 rounded-full h-2">
                             <div
@@ -460,18 +462,18 @@ export const HashTool = () => {
                                 <Files className="text-white" size={24} />
                             </div>
                             <div className="flex-1">
-                                <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">Batch Summary</h3>
+                                <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">{t('hash_tool.batch_summary')}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                                     <div>
-                                        <span className="text-slate-600 dark:text-slate-400">Total Files:</span>
+                                        <span className="text-slate-600 dark:text-slate-400">{t('hash_tool.total_files')}</span>
                                         <p className="font-medium text-slate-800 dark:text-white">{hashResults.length}</p>
                                     </div>
                                     <div>
-                                        <span className="text-slate-600 dark:text-slate-400">Algorithms Used:</span>
+                                        <span className="text-slate-600 dark:text-slate-400">{t('hash_tool.algorithms_used')}</span>
                                         <p className="font-medium text-slate-800 dark:text-white">{selectedAlgorithms.join(', ')}</p>
                                     </div>
                                     <div>
-                                        <span className="text-slate-600 dark:text-slate-400">Generated:</span>
+                                        <span className="text-slate-600 dark:text-slate-400">{t('hash_tool.generated')}</span>
                                         <p className="font-medium text-slate-800 dark:text-white">{new Date().toLocaleString()}</p>
                                     </div>
                                 </div>
@@ -498,7 +500,7 @@ export const HashTool = () => {
                                 <button
                                     onClick={() => removeFile(index)}
                                     className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
-                                    title="Remove file"
+                                    title={t('hash_tool.remove_file')}
                                 >
                                     <Trash2 size={18} />
                                 </button>
@@ -519,12 +521,12 @@ export const HashTool = () => {
                                                     {copiedHash === hashId ? (
                                                         <>
                                                             <Check size={14} />
-                                                            Copied!
+                                                            {t('hash_tool.copied')}
                                                         </>
                                                     ) : (
                                                         <>
                                                             <Copy size={14} />
-                                                            Copy
+                                                            {t('hash_tool.copy')}
                                                         </>
                                                     )}
                                                 </button>
@@ -544,15 +546,15 @@ export const HashTool = () => {
                         <div className="flex items-start gap-3">
                             <AlertCircle className="text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" size={20} />
                             <div>
-                                <h4 className="font-bold text-blue-900 dark:text-blue-100 mb-2">How to Verify</h4>
+                                <h4 className="font-bold text-blue-900 dark:text-blue-100 mb-2">{t('hash_tool.how_to_verify')}</h4>
                                 <p className="text-sm text-blue-800 dark:text-blue-200 mb-2">
-                                    To verify that your PDF files have not been tampered with:
+                                    {t('hash_tool.how_to_verify_desc')}
                                 </p>
                                 <ol className="text-sm text-blue-800 dark:text-blue-200 space-y-1 list-decimal list-inside">
-                                    <li>Save the hash values (download JSON or copy individual hashes)</li>
-                                    <li>Later, generate new hashes for the same files</li>
-                                    <li>Compare the hash values - they must match exactly</li>
-                                    <li>Any difference indicates a file has been modified</li>
+                                    <li>{t('hash_tool.step_1')}</li>
+                                    <li>{t('hash_tool.step_2')}</li>
+                                    <li>{t('hash_tool.step_3')}</li>
+                                    <li>{t('hash_tool.step_4')}</li>
                                 </ol>
                             </div>
                         </div>
@@ -565,7 +567,7 @@ export const HashTool = () => {
                             className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:-translate-y-0.5 transition-all"
                         >
                             <Download size={20} />
-                            Download {hashResults.length > 1 ? 'All Hashes' : 'Hash'} as JSON
+                            {hashResults.length > 1 ? t('hash_tool.download_all_hashes') : t('hash_tool.download_hash')}
                         </button>
                         <button
                             onClick={() => {
@@ -575,7 +577,7 @@ export const HashTool = () => {
                             className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl hover:bg-slate-300 dark:hover:bg-slate-600 transition-all"
                         >
                             <HashIcon size={20} />
-                            Hash {hashResults.length > 1 ? 'More' : 'Another'} Files
+                            {hashResults.length > 1 ? t('hash_tool.hash_more') : t('hash_tool.hash_another')}
                         </button>
                     </div>
                 </div>
@@ -591,26 +593,26 @@ export const HashTool = () => {
                                 <Shield className="text-white" size={24} />
                             </div>
                             <div className="flex-1">
-                                <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">Verification Results</h3>
+                                <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-2">{t('hash_tool.verification_results')}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-sm">
                                     <div>
-                                        <span className="text-slate-600 dark:text-slate-400">Total Files:</span>
+                                        <span className="text-slate-600 dark:text-slate-400">{t('hash_tool.total_files')}</span>
                                         <p className="font-medium text-slate-800 dark:text-white">{verificationResults.length}</p>
                                     </div>
                                     <div>
-                                        <span className="text-green-600 dark:text-green-400">✓ Verified:</span>
+                                        <span className="text-green-600 dark:text-green-400">{t('hash_tool.verified')}</span>
                                         <p className="font-medium text-green-700 dark:text-green-300">
                                             {verificationResults.filter(r => r.status === 'match').length}
                                         </p>
                                     </div>
                                     <div>
-                                        <span className="text-red-600 dark:text-red-400">✗ Tampered:</span>
+                                        <span className="text-red-600 dark:text-red-400">{t('hash_tool.tampered')}</span>
                                         <p className="font-medium text-red-700 dark:text-red-300">
                                             {verificationResults.filter(r => r.status === 'mismatch').length}
                                         </p>
                                     </div>
                                     <div>
-                                        <span className="text-yellow-600 dark:text-yellow-400">⚠ Not Found:</span>
+                                        <span className="text-yellow-600 dark:text-yellow-400">{t('hash_tool.not_found')}</span>
                                         <p className="font-medium text-yellow-700 dark:text-yellow-300">
                                             {verificationResults.filter(r => r.status === 'not-found').length}
                                         </p>
@@ -686,24 +688,24 @@ export const HashTool = () => {
                                                         {matches ? (
                                                             <span className="flex items-center gap-1 text-xs font-medium text-green-600 dark:text-green-400">
                                                                 <CheckCircle size={14} />
-                                                                Match
+                                                                {t('hash_tool.match')}
                                                             </span>
                                                         ) : (
                                                             <span className="flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
                                                                 <XCircle size={14} />
-                                                                Mismatch
+                                                                {t('hash_tool.mismatch')}
                                                             </span>
                                                         )}
                                                     </div>
                                                     <div className="space-y-2">
                                                         <div>
-                                                            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Expected:</p>
+                                                            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">{t('hash_tool.expected')}</p>
                                                             <code className={`block text-xs font-mono break-all p-2 rounded ${matches ? 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' : 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300'}`}>
                                                                 {expected}
                                                             </code>
                                                         </div>
                                                         <div>
-                                                            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Actual:</p>
+                                                            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">{t('hash_tool.actual')}</p>
                                                             <code className={`block text-xs font-mono break-all p-2 rounded ${matches ? 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' : 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300'}`}>
                                                                 {actual}
                                                             </code>
@@ -725,7 +727,7 @@ export const HashTool = () => {
                             className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all"
                         >
                             <CheckCircle size={20} />
-                            Verify More Files
+                            {t('hash_tool.verify_more')}
                         </button>
                     </div>
                 </div>
@@ -733,27 +735,22 @@ export const HashTool = () => {
 
             {/* Info Section */}
             <div className="mt-8 bg-slate-100 dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
-                <h3 className="font-bold text-slate-800 dark:text-white mb-3">About Cryptographic Hashing</h3>
+                <h3 className="font-bold text-slate-800 dark:text-white mb-3">{t('hash_tool.about_hashing')}</h3>
                 <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
                     <p>
-                        <strong className="text-slate-800 dark:text-white">What is a hash?</strong> A cryptographic hash is a unique fingerprint of your file.
-                        Even the smallest change to the file will produce a completely different hash.
+                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.what_is_hash')}</strong> {t('hash_tool.what_is_hash_desc')}
                     </p>
                     <p>
-                        <strong className="text-slate-800 dark:text-white">Why use hashing?</strong> Hash values prove file integrity and authenticity.
-                        They're commonly used for document verification, legal compliance, and security audits.
+                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.why_use_hashing')}</strong> {t('hash_tool.why_use_hashing_desc')}
                     </p>
                     <p>
-                        <strong className="text-slate-800 dark:text-white">Batch Processing:</strong> Upload multiple PDF files at once to generate hashes for all of them.
-                        All hashes can be exported in a single JSON file for easy verification.
+                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.batch_processing')}</strong> {t('hash_tool.batch_processing_desc')}
                     </p>
                     <p>
-                        <strong className="text-slate-800 dark:text-white">Verification Mode:</strong> Upload a previously generated JSON file and verify your PDFs against it.
-                        The tool will automatically detect any tampering by comparing hash values and show you exactly which files have been modified.
+                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.verify_mode_about')}</strong> {t('hash_tool.verify_mode_about_desc')}
                     </p>
                     <p>
-                        <strong className="text-slate-800 dark:text-white">Privacy:</strong> All hash generation and verification happens in your browser.
-                        Your PDF files are never uploaded to any server.
+                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.privacy')}</strong> {t('hash_tool.privacy_desc')}
                     </p>
                 </div>
             </div>

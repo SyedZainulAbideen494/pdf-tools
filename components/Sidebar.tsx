@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
+import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
 import adventHealthLogo from './AdventHealth.png';
 
@@ -17,57 +19,59 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle }) => {
   const { theme, toggleTheme } = useTheme();
   const { isInstallable, installApp } = usePWA();
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
 
   const menuCategories = useMemo(() => [
     {
-      title: 'View & Edit',
+      title: t('View & Edit'),
       headerColor: 'bg-blue-500',
       items: [
-        { id: ToolType.VIEW, label: 'PDF Viewer & Signer', icon: Eye, desc: 'View, zoom & print', color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
-        { id: ToolType.ANNOTATE, label: 'Annotate', icon: PenTool, desc: 'Draw, Text & Shapes', color: 'text-purple-500 bg-purple-50 dark:bg-purple-900/20' },
+        { id: ToolType.VIEW, label: t('PDF Viewer & Signer'), icon: Eye, desc: t('View, zoom & print'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
+        { id: ToolType.ANNOTATE, label: t('Annotate'), icon: PenTool, desc: t('Draw, Text & Shapes'), color: 'text-purple-500 bg-purple-50 dark:bg-purple-900/20' },
       ]
     },
     {
-      title: 'Organize',
+      title: t('Organize'),
       headerColor: 'bg-orange-500',
       items: [
-        { id: ToolType.MERGE, label: 'Merge PDF', icon: Files, desc: 'Combine multiple files', color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
-        { id: ToolType.SPLIT, label: 'Split PDF', icon: Split, desc: 'Extract specific pages', color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
-        { id: ToolType.REORGANIZE, label: 'Reorganize PDF', icon: Layout, desc: 'Rearrange page order', color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
-        { id: ToolType.ROTATE, label: 'Rotate PDF', icon: RefreshCw, desc: 'Fix page orientation', color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+        { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
+        { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
+        { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
+        { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
       ]
     },
     {
-      title: 'Enhance',
+      title: t('Enhance'),
       headerColor: 'bg-emerald-500',
       items: [
-        { id: ToolType.COMPRESS, label: 'Compress PDF', icon: Minimize2, desc: 'Reduce file size', color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
-        { id: ToolType.WATERMARK, label: 'Watermark', icon: Stamp, desc: 'Add stamps or text', color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
-        { id: ToolType.NUMBER_PAGES, label: 'Page Numbers', icon: Hash, desc: 'Add numbering', color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
-        { id: ToolType.METADATA, label: 'Metadata & Info', icon: Info, desc: 'Edit file properties', color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
+        { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+        { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+        { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add numbering'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
+        { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit file properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
       ]
     },
     {
-      title: 'Security & Conversion',
+      title: t('Security & Conversion'),
       headerColor: 'bg-rose-500',
       items: [
-        { id: ToolType.SIGN, label: 'Cert Sign and Verify', icon: ShieldCheck, desc: 'Digital & e-Signatures', color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
-        { id: ToolType.CONVERT, label: 'Convert', icon: FileText, desc: 'To/From PDF formats', color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
-        { id: ToolType.ENCRYPT, label: 'Protect & Unlock', icon: Lock, desc: 'Secure or unprotect', color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-        { id: ToolType.HASH, label: 'Generate Hash', icon: Shield, desc: 'Verify file integrity', color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+        { id: ToolType.SIGN, label: t('Cert Sign and Verify'), icon: ShieldCheck, desc: t('Digital & e-Signatures'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
+        { id: ToolType.CONVERT, label: t('Convert'), icon: FileText, desc: t('To/From PDF formats'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
+        { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+        { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
       ]
     },
     {
-      title: 'Information',
+      title: t('Information'),
       headerColor: 'bg-slate-500',
       items: [
-        { id: ToolType.HELP, label: 'Help', icon: HelpCircle, desc: 'FAQs & User Guide', color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
-        { id: ToolType.ABOUT, label: 'About', icon: Info, desc: 'About PDF Gator', color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
-        { id: ToolType.GUIDES, label: 'Privacy Guides', icon: ShieldCheck, desc: 'Secure usage tips', color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+        { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
+        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDF Gator'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+        { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+        { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDF Gator free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
       ]
     }
-  ], []);
+  ], [t]);
 
   const allItems = useMemo(() => menuCategories.flatMap(cat => cat.items), [menuCategories]);
 
@@ -102,34 +106,49 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       >
         <div className="flex flex-col h-full">
           {/* Header */}
-          <div className="p-6 border-b border-slate-100 dark:border-slate-700 transition-colors">
-            <div className="flex justify-center mb-4">
-              <img src={adventHealthLogo} alt="AdventHealth" className="h-10 w-auto" />
+          <div className="p-5 border-b border-slate-100 dark:border-slate-700 transition-colors">
+            <div className="flex justify-center mb-3">
+              <img src={adventHealthLogo} alt="AdventHealth" className="h-8 w-auto opacity-80" />
             </div>
-            <hr className="mb-6 border-slate-100 dark:border-slate-700" />
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white transition-colors">
-                  <Files size={18} className="dark:text-indigo-600" />
+            <hr className="mb-4 border-slate-100 dark:border-slate-700" />
+            <div className="flex flex-col gap-4">
+              {/* Brand Row */}
+              <div className="flex items-center gap-3 px-1">
+                <div className="w-9 h-9 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-lg shadow-indigo-200 dark:shadow-none transition-all">
+                  <Files size={20} className="dark:text-indigo-600" />
                 </div>
-                <span className="font-bold text-xl text-slate-800 dark:text-slate-100">PDF Gator</span>
+                <h1 className="font-extrabold text-xl text-slate-800 dark:text-slate-100 tracking-tight">
+                  {t('PDF Gator')}
+                </h1>
               </div>
-              <div className="flex items-center gap-2">
-                {/* Theme Toggle Button */}
+
+              {/* Controls Row */}
+              <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/40 p-1 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                <div className="flex items-center gap-0.5">
+                  {/* Theme Toggle Button */}
+                  <button
+                    onClick={toggleTheme}
+                    className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all duration-200"
+                    aria-label="Toggle theme"
+                    title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                  >
+                    {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+                  </button>
+
+                  {/* Language Switcher */}
+                  <LanguageSwitcher align="left" />
+                </div>
+
                 <button
-                  onClick={toggleTheme}
-                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-all duration-200"
-                  aria-label="Toggle theme"
-                  title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                  onClick={onToggle || onClose}
+                  className="p-2 text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all duration-200"
+                  title="Toggle Sidebar"
                 >
-                  {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
-                </button>
-                <button onClick={onToggle || onClose} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
                   <div className="lg:hidden">
-                    <X size={24} />
+                    <X size={22} />
                   </div>
                   <div className="hidden lg:block">
-                    <Menu size={24} />
+                    <Menu size={22} />
                   </div>
                 </button>
               </div>
@@ -145,7 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                 <Search className={`absolute left-3 top-1/2 -translate-y-1/2 transition-colors ${searchQuery ? 'text-indigo-500' : 'text-slate-400'}`} size={16} />
                 <input
                   type="text"
-                  placeholder="Search tools..."
+                  placeholder={t('Search tools...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 bg-slate-100 dark:bg-slate-700/50 border-2 border-transparent focus:border-indigo-500/50 rounded-xl text-sm focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
@@ -216,8 +235,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                 <div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-3">
                   <Search size={20} className="text-slate-400" />
                 </div>
-                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">No tools found</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Try a different search term</p>
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t('No tools found')}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t('Try a different search term')}</p>
               </div>
             )}
           </nav>
@@ -233,8 +252,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                   <MonitorDown size={20} />
                 </div>
                 <div className="text-left">
-                  <div className="font-bold text-sm leading-tight">Install App</div>
-                  <div className="text-[10px] text-indigo-100 font-medium">Use offline anytime</div>
+                  <div className="font-bold text-sm leading-tight">{t('Install App')}</div>
+                  <div className="text-[10px] text-indigo-100 font-medium">{t('Use offline anytime')}</div>
                 </div>
               </button>
             </div>
