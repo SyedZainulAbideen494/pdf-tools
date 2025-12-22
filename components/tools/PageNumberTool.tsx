@@ -45,7 +45,7 @@ export const PageNumberTool = () => {
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
       console.error(err);
-      setError("Failed to add page numbers. The file might be corrupted.");
+      setError(t('page_number_tool.error_process'));
       setStatus(MergeStatus.ERROR);
     }
   };
@@ -62,7 +62,7 @@ export const PageNumberTool = () => {
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
-            title={t('Add Page Numbers')}
+            title={t('page_number_tool.title')}
             subtitle={t('page_number_tool.subtitle')}
             icon={Hash}
           />
@@ -342,22 +342,32 @@ export const PageNumberTool = () => {
 
           <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
             {status === MergeStatus.SUCCESS ? (
-              <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex flex-col gap-4">
                 <a
                   href={downloadUrl!}
                   download={`numbered_${file.name}`}
-                  className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+                  className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-xl"
                 >
-                  <Download size={22} />
+                  <Download size={24} />
                   {t('page_number_tool.download_button')}
                 </a>
-                <button
-                  onClick={reset}
-                  className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200"
-                >
-                  <RefreshCw size={22} className="mr-2 inline" />
-                  {t('Start Over')}
-                </button>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <button
+                    onClick={() => setStatus(MergeStatus.IDLE)}
+                    className="flex items-center justify-center gap-2 px-8 py-5 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 font-bold transition-all hover:bg-indigo-100 dark:hover:bg-indigo-900/40 hover:scale-[1.02] active:scale-100"
+                  >
+                    <RefreshCw size={22} />
+                    {t('page_number_tool.edit_redo')}
+                  </button>
+                  <button
+                    onClick={reset}
+                    className="flex items-center justify-center gap-2 px-8 py-5 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 font-bold transition-all hover:bg-rose-100 dark:hover:bg-rose-900/40 hover:scale-[1.02] active:scale-100"
+                  >
+                    <Trash2 size={22} />
+                    {t('page_number_tool.discard')}
+                  </button>
+                </div>
               </div>
             ) : (
               <button
@@ -368,12 +378,12 @@ export const PageNumberTool = () => {
                 {status === MergeStatus.PROCESSING ? (
                   <>
                     <Loader2 size={24} className="animate-spin" />
-                    Processing PDF...
+                    {t('page_number_tool.processing')}
                   </>
                 ) : (
                   <>
-                    Add Page Numbers
-                    <Download size={22} className="group-hover:translate-y-1 transition-transform" />
+                    {t('page_number_tool.add_button')}
+                    <Hash size={22} className="group-hover:rotate-12 transition-transform" />
                   </>
                 )}
               </button>
