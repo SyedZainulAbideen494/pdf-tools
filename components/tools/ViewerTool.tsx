@@ -1654,9 +1654,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       const pdfPages = pdfDoc.getPages();
 
       for (const textAnn of textAnnotations) {
+        // Skip placeholder text that hasn't been edited
+        if (textAnn.text === 'Start typing here...') continue;
+
         const page = pdfPages[textAnn.pageIndex];
         if (!page) continue;
-        const { height } = page.getSize();
 
         // Convert hex color to RGB
         const r = parseInt(textAnn.color.slice(1, 3), 16) / 255;
@@ -1665,12 +1667,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
         const lines = textAnn.text.split('\n');
         lines.forEach((line, index) => {
-          // Note: In pdf-lib, coordinates are from bottom-left
-          // We need to map our screen overlay coordinates to PDF space
-          // This is a simplified mapping that might need refinement based on exact layout
+          // textAnn.x and textAnn.y are already in PDF coordinates (bottom-left origin)
+          // For multi-line text, each line is drawn below the previous one
+          // Y increases upward in PDF, so we subtract lineHeight for each subsequent line
           page.drawText(line, {
             x: textAnn.x,
-            y: height - (textAnn.y + (index + 1) * textAnn.fontSize * textAnn.lineHeight),
+            y: textAnn.y - (index * textAnn.fontSize * textAnn.lineHeight),
             size: textAnn.fontSize,
             font: helvetica,
             color: rgb(r, g, b)
