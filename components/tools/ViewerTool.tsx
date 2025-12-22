@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { addSignaturesToPdf } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -144,7 +144,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, scale, rotation]);
+  }, [page, scale, rotation, isNightMode]); // Added isNightMode to refresh on theme change
+
 
   const handleMouseMove = (e: React.MouseEvent) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -164,8 +165,18 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         const newWidth = Math.max(20, pdfX - sig.pdfX);
         const newHeight = newWidth * (sig.pdfHeight / sig.pdfWidth);
         onUpdatePending(sig.id, { pdfWidth: newWidth, pdfHeight: newHeight });
+      } else {
+        const textAnn = textAnnotations.find(t => t.id === isResizing);
+        if (textAnn && onUpdateText) {
+          const viewport = page.getViewport({ scale, rotation });
+          const [pdfX] = viewport.convertToPdfPoint(x, y);
+          // Scale proportional to the horizontal drag
+          const newSize = Math.max(8, (pdfX - textAnn.x) * 1.5); // 1.5 multiplier for better UX
+          onUpdateText(textAnn.id, { fontSize: newSize });
+        }
       }
     }
+
 
     if (isMoving) {
       // Check if it's a signature being moved
@@ -298,15 +309,16 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           style={{
             left: mousePos.x,
             top: mousePos.y,
-            zIndex: 50
+            zIndex: 100, // Top of everything
+            pointerEvents: 'none'
           }}
         >
-          <div className="text-purple-600 font-bold opacity-50 bg-purple-50/50 px-2 py-1 rounded border border-purple-400 border-dashed whitespace-nowrap">
-            <Type size={14} className="inline mr-1" />
-            {t('Click to Type')}
+          <div className="w-[2px] h-6 bg-purple-600 animate-pulse absolute left-0 top-0"></div>
+          <div className="absolute left-3 top-0 text-[10px] font-black bg-purple-600 text-white px-2 py-0.5 rounded shadow-lg whitespace-nowrap opacity-80 uppercase tracking-tighter">
+            {t('Type Here')}
           </div>
-          <div className="w-0.5 h-6 bg-purple-600 animate-pulse absolute -left-1 top-0"></div>
         </div>
+
       )}
 
       {pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
@@ -363,7 +375,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         const textHeightPdf = textAnn.fontSize * textAnn.lineHeight * lineCount;
 
         // Position text similar to signatures: account for PDF's bottom-left origin
-        const textTop = vy - (textHeightPdf * scale);
+        // Position text precisely so the top-left of the first character matches the click point
+        const textTop = vy;
 
         return (
           <div
@@ -405,28 +418,49 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     onEditText?.(null);
                   }
                 }}
-                className="bg-white/95 dark:bg-slate-800/95 border-2 border-purple-500 rounded-lg px-3 py-2 resize-none shadow-xl focus:outline-none focus:ring-2 focus:ring-purple-500 min-w-[150px] min-h-[40px]"
+                placeholder={t('Start typing here...')}
+                className="bg-transparent border-2 border-purple-500 rounded-lg p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700"
                 style={{
                   fontSize: `${textAnn.fontSize * scale}px`,
                   fontFamily: textAnn.fontFamily,
                   color: textAnn.color,
                   letterSpacing: `${textAnn.letterSpacing}px`,
-                  lineHeight: textAnn.lineHeight,
+                  lineHeight: 1, // Force exact line height for precision
                 }}
                 rows={Math.max(1, textAnn.text.split('\n').length)}
               />
             ) : (
-              <div className="whitespace-pre-wrap select-none bg-white/10 dark:bg-slate-900/10 px-2 py-1 rounded backdrop-blur-sm">
-                {textAnn.text}
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectText?.(textAnn.id);
+                }}
+                className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded ${!textAnn.text ? 'opacity-30 italic' : ''}`}
+                style={{ lineHeight: 1 }}
+              >
+                {textAnn.text || t('Start typing here...')}
               </div>
             )}
 
+
+
+
             {isSelected && (
-              <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
-                <Move size={12} />
-                Double-click to edit • Drag to move
-              </div>
+              <>
+                <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
+                  <Move size={12} />
+                  Double-click to edit • Drag to move
+                </div>
+                {/* Resize Handle for Text */}
+                <div
+                  className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
+                  onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(textAnn.id); }}
+                >
+                  <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
+                </div>
+              </>
             )}
+
           </div>
         );
       })}
@@ -1272,7 +1306,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     fontFamily: 'Helvetica',
     color: '#000000',
     letterSpacing: 0,
-    lineHeight: 1.2
+    lineHeight: 1.0
   });
 
   // Saved Signatures
@@ -1648,42 +1682,27 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setLoading(true);
 
     try {
-      const buffer = await file.file.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(buffer);
-      const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      const pdfPages = pdfDoc.getPages();
+      const newPdfBytes = await addTextAnnotationsToPdf(
+        file.file,
+        textAnnotations
+          .filter(ann => ann.text.trim().length > 0)
+          .map(ann => ({
+            text: ann.text,
+            pageIndex: ann.pageIndex,
+            x: ann.x,
+            y: ann.y,
+            fontSize: ann.fontSize,
+            fontFamily: ann.fontFamily,
+            color: ann.color,
+            letterSpacing: ann.letterSpacing,
+            lineHeight: ann.lineHeight
+          }))
+      );
 
-      for (const textAnn of textAnnotations) {
-        // Skip placeholder text that hasn't been edited
-        if (textAnn.text === 'Start typing here...') continue;
-
-        const page = pdfPages[textAnn.pageIndex];
-        if (!page) continue;
-
-        // Convert hex color to RGB
-        const r = parseInt(textAnn.color.slice(1, 3), 16) / 255;
-        const g = parseInt(textAnn.color.slice(3, 5), 16) / 255;
-        const b = parseInt(textAnn.color.slice(5, 7), 16) / 255;
-
-        const lines = textAnn.text.split('\n');
-        lines.forEach((line, index) => {
-          // textAnn.x and textAnn.y are already in PDF coordinates (bottom-left origin)
-          // For multi-line text, each line is drawn below the previous one
-          // Y increases upward in PDF, so we subtract lineHeight for each subsequent line
-          page.drawText(line, {
-            x: textAnn.x,
-            y: textAnn.y - (index * textAnn.fontSize * textAnn.lineHeight),
-            size: textAnn.fontSize,
-            font: helvetica,
-            color: rgb(r, g, b)
-          });
-        });
-      }
-
-      const pdfBytes = await pdfDoc.save();
-      const newBlob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
       const newFileObj = new File([newBlob], `annotated_${file.name}`, { type: 'application/pdf' });
 
+      // Trigger Download
       const url = URL.createObjectURL(newBlob);
       const link = document.createElement('a');
       link.href = url;
@@ -1693,6 +1712,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
+      // Load into viewer
       const newUploadedFile: UploadedFile = {
         ...file,
         file: newFileObj,
@@ -1708,6 +1728,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   };
 
+
   // Text Annotation Handlers
   const handleTextClick = (pageIndex: number, x: number, y: number) => {
     if (!isTextMode) return;
@@ -1715,9 +1736,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     const newText: TextAnnotation = {
       id: Math.random().toString(36).substr(2, 9),
       pageIndex,
-      x,
-      y,
-      text: 'Start typing here...',
+      x, // Precise horizontal start
+      y, // Precise baseline position
+      text: '',
       fontSize: textToolConfig.fontSize,
       fontFamily: textToolConfig.fontFamily,
       color: textToolConfig.color,
@@ -1729,6 +1750,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setSelectedTextId(newText.id);
     setEditingTextId(newText.id);
     setIsTextMode(false);
+  };
+
+
+  const handlePageClick = (pageIndex: number, x: number, y: number) => {
+    if (isTextMode) {
+      handleTextClick(pageIndex, x, y);
+    } else if (isSigningMode) {
+      placeSignature(pageIndex, x, y);
+    } else {
+      setSelectedTextId(null);
+      setEditingTextId(null);
+    }
   };
 
   const updateTextAnnotation = (id: string, update: Partial<TextAnnotation>) => {
@@ -1972,7 +2005,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           </div>
 
           {/* Floating Controls Panel */}
-          {(isTextMode || selectedTextId) && (
+          {selectedTextId && (
             <div className="absolute top-24 right-6 bg-white dark:bg-slate-800 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-slate-200 dark:border-slate-700 p-6 z-[100] w-80 animate-in slide-in-from-right-10 duration-500 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
@@ -2292,7 +2325,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                         isNightMode={isNightMode}
                         signatureData={signatureData}
                         pendingSignatures={pendingSignatures}
-                        onPageClick={isTextMode ? handleTextClick : placeSignature}
+                        onPageClick={handlePageClick}
                         onUpdatePending={updatePendingSignature}
                         onRemovePending={removePendingSignature}
                         isReaderMode={true}
@@ -2342,7 +2375,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       isNightMode={isNightMode}
                       signatureData={signatureData}
                       pendingSignatures={pendingSignatures}
-                      onPageClick={isTextMode ? handleTextClick : placeSignature}
+                      onPageClick={handlePageClick}
                       onUpdatePending={updatePendingSignature}
                       onRemovePending={removePendingSignature}
                       isReaderMode={false}

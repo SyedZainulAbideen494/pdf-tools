@@ -802,6 +802,63 @@ export const setPdfMetadata = async (file: File, metadata: PdfMetadata): Promise
   return pdfDoc.save();
 }
 
+export interface TextAnnotationAddition {
+  text: string;
+  pageIndex: number;
+  x: number;
+  y: number;
+  fontSize: number;
+  fontFamily: string;
+  color: string;
+  letterSpacing: number;
+  lineHeight: number;
+}
+
+export const addTextAnnotationsToPdf = async (
+  file: File,
+  annotations: TextAnnotationAddition[]
+): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfPages = pdfDoc.getPages();
+
+  for (const ann of annotations) {
+    if (ann.pageIndex < 0 || ann.pageIndex >= pdfPages.length) continue;
+    const page = pdfPages[ann.pageIndex];
+
+    // Map font family
+    let selectedFont;
+    try {
+      if (ann.fontFamily === 'Courier') selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+      else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') selectedFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+      else selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    } catch {
+      selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    }
+
+    // Convert hex to RGB
+    const r = parseInt(ann.color.slice(1, 3), 16) / 255;
+    const g = parseInt(ann.color.slice(3, 5), 16) / 255;
+    const b = parseInt(ann.color.slice(5, 7), 16) / 255;
+
+    const lines = ann.text.split('\n');
+    lines.forEach((line, index) => {
+      // In UI, ann.y is the top. In PDF, baseline = top - fontSize.
+      // Since PDF Y increases UP, baseline is y - (index + 1) * fontSize.
+      page.drawText(line, {
+        x: ann.x,
+        y: ann.y - ((index + 1) * ann.fontSize),
+        size: ann.fontSize,
+        font: selectedFont,
+        color: rgb(r, g, b),
+      });
+    });
+
+  }
+
+  return pdfDoc.save();
+};
+
 export interface SignatureAddition {
   pngImageBase64: string;
   pageIndex: number;
