@@ -495,6 +495,28 @@ export const rotateSpecificPages = async (file: File, rotations: number[]): Prom
   return pdf.save();
 };
 
+export interface PageModification {
+  originalIndex: number;
+  rotation: number;
+}
+
+export const modifyPdfPages = async (file: File, modifications: PageModification[]): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const sourcePdf = await PDFDocument.load(arrayBuffer);
+  const newPdf = await PDFDocument.create();
+
+  for (const mod of modifications) {
+    const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
+    if (mod.rotation !== 0) {
+      const currentRot = copiedPage.getRotation().angle;
+      copiedPage.setRotation(degrees((currentRot + mod.rotation) % 360));
+    }
+    newPdf.addPage(copiedPage);
+  }
+
+  return newPdf.save();
+};
+
 // --- Page Number Logic ---
 
 export type PageNumberPosition = 'tl' | 'tc' | 'tr' | 'bl' | 'bc' | 'br';

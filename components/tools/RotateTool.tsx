@@ -1,9 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { rotateSpecificPages } from '../../services/pdfService';
+import { modifyPdfPages } from '../../services/pdfService';
 import {
   Loader2,
   Download,
@@ -18,7 +34,7 @@ import {
   ZoomOut,
   X,
   RefreshCw,
-  Layout
+  GripVertical
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -27,7 +43,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
 interface PageItem {
-  id: string;
+  id: string; // original index as string or unique id
   originalIndex: number;
   canvasUrl: string;
   rotation: number;
@@ -37,15 +53,35 @@ interface RotatePageProps {
   page: PageItem;
   isSelected: boolean;
   onRotate: (id: string, degrees: number) => void;
+  onRemove: (id: string) => void;
   onToggleSelect: (id: string) => void;
   onPreview: (page: PageItem) => void;
 }
 
-const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onToggleSelect, onPreview }) => {
+const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onRemove, onToggleSelect, onPreview }) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: page.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : 'auto',
+    opacity: isDragging ? 0.5 : 1,
+  };
+
   return (
     <div
+      ref={setNodeRef}
+      style={style}
       className={`relative group bg-white dark:bg-slate-800 rounded-xl border transition-all duration-200 shadow-sm overflow-hidden hover:shadow-md 
-                ${isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'}`}
+                ${isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'}
+                ${isDragging ? 'ring-4 ring-indigo-500 shadow-2xl scale-105 z-50' : ''}`}
     >
       {/* Selection Overlay/Toggle */}
       <button
@@ -61,8 +97,34 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onT
         {isSelected ? <CheckCircle2 size={16} /> : <Circle size={16} />}
       </button>
 
-      {/* View/Preview Button */}
+      {/* Drag Handle - High Visibility Indigo */}
       <div className="absolute top-2 left-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div
+          {...attributes}
+          {...listeners}
+          className="p-1.5 bg-indigo-600 dark:bg-indigo-500 rounded-md shadow-lg border border-indigo-700 dark:border-indigo-400 cursor-grab active:cursor-grabbing text-white hover:bg-indigo-700 dark:hover:bg-indigo-600 transition-colors"
+          title="Drag to reorder"
+        >
+          <GripVertical size={16} />
+        </div>
+      </div>
+
+      {/* Remove Button */}
+      <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(page.id);
+          }}
+          className="p-1.5 bg-white/90 dark:bg-slate-800/90 rounded-md shadow-sm border border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/40 transition-colors"
+          title="Remove page"
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+
+      {/* Preview Button */}
+      <div className="absolute bottom-10 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -75,8 +137,8 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onT
         </button>
       </div>
 
-      {/* Rotate Button (Top Right) */}
-      <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* Rotate Button (Floating Middle Right) */}
+      <div className="absolute top-1/2 -translate-y-1/2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -131,6 +193,9 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onT
         >
           <RotateCcw size={14} />
         </button>
+        <div className="flex-1 h-1 flex items-center justify-center pointer-events-none">
+          <div className="w-8 h-1 bg-slate-200 dark:bg-slate-700 rounded-full"></div>
+        </div>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -154,6 +219,7 @@ interface PreviewModalProps {
 }
 
 const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, onClose }) => {
+  const { t } = useTranslation();
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(initialRotation);
   const [rendering, setRendering] = useState(false);
@@ -180,8 +246,6 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
       if (!pdfPage || !canvasRef.current) return;
       setRendering(true);
       try {
-        // We use the rotation in viewport but rotate the canvas instead for smoother feel if we were to animate
-        // Actually pdf.js viewport rotation is standard.
         const viewport = pdfPage.getViewport({ scale, rotation: (pdfPage.rotate + rotation) % 360 });
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
@@ -207,8 +271,8 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
           <div>
-            <h3 className="font-bold text-lg text-slate-800 dark:text-white">Page Preview</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Page {pageIndex + 1} • {rotation}° Rotation</p>
+            <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t("Preview")}</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t("Page")} {pageIndex + 1} • {rotation}° {t("Rotate")}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-2">
@@ -271,7 +335,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
             onClick={onClose}
             className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700"
           >
-            Close
+            {t("Cancel")}
           </button>
         </div>
       </div>
@@ -289,6 +353,11 @@ export const RotateTool = () => {
   const [previewPage, setPreviewPage] = useState<PageItem | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -327,7 +396,7 @@ export const RotateTool = () => {
           }).promise;
 
           pageItems.push({
-            id: i.toString(),
+            id: Math.random().toString(36).substr(2, 9), // Use random ID for better DND stability
             originalIndex: i - 1,
             canvasUrl: canvas.toDataURL('image/jpeg', 0.8),
             rotation: 0
@@ -344,6 +413,41 @@ export const RotateTool = () => {
     }
   };
 
+  const handleDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over) return;
+
+    if (active.id !== over.id) {
+      setPages((items) => {
+        const oldIndex = items.findIndex((item) => item.id === active.id);
+        const newIndex = items.findIndex((item) => item.id === over.id);
+
+        if (selectedIds.includes(active.id)) {
+          const movingItems = items.filter(p => selectedIds.includes(p.id));
+          const remainingItems = items.filter(p => !selectedIds.includes(p.id));
+          const targetIdx = remainingItems.findIndex(p => p.id === over.id);
+          remainingItems.splice(targetIdx, 0, ...movingItems);
+          return remainingItems;
+        }
+
+        return arrayMove(items, oldIndex, newIndex);
+      });
+    }
+  };
+
+  const handleRemove = (id: string) => {
+    setPages(prev => prev.filter(p => p.id !== id));
+    setSelectedIds(prev => prev.filter(sid => sid !== id));
+  };
+
+  const handleRemoveSelected = () => {
+    if (selectedIds.length === 0) return;
+    if (window.confirm(t("reorganize_tool.remove_selected") + ` (${selectedIds.length})?`)) {
+      setPages(prev => prev.filter(p => !selectedIds.includes(p.id)));
+      setSelectedIds([]);
+    }
+  };
+
   const handleRotate = (id: string, degrees: number) => {
     setPages(prevPages => prevPages.map(page => {
       if (page.id === id) {
@@ -355,7 +459,6 @@ export const RotateTool = () => {
 
   const handleRotateSelected = (degrees: number) => {
     if (selectedIds.length === 0) {
-      // If no selection, rotate ALL pages
       setPages(prevPages => prevPages.map(page => ({
         ...page,
         rotation: (page.rotation + degrees + 360) % 360
@@ -385,10 +488,7 @@ export const RotateTool = () => {
   };
 
   const handleReset = () => {
-    setPages(prevPages => prevPages.map(p => ({ ...p, rotation: 0 })));
-    setSelectedIds([]);
-    setStatus(MergeStatus.IDLE);
-    setDownloadUrl(null);
+    if (file) loadFile(file);
   };
 
   const handleSave = async () => {
@@ -397,11 +497,12 @@ export const RotateTool = () => {
     setProcessing(true);
     setStatus(MergeStatus.PROCESSING);
     try {
-      // Sort pages by original index to ensure we apply rotations to correct pages
-      const sortedPages = [...pages].sort((a, b) => a.originalIndex - b.originalIndex);
-      const rotations = sortedPages.map(p => p.rotation);
+      const modifications = pages.map(p => ({
+        originalIndex: p.originalIndex,
+        rotation: p.rotation
+      }));
 
-      const resultBytes = await rotateSpecificPages(file.file, rotations);
+      const resultBytes = await modifyPdfPages(file.file, modifications);
 
       const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
@@ -410,7 +511,7 @@ export const RotateTool = () => {
     } catch (e) {
       console.error(e);
       setStatus(MergeStatus.ERROR);
-      alert("Failed to rotate PDF.");
+      alert("Failed to process PDF.");
     } finally {
       setProcessing(false);
     }
@@ -483,7 +584,17 @@ export const RotateTool = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-2">
+          {selectedIds.length > 0 && (
+            <button
+              onClick={handleRemoveSelected}
+              className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800"
+            >
+              <Trash2 size={18} />
+              <span className="hidden sm:inline">{t("reorganize_tool.remove_selected")}</span> ({selectedIds.length})
+            </button>
+          )}
+
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mx-2">
             <button
               onClick={() => handleRotateSelected(-90)}
               className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
@@ -512,11 +623,11 @@ export const RotateTool = () => {
           {status === MergeStatus.SUCCESS ? (
             <a
               href={downloadUrl!}
-              download={`rotated_${file.name}`}
+              download={`modified_${file.name}`}
               className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2 active:scale-95"
             >
               <Download size={18} />
-              Download
+              {t("Download PDF")}
             </a>
           ) : (
             <button
@@ -544,7 +655,7 @@ export const RotateTool = () => {
         {!loading && pages.length > 0 && (
           <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 pl-4 pr-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm mb-8">
             <div className="flex items-center gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
-              Selection
+              {t("rotate_tool.selection")}
               <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-1">
                 <button onClick={handleSelectAll} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-indigo-600 transition-all">{t("rotate_tool.all")}</button>
                 <button onClick={handleClearSelection} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-slate-600 dark:text-slate-400 transition-all">{t("rotate_tool.none")}</button>
@@ -565,18 +676,30 @@ export const RotateTool = () => {
           </div>
         ) : (
           <div className="min-h-[500px]">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-6 pb-20">
-              {pages.map((page) => (
-                <RotatePage
-                  key={page.id}
-                  page={page}
-                  isSelected={selectedIds.includes(page.id)}
-                  onRotate={handleRotate}
-                  onToggleSelect={handleToggleSelect}
-                  onPreview={(p) => setPreviewPage(p)}
-                />
-              ))}
-            </div>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext
+                items={pages.map(p => p.id)}
+                strategy={rectSortingStrategy}
+              >
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-6 pb-20">
+                  {pages.map((page) => (
+                    <RotatePage
+                      key={page.id}
+                      page={page}
+                      isSelected={selectedIds.includes(page.id)}
+                      onRotate={handleRotate}
+                      onRemove={handleRemove}
+                      onToggleSelect={handleToggleSelect}
+                      onPreview={(p) => setPreviewPage(p)}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
 
             {previewPage && file && (
               <PreviewModal
