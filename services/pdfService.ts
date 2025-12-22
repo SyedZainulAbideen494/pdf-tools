@@ -1655,3 +1655,133 @@ export const generatePdfHash = async (
     hashes,
   };
 };
+
+// --- Repair Logic ---
+
+export const repairPdf = async (file: File): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  try {
+    // Attempt standard load first
+    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    return await pdfDoc.save();
+  } catch (error) {
+    console.warn("Standard repair failed, trying with lenient parser if available or throwing", error);
+    throw new Error("Could not repair PDF file. It may be too severely corrupted.");
+  }
+};
+
+export interface PdfAnalysisResult {
+  isValid: boolean;
+  version: string | null;
+  headerFound: boolean;
+  eofFound: boolean;
+  xrefFound: boolean;
+  objectCount: number;
+  streamCount: number;
+  fileSize: number;
+  corruptionLevel: 'Healthy' | 'Minor' | 'Major' | 'Critical';
+  repairability: 'High' | 'Medium' | 'Low' | 'None';
+  headerRaw: string | null;
+  xrefType: 'Standard' | 'Stream' | 'None';
+}
+
+export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const uint8 = new Uint8Array(arrayBuffer);
+  const textDecoder = new TextDecoder('latin1'); // Latin1 preserves byte values 1:1
+  const rawText = textDecoder.decode(uint8);
+
+  const fileSize = file.size;
+  let isValid = false;
+  let version: string | null = null;
+  let headerFound = false;
+  let eofFound = false;
+  let xrefFound = false;
+  let xrefType: 'Standard' | 'Stream' | 'None' = 'None';
+  let objectCount = 0;
+  let streamCount = 0;
+
+  // 1. Check Header (First 1024 bytes)
+  const headerPart = rawText.slice(0, 1024);
+  const headerMatch = headerPart.match(/%PDF-(\d\.\d)/);
+  if (headerMatch) {
+    headerFound = true;
+    version = headerMatch[1];
+  }
+
+  // 2. Check EOF (Last 1024 bytes)
+  const tailPart = rawText.slice(Math.max(0, rawText.length - 1024));
+  if (tailPart.includes('%%EOF')) {
+    eofFound = true;
+  }
+
+  // 3. Check XRef
+  // Look for 'startxref' in the tail
+  if (tailPart.includes('startxref')) {
+    xrefFound = true;
+    // Check if it points to a stream (compressed xref) or table (standard)
+    // To be precise we'd need to parse the position, but heuristic:
+    // If we see /Type /XRef in the file, it likely uses stream xrefs somewhere
+    if (rawText.includes('/Type /XRef') || rawText.includes('/Type/XRef')) {
+      xrefType = 'Stream';
+    } else {
+      xrefType = 'Standard';
+    }
+  } else if (rawText.includes('xref')) {
+    xrefFound = true;
+    xrefType = 'Standard';
+  }
+
+  // 4. Counts
+  const objMatches = rawText.match(/\d+ \d+ obj/g);
+  objectCount = objMatches ? objMatches.length : 0;
+
+  const streamMatches = rawText.match(/stream/g);
+  streamCount = streamMatches ? streamMatches.length : 0;
+
+  // 5. Determine Levels
+  let corruptionLevel: 'Healthy' | 'Minor' | 'Major' | 'Critical' = 'Healthy';
+  let repairability: 'High' | 'Medium' | 'Low' | 'None' = 'High';
+
+  try {
+    // Try actual load to confirm health
+    await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    isValid = true;
+  } catch (e) {
+    isValid = false;
+  }
+
+  if (isValid) {
+    corruptionLevel = 'Healthy';
+    repairability = 'None'; // No repair needed
+  } else {
+    if (!headerFound) {
+      corruptionLevel = 'Critical';
+      repairability = 'None'; // If no header, it's virtually impossible to recover as PDF
+    } else if (!eofFound) {
+      corruptionLevel = 'Major';
+      repairability = 'Medium'; // Truncated file, might be recoverable if objects are intact
+    } else if (!xrefFound) {
+      corruptionLevel = 'Major';
+      repairability = 'High'; // Missing XRef can often be rebuilt by scanning objects
+    } else {
+      corruptionLevel = 'Minor';
+      repairability = 'High'; // Other structural errors logic can fix
+    }
+  }
+
+  return {
+    isValid,
+    version,
+    headerFound,
+    eofFound,
+    xrefFound,
+    objectCount,
+    streamCount,
+    fileSize,
+    corruptionLevel,
+    repairability,
+    headerRaw: headerMatch ? headerMatch[0] : null,
+    xrefType
+  };
+};

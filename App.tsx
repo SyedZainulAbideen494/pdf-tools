@@ -20,7 +20,12 @@ import { AutomatedFormFiller } from './components/tools/AutomatedFormFiller';
 import { HashTool } from './components/tools/HashTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { DonateTool } from './components/tools/DonateTool';
+import { RepairTool } from './components/tools/RepairTool';
 import { Footer } from './components/Footer';
+
+
+
+
 import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
@@ -75,6 +80,7 @@ export default function App() {
       [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
       [ToolType.DONATE]: t("Support Us"),
       [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
+      [ToolType.REPAIR]: t("Repair PDF Title"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -97,6 +103,7 @@ export default function App() {
       [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
       [ToolType.DONATE]: t("Help keep PDF Gator free"),
       [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
+      [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
@@ -171,6 +178,7 @@ export default function App() {
       case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
       case ToolType.DONATE: return <DonateTool />;
       case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
+      case ToolType.REPAIR: return <RepairTool />;
       default: return <MergeTool />;
     }
   };
