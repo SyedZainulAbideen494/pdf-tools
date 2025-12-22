@@ -566,5 +566,8 @@
     "Save and View": "Save and View",
     "Save As New File": "Save As New File",
     "Failed to save document.": "Failed to save document.",
-    "Change": "Change"
+    "Change": "Change",
+    "Preview": "Preview",
+    "Preview Annotated PDF": "Preview Annotated PDF",
+    "Failed to generate preview.": "Failed to generate preview."
 }

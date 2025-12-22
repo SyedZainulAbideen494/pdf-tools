@@ -42,7 +42,10 @@ import {
     Hash,
     Smile,
     Save,
-    XCircle
+    XCircle,
+    Printer,
+    ExternalLink,
+    Eye
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -136,6 +139,9 @@ interface AdvancedTextAnnotation extends BaseAnnotation {
     color: string;
     letterSpacing: number;
     lineHeight: number;
+    bold: boolean;
+    italic: boolean;
+    underline: boolean;
     width: number;
     height: number;
 }
@@ -372,14 +378,17 @@ export const AnnotateTool: React.FC = () => {
         fontFamily: 'Helvetica',
         color: '#000000',
         letterSpacing: 0,
-        lineHeight: 1.2
+        lineHeight: 1.2,
+        bold: false,
+        italic: false,
+        underline: false
     });
 
     const updateAdvancedText = (id: string, update: Partial<AdvancedTextAnnotation>) => {
         setAnnotations(prev => prev.map(ann => {
             if (ann.id === id && ann.type === 'advanced-text') {
                 const updated = { ...ann, ...update };
-                const dims = getTextDimensions(updated.text, updated.fontSize, updated.fontFamily, false);
+                const dims = getTextDimensions(updated.text, updated.fontSize, updated.fontFamily, updated.bold);
                 return { ...updated, width: dims.width, height: dims.height };
             }
             return ann;
@@ -613,6 +622,9 @@ export const AnnotateTool: React.FC = () => {
                 color: advancedTextToolConfig.color,
                 letterSpacing: advancedTextToolConfig.letterSpacing,
                 lineHeight: advancedTextToolConfig.lineHeight,
+                bold: advancedTextToolConfig.bold,
+                italic: advancedTextToolConfig.italic,
+                underline: advancedTextToolConfig.underline,
                 width: 150, // Default width
                 height: 50  // Default height
             };
@@ -770,11 +782,10 @@ export const AnnotateTool: React.FC = () => {
         setSelectedId(null);
     };
 
-    const handleSaveDocument = async (isSaveAs: boolean) => {
-        if (!file) return;
-        setLoading(true);
+    const generateBurnedPdfBlob = async (): Promise<Blob | null> => {
+        if (!file) return null;
         try {
-            // 1. Get the bytes from the active viewer document (captures form field values)
+            // 1. Get the bytes from the active viewer document
             let basePdfBuffer: Uint8Array;
             if (pdfDoc && typeof pdfDoc.saveDocument === 'function') {
                 basePdfBuffer = await pdfDoc.saveDocument();
@@ -782,14 +793,13 @@ export const AnnotateTool: React.FC = () => {
                 basePdfBuffer = new Uint8Array(await file.file.arrayBuffer());
             }
 
-            // 2. Load into pdf-lib for adding professional annotations
+            // 2. Load into pdf-lib
             const pdfLibDoc = await PDFDocument.load(basePdfBuffer);
-            const helvetica = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
-
             const pdfPages = pdfLibDoc.getPages();
 
             for (const ann of annotations) {
                 const page = pdfPages[ann.pageIndex];
+                if (!page) continue;
                 const { height } = page.getSize();
 
                 let r = 0, g = 0, b = 0;
@@ -834,38 +844,35 @@ export const AnnotateTool: React.FC = () => {
                 } else if (ann.type === 'advanced-text') {
                     let selectedFont;
                     try {
-                        if (ann.fontFamily === 'Courier') selectedFont = await pdfLibDoc.embedFont(StandardFonts.Courier);
-                        else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') selectedFont = await pdfLibDoc.embedFont(StandardFonts.TimesRoman);
-                        else selectedFont = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
+                        const isBold = (ann as any).bold;
+                        const isItalic = (ann as any).italic;
+                        if (ann.fontFamily === 'Courier') {
+                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.CourierBoldOblique : isBold ? StandardFonts.CourierBold : isItalic ? StandardFonts.CourierOblique : StandardFonts.Courier);
+                        } else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') {
+                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.TimesRomanBoldItalic : isBold ? StandardFonts.TimesRomanBold : isItalic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman);
+                        } else {
+                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica);
+                        }
                     } catch {
                         selectedFont = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
                     }
 
                     const lines = ann.text.split('\n');
                     lines.forEach((line, index) => {
-                        const lh = ann.lineHeight || 1.2;
-                        const yPos = height - ann.y - (ann.fontSize * 0.75) - (index * ann.fontSize * lh);
-
-                        if (ann.letterSpacing === 0) {
-                            page.drawText(line, {
-                                x: ann.x,
-                                y: yPos,
-                                size: ann.fontSize,
-                                font: selectedFont,
-                                color: rgb(r, g, b),
-                            });
+                        const lh = (ann as any).lineHeight || 1.2;
+                        const yPos = height - ann.y - (ann.fontSize * 0.8) - (index * ann.fontSize * lh);
+                        if ((ann as any).letterSpacing === 0) {
+                            page.drawText(line, { x: ann.x, y: yPos, size: ann.fontSize, font: selectedFont, color: rgb(r, g, b) });
                         } else {
                             let currentX = ann.x;
                             for (const char of line) {
-                                page.drawText(char, {
-                                    x: currentX,
-                                    y: yPos,
-                                    size: ann.fontSize,
-                                    font: selectedFont,
-                                    color: rgb(r, g, b),
-                                });
-                                currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+                                page.drawText(char, { x: currentX, y: yPos, size: ann.fontSize, font: selectedFont, color: rgb(r, g, b) });
+                                currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + (ann as any).letterSpacing;
                             }
+                        }
+                        if ((ann as any).underline) {
+                            const lineWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
+                            page.drawLine({ start: { x: ann.x, y: yPos - 2 }, end: { x: ann.x + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
                         }
                     });
                 } else if (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') {
@@ -873,31 +880,16 @@ export const AnnotateTool: React.FC = () => {
                     const headSize = (ann.strokeWidth || 2) * 4;
                     const x2 = ann.x + ann.width;
                     const y2 = ann.y + ann.height;
-
-                    page.drawLine({
-                        start: { x: ann.x, y: height - ann.y },
-                        end: { x: x2, y: height - y2 },
-                        thickness: ann.strokeWidth,
-                        color: rgb(r, g, b),
-                        opacity: ann.opacity
-                    });
-
+                    page.drawLine({ start: { x: ann.x, y: height - ann.y }, end: { x: x2, y: height - y2 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                     if (ann.type === 'arrow' || ann.type === 'double-arrow') {
-                        const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6);
-                        const yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
-                        const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6);
-                        const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
-
+                        const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6), yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
+                        const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6), yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
                         page.drawLine({ start: { x: x2, y: height - y2 }, end: { x: xHead1, y: height - yHead1 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                         page.drawLine({ start: { x: x2, y: height - y2 }, end: { x: xHead2, y: height - yHead2 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                     }
-
                     if (ann.type === 'double-arrow') {
-                        const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6);
-                        const yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
-                        const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6);
-                        const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
-
+                        const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6), yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
+                        const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6), yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
                         page.drawLine({ start: { x: ann.x, y: height - ann.y }, end: { x: xHead1, y: height - yHead1 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                         page.drawLine({ start: { x: ann.x, y: height - ann.y }, end: { x: xHead2, y: height - yHead2 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                     }
@@ -911,43 +903,27 @@ export const AnnotateTool: React.FC = () => {
                     page.drawLine({ start: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.2) }, end: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.8) }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                 } else if (ann.type === 'numbering') {
                     const s = ann.width;
-                    if (ann.shape === 'circle') {
-                        page.drawEllipse({ x: ann.x + s / 2, y: height - (ann.y + s / 2), xScale: s / 2, yScale: s / 2, color: rgb(r, g, b), opacity: ann.opacity });
-                    } else {
-                        page.drawRectangle({ x: ann.x, y: height - ann.y - s, width: s, height: s, color: rgb(r, g, b), opacity: ann.opacity });
-                    }
-                    page.drawText(ann.number.toString(), {
-                        x: ann.x + (ann.number > 9 ? s * 0.2 : s * 0.35),
-                        y: height - (ann.y + s * 0.65),
-                        size: s * 0.5,
-                        color: rgb(1, 1, 1),
-                        opacity: ann.opacity
-                    });
+                    if (ann.shape === 'circle') page.drawEllipse({ x: ann.x + s / 2, y: height - (ann.y + s / 2), xScale: s / 2, yScale: s / 2, color: rgb(r, g, b), opacity: ann.opacity });
+                    else page.drawRectangle({ x: ann.x, y: height - ann.y - s, width: s, height: s, color: rgb(r, g, b), opacity: ann.opacity });
+                    page.drawText(ann.number.toString(), { x: ann.x + (ann.number > 9 ? s * 0.2 : s * 0.35), y: height - (ann.y + s * 0.65), size: s * 0.5, color: rgb(1, 1, 1), opacity: ann.opacity });
                 } else if (ann.type === 'emoji') {
                     try {
                         const emojiCanvas = document.createElement('canvas');
                         const ctx = emojiCanvas.getContext('2d');
                         if (ctx) {
-                            const size = 128;
-                            emojiCanvas.width = size;
-                            emojiCanvas.height = size;
-                            ctx.font = `${size * 0.8}px serif`;
-                            ctx.textBaseline = 'middle';
-                            ctx.textAlign = 'center';
+                            const size = 128; emojiCanvas.width = size; emojiCanvas.height = size;
+                            ctx.font = `${size * 0.8}px serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
                             ctx.fillText(ann.emoji, size / 2, size / 2);
                             const emojiImage = await pdfLibDoc.embedPng(emojiCanvas.toDataURL('image/png'));
                             page.drawImage(emojiImage, { x: ann.x, y: height - ann.y - ann.fontSize, width: ann.fontSize, height: ann.fontSize, opacity: ann.opacity });
                         }
-                    } catch (e) {
-                        console.error('Failed to embed emoji:', e);
-                    }
+                    } catch (e) { console.error('Failed to embed emoji:', e); }
                 } else if (ann.type === 'text') {
                     const lines = ann.text.split('\n');
                     let fontToUse = StandardFonts.Helvetica;
                     if (ann.fontFamily === 'Courier') fontToUse = ann.bold && ann.italic ? StandardFonts.CourierBoldOblique : ann.bold ? StandardFonts.CourierBold : ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier;
                     else if (ann.fontFamily === 'TimesRoman') fontToUse = ann.bold && ann.italic ? StandardFonts.TimesRomanBoldItalic : ann.bold ? StandardFonts.TimesRomanBold : ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman;
                     else fontToUse = ann.bold && ann.italic ? StandardFonts.HelveticaBoldOblique : ann.bold ? StandardFonts.HelveticaBold : ann.italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
-
                     const embeddedFont = await pdfLibDoc.embedFont(fontToUse);
                     for (let i = 0; i < lines.length; i++) {
                         const yPos = height - ann.y - (ann.fontSize * 0.8) - (i * ann.fontSize * 1.2);
@@ -964,7 +940,20 @@ export const AnnotateTool: React.FC = () => {
             }
 
             const pdfBytes = await pdfLibDoc.save();
-            const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+            return new Blob([pdfBytes as any], { type: 'application/pdf' });
+        } catch (error) {
+            console.error('Error generating burned PDF:', error);
+            return null;
+        }
+    };
+
+    const handleSaveDocument = async (isSaveAs: boolean) => {
+        if (!file) return;
+        setLoading(true);
+        try {
+            const blob = await generateBurnedPdfBlob();
+            if (!blob) throw new Error('Failed to generate PDF');
+
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
@@ -980,9 +969,71 @@ export const AnnotateTool: React.FC = () => {
                 setUndoStack([]);
                 setRedoStack([]);
             }
+
         } catch (err) {
             console.error(err);
             alert('Error saving PDF');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handlePrint = async () => {
+        if (!file) return;
+        setLoading(true);
+        try {
+            const blob = await generateBurnedPdfBlob();
+            if (!blob) throw new Error('Failed to generate PDF');
+            const url = URL.createObjectURL(blob);
+
+            // Create hidden iframe for printing
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = url;
+            document.body.appendChild(iframe);
+
+            iframe.onload = () => {
+                const contentWindow = iframe.contentWindow;
+                if (!contentWindow) return;
+                const cleanup = () => {
+                    try {
+                        if (document.body.contains(iframe)) document.body.removeChild(iframe);
+                        URL.revokeObjectURL(url);
+                    } catch (e) {
+                        console.warn("Print cleanup error:", e);
+                    }
+                };
+                contentWindow.onafterprint = cleanup;
+                try {
+                    contentWindow.focus();
+                    contentWindow.print();
+                } catch (e) {
+                    console.error("Print error:", e);
+                }
+                setTimeout(cleanup, 300000);
+            };
+
+        } catch (err) {
+            console.error(err);
+            alert(t('Failed to print document.'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handlePreview = async () => {
+        if (!file) return;
+        setLoading(true);
+        try {
+            const blob = await generateBurnedPdfBlob();
+            if (!blob) throw new Error('Failed to generate PDF');
+            const url = URL.createObjectURL(blob);
+            window.open(url, '_blank');
+            // Revoke after a delay to allow the new tab to load
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (err) {
+            console.error(err);
+            alert(t('Failed to generate preview.'));
         } finally {
             setLoading(false);
         }
@@ -1094,6 +1145,16 @@ export const AnnotateTool: React.FC = () => {
 
                         <div className="flex items-center gap-2">
                             <button
+                                onClick={handlePreview}
+                                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700 hover:-translate-y-0.5 transition-all"
+                                title={t('Preview Annotated PDF')}
+                                disabled={loading}
+                            >
+                                <Eye size={18} />
+                                <span className="hidden sm:inline">Preview</span>
+                            </button>
+
+                            <button
                                 onClick={() => handleSaveDocument(false)}
                                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
                                 title={t('Save and View')}
@@ -1106,6 +1167,31 @@ export const AnnotateTool: React.FC = () => {
                                 title={t('Save As New File')}
                             >
                                 <Download size={18} />
+                            </button>
+
+                            <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1" />
+
+                            <button
+                                onClick={handlePrint}
+                                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
+                                title={t('Print Document')}
+                                disabled={loading}
+                            >
+                                <Printer size={20} />
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    if (file) {
+                                        const url = URL.createObjectURL(file.file);
+                                        window.open(url, '_blank');
+                                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                                    }
+                                }}
+                                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
+                                title={t('Open in Browser PDF Viewer')}
+                            >
+                                <ExternalLink size={20} />
                             </button>
                         </div>
                     </div>
@@ -1226,7 +1312,7 @@ export const AnnotateTool: React.FC = () => {
                                     className="absolute inset-0 w-full h-full pointer-events-none"
                                     viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
                                 >
-                                    {annotations.filter(a => a.pageIndex === idx).map(ann => (
+                                    {annotations.filter(a => a.pageIndex === idx && !(a.type === 'advanced-text' && editingAdvancedTextId === a.id)).map(ann => (
                                         <g key={ann.id} className={(activeTool === 'select' || activeTool === 'eraser') ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
                                             {ann.type === 'pen' || ann.type === 'highlighter' ? (
                                                 <polyline
@@ -1334,18 +1420,30 @@ export const AnnotateTool: React.FC = () => {
                                                 >
                                                     {ann.emoji}
                                                 </text>
-                                            ) : ann.type === 'text' ? (
-                                                <text
-                                                    x={ann.x} y={ann.y} fill={ann.color} fontSize={ann.fontSize}
-                                                    fontFamily={ann.fontFamily}
-                                                    fontWeight={ann.bold ? 'bold' : 'normal'}
-                                                    fontStyle={ann.italic ? 'italic' : 'normal'}
-                                                    textDecoration={ann.underline ? 'underline' : 'none'}
-                                                >
-                                                    {ann.text.split('\n').map((line, i) => (
-                                                        <tspan key={i} x={ann.x} dy={i === 0 ? '0.8em' : '1.2em'}>{line}</tspan>
-                                                    ))}
-                                                </text>
+                                            ) : (ann.type === 'text' || ann.type === 'advanced-text') ? (
+                                                (ann.type === 'advanced-text' && editingAdvancedTextId === ann.id) ? null : (
+                                                    <text
+                                                        x={ann.x} y={ann.y} fill={ann.color} fontSize={ann.fontSize}
+                                                        fontFamily={ann.fontFamily}
+                                                        fontWeight={(ann as any).bold ? 'bold' : 'normal'}
+                                                        fontStyle={(ann as any).italic ? 'italic' : 'normal'}
+                                                        textDecoration={(ann as any).underline ? 'underline' : 'none'}
+                                                        onDoubleClick={() => {
+                                                            if (ann.type === 'advanced-text') {
+                                                                setEditingAdvancedTextId(ann.id);
+                                                                setSelectedId(ann.id);
+                                                            }
+                                                        }}
+                                                        style={{
+                                                            letterSpacing: ann.type === 'advanced-text' ? `${ann.letterSpacing}px` : undefined,
+                                                            lineHeight: ann.type === 'advanced-text' ? ann.lineHeight : 1.2
+                                                        }}
+                                                    >
+                                                        {ann.text.split('\n').map((line, i) => (
+                                                            <tspan key={i} x={ann.x} dy={i === 0 ? '0.8em' : (ann.type === 'advanced-text' ? `${ann.lineHeight}em` : '1.2em')}>{line}</tspan>
+                                                        ))}
+                                                    </text>
+                                                )
                                             ) : ann.type === 'image' ? (
                                                 <image
                                                     href={ann.dataUrl}
@@ -1372,37 +1470,26 @@ export const AnnotateTool: React.FC = () => {
                                 {/* --- INTERACTION LAYER --- */}
                                 <div className="absolute inset-0 pointer-events-none">
                                     {/* Advanced Text Annotations (HTML-based editing) */}
-                                    {annotations.filter(a => a.pageIndex === idx && a.type === 'advanced-text').map(ann => {
-                                        const isSelected = selectedId === ann.id;
-                                        const isEditing = editingAdvancedTextId === ann.id;
-                                        const advancedAnn = ann as AdvancedTextAnnotation;
+                                    {
+                                        annotations.filter(a => a.pageIndex === idx && a.type === 'advanced-text' && editingAdvancedTextId === a.id).map(ann => {
+                                            const advancedAnn = ann as AdvancedTextAnnotation;
 
-                                        return (
-                                            <div
-                                                key={ann.id}
-                                                className={`absolute cursor-move select-none group/text ${isSelected ? 'z-[100]' : 'z-10'}`}
-                                                style={{
-                                                    left: advancedAnn.x * scale,
-                                                    top: advancedAnn.y * scale,
-                                                    pointerEvents: 'auto'
-                                                }}
-                                                onMouseDown={(e) => {
-                                                    e.stopPropagation();
-                                                    if (activeTool === 'eraser') {
-                                                        saveToUndo();
-                                                        setAnnotations(prev => prev.filter(a => a.id !== ann.id));
-                                                        return;
-                                                    }
-                                                    setSelectedId(ann.id);
-                                                    setIsMoving(ann.id);
-                                                    const rect = (e.currentTarget.closest('[id^="ann-page-"]') as HTMLElement).getBoundingClientRect();
-                                                    setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                }}
-                                            >
-
-                                                {isEditing ? (
+                                            return (
+                                                <div
+                                                    key={ann.id}
+                                                    className="absolute z-[100]"
+                                                    style={{
+                                                        left: advancedAnn.x * scale,
+                                                        top: advancedAnn.y * scale,
+                                                        pointerEvents: 'auto'
+                                                    }}
+                                                >
                                                     <textarea
-                                                        autoFocus
+                                                        ref={(el) => {
+                                                            if (el && editingAdvancedTextId === ann.id) {
+                                                                el.focus();
+                                                            }
+                                                        }}
                                                         value={advancedAnn.text}
                                                         onFocus={(e) => {
                                                             const val = e.target.value;
@@ -1411,16 +1498,16 @@ export const AnnotateTool: React.FC = () => {
                                                         }}
                                                         onChange={(e) => updateAdvancedText(ann.id, { text: e.target.value })}
                                                         onBlur={() => setEditingAdvancedTextId(null)}
-                                                        className="bg-transparent border-none outline-none resize-none overflow-hidden p-2 m-0 leading-tight"
+                                                        className="bg-white/90 dark:bg-slate-900/90 border border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm"
                                                         style={{
                                                             fontSize: `${advancedAnn.fontSize * scale}px`,
                                                             fontFamily: advancedAnn.fontFamily,
                                                             color: advancedAnn.color,
                                                             letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
                                                             lineHeight: advancedAnn.lineHeight,
-                                                            width: 'auto',
-                                                            minWidth: '50px',
-                                                            minHeight: '1em'
+                                                            width: `${Math.max(100, advancedAnn.width * scale)}px`,
+                                                            height: `${Math.max(40, advancedAnn.height * scale)}px`,
+                                                            pointerEvents: 'auto'
                                                         }}
                                                         onKeyDown={(e) => {
                                                             if (e.key === 'Enter' && !e.shiftKey) {
@@ -1429,25 +1516,10 @@ export const AnnotateTool: React.FC = () => {
                                                         }}
                                                         rows={advancedAnn.text.split('\n').length || 1}
                                                     />
-                                                ) : (
-                                                    <div
-                                                        onDoubleClick={() => setEditingAdvancedTextId(ann.id)}
-                                                        className="whitespace-pre-wrap transition-colors duration-200 p-2 hover:bg-slate-50/10 rounded-lg cursor-move"
-                                                        style={{
-                                                            fontSize: `${advancedAnn.fontSize * scale}px`,
-                                                            fontFamily: advancedAnn.fontFamily,
-                                                            color: advancedAnn.color,
-                                                            letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
-                                                            lineHeight: advancedAnn.lineHeight,
-                                                        }}
-                                                    >
-                                                        {advancedAnn.text || (isSelected ? 'Double click to type' : '')}
-                                                    </div>
-                                                )}
-
-                                            </div>
-                                        );
-                                    })}
+                                                </div>
+                                            );
+                                        })
+                                    }
                                 </div>
 
                                 {/* Cursor Follower for Signature Tool */}
@@ -1795,6 +1867,40 @@ export const AnnotateTool: React.FC = () => {
                                             <option value="TimesRoman">Times Roman</option>
                                         </select>
                                     </div>
+
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Styles')}</label>
+                                        <div className="flex gap-1">
+                                            {[
+                                                { id: 'bold', icon: Bold },
+                                                { id: 'italic', icon: Italic },
+                                                { id: 'underline', icon: Underline }
+                                            ].map(style => (
+                                                <button
+                                                    key={style.id}
+                                                    onClick={() => {
+                                                        const prop = style.id as keyof AdvancedTextAnnotation;
+                                                        if (selectedId) {
+                                                            const ann = annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation;
+                                                            if (ann && ann.type === 'advanced-text') {
+                                                                updateAdvancedText(selectedId, { [prop]: !ann[prop] });
+                                                            }
+                                                        } else {
+                                                            setAdvancedTextToolConfig(prev => ({ ...prev, [prop]: !prev[prop] }));
+                                                        }
+                                                    }}
+                                                    className={`p-2 rounded-lg border transition-all ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text'
+                                                        ? (annotations.find(a => a.id === selectedId) as any)[style.id]
+                                                        : (advancedTextToolConfig as any)[style.id])
+                                                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
+                                                        : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'
+                                                        }`}
+                                                >
+                                                    <style.icon size={14} />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
                                     <div className="space-y-3">
                                         <div className="flex justify-between items-center">
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Size')}</label>
@@ -1933,7 +2039,7 @@ export const AnnotateTool: React.FC = () => {
                             </p>
                         </div>
                     </div>
-                </div>
+                </div >
 
                 {showSignaturePad && (
                     <SignatureModal
@@ -1943,14 +2049,17 @@ export const AnnotateTool: React.FC = () => {
                         }}
                         onCancel={() => setShowSignaturePad(false)}
                     />
-                )}
+                )
+                }
 
-                {loading && (
-                    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-4">
-                        <Loader2 className="animate-spin text-white" size={48} />
-                        <p className="text-white font-black uppercase tracking-widest animate-pulse">Processing Document...</p>
-                    </div>
-                )}
+                {
+                    loading && (
+                        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-4">
+                            <Loader2 className="animate-spin text-white" size={48} />
+                            <p className="text-white font-black uppercase tracking-widest animate-pulse">Processing Document...</p>
+                        </div>
+                    )
+                }
             </div >
         </>
     );
