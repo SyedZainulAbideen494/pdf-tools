@@ -1870,6 +1870,89 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   };
 
+  const handlePrint = async () => {
+    if (!file || !pdfDoc) return;
+    setLoading(true);
+
+    try {
+      // 1. Get filled form field data from PDF.js
+      const filledPdfBytes = await pdfDoc.saveDocument();
+
+      // 2. Combine with custom annotations and signatures
+      const finalPdfBytes = await applyFullModificationsToPdf(
+        filledPdfBytes,
+        textAnnotations
+          .filter(ann => ann.text.trim().length > 0)
+          .map(ann => ({
+            text: ann.text,
+            pageIndex: ann.pageIndex,
+            x: ann.x,
+            y: ann.y,
+            fontSize: ann.fontSize,
+            fontFamily: ann.fontFamily,
+            color: ann.color,
+            letterSpacing: ann.letterSpacing,
+            lineHeight: ann.lineHeight
+          })),
+        pendingSignatures.map(s => ({
+          pngImageBase64: s.dataUrl,
+          pageIndex: s.pageIndex,
+          x: s.pdfX,
+          y: s.pdfY,
+          width: s.pdfWidth,
+          height: s.pdfHeight
+        }))
+      );
+
+      const newBlob = new Blob([finalPdfBytes as any], { type: 'application/pdf' });
+      const url = URL.createObjectURL(newBlob);
+
+      // Create hidden iframe for printing
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = url;
+      document.body.appendChild(iframe);
+
+      iframe.onload = () => {
+        const contentWindow = iframe.contentWindow;
+        if (!contentWindow) return;
+
+        // Cleanup callback to remove iframe and revoke URL
+        const cleanup = () => {
+          try {
+            if (document.body.contains(iframe)) {
+              document.body.removeChild(iframe);
+            }
+            URL.revokeObjectURL(url);
+          } catch (e) {
+            console.warn("Print cleanup error:", e);
+          }
+        };
+
+        // Modern browsers: Wait for print dialog to close
+        contentWindow.onafterprint = cleanup;
+
+        try {
+          contentWindow.focus();
+          contentWindow.print();
+        } catch (e) {
+          console.error("Print error:", e);
+        }
+
+        // Fallback: If onafterprint doesn't fire (some browsers) or print() is non-blocking,
+        // we keep the iframe around for a reasonable time (e.g., 5 minutes).
+        // It's hidden/empty, so low impact. Removing it too early kills the print dialog.
+        setTimeout(cleanup, 300000);
+      };
+
+    } catch (e) {
+      console.error("Failed to prepare document for printing:", e);
+      alert(t("Failed to print document."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   // Text Annotation Handlers
   const handleTextClick = (pageIndex: number, x: number, y: number) => {
@@ -2278,9 +2361,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
 
           <button
-            onClick={() => window.print()}
+            onClick={handlePrint}
             className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
             title={t('Print Document')}
+            disabled={loading}
           >
             <Printer size={20} />
           </button>
