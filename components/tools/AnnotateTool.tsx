@@ -427,6 +427,23 @@ export const AnnotateTool: React.FC = () => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [selectedId, saveToUndo]);
 
+    // Ctrl+Mouse Wheel Zoom
+    useEffect(() => {
+        const handleWheel = (e: WheelEvent) => {
+            if (e.ctrlKey) {
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? -0.1 : 0.1;
+                setScale(prevScale => Math.max(0.5, Math.min(3, prevScale + delta)));
+            }
+        };
+
+        const container = containerRef.current;
+        if (container) {
+            container.addEventListener('wheel', handleWheel, { passive: false });
+            return () => container.removeEventListener('wheel', handleWheel);
+        }
+    }, []);
+
     const undo = () => {
         if (undoStack.length === 0) return;
         const previous = undoStack[undoStack.length - 1];

@@ -8,13 +8,15 @@ import {
   Trash2, Loader2, Maximize, Minimize, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
-  BookOpen, RefreshCcw, Save, XCircle, Calendar
+  BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
+  AlignLeft, Move
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { PWAInstallBanner } from '../PWAInstallBanner';
+import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 
 // Ensure worker is set
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
@@ -27,6 +29,19 @@ interface PendingSignature {
   pdfWidth: number;
   pdfHeight: number;
   dataUrl: string;
+}
+
+interface TextAnnotation {
+  id: string;
+  pageIndex: number;
+  x: number;
+  y: number;
+  text: string;
+  fontSize: number;
+  fontFamily: string;
+  color: string;
+  letterSpacing: number;
+  lineHeight: number;
 }
 
 interface PdfPageProps {
@@ -43,11 +58,22 @@ interface PdfPageProps {
   onRemovePending: (id: string) => void;
   isReaderMode?: boolean;
   searchResults?: { pageIndex: number, rects: { x: number, y: number, width: number, height: number }[] }[];
+  // Text annotation props
+  isTextMode?: boolean;
+  textAnnotations?: TextAnnotation[];
+  onTextClick?: (pageIndex: number, x: number, y: number) => void;
+  onUpdateText?: (id: string, update: Partial<TextAnnotation>) => void;
+  onRemoveText?: (id: string) => void;
+  selectedTextId?: string | null;
+  onSelectText?: (id: string | null) => void;
+  editingTextId?: string | null;
+  onEditText?: (id: string | null) => void;
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
-  page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignatures,
-  onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults
+  page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignatures = [],
+  onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
+  isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -126,7 +152,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    if (isSigningMode) {
+    if (isSigningMode || isTextMode) {
       setMousePos({ x, y });
     }
 
@@ -142,6 +168,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     }
 
     if (isMoving) {
+      // Check if it's a signature being moved
       const sig = pendingSignatures.find(s => s.id === isMoving);
       if (sig) {
         const viewport = page.getViewport({ scale, rotation });
@@ -152,17 +179,33 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           pdfY: sig.pdfY + (currentPdfY - startPdfY)
         });
         setDragStart({ x, y });
+      } else {
+        // Check if it's a text annotation being moved
+        const textAnn = textAnnotations.find(t => t.id === isMoving);
+        if (textAnn && onUpdateText) {
+          const viewport = page.getViewport({ scale, rotation });
+          const [currentPdfX, currentPdfY] = viewport.convertToPdfPoint(x, y);
+          const [startPdfX, startPdfY] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
+
+          onUpdateText(textAnn.id, {
+            x: textAnn.x + (currentPdfX - startPdfX),
+            y: textAnn.y + (currentPdfY - startPdfY)
+          });
+          setDragStart({ x, y });
+        }
       }
     }
   };
 
   const handleClick = (e: React.MouseEvent) => {
-    if (!isSigningMode || !canvasRef.current || !page) return;
+    if (!canvasRef.current || !page) return;
+
     const rect = canvasRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const viewport = page.getViewport({ scale, rotation });
     const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
+
     onPageClick(pageIndex, pdfX, pdfY);
   };
 
@@ -198,7 +241,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       ref={ref}
       id={`pdf-page-${pageIndex}`}
       data-page-index={pageIndex}
-      className={`page relative bg-white transition-all duration-300 rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''}`}
+      className={`page relative bg-white transition-all duration-300 rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
       style={{
         width: isReaderMode ? '100%' : 'fit-content',
         height: isReaderMode ? '100%' : 'auto',
@@ -249,6 +292,23 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         </div>
       )}
 
+      {isTextMode && mousePos && (
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            left: mousePos.x,
+            top: mousePos.y,
+            zIndex: 50
+          }}
+        >
+          <div className="text-purple-600 font-bold opacity-50 bg-purple-50/50 px-2 py-1 rounded border border-purple-400 border-dashed whitespace-nowrap">
+            <Type size={14} className="inline mr-1" />
+            {t('Click to Type')}
+          </div>
+          <div className="w-0.5 h-6 bg-purple-600 animate-pulse absolute -left-1 top-0"></div>
+        </div>
+      )}
+
       {pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
         <div
           key={sig.id}
@@ -289,6 +349,88 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           </div>
         </div>
       ))}
+
+      {/* Text Annotations */}
+      {textAnnotations?.filter(t => t.pageIndex === pageIndex).map(textAnn => {
+        const isSelected = selectedTextId === textAnn.id;
+        const isEditing = editingTextId === textAnn.id;
+        const viewport = page.getViewport({ scale, rotation });
+        const [vx, vy] = viewport.convertToViewportPoint(textAnn.x, textAnn.y);
+
+        // Calculate the approximate height of the text in PDF units
+        // Each line is approximately fontSize * lineHeight
+        const lineCount = textAnn.text.split('\n').length;
+        const textHeightPdf = textAnn.fontSize * textAnn.lineHeight * lineCount;
+
+        // Position text similar to signatures: account for PDF's bottom-left origin
+        const textTop = vy - (textHeightPdf * scale);
+
+        return (
+          <div
+            key={textAnn.id}
+            className={`absolute cursor-move group ${isSelected ? 'ring-2 ring-purple-500 ring-offset-2' : ''}`}
+            style={{
+              left: vx,
+              top: textTop,
+              fontSize: `${textAnn.fontSize * scale}px`,
+              fontFamily: textAnn.fontFamily,
+              color: textAnn.color,
+              letterSpacing: `${textAnn.letterSpacing}px`,
+              lineHeight: textAnn.lineHeight,
+              zIndex: isSelected ? 40 : 30
+            }}
+            onMouseDown={(e) => {
+              if (isEditing) return;
+              e.stopPropagation();
+              const rect = canvasRef.current?.getBoundingClientRect();
+              if (rect) {
+                setIsMoving(textAnn.id);
+                setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+              }
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              onSelectText?.(textAnn.id);
+              onEditText?.(textAnn.id);
+            }}
+          >
+            {isEditing ? (
+              <textarea
+                autoFocus
+                value={textAnn.text}
+                onChange={(e) => onUpdateText?.(textAnn.id, { text: e.target.value })}
+                onBlur={() => onEditText?.(null)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    onEditText?.(null);
+                  }
+                }}
+                className="bg-white/95 dark:bg-slate-800/95 border-2 border-purple-500 rounded-lg px-3 py-2 resize-none shadow-xl focus:outline-none focus:ring-2 focus:ring-purple-500 min-w-[150px] min-h-[40px]"
+                style={{
+                  fontSize: `${textAnn.fontSize * scale}px`,
+                  fontFamily: textAnn.fontFamily,
+                  color: textAnn.color,
+                  letterSpacing: `${textAnn.letterSpacing}px`,
+                  lineHeight: textAnn.lineHeight,
+                }}
+                rows={Math.max(1, textAnn.text.split('\n').length)}
+              />
+            ) : (
+              <div className="whitespace-pre-wrap select-none bg-white/10 dark:bg-slate-900/10 px-2 py-1 rounded backdrop-blur-sm">
+                {textAnn.text}
+              </div>
+            )}
+
+            {isSelected && (
+              <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
+                <Move size={12} />
+                Double-click to edit • Drag to move
+              </div>
+            )}
+          </div>
+        );
+      })}
+
 
       <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] px-2 py-1 rounded backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity">
         {t('Page')} {pageIndex + 1}
@@ -1120,6 +1262,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [pendingSignatures, setPendingSignatures] = useState<PendingSignature[]>([]);
   const [pageDimensions, setPageDimensions] = useState<{ width: number, height: number }>({ width: 595, height: 842 });
 
+  // Text Annotation
+  const [isTextMode, setIsTextMode] = useState(false);
+  const [textAnnotations, setTextAnnotations] = useState<TextAnnotation[]>([]);
+  const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [textToolConfig, setTextToolConfig] = useState({
+    fontSize: 16,
+    fontFamily: 'Helvetica',
+    color: '#000000',
+    letterSpacing: 0,
+    lineHeight: 1.2
+  });
+
   // Saved Signatures
   const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() => {
     try {
@@ -1216,6 +1371,31 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentPage, pages.length, readerMode]);
+
+  // Ctrl+Mouse Wheel Zoom
+  useEffect(() => {
+    const handleWheel = (e: WheelEvent) => {
+      // Only handle if Ctrl key is pressed
+      if (e.ctrlKey) {
+        e.preventDefault();
+
+        // Determine zoom direction based on wheel delta
+        const delta = e.deltaY > 0 ? -0.1 : 0.1;
+
+        setScale(prevScale => {
+          const newScale = prevScale + delta;
+          // Clamp between 0.2 and 3
+          return Math.max(0.2, Math.min(3, newScale));
+        });
+      }
+    };
+
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.addEventListener('wheel', handleWheel, { passive: false });
+      return () => container.removeEventListener('wheel', handleWheel);
+    }
+  }, []);
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -1463,6 +1643,105 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   };
 
+  const burnTextAnnotations = async () => {
+    if (!file || textAnnotations.length === 0) return;
+    setLoading(true);
+
+    try {
+      const buffer = await file.file.arrayBuffer();
+      const pdfDoc = await PDFDocument.load(buffer);
+      const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const pdfPages = pdfDoc.getPages();
+
+      for (const textAnn of textAnnotations) {
+        const page = pdfPages[textAnn.pageIndex];
+        if (!page) continue;
+        const { height } = page.getSize();
+
+        // Convert hex color to RGB
+        const r = parseInt(textAnn.color.slice(1, 3), 16) / 255;
+        const g = parseInt(textAnn.color.slice(3, 5), 16) / 255;
+        const b = parseInt(textAnn.color.slice(5, 7), 16) / 255;
+
+        const lines = textAnn.text.split('\n');
+        lines.forEach((line, index) => {
+          // Note: In pdf-lib, coordinates are from bottom-left
+          // We need to map our screen overlay coordinates to PDF space
+          // This is a simplified mapping that might need refinement based on exact layout
+          page.drawText(line, {
+            x: textAnn.x,
+            y: height - (textAnn.y + (index + 1) * textAnn.fontSize * textAnn.lineHeight),
+            size: textAnn.fontSize,
+            font: helvetica,
+            color: rgb(r, g, b)
+          });
+        });
+      }
+
+      const pdfBytes = await pdfDoc.save();
+      const newBlob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const newFileObj = new File([newBlob], `annotated_${file.name}`, { type: 'application/pdf' });
+
+      const url = URL.createObjectURL(newBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `annotated_${file.name}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      const newUploadedFile: UploadedFile = {
+        ...file,
+        file: newFileObj,
+        size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
+      };
+      await loadFile(newFileObj, newUploadedFile);
+      setTextAnnotations([]);
+    } catch (e) {
+      console.error(e);
+      alert(t("Failed to save text annotations to PDF."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Text Annotation Handlers
+  const handleTextClick = (pageIndex: number, x: number, y: number) => {
+    if (!isTextMode) return;
+
+    const newText: TextAnnotation = {
+      id: Math.random().toString(36).substr(2, 9),
+      pageIndex,
+      x,
+      y,
+      text: 'Start typing here...',
+      fontSize: textToolConfig.fontSize,
+      fontFamily: textToolConfig.fontFamily,
+      color: textToolConfig.color,
+      letterSpacing: textToolConfig.letterSpacing,
+      lineHeight: textToolConfig.lineHeight
+    };
+
+    setTextAnnotations(prev => [...prev, newText]);
+    setSelectedTextId(newText.id);
+    setEditingTextId(newText.id);
+    setIsTextMode(false);
+  };
+
+  const updateTextAnnotation = (id: string, update: Partial<TextAnnotation>) => {
+    setTextAnnotations(prev => prev.map(text =>
+      text.id === id ? { ...text, ...update } : text
+    ));
+  };
+
+  const removeTextAnnotation = (id: string) => {
+    setTextAnnotations(prev => prev.filter(text => text.id !== id));
+    if (selectedTextId === id) setSelectedTextId(null);
+    if (editingTextId === id) setEditingTextId(null);
+  };
+
+
   if (!file) {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
@@ -1671,6 +1950,135 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </button>
             )}
           </div>
+
+          {/* Text Tool Controls */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => {
+                setIsTextMode(!isTextMode);
+                setIsSigningMode(false);
+              }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isTextMode
+                ? 'bg-purple-600 text-white shadow-lg'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              title={t('Add Text Annotation')}
+            >
+              <Type size={18} />
+              <span className="hidden lg:inline">{t('Text')}</span>
+            </button>
+          </div>
+
+          {/* Floating Controls Panel */}
+          {(isTextMode || selectedTextId) && (
+            <div className="absolute top-24 right-6 bg-white dark:bg-slate-800 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-slate-200 dark:border-slate-700 p-6 z-[100] w-80 animate-in slide-in-from-right-10 duration-500 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center text-purple-600">
+                    <Type size={20} />
+                  </div>
+                  <h3 className="font-black text-slate-800 dark:text-white uppercase tracking-tighter italic">
+                    {t('Text Controls')}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => {
+                    setIsTextMode(false);
+                    setSelectedTextId(null);
+                  }}
+                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Size')}</label>
+                    <span className="text-xs font-bold text-purple-600 bg-purple-50 dark:bg-purple-900/20 px-2 py-0.5 rounded-md">{textToolConfig.fontSize}px</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <button
+                      onClick={() => {
+                        const newSize = Math.max(8, textToolConfig.fontSize - 2);
+                        setTextToolConfig(p => ({ ...p, fontSize: newSize }));
+                        if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                      }}
+                      className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
+                    >
+                      <MinusIcon size={16} />
+                    </button>
+                    <input
+                      type="range" min="8" max="72" value={textToolConfig.fontSize}
+                      onChange={(e) => {
+                        const newSize = parseInt(e.target.value);
+                        setTextToolConfig(p => ({ ...p, fontSize: newSize }));
+                        if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                      }}
+                      className="flex-1 accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
+                    />
+                    <button
+                      onClick={() => {
+                        const newSize = Math.min(72, textToolConfig.fontSize + 2);
+                        setTextToolConfig(p => ({ ...p, fontSize: newSize }));
+                        if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                      }}
+                      className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Letter Spacing')}</label>
+                    <span className="text-xs font-bold text-slate-600">{textToolConfig.letterSpacing}px</span>
+                  </div>
+                  <input
+                    type="range" min="-2" max="10" step="0.5" value={textToolConfig.letterSpacing}
+                    onChange={(e) => {
+                      const newSpacing = parseFloat(e.target.value);
+                      setTextToolConfig(p => ({ ...p, letterSpacing: newSpacing }));
+                      if (selectedTextId) updateTextAnnotation(selectedTextId, { letterSpacing: newSpacing });
+                    }}
+                    className="w-full accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">{t('Pick Color')}</label>
+                  <div className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                    <input
+                      type="color" value={textToolConfig.color}
+                      onChange={(e) => {
+                        const newColor = e.target.value;
+                        setTextToolConfig(p => ({ ...p, color: newColor }));
+                        if (selectedTextId) updateTextAnnotation(selectedTextId, { color: newColor });
+                      }}
+                      className="w-12 h-12 rounded-xl cursor-pointer border-none bg-transparent"
+                    />
+                    <div className="flex-1">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase">{t('Hex Code')}</div>
+                      <div className="text-sm font-black text-slate-700 dark:text-slate-200 font-mono tracking-tighter">{textToolConfig.color.toUpperCase()}</div>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedTextId && (
+                  <button
+                    onClick={() => removeTextAnnotation(selectedTextId)}
+                    className="w-full py-4 bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                  >
+                    <Trash2 size={16} />
+                    {t('Delete Annotation')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
 
           <button
             onClick={() => window.print()}
@@ -1882,11 +2290,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                         isNightMode={isNightMode}
                         signatureData={signatureData}
                         pendingSignatures={pendingSignatures}
-                        onPageClick={placeSignature}
+                        onPageClick={isTextMode ? handleTextClick : placeSignature}
                         onUpdatePending={updatePendingSignature}
                         onRemovePending={removePendingSignature}
                         isReaderMode={true}
                         searchResults={searchResults}
+                        isTextMode={isTextMode}
+                        textAnnotations={textAnnotations}
+                        onTextClick={handleTextClick}
+                        onUpdateText={updateTextAnnotation}
+                        onRemoveText={removeTextAnnotation}
+                        selectedTextId={selectedTextId}
+                        onSelectText={setSelectedTextId}
+                        editingTextId={editingTextId}
+                        onEditText={setEditingTextId}
                       />
                     </div>
                   ))}
@@ -1923,11 +2340,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       isNightMode={isNightMode}
                       signatureData={signatureData}
                       pendingSignatures={pendingSignatures}
-                      onPageClick={placeSignature}
+                      onPageClick={isTextMode ? handleTextClick : placeSignature}
                       onUpdatePending={updatePendingSignature}
                       onRemovePending={removePendingSignature}
                       isReaderMode={false}
                       searchResults={searchResults}
+                      isTextMode={isTextMode}
+                      textAnnotations={textAnnotations}
+                      onTextClick={handleTextClick}
+                      onUpdateText={updateTextAnnotation}
+                      onRemoveText={removeTextAnnotation}
+                      selectedTextId={selectedTextId}
+                      onSelectText={setSelectedTextId}
+                      editingTextId={editingTextId}
+                      onEditText={setEditingTextId}
                     />
                   </div>
                 ))}
@@ -1935,6 +2361,39 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             )}
           </div>
         </div>
+
+        {/* Global Floating Action: Finish Text Annotations */}
+        {textAnnotations.length > 0 && (
+          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in slide-in-from-bottom-8 duration-500 z-[70]">
+            <div className="bg-slate-900/95 text-white px-8 py-4 rounded-3xl shadow-2xl border border-slate-700 flex items-center gap-6 backdrop-blur-xl">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center animate-bounce">
+                  <span className="text-xs font-black">{textAnnotations.length}</span>
+                </div>
+                <div>
+                  <p className="text-sm font-black italic tracking-tighter uppercase">{t('Text Added')}</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest leading-tight">{t('Ready to save annotations')}</p>
+                </div>
+              </div>
+              <div className="h-8 w-[1px] bg-slate-700 mx-2"></div>
+              <div className="flex gap-4">
+                <button
+                  onClick={() => setTextAnnotations([])}
+                  className="px-4 py-2 text-xs font-black text-slate-400 hover:text-rose-400 transition-colors uppercase tracking-widest"
+                >
+                  {t('Reset')}
+                </button>
+                <button
+                  onClick={burnTextAnnotations}
+                  className="px-8 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:scale-105 active:scale-95 text-white rounded-xl text-xs font-black shadow-lg shadow-purple-600/30 transition-all flex items-center gap-3 group whitespace-nowrap"
+                >
+                  {t('SAVE & DOWNLOAD')}
+                  <Download size={16} className="group-hover:translate-y-0.5 transition-transform" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Global Floating Action: Finish Signing */}
         {pendingSignatures.length > 0 && (

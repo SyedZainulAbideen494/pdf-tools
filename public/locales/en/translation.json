@@ -548,5 +548,17 @@
     "annotate_tool.legal_grade": "Legal Grade",
     "annotate_tool.legal_grade_desc": "Professional annotations for contracts",
     "annotate_tool.finish_download": "Finish \u0026 Download",
-    "annotate_tool.document_pages": "Document Pages"
+    "annotate_tool.document_pages": "Document Pages",
+    "Add Text Annotation": "Add Text Annotation",
+    "Text Controls": "Text Controls",
+    "Letter Spacing": "Letter Spacing",
+    "Pick Color": "Pick Color",
+    "Hex Code": "Hex Code",
+    "Delete Annotation": "Delete Annotation",
+    "Text Added": "Text Added",
+    "Ready to save annotations": "Ready to save annotations",
+    "SAVE & DOWNLOAD": "SAVE \u0026 DOWNLOAD",
+    "Click to Type": "Click to Type",
+    "Delete Text": "Delete Text",
+    "Failed to save text annotations to PDF.": "Failed to save text annotations to PDF."
 }
