@@ -622,6 +622,56 @@ export const addPageNumbers = async (
   return pdfDoc.save();
 };
 
+export const removePageNumbers = async (
+  file: File,
+  position: PageNumberPosition,
+  hexColor: string = '#ffffff'
+): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pages = pdfDoc.getPages();
+  const maskWidth = 200; // Wide enough for "Page X of Y"
+  const maskHeight = 40; // Tall enough for most fonts
+  const margin = 5; // Close to edge to catch all placements
+
+  // Convert hex to RGB values between 0 and 1
+  const r = parseInt(hexColor.slice(1, 3), 16) / 255;
+  const g = parseInt(hexColor.slice(3, 5), 16) / 255;
+  const b = parseInt(hexColor.slice(5, 7), 16) / 255;
+
+  pages.forEach(page => {
+    const { width, height } = page.getSize();
+    let x = 0;
+    let y = 0;
+
+    // Calculate X
+    if (position.includes('l')) { // Left
+      x = margin;
+    } else if (position.includes('c')) { // Center
+      x = (width / 2) - (maskWidth / 2);
+    } else if (position.includes('r')) { // Right
+      x = width - margin - maskWidth;
+    }
+
+    // Calculate Y
+    if (position.includes('t')) { // Top
+      y = height - margin - maskHeight;
+    } else if (position.includes('b')) { // Bottom
+      y = margin;
+    }
+
+    page.drawRectangle({
+      x,
+      y,
+      width: maskWidth,
+      height: maskHeight,
+      color: rgb(r, g, b), // Use custom color
+    });
+  });
+
+  return pdfDoc.save();
+};
+
 // --- Watermark Logic ---
 
 export type WatermarkPosition = 'center' | 'top' | 'bottom' | 'tl' | 'tr' | 'bl' | 'br';

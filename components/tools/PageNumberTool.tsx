@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { addPageNumbers, PageNumberPosition, PageNumberFormat } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw } from 'lucide-react';
+import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat } from '../../services/pdfService';
+import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw, Eraser, Plus } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
 export const PageNumberTool = () => {
@@ -22,6 +22,7 @@ export const PageNumberTool = () => {
   const [isItalic, setIsItalic] = useState<boolean>(false);
   const [isUnderline, setIsUnderline] = useState<boolean>(false);
   const [color, setColor] = useState<string>('#0f172a');
+  const [mode, setMode] = useState<'add' | 'remove'>('add');
 
   const handleFileSelected = (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -38,7 +39,12 @@ export const PageNumberTool = () => {
     setError(null);
 
     try {
-      const pdfBytes = await addPageNumbers(file.file, startFrom, position, format, fontFamily, isBold, isItalic, isUnderline, color);
+      let pdfBytes;
+      if (mode === 'add') {
+        pdfBytes = await addPageNumbers(file.file, startFrom, position, format, fontFamily, isBold, isItalic, isUnderline, color);
+      } else {
+        pdfBytes = await removePageNumbers(file.file, position, color);
+      }
       const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
@@ -128,29 +134,196 @@ export const PageNumberTool = () => {
           </div>
 
           {status !== MergeStatus.SUCCESS && (
+            <div className="flex bg-slate-100 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <button
+                onClick={() => setMode('add')}
+                className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${mode === 'add' ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white/50 dark:hover:bg-slate-800/50'}`}
+              >
+                <Plus size={18} />
+                {t('page_number_tool.add_mode')}
+              </button>
+              <button
+                onClick={() => setMode('remove')}
+                className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold transition-all ${mode === 'remove' ? 'bg-white dark:bg-slate-800 text-rose-600 shadow-sm' : 'text-slate-500 hover:bg-white/50 dark:hover:bg-slate-800/50'}`}
+              >
+                <Eraser size={18} />
+                {t('page_number_tool.remove_mode')}
+              </button>
+            </div>
+          )}
+
+          {status !== MergeStatus.SUCCESS && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
               <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.basic_config')}</label>
-                  <div className="bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">{t('page_number_tool.start_from')}</label>
-                    <input
-                      type="number"
-                      value={startFrom}
-                      onChange={(e) => setStartFrom(parseInt(e.target.value) || 1)}
-                      className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-xl"
-                      min="1"
-                    />
-                    <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase">{t('page_number_tool.tip_multipart')}</p>
+                {mode === 'add' ? (
+                  <>
+                    <div>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.basic_config')}</label>
+                      <div className="bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-100 dark:border-slate-800">
+                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">{t('page_number_tool.start_from')}</label>
+                        <input
+                          type="number"
+                          value={startFrom}
+                          onChange={(e) => setStartFrom(parseInt(e.target.value) || 1)}
+                          className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-xl"
+                          min="1"
+                        />
+                        <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase">{t('page_number_tool.tip_multipart')}</p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-4">
+                        <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">{t('page_number_tool.font_style')}</label>
+                        <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+                          <button
+                            onClick={() => setIsBold(!isBold)}
+                            className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all font-bold ${isBold ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            title="Bold"
+                          >
+                            B
+                          </button>
+                          <button
+                            onClick={() => setIsItalic(!isItalic)}
+                            className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all italic font-serif ${isItalic ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            title="Italic"
+                          >
+                            I
+                          </button>
+                          <button
+                            onClick={() => setIsUnderline(!isUnderline)}
+                            className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all underline ${isUnderline ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            title="Underline"
+                          >
+                            U
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[320px] overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-inner">
+                        {[
+                          { id: 'Helvetica', label: 'Helvetica', css: 'sans-serif' },
+                          { id: 'Arial', label: 'Arial', css: 'Arial' },
+                          { id: 'Verdana', label: 'Verdana', css: 'Verdana' },
+                          { id: 'Tahoma', label: 'Tahoma', css: 'Tahoma' },
+                          { id: 'Trebuchet MS', label: 'Trebuchet', css: 'Trebuchet MS' },
+                          { id: 'Open Sans', label: 'Open Sans', css: 'Open Sans' },
+                          { id: 'Roboto', label: 'Roboto', css: 'Roboto' },
+                          { id: 'Lato', label: 'Lato', css: 'Lato' },
+                          { id: 'Montserrat', label: 'Montserrat', css: 'Montserrat' },
+                          { id: 'Poppins', label: 'Poppins', css: 'Poppins' },
+                          { id: 'Inter', label: 'Inter', css: 'Inter' },
+                          { id: 'TimesRoman', label: 'Times Roman', css: 'serif' },
+                          { id: 'Georgia', label: 'Georgia', css: 'Georgia' },
+                          { id: 'Garamond', label: 'Garamond', css: 'Garamond' },
+                          { id: 'Palatino', label: 'Palatino', css: 'Palatino' },
+                          { id: 'Merriweather', label: 'Merriweather', css: 'Merriweather' },
+                          { id: 'Courier', label: 'Monospace', css: 'monospace' },
+                          { id: 'Courier New', label: 'Courier New', css: 'Courier New' },
+                          { id: 'Consolas', label: 'Consolas', css: 'Consolas' },
+                          { id: 'Monaco', label: 'Monaco', css: 'Monaco' },
+                          { id: 'Source Code Pro', label: 'Source Code Pro', css: 'Source Code Pro' },
+                          { id: 'Fira Code', label: 'Fira Code', css: 'Fira Code' },
+                          { id: 'Impact', label: 'Impact', css: 'Impact' },
+                          { id: 'Comic Sans MS', label: 'Comic Sans', css: 'Comic Sans MS' },
+                          { id: 'Oswald', label: 'Oswald', css: 'Oswald' },
+                          { id: 'Bebas Neue', label: 'Bebas Neue', css: 'Bebas Neue' },
+                          { id: 'Righteous', label: 'Righteous', css: 'Righteous' },
+                          { id: 'Symbol', label: 'Symbolic', css: 'serif' },
+                          { id: 'ZapfDingbats', label: 'Decorative', css: 'serif' },
+                        ].map((f) => (
+                          <button
+                            key={f.id}
+                            onClick={() => setFontFamily(f.id)}
+                            className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all gap-2 ${fontFamily === f.id
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
+                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-indigo-300'
+                              }`}
+                          >
+                            <span
+                              style={{
+                                fontFamily: f.css,
+                                fontWeight: isBold ? 'bold' : 'normal',
+                                fontStyle: isItalic ? 'italic' : 'normal',
+                                textDecoration: isUnderline ? 'underline' : 'none',
+                                color: fontFamily === f.id ? 'white' : color
+                              }}
+                              className="text-2xl"
+                            >
+                              {f.id === 'Symbol' ? 'αβγ' : f.id === 'ZapfDingbats' ? '✂✁✃' : '123'}
+                            </span>
+                            <span className={`text-[10px] font-bold uppercase tracking-[0.15em] ${fontFamily === f.id ? 'text-indigo-100' : 'text-slate-400'}`}>
+                              {f.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.text_format')}</label>
+                      <div className="grid grid-cols-1 gap-3">
+                        {[
+                          { id: 'n', label: t('page_number_tool.simple_number'), example: '1, 2, 3...' },
+                          { id: 'p-n', label: t('page_number_tool.page_tag'), example: 'Page 1, Page 2...' },
+                          { id: 'p-n-of-total', label: t('page_number_tool.progressive'), example: `Page 1 of ${file.pageCount || 'N'}` }
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            onClick={() => setFormat(opt.id as PageNumberFormat)}
+                            className={`flex items-center justify-between p-4 rounded-xl border-2 transition-all ${format === opt.id
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
+                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-indigo-300'
+                              }`}
+                          >
+                            <div className="text-left">
+                              <div className="font-bold text-sm">{opt.label}</div>
+                              <div className={`text-[10px] font-medium ${format === opt.id ? 'text-indigo-100' : 'text-slate-400'}`}>{opt.example}</div>
+                            </div>
+                            <LayoutTemplate size={20} className={format === opt.id ? 'opacity-100' : 'opacity-20'} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-6">
+                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">{t('page_number_tool.remove_mode')}</label>
+                    <div className="bg-rose-50 dark:bg-rose-900/10 p-8 rounded-3xl border border-rose-100 dark:border-rose-900/30 space-y-4">
+                      <div className="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 text-rose-600 rounded-2xl flex items-center justify-center mb-6">
+                        <Eraser size={32} />
+                      </div>
+                      <h3 className="text-xl font-black text-slate-800 dark:text-white">{t('page_number_tool.remove_button')}</h3>
+                      <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed text-sm">
+                        {t('page_number_tool.remove_desc')}
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">{t('page_number_tool.color_palette')}</label>
+                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">
+                      {mode === 'add' ? t('page_number_tool.color_palette') : t('page_number_tool.mask_color')}
+                    </label>
+                    <div className="flex items-center gap-2 px-3 py-1 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+                      <input
+                        type="color"
+                        value={color}
+                        onChange={(e) => setColor(e.target.value)}
+                        className="w-6 h-6 rounded cursor-pointer border-none bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={color.toUpperCase()}
+                        onChange={(e) => setColor(e.target.value)}
+                        className="text-[10px] font-black w-16 bg-transparent outline-none text-slate-500"
+                        maxLength={7}
+                      />
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-2 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
                     {[
+                      { name: 'White', hex: '#ffffff' },
                       { name: 'Red', hex: '#ef4444' },
                       { name: 'Blue', hex: '#3b82f6' },
                       { name: 'Green', hex: '#22c55e' },
@@ -174,132 +347,10 @@ export const PageNumberTool = () => {
                     ))}
                   </div>
                 </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px]">{t('page_number_tool.font_style')}</label>
-                    <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
-                      <button
-                        onClick={() => setIsBold(!isBold)}
-                        className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all font-bold ${isBold ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                        title="Bold"
-                      >
-                        B
-                      </button>
-                      <button
-                        onClick={() => setIsItalic(!isItalic)}
-                        className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all italic font-serif ${isItalic ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                        title="Italic"
-                      >
-                        I
-                      </button>
-                      <button
-                        onClick={() => setIsUnderline(!isUnderline)}
-                        className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all underline ${isUnderline ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                        title="Underline"
-                      >
-                        U
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[320px] overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-inner">
-                    {[
-                      // Sans-Serif Fonts
-                      { id: 'Helvetica', label: 'Helvetica', css: 'sans-serif' },
-                      { id: 'Arial', label: 'Arial', css: 'Arial' },
-                      { id: 'Verdana', label: 'Verdana', css: 'Verdana' },
-                      { id: 'Tahoma', label: 'Tahoma', css: 'Tahoma' },
-                      { id: 'Trebuchet MS', label: 'Trebuchet', css: 'Trebuchet MS' },
-                      { id: 'Open Sans', label: 'Open Sans', css: 'Open Sans' },
-                      { id: 'Roboto', label: 'Roboto', css: 'Roboto' },
-                      { id: 'Lato', label: 'Lato', css: 'Lato' },
-                      { id: 'Montserrat', label: 'Montserrat', css: 'Montserrat' },
-                      { id: 'Poppins', label: 'Poppins', css: 'Poppins' },
-                      { id: 'Inter', label: 'Inter', css: 'Inter' },
-
-                      // Serif Fonts
-                      { id: 'TimesRoman', label: 'Times Roman', css: 'serif' },
-                      { id: 'Georgia', label: 'Georgia', css: 'Georgia' },
-                      { id: 'Garamond', label: 'Garamond', css: 'Garamond' },
-                      { id: 'Palatino', label: 'Palatino', css: 'Palatino' },
-                      { id: 'Merriweather', label: 'Merriweather', css: 'Merriweather' },
-
-                      // Monospace Fonts
-                      { id: 'Courier', label: 'Monospace', css: 'monospace' },
-                      { id: 'Courier New', label: 'Courier New', css: 'Courier New' },
-                      { id: 'Consolas', label: 'Consolas', css: 'Consolas' },
-                      { id: 'Monaco', label: 'Monaco', css: 'Monaco' },
-                      { id: 'Source Code Pro', label: 'Source Code Pro', css: 'Source Code Pro' },
-                      { id: 'Fira Code', label: 'Fira Code', css: 'Fira Code' },
-
-                      // Decorative
-                      { id: 'Impact', label: 'Impact', css: 'Impact' },
-                      { id: 'Comic Sans MS', label: 'Comic Sans', css: 'Comic Sans MS' },
-                      { id: 'Oswald', label: 'Oswald', css: 'Oswald' },
-                      { id: 'Bebas Neue', label: 'Bebas Neue', css: 'Bebas Neue' },
-                      { id: 'Righteous', label: 'Righteous', css: 'Righteous' },
-
-                      // Symbols
-                      { id: 'Symbol', label: 'Symbolic', css: 'serif' },
-                      { id: 'ZapfDingbats', label: 'Decorative', css: 'serif' },
-                    ].map((f) => (
-                      <button
-                        key={f.id}
-                        onClick={() => setFontFamily(f.id)}
-                        className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all gap-2 ${fontFamily === f.id
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-indigo-300'
-                          }`}
-                      >
-                        <span
-                          style={{
-                            fontFamily: f.css,
-                            fontWeight: isBold ? 'bold' : 'normal',
-                            fontStyle: isItalic ? 'italic' : 'normal',
-                            textDecoration: isUnderline ? 'underline' : 'none',
-                            color: fontFamily === f.id ? 'white' : color
-                          }}
-                          className="text-2xl"
-                        >
-                          {f.id === 'Symbol' ? 'αβγ' : f.id === 'ZapfDingbats' ? '✂✁✃' : '123'}
-                        </span>
-                        <span className={`text-[10px] font-bold uppercase tracking-[0.15em] ${fontFamily === f.id ? 'text-indigo-100' : 'text-slate-400'}`}>
-                          {f.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.text_format')}</label>
-                  <div className="grid grid-cols-1 gap-3">
-                    {[
-                      { id: 'n', label: t('page_number_tool.simple_number'), example: '1, 2, 3...' },
-                      { id: 'p-n', label: t('page_number_tool.page_tag'), example: 'Page 1, Page 2...' },
-                      { id: 'p-n-of-total', label: t('page_number_tool.progressive'), example: `Page 1 of ${file.pageCount || 'N'}` }
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        onClick={() => setFormat(opt.id as PageNumberFormat)}
-                        className={`flex items-center justify-between p-4 rounded-xl border-2 transition-all ${format === opt.id
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-indigo-300'
-                          }`}
-                      >
-                        <div className="text-left">
-                          <div className="font-bold text-sm">{opt.label}</div>
-                          <div className={`text-[10px] font-medium ${format === opt.id ? 'text-indigo-100' : 'text-slate-400'}`}>{opt.example}</div>
-                        </div>
-                        <LayoutTemplate size={20} className={format === opt.id ? 'opacity-100' : 'opacity-20'} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
 
               <div className="space-y-6">
-                <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('page_number_tool.positioning')}</label>
+                <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{mode === 'add' ? t('page_number_tool.positioning') : t('page_number_tool.position_to_remove')}</label>
                 <div className="aspect-square bg-slate-50 dark:bg-slate-900 rounded-[2.5rem] border-2 border-dashed border-slate-200 dark:border-slate-800 p-8 flex flex-col items-center justify-center gap-8 group">
                   <div className="relative w-48 h-64 bg-white dark:bg-slate-800 rounded shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col justify-between p-4 transition-transform group-hover:scale-105 duration-500">
                     <div className="flex justify-between">
@@ -382,8 +433,12 @@ export const PageNumberTool = () => {
                   </>
                 ) : (
                   <>
-                    {t('page_number_tool.add_button')}
-                    <Hash size={22} className="group-hover:rotate-12 transition-transform" />
+                    {mode === 'add' ? t('page_number_tool.add_button') : t('page_number_tool.remove_button')}
+                    {mode === 'add' ? (
+                      <Hash size={22} className="group-hover:rotate-12 transition-transform" />
+                    ) : (
+                      <Eraser size={22} className="group-hover:-rotate-12 transition-transform" />
+                    )}
                   </>
                 )}
               </button>
