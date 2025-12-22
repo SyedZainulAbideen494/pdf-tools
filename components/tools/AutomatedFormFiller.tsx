@@ -4,11 +4,11 @@ import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
 import { UploadedFile } from '../../types';
 import { getPdfFormFields, fillPdfForm, formatFileSize, pdfToText, pdfPageToImage, fillPdfWithCoordinates, FieldCoordinate } from '../../services/pdfService';
-import { analyzeFieldsWithAI, AIFieldMapping, RECOMMENDED_MODELS, detectFieldCoordinates, AICoordinateMapping } from '../../services/openRouterService';
-import { Wand2, Key, Save, Play, Download, CheckCircle2, AlertCircle, Loader2, RefreshCw, Sparkles, FolderArchive, BrainCircuit, Zap, ShieldCheck, XCircle, Eye, EyeOff } from 'lucide-react';
+import { analyzeFieldsWithAI, AIFieldMapping, RECOMMENDED_MODELS, detectFieldCoordinates, AICoordinateMapping, FieldCoordinateMapping } from '../../services/openRouterService';
+import { Wand2, Key, Save, Play, Download, CheckCircle2, AlertCircle, Loader2, RefreshCw, Sparkles, FolderArchive, BrainCircuit, Zap, ShieldCheck, XCircle, Eye, EyeOff, Edit3, MapPin } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ShareButtons } from '../ShareButtons';
-import { PWAInstallBanner } from '../PWAInstallBanner';
+
 import JSZip from 'jszip';
 
 export const AutomatedFormFiller = () => {
@@ -18,16 +18,49 @@ export const AutomatedFormFiller = () => {
     const [showKeyInput, setShowKeyInput] = useState(!apiKey);
     const [status, setStatus] = useState<'idle' | 'analyzing' | 'filling' | 'ready' | 'success' | 'error'>('idle');
     const [selectedModel, setSelectedModel] = useState(() => localStorage.getItem('form_filler_model') || 'openai/gpt-4o');
-    const [visionMode, setVisionMode] = useState(() => localStorage.getItem('form_filler_vision_mode') === 'true');
     const [mapping, setMapping] = useState<AICoordinateMapping | null>(null);
     const [formData, setFormData] = useState<Record<string, string>>({});
     const [enabledFields, setEnabledFields] = useState<Record<string, boolean>>({});
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [downloadUrls, setDownloadUrls] = useState<{ name: string, url: string, blob: Blob }[]>([]);
 
-    const handleFilesSelected = (newFiles: UploadedFile[]) => {
-        setFiles(prev => [...prev, ...newFiles]);
-        if (status === 'success') resetState();
+    const handleFilesSelected = async (newFiles: UploadedFile[]) => {
+        // Validate that files have form fields
+        const validFiles: UploadedFile[] = [];
+        const rejectedFiles: string[] = [];
+
+        for (const file of newFiles) {
+            try {
+                const fields = await getPdfFormFields(file.file);
+                if (fields.length > 0) {
+                    validFiles.push(file);
+                } else {
+                    rejectedFiles.push(file.name);
+                }
+            } catch (error) {
+                console.error(`Error checking fields in ${file.name}:`, error);
+                rejectedFiles.push(file.name);
+            }
+        }
+
+        // Add valid files
+        if (validFiles.length > 0) {
+            setFiles(prev => [...prev, ...validFiles]);
+            if (status === 'success') resetState();
+        }
+
+        // Show notification for rejected files
+        if (rejectedFiles.length > 0) {
+            const message = rejectedFiles.length === 1
+                ? t(`"{{fileName}}" was skipped because it has no interactive form fields. This tool only works with PDFs that have fillable form fields.`, { fileName: rejectedFiles[0] })
+                : t(`{{count}} file(s) were skipped because they have no interactive form fields: {{fileList}}. This tool only works with PDFs that have fillable form fields.`, {
+                    count: rejectedFiles.length,
+                    fileList: rejectedFiles.join(', ')
+                });
+
+            setErrorMessage(message);
+            setTimeout(() => setErrorMessage(null), 8000); // Clear after 8 seconds
+        }
     };
 
     const resetState = () => {
@@ -62,63 +95,18 @@ export const AutomatedFormFiller = () => {
         setErrorMessage(null);
 
         try {
+            // All files are guaranteed to have fields at this point (validated on upload)
             const filesData = await Promise.all(files.map(async f => {
                 const fields = await getPdfFormFields(f.file);
-                let textContent = '';
-                let imageData = undefined;
-                let pageWidth = undefined;
-                let pageHeight = undefined;
-
-                // If no interactive fields found, extract text to help AI "see" the form
-                if (fields.length === 0) {
-                    textContent = await pdfToText(f.file);
-
-                    // If vision mode is enabled, also convert to image
-                    if (visionMode) {
-                        console.log(`Converting ${f.name} to image for vision analysis...`);
-                        try {
-                            imageData = await pdfPageToImage(f.file, 0);
-                            // Extract dimensions from the image data URL
-                            const img = new Image();
-                            await new Promise((resolve) => {
-                                img.onload = resolve;
-                                img.src = imageData!;
-                            });
-                            pageWidth = img.width;
-                            pageHeight = img.height;
-                        } catch (err) {
-                            console.warn(`Failed to convert ${f.name} to image:`, err);
-                        }
-                    }
-                }
-
                 return {
                     name: f.name,
                     fields,
-                    textContent: textContent.substring(0, 5000), // Limit text for token efficiency
-                    imageData,
-                    pageWidth,
-                    pageHeight
+                    textContent: '' // Not needed for interactive PDFs
                 };
             }));
 
-            // Use vision-based detection if vision mode is enabled and we have images
-            const hasImages = filesData.some(f => f.imageData);
-            let result;
-
-            if (visionMode && hasImages) {
-                console.log('Using AI vision for coordinate detection...');
-                try {
-                    result = await detectFieldCoordinates(filesData, apiKey, selectedModel);
-                } catch (visionError) {
-                    console.warn('Vision analysis failed, falling back to text-based analysis:', visionError);
-                    console.log('Using text-based field analysis (fallback)...');
-                    result = await analyzeFieldsWithAI(filesData, apiKey, selectedModel);
-                }
-            } else {
-                console.log('Using text-based field analysis...');
-                result = await analyzeFieldsWithAI(filesData, apiKey, selectedModel);
-            }
+            // Simple text-based analysis (no vision needed)
+            const result = await analyzeFieldsWithAI(filesData, apiKey, selectedModel);
 
             setMapping(result);
 
@@ -127,7 +115,7 @@ export const AutomatedFormFiller = () => {
             const initialEnabled: Record<string, boolean> = {};
             result.unifiedFields.forEach(f => {
                 initialData[f.id] = '';
-                initialEnabled[f.id] = true; // All fields enabled by default
+                initialEnabled[f.id] = true;
             });
             setFormData(initialData);
             setEnabledFields(initialEnabled);
@@ -149,52 +137,16 @@ export const AutomatedFormFiller = () => {
                 const docMapping = mapping.mapping[f.name];
                 if (!docMapping) return { name: f.name, data: await f.file.arrayBuffer() };
 
-                // Check if this file has coordinates (non-interactive PDF with vision detection)
-                const fileCoordinates = mapping.coordinates?.[f.name];
+                // Use form field filling (all files are guaranteed to be interactive)
+                const docData: Record<string, string> = {};
+                Object.entries(docMapping).forEach(([docFieldName, unifiedId]) => {
+                    if (enabledFields[unifiedId] !== false) {
+                        docData[docFieldName] = formData[unifiedId] || '';
+                    }
+                });
 
-                // Check if PDF has any interactive fields
-                const hasInteractiveFields = Object.keys(docMapping).some(fieldName =>
-                    !fieldName.startsWith('virtual_field_')
-                );
-
-                if (fileCoordinates && fileCoordinates.length > 0) {
-                    // Use coordinate-based filling for non-interactive PDFs
-                    console.log(`Filling ${f.name} using coordinates...`);
-
-                    // Only include enabled fields
-                    const coordinates: FieldCoordinate[] = fileCoordinates
-                        .filter(coord => enabledFields[coord.fieldId] !== false) // Include if enabled or undefined
-                        .map(coord => ({
-                            fieldId: coord.fieldId,
-                            value: formData[coord.fieldId] || '',
-                            x: coord.x,
-                            y: coord.y,
-                            page: coord.page,
-                            fontSize: coord.fontSize,
-                            color: '#000000'
-                        }));
-
-                    const filledBytes = await fillPdfWithCoordinates(f.file, coordinates);
-                    return { name: `filled_${f.name}`, data: filledBytes };
-                } else if (!hasInteractiveFields) {
-                    // Non-interactive PDF without coordinates - can't fill
-                    console.warn(`${f.name} is a non-interactive PDF and requires Vision Mode with coordinate detection`);
-                    throw new Error(`Cannot fill "${f.name}" - This PDF has no interactive form fields. The AI detected these fields but cannot fill them without coordinates:\n\n${Object.values(mapping.unifiedFields).map(f => `• ${f.label}`).join('\n')}\n\nTo fill this PDF, you would need:\n1. Vision Mode to work (currently having issues)\n2. Or convert this to an interactive PDF with form fields\n3. Or manually fill it using the Viewer & Signer tool\n\nFor now, please use the detected field list above to manually fill the PDF.`);
-                } else {
-                    // Use form field filling for interactive PDFs
-                    console.log(`Filling ${f.name} using form fields...`);
-
-                    // Only include enabled fields
-                    const docData: Record<string, string> = {};
-                    Object.entries(docMapping).forEach(([docFieldName, unifiedId]) => {
-                        if (enabledFields[unifiedId] !== false) { // Include if enabled or undefined
-                            docData[docFieldName] = formData[unifiedId] || '';
-                        }
-                    });
-
-                    const filledBytes = await fillPdfForm(f.file, docData);
-                    return { name: `filled_${f.name}`, data: filledBytes };
-                }
+                const filledBytes = await fillPdfForm(f.file, docData);
+                return { name: `filled_${f.name}`, data: filledBytes };
             }));
 
             const urls = filledFiles.map(ff => {
@@ -213,6 +165,35 @@ export const AutomatedFormFiller = () => {
             setErrorMessage(t("Failed to populate PDFs."));
             setStatus('error');
         }
+    };
+
+    const handleUpdateCoordinate = (fileName: string, fieldIndex: number, field: string, value: number) => {
+        if (!mapping || !mapping.coordinates) return;
+
+        setMapping(prev => {
+            if (!prev || !prev.coordinates) return prev;
+
+            const updatedCoordinates = { ...prev.coordinates };
+            const fileCoords = [...(updatedCoordinates[fileName] || [])];
+
+            if (fileCoords[fieldIndex]) {
+                fileCoords[fieldIndex] = {
+                    ...fileCoords[fieldIndex],
+                    [field]: value
+                };
+            }
+
+            updatedCoordinates[fileName] = fileCoords;
+
+            return {
+                ...prev,
+                coordinates: updatedCoordinates
+            };
+        });
+    };
+
+    const handleApproveCoordinates = () => {
+        setStatus('ready');
     };
 
     const handleDownloadZip = async () => {
@@ -235,7 +216,7 @@ export const AutomatedFormFiller = () => {
                 <div className="w-full max-w-4xl space-y-12">
                     <ToolInitialHeader
                         title={t("Automated Form Filler")}
-                        subtitle={t("AI-powered multiformal fill to save time by avoiding repetitive manual entry.")}
+                        subtitle={t("AI-powered batch filling for PDFs with interactive form fields. Fill once, update all.")}
                         icon={Sparkles}
                     />
 
@@ -243,7 +224,7 @@ export const AutomatedFormFiller = () => {
                         <ShareButtons title={t("AI Automated Form Filler - PDF Gator")} />
                     </div>
 
-                    <PWAInstallBanner />
+
 
                     {showKeyInput && (
                         <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/50 rounded-3xl p-8 mb-8">
@@ -263,9 +244,20 @@ export const AutomatedFormFiller = () => {
                                     </button>
                                 )}
                             </div>
-                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
+                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">
                                 {t("To analyze and merge form fields intelligently, we use Open Router API. Your key is stored securely in your browser's local storage and is never sent to our servers.")}
                             </p>
+                            <div className="flex items-center gap-2 mb-6">
+                                <span className="text-sm text-slate-600 dark:text-slate-400">{t("Don't have an API key?")}</span>
+                                <a
+                                    href="https://openrouter.ai/keys"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-sm font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 underline transition-colors"
+                                >
+                                    {t("Get one free at OpenRouter →")}
+                                </a>
+                            </div>
                             <div className="flex flex-col gap-6">
                                 <div className="space-y-4">
                                     <label className="text-xs font-black text-slate-500 uppercase tracking-wider block ml-1">
@@ -408,11 +400,41 @@ export const AutomatedFormFiller = () => {
                         </div>
                     )}
 
+                    {/* Info Box */}
+                    <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/50 rounded-3xl p-6">
+                        <div className="flex items-start gap-4">
+                            <div className="p-2 bg-blue-100 dark:bg-blue-800 text-blue-600 dark:text-blue-400 rounded-xl flex-shrink-0">
+                                <AlertCircle size={20} />
+                            </div>
+                            <div className="flex-1">
+                                <h3 className="font-bold text-blue-900 dark:text-blue-100 mb-2">{t("Interactive Form Fields Required")}</h3>
+                                <p className="text-sm text-blue-800 dark:text-blue-200 mb-3">
+                                    {t("This tool only works with PDFs that have fillable form fields (interactive fields). Files without form fields will be automatically rejected.")}
+                                </p>
+                                <details className="text-xs text-blue-700 dark:text-blue-300">
+                                    <summary className="cursor-pointer font-bold hover:text-blue-900 dark:hover:text-blue-100 mb-2">
+                                        {t("What are interactive form fields?")}
+                                    </summary>
+                                    <div className="pl-4 space-y-2 text-blue-600 dark:text-blue-400">
+                                        <p>✓ {t("Fields you can click and type into")}</p>
+                                        <p>✓ {t("Checkboxes and radio buttons")}</p>
+                                        <p>✓ {t("Dropdown menus")}</p>
+                                        <p>✗ {t("Blank lines or underscores (___)")}</p>
+                                        <p>✗ {t("Scanned paper forms")}</p>
+                                        <p className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-700">
+                                            💡 {t("For PDFs without fields, use the Viewer & Signer tool to manually add text.")}
+                                        </p>
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
                             onFilesSelected={handleFilesSelected}
                             title={t("Upload PDF Forms")}
-                            subtitle={t("Select multiple PDF forms to analyze and fill simultaneously")}
+                            subtitle={t("Only PDFs with interactive form fields will be accepted")}
                         />
                     </div>
                 </div>
@@ -450,13 +472,11 @@ export const AutomatedFormFiller = () => {
                                 }}
                                 className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-xs font-bold appearance-none cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800"
                             >
-                                {RECOMMENDED_MODELS
-                                    .filter(m => !visionMode || m.supportsVision)
-                                    .map(m => (
-                                        <option key={m.id} value={m.id}>
-                                            {m.tier === 'free' ? '🆓 ' : m.tier === 'premium' ? '⭐ ' : '💎 '}{m.name} ({m.provider})
-                                        </option>
-                                    ))}
+                                {RECOMMENDED_MODELS.map(m => (
+                                    <option key={m.id} value={m.id}>
+                                        {m.tier === 'free' ? '🆓 ' : m.tier === 'premium' ? '⭐ ' : '💎 '}{m.name} ({m.provider})
+                                    </option>
+                                ))}
                             </select>
                         </div>
 
@@ -486,24 +506,8 @@ export const AutomatedFormFiller = () => {
                         </div>
                     </div>
 
-                    {/* Vision Mode and Reset Row */}
-                    <div className="flex items-center justify-between gap-3">
-                        <button
-                            onClick={() => {
-                                const newMode = !visionMode;
-                                setVisionMode(newMode);
-                                localStorage.setItem('form_filler_vision_mode', String(newMode));
-                            }}
-                            className={`flex-1 px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${visionMode
-                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
-                                }`}
-                            title={visionMode ? t("Vision Mode: ON - AI will analyze PDF images") : t("Vision Mode: OFF - Text-only analysis")}
-                        >
-                            {visionMode ? <Eye size={16} /> : <EyeOff size={16} />}
-                            <span>{t("Vision Mode")}</span>
-                        </button>
-
+                    {/* Reset Row */}
+                    <div className="flex items-center justify-end gap-3">
                         <button
                             onClick={resetState}
                             className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20 transition-all"
@@ -607,6 +611,131 @@ export const AutomatedFormFiller = () => {
                             <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                             <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
                             <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce"></div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Coordinate Review UI */}
+                {status === 'reviewing-coordinates' && mapping && mapping.coordinates && (
+                    <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-gradient-to-r from-indigo-50 to-violet-50 dark:from-indigo-900/20 dark:to-violet-900/20">
+                            <div className="flex items-center gap-4 mb-3">
+                                <div className="p-3 bg-indigo-600 text-white rounded-2xl">
+                                    <MapPin size={24} />
+                                </div>
+                                <div>
+                                    <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">{t("Review Detected Coordinates")}</h3>
+                                    <p className="text-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-widest">{t("AI Vision Analysis Complete")}</p>
+                                </div>
+                            </div>
+                            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-xl p-4 flex items-start gap-3">
+                                <AlertCircle size={20} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                                <div className="text-sm text-amber-800 dark:text-amber-200">
+                                    <p className="font-bold mb-1">{t("Verify Field Positions")}</p>
+                                    <p className="text-xs opacity-90">{t("The AI has detected where fields should appear. Please review and adjust the coordinates (X, Y) if needed. X is horizontal distance from left, Y is vertical distance from top (in pixels).")}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-6 max-h-[60vh] overflow-y-auto scrollbar-indigo">
+                            {Object.entries(mapping.coordinates).map(([fileName, coords]) => {
+                                const typedCoords = coords as FieldCoordinateMapping[];
+                                return (
+                                    <div key={fileName} className="mb-8 last:mb-0">
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg">
+                                                <span className="text-sm font-black text-slate-700 dark:text-slate-200">{fileName}</span>
+                                            </div>
+                                            <span className="text-xs text-slate-500 font-bold">
+                                                {typedCoords.length} {t("field(s) detected")}
+                                            </span>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            {typedCoords.map((coord, index) => (
+                                                <div key={index} className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-4 border border-slate-200 dark:border-slate-700">
+                                                    <div className="flex items-center gap-2 mb-3">
+                                                        <Edit3 size={14} className="text-indigo-600 dark:text-indigo-400" />
+                                                        <span className="font-black text-sm text-slate-800 dark:text-slate-100">{coord.label}</span>
+                                                        <span className="text-[10px] px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 rounded-full font-black uppercase">
+                                                            Page {coord.page + 1}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                        <div>
+                                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">
+                                                                X {t("Position")}
+                                                            </label>
+                                                            <input
+                                                                type="number"
+                                                                value={coord.x}
+                                                                onChange={(e) => handleUpdateCoordinate(fileName, index, 'x', parseFloat(e.target.value) || 0)}
+                                                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">
+                                                                Y {t("Position")}
+                                                            </label>
+                                                            <input
+                                                                type="number"
+                                                                value={coord.y}
+                                                                onChange={(e) => handleUpdateCoordinate(fileName, index, 'y', parseFloat(e.target.value) || 0)}
+                                                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">
+                                                                {t("Font Size")}
+                                                            </label>
+                                                            <input
+                                                                type="number"
+                                                                value={coord.fontSize}
+                                                                onChange={(e) => handleUpdateCoordinate(fileName, index, 'fontSize', parseFloat(e.target.value) || 12)}
+                                                                min="8"
+                                                                max="72"
+                                                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">
+                                                                {t("Width")}
+                                                            </label>
+                                                            <input
+                                                                type="number"
+                                                                value={coord.width}
+                                                                onChange={(e) => handleUpdateCoordinate(fileName, index, 'width', parseFloat(e.target.value) || 200)}
+                                                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="p-6 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700 flex gap-3">
+                            <button
+                                onClick={() => setStatus('ready')}
+                                className="flex-1 flex items-center justify-center gap-2 py-4 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl font-bold hover:bg-slate-200 dark:hover:bg-slate-600 transition-all"
+                            >
+                                <XCircle size={20} />
+                                {t("Skip Review")}
+                            </button>
+                            <button
+                                onClick={handleApproveCoordinates}
+                                className="flex-1 flex items-center justify-center gap-3 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-black shadow-xl shadow-indigo-600/20 hover:scale-[1.01] active:scale-95 transition-all"
+                            >
+                                <CheckCircle2 size={22} />
+                                {t("Approve & Continue")}
+                            </button>
                         </div>
                     </div>
                 )}

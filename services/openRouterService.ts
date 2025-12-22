@@ -215,20 +215,35 @@ If you cannot detect any fields, return an empty array: []
         const data = await response.json();
         let resultText = data.choices[0].message.content;
 
+        console.log(`🔍 Raw AI vision response for ${fileData.name}:`, resultText);
+
         // Extract JSON from markdown code blocks if present
         const jsonMatch = resultText.match(/```(?:json)?\s*(\[[\s\S]*?\])\s*```/);
         if (jsonMatch) {
           resultText = jsonMatch[1];
+          console.log('✅ Extracted from markdown code block');
+        } else {
+          // Try to extract JSON array from anywhere in the text
+          const arrayMatch = resultText.match(/\[[\s\S]*?\]/);
+          if (arrayMatch) {
+            resultText = arrayMatch[0];
+            console.log('✅ Extracted JSON array from text');
+          } else {
+            console.warn('⚠️ No JSON array found in response');
+          }
         }
 
         // Try to parse JSON
         let detectedFields;
         try {
           const parsed = JSON.parse(resultText);
+          console.log('📦 Parsed JSON:', parsed);
           // Handle both array and object responses
           detectedFields = Array.isArray(parsed) ? parsed : (parsed.fields || []);
+          console.log(`✨ Extracted ${detectedFields.length} field(s):`, detectedFields);
         } catch (parseError) {
-          console.warn(`Failed to parse vision response for ${fileData.name}:`, resultText);
+          console.error(`❌ Failed to parse vision response for ${fileData.name}:`, resultText);
+          console.error('Parse error details:', parseError);
           continue;
         }
 

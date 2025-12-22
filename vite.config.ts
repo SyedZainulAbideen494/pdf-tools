@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
       env.VITE_USE_SSL === 'true' ? basicSsl() : [],
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'inline',
+        injectRegister: 'auto', // changed from 'inline' to 'auto' to let it handle registration script better
         includeAssets: ['pdf-gator.png', 'gator.svg'],
         manifest: {
           name: 'PDF Gator',

@@ -9,20 +9,37 @@ interface BeforeInstallPromptEvent extends Event {
     prompt(): Promise<void>;
 }
 
+// Global variable to capture the event immediately
+let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
+
+// Capture event as soon as possible
+if (typeof window !== 'undefined') {
+    window.addEventListener('beforeinstallprompt', (e) => {
+        console.log('[PWA Global] beforeinstallprompt captured!');
+        e.preventDefault();
+        globalDeferredPrompt = e as BeforeInstallPromptEvent;
+    });
+}
+
 export const usePWA = () => {
-    const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+    const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(globalDeferredPrompt);
     const [isInstalled, setIsInstalled] = useState(false);
     const [isDismissed, setIsDismissed] = useState(() => {
         return localStorage.getItem('pwa-install-dismissed') === 'true';
     });
 
     useEffect(() => {
+        // Sync with global state in case it updated before mount
+        if (globalDeferredPrompt && !deferredPrompt) {
+            setDeferredPrompt(globalDeferredPrompt);
+        }
+
         const handleBeforeInstallPrompt = (e: Event) => {
-            console.log('[PWA Hook] beforeinstallprompt event fired. Stashing prompt for later.');
-            // Prevent the mini-infobar from appearing on mobile
+            console.log('[PWA Hook] beforeinstallprompt event fired inside hook.');
             e.preventDefault();
-            // Stash the event so it can be triggered later.
-            setDeferredPrompt(e as BeforeInstallPromptEvent);
+            const event = e as BeforeInstallPromptEvent;
+            globalDeferredPrompt = event;
+            setDeferredPrompt(event);
         };
 
         const handleAppInstalled = () => {

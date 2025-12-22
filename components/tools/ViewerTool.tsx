@@ -15,7 +15,7 @@ import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import { PWAInstallBanner } from '../PWAInstallBanner';
+
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 
 // Ensure worker is set
@@ -2016,7 +2016,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             />
           )}
 
-          <PWAInstallBanner />
+
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader

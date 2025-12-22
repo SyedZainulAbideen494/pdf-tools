@@ -23,6 +23,7 @@ import { DonateTool } from './components/tools/DonateTool';
 import { Footer } from './components/Footer';
 import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { ToolType } from './types';
 import { Menu, Files, Moon, Sun } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
@@ -233,6 +234,11 @@ export default function App() {
         )}
 
         <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
+          {/* PWA Install Banner - Shows when app is installable */}
+          <div className="px-4 sm:px-6 lg:px-8 pt-6">
+            <PWAInstallBanner />
+          </div>
+
           <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
 

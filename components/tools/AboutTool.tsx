@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import gatorLogo from '../../gator.svg';
 
 interface AboutToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -49,6 +50,14 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
+            {/* Gator Logo */}
+            <div className="flex justify-center mb-6">
+                <img
+                    src={gatorLogo}
+                    alt="PDF Gator Logo"
+                    className="w-64 h-64 object-contain drop-shadow-xl"
+                />
+            </div>
             {/* Header */}
             <ToolInitialHeader
                 title={t('about.title')}
