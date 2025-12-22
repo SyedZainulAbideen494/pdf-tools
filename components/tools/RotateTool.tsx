@@ -1,49 +1,425 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { rotatePdf } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Trash2, RotateCw } from 'lucide-react';
+import { rotateSpecificPages } from '../../services/pdfService';
+import {
+  Loader2,
+  Download,
+  Trash2,
+  RotateCw,
+  RotateCcw,
+  CheckCircle2,
+  Circle,
+  MousePointer2,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
+  X,
+  RefreshCw,
+  Layout
+} from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import { useTranslation } from 'react-i18next';
+
+// Set worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+interface PageItem {
+  id: string;
+  originalIndex: number;
+  canvasUrl: string;
+  rotation: number;
+}
+
+interface RotatePageProps {
+  page: PageItem;
+  isSelected: boolean;
+  onRotate: (id: string, degrees: number) => void;
+  onToggleSelect: (id: string) => void;
+  onPreview: (page: PageItem) => void;
+}
+
+const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onToggleSelect, onPreview }) => {
+  return (
+    <div
+      className={`relative group bg-white dark:bg-slate-800 rounded-xl border transition-all duration-200 shadow-sm overflow-hidden hover:shadow-md 
+                ${isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'}`}
+    >
+      {/* Selection Overlay/Toggle */}
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleSelect(page.id);
+        }}
+        className={`absolute top-2 right-12 z-10 p-1.5 rounded-md shadow-sm border transition-all 
+                    ${isSelected
+            ? 'bg-indigo-600 text-white border-indigo-600 opacity-100'
+            : 'bg-white/90 dark:bg-slate-800/90 text-slate-400 border-slate-200 dark:border-slate-700 opacity-0 group-hover:opacity-100'}`}
+      >
+        {isSelected ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+      </button>
+
+      {/* View/Preview Button */}
+      <div className="absolute top-2 left-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onPreview(page);
+          }}
+          className="p-1.5 bg-indigo-600 text-white rounded-md shadow-lg border border-indigo-700 hover:bg-indigo-700 transition-colors"
+          title="Preview page"
+        >
+          <Maximize2 size={16} />
+        </button>
+      </div>
+
+      {/* Rotate Button (Top Right) */}
+      <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onRotate(page.id, 90);
+          }}
+          className="p-1.5 bg-indigo-600 text-white rounded-md shadow-lg border border-indigo-700 hover:bg-indigo-700 transition-colors"
+          title="Rotate 90° Clockwise"
+        >
+          <RotateCw size={16} />
+        </button>
+      </div>
+
+      {/* Page Content */}
+      <div
+        className="p-3 cursor-pointer"
+        onClick={() => onToggleSelect(page.id)}
+      >
+        <div className="aspect-[3/4] bg-slate-50 dark:bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center border border-slate-100 dark:border-slate-800 relative">
+          <img
+            src={page.canvasUrl}
+            alt={`Page ${page.originalIndex + 1}`}
+            className="max-w-full max-h-full object-contain shadow-sm transition-transform duration-300"
+            style={{ transform: `rotate(${page.rotation}deg)` }}
+          />
+          {isSelected && (
+            <div className="absolute inset-0 bg-indigo-600/10 flex items-center justify-center pointer-events-none">
+              <div className="bg-indigo-600 text-white rounded-full p-2 shadow-lg scale-110">
+                <CheckCircle2 size={24} />
+              </div>
+            </div>
+          )}
+          {page.rotation !== 0 && (
+            <div className="absolute bottom-2 left-2 bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
+              {page.rotation}°
+            </div>
+          )}
+        </div>
+        <div className={`mt-2 text-center text-xs font-bold transition-colors ${isSelected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'}`}>
+          Page {page.originalIndex + 1}
+        </div>
+      </div>
+
+      {/* Bottom Quick Rotation Controls */}
+      <div className="absolute inset-x-0 bottom-0 px-2 py-1.5 bg-slate-50/90 dark:bg-slate-900/90 border-t border-slate-100 dark:border-slate-800 flex justify-between opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onRotate(page.id, -90);
+          }}
+          className="p-1 text-slate-500 hover:text-indigo-600 transition-colors"
+          title="Rotate Counter-Clockwise"
+        >
+          <RotateCcw size={14} />
+        </button>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onRotate(page.id, 90);
+          }}
+          className="p-1 text-slate-500 hover:text-indigo-600 transition-colors"
+          title="Rotate Clockwise"
+        >
+          <RotateCw size={14} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+interface PreviewModalProps {
+  file: File;
+  pageIndex: number;
+  initialRotation: number;
+  onClose: () => void;
+}
+
+const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, onClose }) => {
+  const [scale, setScale] = useState(1.0);
+  const [rotation, setRotation] = useState(initialRotation);
+  const [rendering, setRendering] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [pdfPage, setPdfPage] = useState<any>(null);
+
+  useEffect(() => {
+    const loadPage = async () => {
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        const pdf = await loadingTask.promise;
+        const page = await pdf.getPage(pageIndex + 1);
+        setPdfPage(page);
+      } catch (error) {
+        console.error("Error loading page for preview:", error);
+      }
+    };
+    loadPage();
+  }, [file, pageIndex]);
+
+  useEffect(() => {
+    const renderPage = async () => {
+      if (!pdfPage || !canvasRef.current) return;
+      setRendering(true);
+      try {
+        // We use the rotation in viewport but rotate the canvas instead for smoother feel if we were to animate
+        // Actually pdf.js viewport rotation is standard.
+        const viewport = pdfPage.getViewport({ scale, rotation: (pdfPage.rotate + rotation) % 360 });
+        const canvas = canvasRef.current;
+        const context = canvas.getContext('2d');
+        if (context) {
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+          await pdfPage.render({
+            canvasContext: context,
+            viewport: viewport
+          }).promise;
+        }
+      } catch (error) {
+        console.error("Error rendering preview:", error);
+      } finally {
+        setRendering(false);
+      }
+    };
+    renderPage();
+  }, [pdfPage, scale, rotation]);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+          <div>
+            <h3 className="font-bold text-lg text-slate-800 dark:text-white">Page Preview</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Page {pageIndex + 1} • {rotation}° Rotation</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-2">
+              <button
+                onClick={() => setScale(s => Math.max(0.2, s - 0.2))}
+                className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                title="Zoom Out"
+              >
+                <ZoomOut size={18} />
+              </button>
+              <span className="px-3 flex items-center text-xs font-bold text-slate-600 dark:text-slate-300 min-w-[60px] justify-center">
+                {Math.round(scale * 100)}%
+              </span>
+              <button
+                onClick={() => setScale(s => Math.min(3.0, s + 0.2))}
+                className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                title="Zoom In"
+              >
+                <ZoomIn size={18} />
+              </button>
+            </div>
+            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-4">
+              <button
+                onClick={() => setRotation(r => (r - 90 + 360) % 360)}
+                className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                title="Rotate Counter-Clockwise"
+              >
+                <RotateCcw size={18} />
+              </button>
+              <button
+                onClick={() => setRotation(r => (r + 90) % 360)}
+                className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                title="Rotate Clockwise"
+              >
+                <RotateCw size={18} />
+              </button>
+            </div>
+            <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-auto p-8 bg-slate-100 dark:bg-slate-950 flex justify-center items-start">
+          <div className="relative bg-white shadow-2xl rounded-sm overflow-hidden min-w-[200px] min-h-[200px] flex items-center justify-center">
+            <canvas ref={canvasRef} className="block shadow-md" />
+            {rendering && (
+              <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-black/50 backdrop-blur-[1px]">
+                <Loader2 className="animate-spin text-indigo-500" size={32} />
+              </div>
+            )}
+            {!pdfPage && !rendering && (
+              <Loader2 className="animate-spin text-indigo-500" size={48} />
+            )}
+          </div>
+        </div>
+
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-800/50">
+          <button
+            onClick={onClose}
+            className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const RotateTool = () => {
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
-  const [rotation, setRotation] = useState(0);
+  const [pages, setPages] = useState<PageItem[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [previewPage, setPreviewPage] = useState<PageItem | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
 
-  const handleFileSelected = (files: UploadedFile[]) => {
+  const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
-      setFile(files[0]);
-      setRotation(0);
-      setStatus(MergeStatus.IDLE);
-      setDownloadUrl(null);
+      loadFile(files[0]);
     }
   };
 
-  const handleRotateProcess = async () => {
-    if (!file) return;
-    setStatus(MergeStatus.PROCESSING);
+  const loadFile = async (uploadedFile: UploadedFile) => {
+    setLoading(true);
+    setFile(uploadedFile);
+    setPages([]);
+    setSelectedIds([]);
+    setStatus(MergeStatus.IDLE);
+    setDownloadUrl(null);
 
     try {
-      const pdfBytes = await rotatePdf(file.file, rotation);
-      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const arrayBuffer = await uploadedFile.file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+
+      const pageItems: PageItem[] = [];
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const viewport = page.getViewport({ scale: 0.3 });
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+
+        if (context) {
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+
+          await page.render({
+            canvasContext: context,
+            viewport: viewport
+          }).promise;
+
+          pageItems.push({
+            id: i.toString(),
+            originalIndex: i - 1,
+            canvasUrl: canvas.toDataURL('image/jpeg', 0.8),
+            rotation: 0
+          });
+        }
+      }
+
+      setPages(pageItems);
+    } catch (error) {
+      console.error("Error loading PDF:", error);
+      alert("Failed to load PDF.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRotate = (id: string, degrees: number) => {
+    setPages(prevPages => prevPages.map(page => {
+      if (page.id === id) {
+        return { ...page, rotation: (page.rotation + degrees + 360) % 360 };
+      }
+      return page;
+    }));
+  };
+
+  const handleRotateSelected = (degrees: number) => {
+    if (selectedIds.length === 0) {
+      // If no selection, rotate ALL pages
+      setPages(prevPages => prevPages.map(page => ({
+        ...page,
+        rotation: (page.rotation + degrees + 360) % 360
+      })));
+    } else {
+      setPages(prevPages => prevPages.map(page => {
+        if (selectedIds.includes(page.id)) {
+          return { ...page, rotation: (page.rotation + degrees + 360) % 360 };
+        }
+        return page;
+      }));
+    }
+  };
+
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(sid => sid !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    setSelectedIds(pages.map(p => p.id));
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+  };
+
+  const handleReset = () => {
+    setPages(prevPages => prevPages.map(p => ({ ...p, rotation: 0 })));
+    setSelectedIds([]);
+    setStatus(MergeStatus.IDLE);
+    setDownloadUrl(null);
+  };
+
+  const handleSave = async () => {
+    if (!file || pages.length === 0) return;
+
+    setProcessing(true);
+    setStatus(MergeStatus.PROCESSING);
+    try {
+      // Sort pages by original index to ensure we apply rotations to correct pages
+      const sortedPages = [...pages].sort((a, b) => a.originalIndex - b.originalIndex);
+      const rotations = sortedPages.map(p => p.rotation);
+
+      const resultBytes = await rotateSpecificPages(file.file, rotations);
+
+      const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       setDownloadUrl(url);
       setStatus(MergeStatus.SUCCESS);
-    } catch (err) {
-      console.error(err);
+    } catch (e) {
+      console.error(e);
       setStatus(MergeStatus.ERROR);
+      alert("Failed to rotate PDF.");
+    } finally {
+      setProcessing(false);
     }
   };
 
-  const addRotation = () => setRotation((prev) => (prev + 90) % 360);
-
-  const reset = () => {
+  const changeFile = () => {
     setFile(null);
-    setRotation(0);
+    setPages([]);
+    setSelectedIds([]);
     setStatus(MergeStatus.IDLE);
     setDownloadUrl(null);
   };
@@ -54,7 +430,7 @@ export const RotateTool = () => {
         <div className="w-full max-w-4xl space-y-12">
           <ToolInitialHeader
             title={t("Rotate PDF")}
-            subtitle={t("Correct the orientation of your document pages permanently. Rotate 90°, 180°, or 270° clockwise.")}
+            subtitle={t("rotate_tool.subtitle")}
             icon={RefreshCw}
           />
 
@@ -70,18 +446,18 @@ export const RotateTool = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Rotate 90°")}</h4>
-              <p className="text-xs text-slate-400">{t("Perfect for misaligned scans.")}</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.rotate_individual")}</h4>
+              <p className="text-xs text-slate-400">{t("rotate_tool.rotate_individual_desc")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
               <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw className="rotate-180" size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Bulk Action")}</h4>
-              <p className="text-xs text-slate-400">{t("Rotates all pages in the PDF at once.")}</p>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.bulk_action")}</h4>
+              <p className="text-xs text-slate-400">{t("rotate_tool.bulk_action_desc")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
-              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Download size={24} /></div>
-              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Fast Export")}</h4>
-              <p className="text-xs text-slate-400">{t("Download your corrected PDF instantly.")}</p>
+              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Maximize2 size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.live_preview")}</h4>
+              <p className="text-xs text-slate-400">{t("rotate_tool.live_preview_desc")}</p>
             </div>
           </div>
 
@@ -96,108 +472,122 @@ export const RotateTool = () => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
-      <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
-          <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t("Rotate Pages")}</h1>
-            <p className="text-slate-500 text-sm font-medium">{t("Fine-tune the rotation of your PDF document.")}</p>
-          </div>
-          <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            {t("Change File")}
-          </button>
+    <div className="flex-1 flex flex-col h-full overflow-hidden">
+      {/* Header Controls */}
+      <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 p-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">{t("Rotate Pages")}</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">
+            {t("rotate_tool.working_with")} <span className="text-indigo-600">{file.name}</span> • {pages.length} {t("rotate_tool.pages")}
+          </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 space-y-8">
-          <div className="flex items-center justify-between p-6 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-500 shadow-sm border border-slate-100 dark:border-slate-700">
-                <RotateCw size={24} />
-              </div>
-              <div>
-                <div className="font-bold text-slate-800 dark:text-white truncate max-w-sm">{file.name}</div>
-                <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{file.size}</div>
-              </div>
-            </div>
-            <button onClick={reset} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
-              <Trash2 size={20} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-2">
+            <button
+              onClick={() => handleRotateSelected(-90)}
+              className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
+              title="Rotate Selected Counter-Clockwise"
+            >
+              <RotateCcw size={18} />
+            </button>
+            <button
+              onClick={() => handleRotateSelected(90)}
+              className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
+              title="Rotate Selected Clockwise"
+            >
+              <RotateCw size={18} />
             </button>
           </div>
 
-          <div className="flex flex-col items-center justify-center py-16 gap-8 border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl bg-slate-50/30 dark:bg-slate-900/30">
-            <div
-              className="w-40 h-56 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-sm flex items-center justify-center text-slate-200 dark:text-slate-700 transition-transform duration-500 relative"
-              style={{ transform: `rotate(${rotation}deg)` }}
-            >
-              <div className="flex flex-col items-center gap-2">
-                <span className="font-black text-4xl">PDF</span>
-              </div>
-              {rotation !== 0 && (
-                <div className="absolute top-2 right-2 bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
-                  {rotation}°
-                </div>
-              )}
-            </div>
+          <button
+            onClick={handleReset}
+            disabled={processing}
+            className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-700"
+          >
+            <RefreshCw size={18} className={loading || processing ? 'animate-spin' : ''} />
+            <span className="hidden sm:inline">{t("rotate_tool.reset")}</span>
+          </button>
 
-            <div className="flex gap-4">
-              <button
-                onClick={addRotation}
-                className="flex items-center gap-3 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 px-8 py-4 rounded-2xl font-black shadow-lg border border-slate-100 dark:border-slate-700 hover:border-indigo-300 hover:scale-[1.02] active:scale-95 transition-all"
-              >
-                <RotateCw size={22} />
-                {t("Rotate 90°")}
-              </button>
-              {rotation !== 0 && (
-                <button
-                  onClick={() => setRotation(0)}
-                  className="px-6 py-4 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-bold hover:bg-slate-200 transition-all"
-                >
-                  {t("Reset")}
-                </button>
-              )}
+          {status === MergeStatus.SUCCESS ? (
+            <a
+              href={downloadUrl!}
+              download={`rotated_${file.name}`}
+              className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2 active:scale-95"
+            >
+              <Download size={18} />
+              Download
+            </a>
+          ) : (
+            <button
+              onClick={handleSave}
+              disabled={processing || pages.length === 0}
+              className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all flex items-center gap-2 disabled:bg-indigo-400 active:scale-95"
+            >
+              {processing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
+              {t("rotate_tool.save_rotation")}
+            </button>
+          )}
+
+          <button
+            onClick={changeFile}
+            className="p-2 text-slate-400 hover:text-rose-500 transition-colors"
+            title="Close File"
+          >
+            <X size={20} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-50/50 dark:bg-transparent">
+        {/* Bulk Selection Controls */}
+        {!loading && pages.length > 0 && (
+          <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 pl-4 pr-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm mb-8">
+            <div className="flex items-center gap-4 text-xs font-bold uppercase tracking-widest text-slate-400">
+              Selection
+              <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-1">
+                <button onClick={handleSelectAll} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-indigo-600 transition-all">{t("rotate_tool.all")}</button>
+                <button onClick={handleClearSelection} className="px-4 py-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-md text-slate-600 dark:text-slate-400 transition-all">{t("rotate_tool.none")}</button>
+              </div>
+            </div>
+            <div className="hidden md:flex items-center gap-2 text-[10px] font-black uppercase text-indigo-500/60 bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2 rounded-xl">
+              <MousePointer2 size={14} />
+              <span>{t("rotate_tool.pro_tip")}</span>
             </div>
           </div>
+        )}
 
-          <div className="pt-4">
-            {status === MergeStatus.SUCCESS ? (
-              <div className="flex flex-col sm:flex-row gap-4">
-                <a
-                  href={downloadUrl!}
-                  download={`rotated_${file.name}`}
-                  className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
-                >
-                  <Download size={22} />
-                  {t("Download PDF")}
-                </a>
-                <button
-                  onClick={reset}
-                  className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200"
-                >
-                  <RefreshCw size={22} className="mr-2 inline" />
-                  {t("Start Over")}
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={handleRotateProcess}
-                disabled={status === MergeStatus.PROCESSING}
-                className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95 group"
-              >
-                {status === MergeStatus.PROCESSING ? (
-                  <>
-                    <Loader2 size={24} className="animate-spin" />
-                    {t("Processing PDF...")}
-                  </>
-                ) : (
-                  <>
-                    {t("Save Rotation")}
-                    <Download size={22} className="group-hover:translate-y-1 transition-transform" />
-                  </>
-                )}
-              </button>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-800 rounded-[2.5rem] border border-dashed border-slate-200 dark:border-slate-700">
+            <Loader2 className="animate-spin text-indigo-500 mb-4" size={56} />
+            <p className="text-slate-500 dark:text-slate-400 font-bold text-xl">{t("rotate_tool.generating_previews")}</p>
+            <p className="text-slate-400 text-sm mt-2">{t("rotate_tool.processing_locally")}</p>
+          </div>
+        ) : (
+          <div className="min-h-[500px]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-6 pb-20">
+              {pages.map((page) => (
+                <RotatePage
+                  key={page.id}
+                  page={page}
+                  isSelected={selectedIds.includes(page.id)}
+                  onRotate={handleRotate}
+                  onToggleSelect={handleToggleSelect}
+                  onPreview={(p) => setPreviewPage(p)}
+                />
+              ))}
+            </div>
+
+            {previewPage && file && (
+              <PreviewModal
+                file={file.file}
+                pageIndex={previewPage.originalIndex}
+                initialRotation={previewPage.rotation}
+                onClose={() => setPreviewPage(null)}
+              />
             )}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

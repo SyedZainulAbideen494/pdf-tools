@@ -480,6 +480,21 @@ export const rotatePdf = async (file: File, rotation: number): Promise<Uint8Arra
   return pdf.save();
 };
 
+export const rotateSpecificPages = async (file: File, rotations: number[]): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await PDFDocument.load(arrayBuffer);
+  const pages = pdf.getPages();
+
+  pages.forEach((page, index) => {
+    if (rotations[index] !== undefined && rotations[index] !== 0) {
+      const currentRotation = page.getRotation().angle;
+      page.setRotation(degrees((currentRotation + rotations[index]) % 360));
+    }
+  });
+
+  return pdf.save();
+};
+
 // --- Page Number Logic ---
 
 export type PageNumberPosition = 'tl' | 'tc' | 'tr' | 'bl' | 'bc' | 'br';
