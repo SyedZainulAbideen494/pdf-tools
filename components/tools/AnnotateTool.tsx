@@ -45,7 +45,9 @@ import {
     XCircle,
     Printer,
     ExternalLink,
-    Eye
+    Eye,
+    Pipette,
+    Copy
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -57,7 +59,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 // Set up PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign' | 'color-picker';
 
 interface BaseAnnotation {
     id: string;
@@ -383,6 +385,12 @@ export const AnnotateTool: React.FC = () => {
         italic: false,
         underline: false
     });
+    const [hoveredColor, setHoveredColor] = useState<string | null>(null);
+    const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+
+    const rgbToHex = (r: number, g: number, b: number) => {
+        return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
+    };
 
     const updateAdvancedText = (id: string, update: Partial<AdvancedTextAnnotation>) => {
         setAnnotations(prev => prev.map(ann => {
@@ -509,6 +517,15 @@ export const AnnotateTool: React.FC = () => {
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
         const x = (e.clientX - rect.left) / scale;
         const y = (e.clientY - rect.top) / scale;
+
+        if (activeTool === 'color-picker') {
+            if (hoveredColor) {
+                navigator.clipboard.writeText(hoveredColor);
+                setCopyFeedback(hoveredColor);
+                setTimeout(() => setCopyFeedback(null), 1500);
+            }
+            return;
+        }
 
         if (activeTool === 'pen' || activeTool === 'highlighter') {
             saveToUndo();
@@ -696,6 +713,24 @@ export const AnnotateTool: React.FC = () => {
         const y = (e.clientY - rect.top) / scale;
 
         setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+
+        if (activeTool === 'color-picker') {
+            const canvas = (e.currentTarget as HTMLElement).querySelector('canvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                if (ctx) {
+                    const sampleX = e.clientX - rect.left;
+                    const sampleY = e.clientY - rect.top;
+                    try {
+                        const pixel = ctx.getImageData(sampleX, sampleY, 1, 1).data;
+                        const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+                        setHoveredColor(hex);
+                    } catch (err) {
+                        console.warn("Failed to get pixel data", err);
+                    }
+                }
+            }
+        }
 
         if (isDrawing) {
             setCurrentPath(prev => [...prev, { x, y }]);
@@ -1252,6 +1287,7 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'numbering', icon: Hash, label: 'Numbering' },
                                 { id: 'emoji', icon: Smile, label: 'Emoji' },
                                 { id: 'sign', icon: Stamp, label: 'Sign' },
+                                { id: 'color-picker', icon: Pipette, label: 'Color Picker' },
                                 { id: 'eraser', icon: Eraser, label: 'Eraser' }
                             ].map(tool => (
                                 <button
@@ -1594,6 +1630,37 @@ export const AnnotateTool: React.FC = () => {
                                         </div>
                                         <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
                                             Place Text
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Color Picker Follower */}
+                                {activeTool === 'color-picker' && mousePos && currentPage === idx && (
+                                    <div
+                                        className="absolute pointer-events-none z-[60] flex flex-col items-center gap-2"
+                                        style={{
+                                            left: mousePos.x,
+                                            top: mousePos.y,
+                                            transform: 'translate(-50%, -120%)'
+                                        }}
+                                    >
+                                        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 rounded-xl shadow-2xl animate-in fade-in zoom-in duration-200">
+                                            <div
+                                                className="w-6 h-6 rounded-lg shadow-inner ring-1 ring-black/10"
+                                                style={{ backgroundColor: hoveredColor || 'transparent' }}
+                                            />
+                                            <span className="text-[10px] font-black font-mono text-slate-700 dark:text-slate-300">
+                                                {hoveredColor || 'Detecting...'}
+                                            </span>
+                                            {copyFeedback === hoveredColor && (
+                                                <div className="flex items-center gap-1 text-emerald-500 ml-1">
+                                                    <Copy size={12} />
+                                                    <span className="text-[8px] font-black uppercase tracking-tighter">Copied!</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="bg-indigo-600 text-white text-[8px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                            Click to Copy
                                         </div>
                                     </div>
                                 )}
@@ -2360,7 +2427,7 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
             if (!canvasRef.current || !page) return;
             const viewport = page.getViewport({ scale });
             const canvas = canvasRef.current;
-            const context = canvas.getContext('2d');
+            const context = canvas.getContext('2d', { willReadFrequently: true });
             if (!context) return;
 
             canvas.width = viewport.width;
