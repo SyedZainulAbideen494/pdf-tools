@@ -33,6 +33,11 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
             icon: Heart,
             title: t('about.features.free.title'),
             description: t('about.features.free.desc')
+        },
+        {
+            icon: Zap,
+            title: "AI Automation",
+            description: "Smart form filling capabilities."
         }
     ];
 
@@ -45,7 +50,8 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
         { name: "Node Forge 1.3", purpose: "Crypto Operations" },
         { name: "Tailwind CSS 3.4", purpose: "Responsive Design" },
         { name: "Lucide 0.561", purpose: "Iconography" },
-        { name: "Workbox 7.3", purpose: "Offline PWA" }
+        { name: "Workbox 7.3", purpose: "Offline PWA" },
+        { name: "OpenRouter AI", purpose: "Smart Filling" }
     ];
 
     return (

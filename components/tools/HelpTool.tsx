@@ -67,7 +67,9 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: t('Annotate'), desc: t('Draw, Text & Shapes'), id: ToolType.ANNOTATE },
         { name: t('Cert Sign and Verify'), desc: t('Digital & e-Signatures'), id: ToolType.SIGN },
         { name: t('Generate Hash'), desc: t('Verify file integrity'), id: ToolType.HASH },
-        { name: t('Convert'), desc: t('To/From PDF formats'), id: ToolType.CONVERT }
+        { name: t('Convert'), desc: t('To/From PDF formats'), id: ToolType.CONVERT },
+        { name: t('Automated Form Filler'), desc: t('AI-Powered Bulk Fill'), id: ToolType.FORM_FILLER },
+        { name: t('Reorganize PDF'), desc: t('Rearrange page order'), id: ToolType.REORGANIZE }
     ];
 
     return (

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import gatorLogo from '../gator.svg';
 
 interface FooterProps {
@@ -8,6 +9,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
+  const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
 
   const handleLinkClick = (tool: ToolType) => {
@@ -32,27 +34,27 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
             </div>
             <div className="hidden sm:block w-px h-4 bg-slate-200 dark:border-slate-700" />
             <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight">
-              100% Client-Side Privacy
+              {t('footer.privacy_tagline')}
             </p>
           </div>
 
           {/* Quick Links Group */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <div className="flex items-center gap-4">
-              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Tools:</span>
-              <button onClick={() => handleLinkClick(ToolType.MERGE)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Merge</button>
-              <button onClick={() => handleLinkClick(ToolType.COMPRESS)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Compress</button>
-              <button onClick={() => handleLinkClick(ToolType.ENCRYPT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Protect</button>
+              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{t('footer.tools')}</span>
+              <button onClick={() => handleLinkClick(ToolType.MERGE)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.merge')}</button>
+              <button onClick={() => handleLinkClick(ToolType.COMPRESS)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.compress')}</button>
+              <button onClick={() => handleLinkClick(ToolType.ENCRYPT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.protect')}</button>
             </div>
 
             <div className="hidden md:block w-px h-3 bg-slate-200 dark:border-slate-700" />
 
             <div className="flex items-center gap-4">
-              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Support:</span>
-              <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Help</button>
-              <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">About</button>
-              <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">Privacy</button>
-              <button onClick={handleLinkClick.bind(null, ToolType.DONATE)} className="text-[10px] font-bold text-rose-500 hover:text-rose-600 transition-colors">Donate</button>
+              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{t('footer.support')}</span>
+              <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.help')}</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.about')}</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.privacy')}</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.DONATE)} className="text-[10px] font-bold text-rose-500 hover:text-rose-600 transition-colors">{t('footer.donate')}</button>
             </div>
           </div>
 
@@ -75,15 +77,15 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
 
         <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
-            © {currentYear} PDF Gator • Built for Privacy
+            {t('footer.copyright', { year: currentYear })}
           </p>
           <div className="group relative flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest cursor-help">
             <Lock size={10} />
-            Verified Local Sandbox
+            {t('footer.sandbox_verified')}
 
             {/* Tooltip */}
             <div className="absolute right-0 bottom-full mb-2 w-60 p-3 bg-slate-900 dark:bg-slate-800 text-slate-50 dark:text-slate-200 text-[10px] font-medium normal-case leading-relaxed rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform translate-y-1 group-hover:translate-y-0 shadow-xl border border-slate-700/50 z-50 text-center">
-              Your files never leave your device. All processing is typically done locally in your browser for maximum privacy.
+              {t('footer.sandbox_tooltip')}
               <div className="absolute -bottom-1 right-8 w-2 h-2 bg-slate-900 dark:bg-slate-800 rotate-45 border-r border-b border-slate-700/50"></div>
             </div>
           </div>

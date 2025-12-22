@@ -70,7 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
         { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
         { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDF Gator'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
         { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
-        { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDF Gator free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+        // { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDF Gator free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
       ]
     }
   ], [t]);

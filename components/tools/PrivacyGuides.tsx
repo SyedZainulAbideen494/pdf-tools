@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash } from 'lucide-react';
+import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash, Layout, Brain } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
@@ -92,6 +92,38 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             icon: Hash,
             color: "text-emerald-500",
             bgColor: "bg-emerald-50/50"
+        },
+        {
+            id: 'form-filler-guide',
+            toolId: ToolType.FORM_FILLER,
+            title: t('privacy.guides.form_filler.title'),
+            description: t('privacy.guides.form_filler.desc'),
+            steps: [
+                t('privacy.guides.form_filler.step1'),
+                t('privacy.guides.form_filler.step2'),
+                t('privacy.guides.form_filler.step3'),
+                t('privacy.guides.form_filler.step4'),
+                t('privacy.guides.form_filler.step5')
+            ],
+            icon: Brain,
+            color: "text-purple-600",
+            bgColor: "bg-purple-50"
+        },
+        {
+            id: 'reorganize-guide',
+            toolId: ToolType.REORGANIZE,
+            title: t('privacy.guides.reorganize.title'),
+            description: t('privacy.guides.reorganize.desc'),
+            steps: [
+                t('privacy.guides.reorganize.step1'),
+                t('privacy.guides.reorganize.step2'),
+                t('privacy.guides.reorganize.step3'),
+                t('privacy.guides.reorganize.step4'),
+                t('privacy.guides.reorganize.step5')
+            ],
+            icon: Layout,
+            color: "text-cyan-600",
+            bgColor: "bg-cyan-50"
         }
     ];
 

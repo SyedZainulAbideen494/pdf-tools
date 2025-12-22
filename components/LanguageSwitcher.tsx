@@ -13,6 +13,7 @@ export const LanguageSwitcher: React.FC<{ align?: 'left' | 'right' }> = ({ align
         { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
         { code: 'zh', name: '中文', flag: '🇨🇳' },
         { code: 'hi', name: 'हिन्दी', flag: '🇮🇳' },
+        { code: 'sa', name: 'संस्कृतम्', flag: '🇮🇳' },
         { code: 'ar', name: 'العربية', flag: '🇸🇦' },
         { code: 'pt', name: 'Português', flag: '🇧🇷' },
         { code: 'ja', name: '日本語', flag: '🇯🇵' },

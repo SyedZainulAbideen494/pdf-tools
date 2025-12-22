@@ -10,7 +10,7 @@ i18n
     .init({
         fallbackLng: 'en',
         debug: true,
-        supportedLngs: ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'pt', 'ru', 'zh'],
+        supportedLngs: ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'pt', 'ru', 'zh', 'sa'],
         nonExplicitSupportedLngs: true, // Allows en-US to fall back to en
         interpolation: {
             escapeValue: false
