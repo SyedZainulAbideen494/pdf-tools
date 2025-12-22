@@ -1,4 +1,4 @@
-import { PDFDocument, degrees, StandardFonts, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton } from '@cantoo/pdf-lib';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';
@@ -204,6 +204,187 @@ export const estimateCompressionSize = async (file: File, config: CompressionCon
     estimatedSize,
     compressionRatio
   };
+};
+
+export interface FormFieldInfo {
+  name: string;
+  type: string;
+  value?: string;
+  options?: string[];
+}
+
+export const getPdfFormFields = async (file: File): Promise<FormFieldInfo[]> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const form = pdfDoc.getForm();
+  const fields = form.getFields();
+
+  return fields.map(field => {
+    const name = field.getName();
+    let type = 'unknown';
+    let options: string[] = [];
+
+    if (field instanceof PDFTextField) type = 'text';
+    else if (field instanceof PDFCheckBox) type = 'checkbox';
+    else if (field instanceof PDFDropdown) {
+      type = 'dropdown';
+      options = field.getOptions();
+    }
+    else if (field instanceof PDFRadioGroup) {
+      type = 'radio';
+      options = field.getOptions();
+    }
+    else if (field instanceof PDFOptionList) {
+      type = 'list';
+      options = field.getOptions();
+    }
+    else if (field instanceof PDFButton) type = 'button';
+
+    return { name, type, options };
+  });
+};
+
+export const fillPdfForm = async (file: File | Uint8Array, data: Record<string, string>): Promise<Uint8Array> => {
+  const arrayBuffer = file instanceof File ? await file.arrayBuffer() : file;
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const form = pdfDoc.getForm();
+
+  console.log('Filling form with data:', data);
+  console.log('Available fields:', form.getFields().map(f => f.getName()));
+
+  let filledCount = 0;
+  Object.entries(data).forEach(([name, value]) => {
+    try {
+      const field = form.getField(name);
+      console.log(`Filling field "${name}" with value "${value}"`);
+
+      if (field instanceof PDFTextField) {
+        field.setText(value);
+        filledCount++;
+      }
+      else if (field instanceof PDFCheckBox) {
+        if (value === 'true' || value === 'on' || value === 'checked') {
+          field.check();
+          filledCount++;
+        }
+        else {
+          field.uncheck();
+        }
+      }
+      else if (field instanceof PDFDropdown) {
+        field.select(value);
+        filledCount++;
+      }
+      else if (field instanceof PDFRadioGroup) {
+        field.select(value);
+        filledCount++;
+      }
+      else if (field instanceof PDFOptionList) {
+        field.select(value);
+        filledCount++;
+      }
+    } catch (e) {
+      console.warn(`Failed to fill field "${name}":`, e);
+      // It's possible the field name doesn't exist in all forms
+    }
+  });
+
+  console.log(`Successfully filled ${filledCount} out of ${Object.keys(data).length} fields`);
+
+  // Flatten the form to make the filled values permanent
+  form.flatten();
+
+  return pdfDoc.save();
+};
+
+// Convert PDF page to base64 image for AI vision analysis
+export const pdfPageToImage = async (file: File, pageNumber: number = 0): Promise<string> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdfDoc = await loadingTask.promise;
+
+  const page = await pdfDoc.getPage(pageNumber + 1); // PDF.js uses 1-based indexing
+  const viewport = page.getViewport({ scale: 1.0 }); // Reduced from 2.0 to save tokens
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.min(viewport.width, 1024); // Limit max width to 1024px
+  canvas.height = (canvas.width / viewport.width) * viewport.height;
+  const context = canvas.getContext('2d');
+
+  if (!context) throw new Error('Could not get canvas context');
+
+  // White background
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Scale down if needed
+  if (canvas.width < viewport.width) {
+    context.scale(canvas.width / viewport.width, canvas.width / viewport.width);
+  }
+
+  await page.render({ canvasContext: context, viewport }).promise;
+
+  // Convert to JPEG with compression (much smaller than PNG)
+  return canvas.toDataURL('image/jpeg', 0.7);
+};
+
+// Fill PDF using coordinates (for non-interactive PDFs)
+export interface FieldCoordinate {
+  fieldId: string;
+  value: string;
+  x: number;
+  y: number;
+  page: number;
+  fontSize?: number;
+  color?: string;
+}
+
+export const fillPdfWithCoordinates = async (
+  file: File | Uint8Array,
+  coordinates: FieldCoordinate[]
+): Promise<Uint8Array> => {
+  const arrayBuffer = file instanceof File ? await file.arrayBuffer() : file;
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+  console.log('Filling PDF with coordinates:', coordinates);
+
+  // Group coordinates by page
+  const coordinatesByPage = coordinates.reduce((acc, coord) => {
+    if (!acc[coord.page]) acc[coord.page] = [];
+    acc[coord.page].push(coord);
+    return acc;
+  }, {} as Record<number, FieldCoordinate[]>);
+
+  // Add text to each page
+  Object.entries(coordinatesByPage).forEach(([pageNum, coords]) => {
+    const page = pdfDoc.getPages()[parseInt(pageNum)];
+    if (!page) return;
+
+    const { height } = page.getSize();
+
+    coords.forEach(coord => {
+      if (!coord.value) return;
+
+      const fontSize = coord.fontSize || 12;
+      const color = coord.color ? hexToRgb(coord.color) : { r: 0, g: 0, b: 0 };
+
+      // Convert from top-left origin to bottom-left origin (PDF coordinate system)
+      const pdfY = height - coord.y;
+
+      console.log(`Adding text "${coord.value}" at (${coord.x}, ${pdfY}) on page ${pageNum}`);
+
+      page.drawText(coord.value, {
+        x: coord.x,
+        y: pdfY,
+        size: fontSize,
+        font: font,
+        color: rgb(color.r, color.g, color.b),
+      });
+    });
+  });
+
+  return pdfDoc.save();
 };
 
 // --- Split Logic ---

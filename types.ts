@@ -52,6 +52,7 @@ export enum ToolType {
   ABOUT = 'ABOUT',
   GUIDES = 'GUIDES',
   DONATE = 'DONATE',
+  FORM_FILLER = 'FORM_FILLER',
 }
 
 export interface EmailDraftRequest {

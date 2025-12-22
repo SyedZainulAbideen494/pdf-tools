@@ -47,6 +47,41 @@
   background: #475569;
 }
 
+/* Indigo-themed scrollbar for form fields */
+.scrollbar-indigo::-webkit-scrollbar {
+  width: 10px;
+}
+
+.scrollbar-indigo::-webkit-scrollbar-track {
+  background: #e0e7ff;
+  border-radius: 10px;
+}
+
+.scrollbar-indigo::-webkit-scrollbar-thumb {
+  background: #6366f1;
+  border-radius: 10px;
+  border: 2px solid #e0e7ff;
+}
+
+.scrollbar-indigo::-webkit-scrollbar-thumb:hover {
+  background: #4f46e5;
+}
+
+.dark .scrollbar-indigo::-webkit-scrollbar-track {
+  background: #1e1b4b;
+  border-radius: 10px;
+}
+
+.dark .scrollbar-indigo::-webkit-scrollbar-thumb {
+  background: #6366f1;
+  border-radius: 10px;
+  border: 2px solid #1e1b4b;
+}
+
+.dark .scrollbar-indigo::-webkit-scrollbar-thumb:hover {
+  background: #818cf8;
+}
+
 /* Animation utilities */
 @keyframes fade-in {
   from {

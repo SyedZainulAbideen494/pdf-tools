@@ -16,6 +16,7 @@ import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
 import { AnnotateTool } from './components/tools/AnnotateTool';
+import { AutomatedFormFiller } from './components/tools/AutomatedFormFiller';
 import { HashTool } from './components/tools/HashTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { DonateTool } from './components/tools/DonateTool';
@@ -72,6 +73,7 @@ export default function App() {
       [ToolType.ABOUT]: t("About PDF Gator Title"),
       [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
       [ToolType.DONATE]: t("Support Us"),
+      [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -93,6 +95,7 @@ export default function App() {
       [ToolType.ABOUT]: t("Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions."),
       [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
       [ToolType.DONATE]: t("Help keep PDF Gator free"),
+      [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
@@ -166,6 +169,7 @@ export default function App() {
       case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
       case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
       case ToolType.DONATE: return <DonateTool />;
+      case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
       default: return <MergeTool />;
     }
   };
