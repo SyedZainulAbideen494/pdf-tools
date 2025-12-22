@@ -843,9 +843,10 @@ export const addTextAnnotationsToPdf = async (
 
     const lines = ann.text.split('\n');
     lines.forEach((line, index) => {
-      // In UI, ann.y is the top. In PDF, baseline = top - fontSize.
-      // Since PDF Y increases UP, baseline is y - (index + 1) * fontSize.
-      const yPos = ann.y - ((index + 1) * ann.fontSize);
+      // In UI, ann.y is the top. In PDF, baseline is typically ~0.75 * fontSize below the top (Ascender height).
+      // Also respect line height for multiline text.
+      const lh = ann.lineHeight || 1;
+      const yPos = ann.y - (ann.fontSize * 0.75) - (index * ann.fontSize * lh);
 
       if (ann.letterSpacing === 0) {
         page.drawText(line, {
@@ -1279,7 +1280,8 @@ export const applyFullModificationsToPdf = async (
 
     const lines = ann.text.split('\n');
     lines.forEach((line, index) => {
-      const yPos = ann.y - ((index + 1) * ann.fontSize);
+      const lh = ann.lineHeight || 1;
+      const yPos = ann.y - (ann.fontSize * 0.75) - (index * ann.fontSize * lh);
 
       if (ann.letterSpacing === 0) {
         page.drawText(line, {

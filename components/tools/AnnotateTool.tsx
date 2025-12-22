@@ -54,7 +54,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 // Set up PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign';
 
 interface BaseAnnotation {
     id: string;
@@ -126,8 +126,21 @@ interface EmojiAnnotation extends BaseAnnotation {
     emoji: string;
     opacity: number;
 }
+interface AdvancedTextAnnotation extends BaseAnnotation {
+    type: 'advanced-text';
+    x: number;
+    y: number;
+    text: string;
+    fontSize: number;
+    fontFamily: string;
+    color: string;
+    letterSpacing: number;
+    lineHeight: number;
+    width: number;
+    height: number;
+}
 
-type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation;
+type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | AdvancedTextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation;
 
 const EMOJI_CATEGORIES = [
     {
@@ -351,6 +364,28 @@ export const AnnotateTool: React.FC = () => {
     const [selectedEmoji, setSelectedEmoji] = useState('😊');
     const [activeEmojiTab, setActiveEmojiTab] = useState('smiles');
 
+    // Advanced Text Tool (Cloned from ViewerTool)
+    const [selectedAdvancedTextId, setSelectedAdvancedTextId] = useState<string | null>(null);
+    const [editingAdvancedTextId, setEditingAdvancedTextId] = useState<string | null>(null);
+    const [advancedTextToolConfig, setAdvancedTextToolConfig] = useState({
+        fontSize: 16,
+        fontFamily: 'Helvetica',
+        color: '#000000',
+        letterSpacing: 0,
+        lineHeight: 1.2
+    });
+
+    const updateAdvancedText = (id: string, update: Partial<AdvancedTextAnnotation>) => {
+        setAnnotations(prev => prev.map(ann => {
+            if (ann.id === id && ann.type === 'advanced-text') {
+                const updated = { ...ann, ...update };
+                const dims = getTextDimensions(updated.text, updated.fontSize, updated.fontFamily, false);
+                return { ...updated, width: dims.width, height: dims.height };
+            }
+            return ann;
+        }) as any);
+    };
+
     const getTextDimensions = (text: string, fontSize: number, fontFamily: string, bold?: boolean) => {
         const lines = text.split('\n');
         // Heuristics for standard PDF fonts
@@ -564,6 +599,28 @@ export const AnnotateTool: React.FC = () => {
             setAnnotations(prev => [...prev, newText]);
             setActiveTool('select');
             setSelectedId(newText.id);
+        } else if (activeTool === 'advanced-text') {
+            saveToUndo();
+            const newText: AdvancedTextAnnotation = {
+                id: Math.random().toString(36).substr(2, 9),
+                type: 'advanced-text',
+                pageIndex,
+                x,
+                y,
+                text: '',
+                fontSize: advancedTextToolConfig.fontSize,
+                fontFamily: advancedTextToolConfig.fontFamily,
+                color: advancedTextToolConfig.color,
+                letterSpacing: advancedTextToolConfig.letterSpacing,
+                lineHeight: advancedTextToolConfig.lineHeight,
+                width: 150, // Default width
+                height: 50  // Default height
+            };
+            setAnnotations(prev => [...prev, newText]);
+            setSelectedAdvancedTextId(newText.id);
+            setEditingAdvancedTextId(newText.id);
+            setSelectedId(newText.id);
+            setActiveTool('select');
         } else if (activeTool === 'sign') {
             if (!signatureData) {
                 setShowSignaturePad(true);
@@ -650,14 +707,22 @@ export const AnnotateTool: React.FC = () => {
 
         if (isResizing && dragStart) {
             setAnnotations(prev => prev.map(ann => {
-                if (ann.id === isResizing && 'width' in ann) {
-                    const newWidth = Math.max(20, x - ann.x);
-                    const newHeight = ann.type === 'image' ? (newWidth * (ann.height / ann.width)) : Math.max(20, y - ann.y);
-                    return {
-                        ...ann,
-                        width: newWidth,
-                        height: newHeight
-                    } as any;
+                if (ann.id === isResizing) {
+                    if (ann.type === 'advanced-text') {
+                        // Resizing advanced text changes font size
+                        const newSize = Math.max(8, (x - ann.x) * 1.5);
+                        const dims = getTextDimensions(ann.text, newSize, ann.fontFamily, false);
+                        return { ...ann, fontSize: newSize, width: dims.width, height: dims.height };
+                    }
+                    if ('width' in ann) {
+                        const newWidth = Math.max(20, x - ann.x);
+                        const newHeight = ann.type === 'image' ? (newWidth * (ann.height / ann.width)) : Math.max(20, y - ann.y);
+                        return {
+                            ...ann,
+                            width: newWidth,
+                            height: newHeight
+                        } as any;
+                    }
                 }
                 return ann;
             }));
@@ -765,6 +830,43 @@ export const AnnotateTool: React.FC = () => {
                         borderWidth: ann.strokeWidth,
                         color: ann.type === 'circle-filled' ? rgb(r, g, b) : undefined,
                         opacity: ann.opacity
+                    });
+                } else if (ann.type === 'advanced-text') {
+                    let selectedFont;
+                    try {
+                        if (ann.fontFamily === 'Courier') selectedFont = await pdfLibDoc.embedFont(StandardFonts.Courier);
+                        else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') selectedFont = await pdfLibDoc.embedFont(StandardFonts.TimesRoman);
+                        else selectedFont = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
+                    } catch {
+                        selectedFont = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
+                    }
+
+                    const lines = ann.text.split('\n');
+                    lines.forEach((line, index) => {
+                        const lh = ann.lineHeight || 1.2;
+                        const yPos = height - ann.y - (ann.fontSize * 0.75) - (index * ann.fontSize * lh);
+
+                        if (ann.letterSpacing === 0) {
+                            page.drawText(line, {
+                                x: ann.x,
+                                y: yPos,
+                                size: ann.fontSize,
+                                font: selectedFont,
+                                color: rgb(r, g, b),
+                            });
+                        } else {
+                            let currentX = ann.x;
+                            for (const char of line) {
+                                page.drawText(char, {
+                                    x: currentX,
+                                    y: yPos,
+                                    size: ann.fontSize,
+                                    font: selectedFont,
+                                    color: rgb(r, g, b),
+                                });
+                                currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+                            }
+                        }
                     });
                 } else if (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') {
                     const angle = Math.atan2(ann.height, ann.width);
@@ -1050,7 +1152,8 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'select', icon: Move, label: 'Select' },
                                 { id: 'pen', icon: PenTool, label: 'Pen' },
                                 { id: 'highlighter', icon: Highlighter, label: 'Highlighter' },
-                                { id: 'text', icon: Type, label: 'Text' },
+                                { id: 'text', icon: Type, label: 'Basic Text' },
+                                { id: 'advanced-text', icon: FileText, label: 'Professional Text' },
                                 { id: 'rect', icon: Square, label: 'Rectangle' },
                                 { id: 'rect-filled', icon: Square, label: 'Filled Rectangle', fill: true },
                                 { id: 'circle', icon: Circle, label: 'Circle' },
@@ -1266,114 +1369,219 @@ export const AnnotateTool: React.FC = () => {
                                     )}
                                 </svg>
 
-                                {/* --- INTERACTION LAYER (CLONED FROM NEXT-LEVEL VIEWER) --- */}
+                                {/* --- INTERACTION LAYER --- */}
                                 <div className="absolute inset-0 pointer-events-none">
-                                    {/* Cursor Follower for Signature Tool */}
-                                    {activeTool === 'sign' && mousePos && signatureData && currentPage === idx && (
-                                        <div
-                                            className="absolute pointer-events-none z-[60]"
-                                            style={{
-                                                left: mousePos.x,
-                                                top: mousePos.y,
-                                                transform: 'translate(-50%, -50%)'
-                                            }}
-                                        >
-                                            <img
-                                                src={signatureData}
-                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-2xl"
-                                                style={{ width: `${200 * scale}px`, height: 'auto' }}
-                                            />
-                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
-                                                Place Signature
-                                            </div>
-                                        </div>
-                                    )}
+                                    {/* Advanced Text Annotations (HTML-based editing) */}
+                                    {annotations.filter(a => a.pageIndex === idx && a.type === 'advanced-text').map(ann => {
+                                        const isSelected = selectedId === ann.id;
+                                        const isEditing = editingAdvancedTextId === ann.id;
+                                        const advancedAnn = ann as AdvancedTextAnnotation;
 
-                                    {/* Cursor Follower for Text Tool */}
-                                    {activeTool === 'text' && mousePos && currentPage === idx && (
-                                        <div
-                                            className="absolute pointer-events-none z-[60]"
-                                            style={{
-                                                left: mousePos.x,
-                                                top: mousePos.y
-                                            }}
-                                        >
-                                            <div
-                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
-                                                style={{
-                                                    color: currentColor,
-                                                    fontSize: `${fontSize * scale}px`,
-                                                    fontFamily: currentFontFamily,
-                                                    fontWeight: isBold ? 'bold' : 'normal',
-                                                    fontStyle: isItalic ? 'italic' : 'normal',
-                                                    textDecoration: isUnderline ? 'underline' : 'none'
-                                                }}
-                                            >
-                                                {currentText || 'Type something...'}
-                                            </div>
-                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
-                                                Place Text
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Interactive Handles for Selected Elements */}
-                                    {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
-                                        if (!('x' in ann) || !('width' in ann)) return null;
                                         return (
                                             <div
-                                                key={`ui-${ann.id}`}
-                                                className="absolute pointer-events-none"
+                                                key={ann.id}
+                                                className={`absolute cursor-move select-none group/text ${isSelected ? 'z-[100]' : 'z-10'}`}
                                                 style={{
-                                                    left: ann.x * scale,
-                                                    top: ann.y * scale,
-                                                    width: ann.width * scale,
-                                                    height: ann.height * scale,
-                                                    zIndex: 50
+                                                    left: advancedAnn.x * scale,
+                                                    top: advancedAnn.y * scale,
+                                                    pointerEvents: 'auto'
+                                                }}
+                                                onMouseDown={(e) => {
+                                                    e.stopPropagation();
+                                                    if (activeTool === 'eraser') {
+                                                        saveToUndo();
+                                                        setAnnotations(prev => prev.filter(a => a.id !== ann.id));
+                                                        return;
+                                                    }
+                                                    setSelectedId(ann.id);
+                                                    setIsMoving(ann.id);
+                                                    const rect = (e.currentTarget.closest('[id^="ann-page-"]') as HTMLElement).getBoundingClientRect();
+                                                    setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
                                                 }}
                                             >
-                                                <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm" />
 
-                                                {/* Resize Handle (Bottom-Right) */}
-                                                <div
-                                                    className="absolute -right-3 -bottom-3 w-6 h-6 bg-white dark:bg-slate-900 border-2 border-indigo-600 rounded-full cursor-nwse-resize pointer-events-auto shadow-xl flex items-center justify-center hover:scale-125 transition-transform"
-                                                    onMouseDown={(e) => {
-                                                        e.stopPropagation();
-                                                        e.preventDefault();
-                                                        setIsResizing(ann.id);
-                                                        const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                        setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                    }}
-                                                >
-                                                    <div className="w-2 h-2 bg-indigo-600 rounded-full" />
-                                                </div>
-
-                                                {/* Floating Actions Tooltip */}
-                                                <div
-                                                    className="absolute -top-14 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900 border border-slate-700 p-1.5 rounded-2xl shadow-2xl pointer-events-auto animate-in zoom-in duration-200 backdrop-blur-md"
-                                                    onMouseDown={(e) => e.stopPropagation()}
-                                                >
-                                                    <div className="px-3 text-[10px] font-black uppercase text-slate-400 tracking-widest border-r border-slate-700">
-                                                        {ann.type} object
-                                                    </div>
-                                                    <button
-                                                        onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
-                                                        className="w-8 h-8 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all"
-                                                        title={t('Delete Annotation')}
+                                                {isEditing ? (
+                                                    <textarea
+                                                        autoFocus
+                                                        value={advancedAnn.text}
+                                                        onFocus={(e) => {
+                                                            const val = e.target.value;
+                                                            e.target.value = '';
+                                                            e.target.value = val;
+                                                        }}
+                                                        onChange={(e) => updateAdvancedText(ann.id, { text: e.target.value })}
+                                                        onBlur={() => setEditingAdvancedTextId(null)}
+                                                        className="bg-transparent border-none outline-none resize-none overflow-hidden p-2 m-0 leading-tight"
+                                                        style={{
+                                                            fontSize: `${advancedAnn.fontSize * scale}px`,
+                                                            fontFamily: advancedAnn.fontFamily,
+                                                            color: advancedAnn.color,
+                                                            letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
+                                                            lineHeight: advancedAnn.lineHeight,
+                                                            width: 'auto',
+                                                            minWidth: '50px',
+                                                            minHeight: '1em'
+                                                        }}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                                                setEditingAdvancedTextId(null);
+                                                            }
+                                                        }}
+                                                        rows={advancedAnn.text.split('\n').length || 1}
+                                                    />
+                                                ) : (
+                                                    <div
+                                                        onDoubleClick={() => setEditingAdvancedTextId(ann.id)}
+                                                        className="whitespace-pre-wrap transition-colors duration-200 p-2 hover:bg-slate-50/10 rounded-lg cursor-move"
+                                                        style={{
+                                                            fontSize: `${advancedAnn.fontSize * scale}px`,
+                                                            fontFamily: advancedAnn.fontFamily,
+                                                            color: advancedAnn.color,
+                                                            letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
+                                                            lineHeight: advancedAnn.lineHeight,
+                                                        }}
                                                     >
-                                                        <X size={16} />
-                                                    </button>
-                                                </div>
+                                                        {advancedAnn.text || (isSelected ? 'Double click to type' : '')}
+                                                    </div>
+                                                )}
+
                                             </div>
                                         );
                                     })}
                                 </div>
+
+                                {/* Cursor Follower for Signature Tool */}
+                                {activeTool === 'sign' && mousePos && signatureData && currentPage === idx && (
+                                    <div
+                                        className="absolute pointer-events-none z-[60]"
+                                        style={{
+                                            left: mousePos.x,
+                                            top: mousePos.y,
+                                            transform: 'translate(-50%, -50%)'
+                                        }}
+                                    >
+                                        <img
+                                            src={signatureData}
+                                            className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-2xl"
+                                            style={{ width: `${200 * scale}px`, height: 'auto' }}
+                                        />
+                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                            Place Signature
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Cursor Follower for Professional Text Tool */}
+                                {activeTool === 'advanced-text' && mousePos && currentPage === idx && (
+                                    <div
+                                        className="absolute pointer-events-none z-[60]"
+                                        style={{
+                                            left: mousePos.x,
+                                            top: mousePos.y
+                                        }}
+                                    >
+                                        <div
+                                            className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
+                                            style={{
+                                                color: advancedTextToolConfig.color,
+                                                fontSize: `${advancedTextToolConfig.fontSize * scale}px`,
+                                                fontFamily: advancedTextToolConfig.fontFamily,
+                                                letterSpacing: `${advancedTextToolConfig.letterSpacing * scale}px`,
+                                                lineHeight: advancedTextToolConfig.lineHeight
+                                            }}
+                                        >
+                                            {'Professional Text'}
+                                        </div>
+                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                            Place Professional Text
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Cursor Follower for Text Tool */}
+                                {activeTool === 'text' && mousePos && currentPage === idx && (
+                                    <div
+                                        className="absolute pointer-events-none z-[60]"
+                                        style={{
+                                            left: mousePos.x,
+                                            top: mousePos.y
+                                        }}
+                                    >
+                                        <div
+                                            className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
+                                            style={{
+                                                color: currentColor,
+                                                fontSize: `${fontSize * scale}px`,
+                                                fontFamily: currentFontFamily,
+                                                fontWeight: isBold ? 'bold' : 'normal',
+                                                fontStyle: isItalic ? 'italic' : 'normal',
+                                                textDecoration: isUnderline ? 'underline' : 'none'
+                                            }}
+                                        >
+                                            {currentText || 'Type something...'}
+                                        </div>
+                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                            Place Text
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Interactive Handles for Selected Elements */}
+                                {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
+                                    if (!('x' in ann) || !('width' in ann)) return null;
+                                    return (
+                                        <div
+                                            key={`ui-${ann.id}`}
+                                            className="absolute pointer-events-none"
+                                            style={{
+                                                left: ann.x * scale,
+                                                top: ann.y * scale,
+                                                width: ann.width * scale,
+                                                height: ann.height * scale,
+                                                zIndex: 50
+                                            }}
+                                        >
+                                            <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm" />
+
+                                            {/* Resize Handle (Bottom-Right) */}
+                                            <div
+                                                className="absolute -right-3 -bottom-3 w-6 h-6 bg-white dark:bg-slate-900 border-2 border-indigo-600 rounded-full cursor-nwse-resize pointer-events-auto shadow-xl flex items-center justify-center hover:scale-125 transition-transform"
+                                                onMouseDown={(e) => {
+                                                    e.stopPropagation();
+                                                    e.preventDefault();
+                                                    setIsResizing(ann.id);
+                                                    const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                    setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                }}
+                                            >
+                                                <div className="w-2 h-2 bg-indigo-600 rounded-full" />
+                                            </div>
+
+                                            {/* Floating Actions Tooltip */}
+                                            <div
+                                                className="absolute -top-14 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900 border border-slate-700 p-1.5 rounded-2xl shadow-2xl pointer-events-auto animate-in zoom-in duration-200 backdrop-blur-md"
+                                                onMouseDown={(e) => e.stopPropagation()}
+                                            >
+                                                <div className="px-3 text-[10px] font-black uppercase text-slate-400 tracking-widest border-r border-slate-700">
+                                                    {ann.type} object
+                                                </div>
+                                                <button
+                                                    onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
+                                                    className="w-8 h-8 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all"
+                                                    title={t('Delete Annotation')}
+                                                >
+                                                    <X size={16} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         ))}
                     </div>
 
                     {/* Right Property Sidebar */}
-                    <div className="w-80 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col gap-8 z-30 transition-colors">
+                    < div className="w-80 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-6 flex flex-col gap-8 z-30 transition-colors" >
                         <div>
                             <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">Current Tool</h3>
                             <div className="flex items-center gap-3 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800">
@@ -1387,7 +1595,7 @@ export const AnnotateTool: React.FC = () => {
                                     {activeTool === 'sign' && <Stamp size={20} />}
                                     {activeTool === 'eraser' && <Eraser size={20} />}
                                 </div>
-                                <div className="font-bold capitalize">{activeTool === 'sign' ? 'Signature' : activeTool} Tool</div>
+                                <div className="font-bold capitalize">{activeTool === 'sign' ? 'Signature' : activeTool === 'advanced-text' ? 'Professional Text' : activeTool === 'text' ? 'Basic Text' : activeTool} Tool</div>
                             </div>
                             {activeTool === 'sign' && signatureData && (
                                 <button
@@ -1567,6 +1775,85 @@ export const AnnotateTool: React.FC = () => {
                                 </div>
                             )}
 
+                            {(activeTool === 'advanced-text' || (selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text')) && (
+                                <div className="space-y-6 pt-2 animate-in slide-in-from-bottom-2">
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Family')}</label>
+                                        <select
+                                            value={selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text'
+                                                ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).fontFamily
+                                                : advancedTextToolConfig.fontFamily}
+                                            onChange={(e) => {
+                                                const f = e.target.value;
+                                                if (selectedId) updateAdvancedText(selectedId, { fontFamily: f });
+                                                else setAdvancedTextToolConfig(prev => ({ ...prev, fontFamily: f }));
+                                            }}
+                                            className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:ring-2 focus:ring-indigo-500 outline-none font-bold"
+                                        >
+                                            <option value="Helvetica">Helvetica</option>
+                                            <option value="Courier">Courier</option>
+                                            <option value="TimesRoman">Times Roman</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Size')}</label>
+                                            <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/40 px-2 py-0.5 rounded-lg border border-indigo-100 dark:border-indigo-800">
+                                                {selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text'
+                                                    ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).fontSize
+                                                    : advancedTextToolConfig.fontSize}px
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="range" min="8" max="100"
+                                            value={selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text'
+                                                ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).fontSize
+                                                : advancedTextToolConfig.fontSize}
+                                            onChange={(e) => {
+                                                const val = parseInt(e.target.value);
+                                                if (selectedId) updateAdvancedText(selectedId, { fontSize: val });
+                                                else setAdvancedTextToolConfig(prev => ({ ...prev, fontSize: val }));
+                                            }}
+                                            className="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Letter Spacing')}</label>
+                                            <span className="text-[10px] font-bold text-slate-600">{selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text' ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).letterSpacing : advancedTextToolConfig.letterSpacing}px</span>
+                                        </div>
+                                        <input
+                                            type="range" min="-2" max="20" step="0.5"
+                                            value={selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text' ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).letterSpacing : advancedTextToolConfig.letterSpacing}
+                                            onChange={(e) => {
+                                                const val = parseFloat(e.target.value);
+                                                if (selectedId) updateAdvancedText(selectedId, { letterSpacing: val });
+                                                else setAdvancedTextToolConfig(prev => ({ ...prev, letterSpacing: val }));
+                                            }}
+                                            className="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Line Height')}</label>
+                                            <span className="text-[10px] font-bold text-slate-600">{selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text' ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).lineHeight : advancedTextToolConfig.lineHeight}</span>
+                                        </div>
+                                        <input
+                                            type="range" min="0.8" max="2.5" step="0.1"
+                                            value={selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text' ? (annotations.find(a => a.id === selectedId) as AdvancedTextAnnotation).lineHeight : advancedTextToolConfig.lineHeight}
+                                            onChange={(e) => {
+                                                const val = parseFloat(e.target.value);
+                                                if (selectedId) updateAdvancedText(selectedId, { lineHeight: val });
+                                                else setAdvancedTextToolConfig(prev => ({ ...prev, lineHeight: val }));
+                                            }}
+                                            className="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
                             {activeTool === 'numbering' && (
                                 <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
                                     <div className="space-y-3">
@@ -1664,7 +1951,7 @@ export const AnnotateTool: React.FC = () => {
                         <p className="text-white font-black uppercase tracking-widest animate-pulse">Processing Document...</p>
                     </div>
                 )}
-            </div>
+            </div >
         </>
     );
 };
