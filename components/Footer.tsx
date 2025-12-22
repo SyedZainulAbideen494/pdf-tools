@@ -54,7 +54,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
               <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.help')}</button>
               <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.about')}</button>
               <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.privacy')}</button>
-              <button onClick={handleLinkClick.bind(null, ToolType.DONATE)} className="text-[10px] font-bold text-rose-500 hover:text-rose-600 transition-colors">{t('footer.donate')}</button>
+
             </div>
           </div>
 
