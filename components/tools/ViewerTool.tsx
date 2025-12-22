@@ -459,7 +459,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               fontSize: `${textAnn.fontSize * scale}px`,
               fontFamily: textAnn.fontFamily,
               color: textAnn.color,
-              letterSpacing: `${textAnn.letterSpacing}px`,
+              letterSpacing: `${textAnn.letterSpacing * scale}px`,
               lineHeight: textAnn.lineHeight,
               zIndex: isSelected ? 40 : 30
             }}
@@ -495,7 +495,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   fontSize: `${textAnn.fontSize * scale}px`,
                   fontFamily: textAnn.fontFamily,
                   color: textAnn.color,
-                  letterSpacing: `${textAnn.letterSpacing}px`,
+                  letterSpacing: `${textAnn.letterSpacing * scale}px`,
                   lineHeight: 1, // Force exact line height for precision
                 }}
                 rows={Math.max(1, textAnn.text.split('\n').length)}

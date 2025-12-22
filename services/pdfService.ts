@@ -845,13 +845,29 @@ export const addTextAnnotationsToPdf = async (
     lines.forEach((line, index) => {
       // In UI, ann.y is the top. In PDF, baseline = top - fontSize.
       // Since PDF Y increases UP, baseline is y - (index + 1) * fontSize.
-      page.drawText(line, {
-        x: ann.x,
-        y: ann.y - ((index + 1) * ann.fontSize),
-        size: ann.fontSize,
-        font: selectedFont,
-        color: rgb(r, g, b),
-      });
+      const yPos = ann.y - ((index + 1) * ann.fontSize);
+
+      if (ann.letterSpacing === 0) {
+        page.drawText(line, {
+          x: ann.x,
+          y: yPos,
+          size: ann.fontSize,
+          font: selectedFont,
+          color: rgb(r, g, b),
+        });
+      } else {
+        let currentX = ann.x;
+        for (const char of line) {
+          page.drawText(char, {
+            x: currentX,
+            y: yPos,
+            size: ann.fontSize,
+            font: selectedFont,
+            color: rgb(r, g, b),
+          });
+          currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+        }
+      }
     });
 
   }
@@ -1263,13 +1279,29 @@ export const applyFullModificationsToPdf = async (
 
     const lines = ann.text.split('\n');
     lines.forEach((line, index) => {
-      page.drawText(line, {
-        x: ann.x,
-        y: ann.y - ((index + 1) * ann.fontSize),
-        size: ann.fontSize,
-        font: selectedFont,
-        color: rgb(r, g, b),
-      });
+      const yPos = ann.y - ((index + 1) * ann.fontSize);
+
+      if (ann.letterSpacing === 0) {
+        page.drawText(line, {
+          x: ann.x,
+          y: yPos,
+          size: ann.fontSize,
+          font: selectedFont,
+          color: rgb(r, g, b),
+        });
+      } else {
+        let currentX = ann.x;
+        for (const char of line) {
+          page.drawText(char, {
+            x: currentX,
+            y: yPos,
+            size: ann.fontSize,
+            font: selectedFont,
+            color: rgb(r, g, b),
+          });
+          currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+        }
+      }
     });
   }
 

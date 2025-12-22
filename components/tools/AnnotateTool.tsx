@@ -11,7 +11,6 @@ import {
     Undo2,
     Redo2,
     Download,
-    Trash2,
     Maximize,
     Minimize,
     Highlighter,
@@ -41,7 +40,9 @@ import {
     ArrowLeftRight,
     LineChart,
     Hash,
-    Smile
+    Smile,
+    Save,
+    XCircle
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -704,21 +705,28 @@ export const AnnotateTool: React.FC = () => {
         setSelectedId(null);
     };
 
-    const downloadAnnotatedPdf = async () => {
+    const handleSaveDocument = async (isSaveAs: boolean) => {
         if (!file) return;
         setLoading(true);
         try {
-            const buffer = await file.file.arrayBuffer();
-            const pdfDoc = await PDFDocument.load(buffer);
-            const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+            // 1. Get the bytes from the active viewer document (captures form field values)
+            let basePdfBuffer: Uint8Array;
+            if (pdfDoc && typeof pdfDoc.saveDocument === 'function') {
+                basePdfBuffer = await pdfDoc.saveDocument();
+            } else {
+                basePdfBuffer = new Uint8Array(await file.file.arrayBuffer());
+            }
 
-            const pdfPages = pdfDoc.getPages();
+            // 2. Load into pdf-lib for adding professional annotations
+            const pdfLibDoc = await PDFDocument.load(basePdfBuffer);
+            const helvetica = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
+
+            const pdfPages = pdfLibDoc.getPages();
 
             for (const ann of annotations) {
                 const page = pdfPages[ann.pageIndex];
                 const { height } = page.getSize();
 
-                // Convert hex to RGB (simplified) - only if color exists (missing on image/emoji)
                 let r = 0, g = 0, b = 0;
                 if ('color' in ann) {
                     r = parseInt((ann as any).color.slice(1, 3), 16) / 255;
@@ -727,7 +735,6 @@ export const AnnotateTool: React.FC = () => {
                 }
 
                 if (ann.type === 'pen' || ann.type === 'highlighter') {
-                    // Drawing paths in pdf-lib is complex
                     for (let i = 0; i < ann.points.length - 1; i++) {
                         page.drawLine({
                             start: { x: ann.points[i].x, y: height - ann.points[i].y },
@@ -765,7 +772,6 @@ export const AnnotateTool: React.FC = () => {
                     const x2 = ann.x + ann.width;
                     const y2 = ann.y + ann.height;
 
-                    // Draw shaft
                     page.drawLine({
                         start: { x: ann.x, y: height - ann.y },
                         end: { x: x2, y: height - y2 },
@@ -775,202 +781,103 @@ export const AnnotateTool: React.FC = () => {
                     });
 
                     if (ann.type === 'arrow' || ann.type === 'double-arrow') {
-                        // Forward head
                         const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6);
                         const yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
                         const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6);
                         const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
 
-                        page.drawLine({
-                            start: { x: x2, y: height - y2 },
-                            end: { x: xHead1, y: height - yHead1 },
-                            thickness: ann.strokeWidth,
-                            color: rgb(r, g, b),
-                            opacity: ann.opacity
-                        });
-                        page.drawLine({
-                            start: { x: x2, y: height - y2 },
-                            end: { x: xHead2, y: height - yHead2 },
-                            thickness: ann.strokeWidth,
-                            color: rgb(r, g, b),
-                            opacity: ann.opacity
-                        });
+                        page.drawLine({ start: { x: x2, y: height - y2 }, end: { x: xHead1, y: height - yHead1 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
+                        page.drawLine({ start: { x: x2, y: height - y2 }, end: { x: xHead2, y: height - yHead2 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                     }
 
                     if (ann.type === 'double-arrow') {
-                        // Backward head
                         const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6);
                         const yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
                         const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6);
                         const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
 
-                        page.drawLine({
-                            start: { x: ann.x, y: height - ann.y },
-                            end: { x: xHead1, y: height - yHead1 },
-                            thickness: ann.strokeWidth,
-                            color: rgb(r, g, b),
-                            opacity: ann.opacity
-                        });
-                        page.drawLine({
-                            start: { x: ann.x, y: height - ann.y },
-                            end: { x: xHead2, y: height - yHead2 },
-                            thickness: ann.strokeWidth,
-                            color: rgb(r, g, b),
-                            opacity: ann.opacity
-                        });
+                        page.drawLine({ start: { x: ann.x, y: height - ann.y }, end: { x: xHead1, y: height - yHead1 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
+                        page.drawLine({ start: { x: ann.x, y: height - ann.y }, end: { x: xHead2, y: height - yHead2 }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                     }
                 } else if (ann.type === 'checkmark') {
                     const s = ann.width;
-                    page.drawLine({
-                        start: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.5) },
-                        end: { x: ann.x + s * 0.45, y: height - (ann.y + s * 0.8) },
-                        thickness: ann.strokeWidth,
-                        color: rgb(r, g, b),
-                        opacity: ann.opacity
-                    });
-                    page.drawLine({
-                        start: { x: ann.x + s * 0.45, y: height - (ann.y + s * 0.8) },
-                        end: { x: ann.x + s * 0.9, y: height - (ann.y + s * 0.2) },
-                        thickness: ann.strokeWidth,
-                        color: rgb(r, g, b),
-                        opacity: ann.opacity
-                    });
+                    page.drawLine({ start: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.5) }, end: { x: ann.x + s * 0.45, y: height - (ann.y + s * 0.8) }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
+                    page.drawLine({ start: { x: ann.x + s * 0.45, y: height - (ann.y + s * 0.8) }, end: { x: ann.x + s * 0.9, y: height - (ann.y + s * 0.2) }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                 } else if (ann.type === 'cross') {
                     const s = ann.width;
-                    page.drawLine({
-                        start: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.2) },
-                        end: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.8) },
-                        thickness: ann.strokeWidth,
-                        color: rgb(r, g, b),
-                        opacity: ann.opacity
-                    });
-                    page.drawLine({
-                        start: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.2) },
-                        end: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.8) },
-                        thickness: ann.strokeWidth,
-                        color: rgb(r, g, b),
-                        opacity: ann.opacity
-                    });
+                    page.drawLine({ start: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.2) }, end: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.8) }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
+                    page.drawLine({ start: { x: ann.x + s * 0.8, y: height - (ann.y + s * 0.2) }, end: { x: ann.x + s * 0.2, y: height - (ann.y + s * 0.8) }, thickness: ann.strokeWidth, color: rgb(r, g, b), opacity: ann.opacity });
                 } else if (ann.type === 'numbering') {
                     const s = ann.width;
                     if (ann.shape === 'circle') {
-                        page.drawEllipse({
-                            x: ann.x + s / 2,
-                            y: height - (ann.y + s / 2),
-                            xScale: s / 2,
-                            yScale: s / 2,
-                            color: rgb(r, g, b),
-                            opacity: ann.opacity
-                        });
+                        page.drawEllipse({ x: ann.x + s / 2, y: height - (ann.y + s / 2), xScale: s / 2, yScale: s / 2, color: rgb(r, g, b), opacity: ann.opacity });
                     } else {
-                        page.drawRectangle({
-                            x: ann.x,
-                            y: height - ann.y - s,
-                            width: s,
-                            height: s,
-                            color: rgb(r, g, b),
-                            opacity: ann.opacity
-                        });
+                        page.drawRectangle({ x: ann.x, y: height - ann.y - s, width: s, height: s, color: rgb(r, g, b), opacity: ann.opacity });
                     }
-                    // Draw number text
-                    const fontSize = s * 0.5;
                     page.drawText(ann.number.toString(), {
                         x: ann.x + (ann.number > 9 ? s * 0.2 : s * 0.35),
                         y: height - (ann.y + s * 0.65),
-                        size: fontSize,
-                        color: rgb(1, 1, 1), // White text on colored background
+                        size: s * 0.5,
+                        color: rgb(1, 1, 1),
                         opacity: ann.opacity
                     });
                 } else if (ann.type === 'emoji') {
-                    // pdf-lib does not support system emojis with standard fonts (WinAnsi encoding)
-                    // We rasterize the emoji to a PNG image first, then embed it.
                     try {
                         const emojiCanvas = document.createElement('canvas');
                         const ctx = emojiCanvas.getContext('2d');
                         if (ctx) {
-                            const size = 128; // High resolution for the emoji stamp
+                            const size = 128;
                             emojiCanvas.width = size;
                             emojiCanvas.height = size;
-                            ctx.font = `${size * 0.8}px "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", serif`;
+                            ctx.font = `${size * 0.8}px serif`;
                             ctx.textBaseline = 'middle';
                             ctx.textAlign = 'center';
                             ctx.fillText(ann.emoji, size / 2, size / 2);
-
-                            const emojiDataUrl = emojiCanvas.toDataURL('image/png');
-                            const emojiImage = await pdfDoc.embedPng(emojiDataUrl);
-
-                            page.drawImage(emojiImage, {
-                                x: ann.x,
-                                y: height - ann.y - ann.fontSize,
-                                width: ann.fontSize,
-                                height: ann.fontSize,
-                                opacity: ann.opacity
-                            });
+                            const emojiImage = await pdfLibDoc.embedPng(emojiCanvas.toDataURL('image/png'));
+                            page.drawImage(emojiImage, { x: ann.x, y: height - ann.y - ann.fontSize, width: ann.fontSize, height: ann.fontSize, opacity: ann.opacity });
                         }
                     } catch (e) {
-                        console.error('Failed to embed emoji as image:', e);
+                        console.error('Failed to embed emoji:', e);
                     }
                 } else if (ann.type === 'text') {
                     const lines = ann.text.split('\n');
-
-                    // Choose font variation
                     let fontToUse = StandardFonts.Helvetica;
-                    if (ann.fontFamily === 'Courier') {
-                        if (ann.bold && ann.italic) fontToUse = StandardFonts.CourierBoldOblique;
-                        else if (ann.bold) fontToUse = StandardFonts.CourierBold;
-                        else if (ann.italic) fontToUse = StandardFonts.CourierOblique;
-                        else fontToUse = StandardFonts.Courier;
-                    } else if (ann.fontFamily === 'TimesRoman' || ann.fontFamily === 'Georgia') {
-                        if (ann.bold && ann.italic) fontToUse = StandardFonts.TimesRomanBoldItalic;
-                        else if (ann.bold) fontToUse = StandardFonts.TimesRomanBold;
-                        else if (ann.italic) fontToUse = StandardFonts.TimesRomanItalic;
-                        else fontToUse = StandardFonts.TimesRoman;
-                    } else {
-                        if (ann.bold && ann.italic) fontToUse = StandardFonts.HelveticaBoldOblique;
-                        else if (ann.bold) fontToUse = StandardFonts.HelveticaBold;
-                        else if (ann.italic) fontToUse = StandardFonts.HelveticaOblique;
-                        else fontToUse = StandardFonts.Helvetica;
-                    }
-                    const embeddedFont = await pdfDoc.embedFont(fontToUse);
+                    if (ann.fontFamily === 'Courier') fontToUse = ann.bold && ann.italic ? StandardFonts.CourierBoldOblique : ann.bold ? StandardFonts.CourierBold : ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier;
+                    else if (ann.fontFamily === 'TimesRoman') fontToUse = ann.bold && ann.italic ? StandardFonts.TimesRomanBoldItalic : ann.bold ? StandardFonts.TimesRomanBold : ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman;
+                    else fontToUse = ann.bold && ann.italic ? StandardFonts.HelveticaBoldOblique : ann.bold ? StandardFonts.HelveticaBold : ann.italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
 
+                    const embeddedFont = await pdfLibDoc.embedFont(fontToUse);
                     for (let i = 0; i < lines.length; i++) {
                         const yPos = height - ann.y - (ann.fontSize * 0.8) - (i * ann.fontSize * 1.2);
-                        page.drawText(lines[i], {
-                            x: ann.x,
-                            y: yPos,
-                            size: ann.fontSize,
-                            font: embeddedFont,
-                            color: rgb(r, g, b)
-                        });
-
+                        page.drawText(lines[i], { x: ann.x, y: yPos, size: ann.fontSize, font: embeddedFont, color: rgb(r, g, b) });
                         if (ann.underline) {
                             const lineWidth = embeddedFont.widthOfTextAtSize(lines[i], ann.fontSize);
-                            page.drawLine({
-                                start: { x: ann.x, y: yPos - 2 },
-                                end: { x: ann.x + lineWidth, y: yPos - 2 },
-                                thickness: 1,
-                                color: rgb(r, g, b)
-                            });
+                            page.drawLine({ start: { x: ann.x, y: yPos - 2 }, end: { x: ann.x + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
                         }
                     }
                 } else if (ann.type === 'image') {
-                    const img = await pdfDoc.embedPng(ann.dataUrl);
-                    page.drawImage(img, {
-                        x: ann.x,
-                        y: height - ann.y - ann.height,
-                        width: ann.width,
-                        height: ann.height
-                    });
+                    const img = await pdfLibDoc.embedPng(ann.dataUrl);
+                    page.drawImage(img, { x: ann.x, y: height - ann.y - ann.height, width: ann.width, height: ann.height });
                 }
             }
 
-            const pdfBytes = await pdfDoc.save();
+            const pdfBytes = await pdfLibDoc.save();
             const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `annotated-${file.name}`;
+            link.download = isSaveAs ? `edited_${file.name}` : file.name;
             link.click();
+            URL.revokeObjectURL(url);
+
+            if (!isSaveAs) {
+                // Reload the file with burned-in annotations
+                const newFile = new File([blob], file.name, { type: 'application/pdf' });
+                await loadFile({ ...file, file: newFile });
+                setAnnotations([]);
+                setUndoStack([]);
+                setRedoStack([]);
+            }
         } catch (err) {
             console.error(err);
             alert('Error saving PDF');
@@ -1031,8 +938,12 @@ export const AnnotateTool: React.FC = () => {
                 {/* Top Header */}
                 <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between shadow-sm z-30 transition-colors">
                     <div className="flex items-center gap-4">
-                        <button onClick={() => setFile(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 group transition-all">
-                            <Trash2 size={20} className="group-hover:text-rose-500" />
+                        <button
+                            onClick={() => setFile(null)}
+                            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 group transition-all"
+                            title={t('Switch / Close File')}
+                        >
+                            <XCircle size={20} className="group-hover:text-rose-500" />
                         </button>
                         <div className="h-8 w-[1px] bg-slate-200 dark:bg-slate-800" />
                         <div>
@@ -1041,7 +952,35 @@ export const AnnotateTool: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-6">
+                        {/* Zoom Control */}
+                        <div className="hidden lg:flex items-center gap-3 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <button
+                                onClick={() => setScale(Math.max(0.2, scale - 0.1))}
+                                className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all"
+                                title="Zoom Out"
+                            >
+                                <ZoomOut size={16} />
+                            </button>
+                            <div className="flex items-center gap-2 min-w-[100px]">
+                                <input
+                                    type="range" min="0.2" max="3" step="0.1" value={scale}
+                                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                                    className="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+                                />
+                            </div>
+                            <button
+                                onClick={() => setScale(Math.min(3, scale + 0.1))}
+                                className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all"
+                                title="Zoom In"
+                            >
+                                <ZoomIn size={16} />
+                            </button>
+                            <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 w-10 text-center uppercase tracking-tighter">
+                                {Math.round(scale * 100)}%
+                            </span>
+                        </div>
+
                         <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                             <button onClick={undo} disabled={undoStack.length === 0} className="p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30">
                                 <Undo2 size={18} />
@@ -1050,12 +989,23 @@ export const AnnotateTool: React.FC = () => {
                                 <Redo2 size={18} />
                             </button>
                         </div>
-                        <button
-                            onClick={downloadAnnotatedPdf}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/20 active:scale-95 transition-all"
-                        >
-                            <Download size={18} /> {t('annotate_tool.finish_download')}
-                        </button>
+
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => handleSaveDocument(false)}
+                                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
+                                title={t('Save and View')}
+                            >
+                                <Save size={18} />
+                            </button>
+                            <button
+                                onClick={() => handleSaveDocument(true)}
+                                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
+                                title={t('Save As New File')}
+                            >
+                                <Download size={18} />
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1161,7 +1111,12 @@ export const AnnotateTool: React.FC = () => {
                                 onMouseMove={handleMouseMove}
                                 onMouseUp={() => handleMouseUp(idx)}
                             >
-                                <PageCanvas page={page} scale={scale} />
+                                <PageCanvas
+                                    page={page}
+                                    scale={scale}
+                                    pdfDoc={pdfDoc}
+                                    activeTool={activeTool}
+                                />
 
                                 {/* Annotation SVG Overlay */}
                                 <svg
@@ -1404,9 +1359,9 @@ export const AnnotateTool: React.FC = () => {
                                                     <button
                                                         onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
                                                         className="w-8 h-8 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all"
-                                                        title="Delete"
+                                                        title={t('Delete Annotation')}
                                                     >
-                                                        <Trash2 size={16} />
+                                                        <X size={16} />
                                                     </button>
                                                 </div>
                                             </div>
@@ -1445,40 +1400,6 @@ export const AnnotateTool: React.FC = () => {
                         </div>
 
                         <div className="space-y-6">
-                            {/* Zoom Control */}
-                            <div className="space-y-3">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                    <ZoomIn size={14} /> Document Zoom
-                                </label>
-                                <div className="flex items-center gap-3">
-                                    <button
-                                        onClick={() => setScale(Math.max(0.5, scale - 0.1))}
-                                        className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all"
-                                        title="Zoom Out"
-                                    >
-                                        <ZoomOut size={16} />
-                                    </button>
-                                    <div className="flex-1">
-                                        <input
-                                            type="range" min="0.5" max="3" step="0.1" value={scale}
-                                            onChange={(e) => setScale(parseFloat(e.target.value))}
-                                            className="w-full accent-indigo-600"
-                                        />
-                                    </div>
-                                    <button
-                                        onClick={() => setScale(Math.min(3, scale + 0.1))}
-                                        className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all"
-                                        title="Zoom In"
-                                    >
-                                        <ZoomIn size={16} />
-                                    </button>
-                                </div>
-                                <div className="flex justify-between text-[10px] font-bold text-slate-500">
-                                    <span>50%</span>
-                                    <span className="text-indigo-600 dark:text-indigo-400">{Math.round(scale * 100)}%</span>
-                                    <span>300%</span>
-                                </div>
-                            </div>
 
                             <div className="space-y-3">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Brush Size</label>
@@ -1756,6 +1677,7 @@ interface SignatureModalProps {
 }
 
 const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initialName = "" }) => {
+    const { t } = useTranslation();
     const [tab, setTab] = useState<'draw' | 'type' | 'upload'>('draw');
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [isDrawing, setIsDrawing] = useState(false);
@@ -1888,8 +1810,12 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                                 />
                             ))}
                         </div>
-                        <button onClick={onCancel} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 transition-colors">
-                            <X size={24} />
+                        <button
+                            onClick={onCancel}
+                            className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 transition-colors"
+                            title={t('Switch / Close File')}
+                        >
+                            <XCircle size={24} />
                         </button>
                     </div>
                 </div>
@@ -1932,8 +1858,12 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                                         onTouchEnd={stopDrawing}
                                     />
                                     <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <button onClick={clear} className="bg-white/90 dark:bg-slate-800/90 shadow-lg p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors">
-                                            <Trash2 size={18} />
+                                        <button
+                                            onClick={clear}
+                                            className="bg-white/90 dark:bg-slate-800/90 shadow-lg p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors"
+                                            title={t('Clear All')}
+                                        >
+                                            <X size={18} />
                                         </button>
                                     </div>
                                 </div>
@@ -2023,12 +1953,15 @@ const ThumbnailCanvas: React.FC<{ page: any }> = ({ page }) => {
     return <canvas ref={canvasRef} className="w-full grayscale group-hover:grayscale-0 transition-all duration-500" />;
 };
 
-const PageCanvas: React.FC<{ page: any; scale: number }> = ({ page, scale }) => {
+const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: string }> = ({ page, scale, pdfDoc, activeTool }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const annotationLayerRef = useRef<HTMLDivElement>(null);
+    const textLayerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        let isCurrent = true;
         const render = async () => {
-            if (!canvasRef.current) return;
+            if (!canvasRef.current || !page) return;
             const viewport = page.getViewport({ scale });
             const canvas = canvasRef.current;
             const context = canvas.getContext('2d');
@@ -2037,10 +1970,86 @@ const PageCanvas: React.FC<{ page: any; scale: number }> = ({ page, scale }) => 
             canvas.width = viewport.width;
             canvas.height = viewport.height;
 
-            await page.render({ canvasContext: context, viewport }).promise;
+            try {
+                const renderTask = page.render({ canvasContext: context, viewport });
+                await renderTask.promise;
+
+                if (!isCurrent) return;
+
+                // Render Text Layer
+                if (textLayerRef.current) {
+                    textLayerRef.current.innerHTML = '';
+                    textLayerRef.current.style.width = `${viewport.width}px`;
+                    textLayerRef.current.style.height = `${viewport.height}px`;
+
+                    const textContent = await page.getTextContent();
+                    const textLayer = new pdfjsLib.TextLayer({
+                        textContentSource: textContent,
+                        container: textLayerRef.current,
+                        viewport: viewport,
+                    });
+                    await textLayer.render();
+                }
+
+                if (!isCurrent) return;
+
+                // Render Annotation Layer
+                if (annotationLayerRef.current) {
+                    annotationLayerRef.current.innerHTML = '';
+                    annotationLayerRef.current.style.width = `${viewport.width}px`;
+                    annotationLayerRef.current.style.height = `${viewport.height}px`;
+
+                    const [annotations, fieldObjects] = await Promise.all([
+                        page.getAnnotations(),
+                        pdfDoc?.getFieldObjects?.() || Promise.resolve(null),
+                    ]);
+
+                    const annLayer = new pdfjsLib.AnnotationLayer({
+                        div: annotationLayerRef.current,
+                        viewport: viewport,
+                        page: page,
+                        accessibilityManager: null,
+                        annotationCanvasMap: null,
+                        annotationEditorUIManager: null,
+                        structTreeLayer: null,
+                    });
+
+                    await annLayer.render({
+                        viewport: viewport,
+                        div: annotationLayerRef.current,
+                        annotations,
+                        page,
+                        renderForms: true,
+                        intent: 'display',
+                        annotationStorage: pdfDoc?.annotationStorage || null,
+                        fieldObjects: fieldObjects || null,
+                        linkService: {
+                            externalLinkTarget: 2,
+                            getDestinationHash: (dest: any) => dest,
+                            getAnchorUrl: (anchor: any) => anchor,
+                            setHash: () => { },
+                            executeNamedAction: () => { },
+                        } as any,
+                    } as any);
+                }
+            } catch (err) {
+                console.error("Page render error:", err);
+            }
         };
         render();
-    }, [page, scale]);
+        return () => {
+            isCurrent = false;
+        };
+    }, [page, scale, pdfDoc]);
 
-    return <canvas ref={canvasRef} className="block shadow-lg" />;
+    return (
+        <>
+            <canvas ref={canvasRef} className="block shadow-lg" />
+            <div ref={textLayerRef} className="textLayer absolute inset-0 pointer-events-none" />
+            <div
+                ref={annotationLayerRef}
+                className={`annotationLayer absolute inset-0 ${activeTool !== 'select' ? 'pointer-events-none' : ''}`}
+            />
+        </>
+    );
 };
