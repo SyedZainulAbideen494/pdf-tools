@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { addSignaturesToPdf, addTextAnnotationsToPdf } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -68,12 +68,14 @@ interface PdfPageProps {
   onSelectText?: (id: string | null) => void;
   editingTextId?: string | null;
   onEditText?: (id: string | null) => void;
+  pdfDoc?: any;
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignatures = [],
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
-  isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText
+  isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
+  pdfDoc
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -82,6 +84,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const [isMoving, setIsMoving] = useState<string | false>(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [loading, setLoading] = useState(true);
+  const annotationLayerRef = useRef<HTMLDivElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
 
   const renderTaskRef = useRef<any>(null);
@@ -124,6 +128,63 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           viewport: viewport
         });
         await renderTaskRef.current.promise;
+
+        // Render Text Layer
+        if (textLayerRef.current && isCurrent) {
+          textLayerRef.current.innerHTML = '';
+          textLayerRef.current.style.width = `${viewport.width}px`;
+          textLayerRef.current.style.height = `${viewport.height}px`;
+
+          const textContent = await page.getTextContent();
+          const textLayer = new pdfjsLib.TextLayer({
+            textContentSource: textContent,
+            container: textLayerRef.current,
+            viewport: viewport,
+          });
+          await textLayer.render();
+        }
+
+        // Render Annotation Layer (Pre-defined fields)
+        if (annotationLayerRef.current && isCurrent) {
+          annotationLayerRef.current.innerHTML = '';
+          annotationLayerRef.current.style.width = `${viewport.width}px`;
+          annotationLayerRef.current.style.height = `${viewport.height}px`;
+
+          const [annotations, fieldObjects] = await Promise.all([
+            page.getAnnotations(),
+            pdfDoc?.getFieldObjects?.() || Promise.resolve(null),
+          ]);
+
+
+          // Use the standard viewport for HTML layers (maps PDF bottom-left to HTML top-left)
+          const annLayer = new pdfjsLib.AnnotationLayer({
+            div: annotationLayerRef.current,
+            viewport: viewport,
+            page: page,
+            accessibilityManager: null,
+            annotationCanvasMap: null,
+            annotationEditorUIManager: null,
+            structTreeLayer: null,
+          });
+
+          await annLayer.render({
+            viewport: viewport,
+            div: annotationLayerRef.current,
+            annotations,
+            page,
+            renderForms: true,
+            intent: 'display',
+            annotationStorage: pdfDoc?.annotationStorage || null,
+            fieldObjects: fieldObjects || null,
+            linkService: {
+              externalLinkTarget: 2,
+              getDestinationHash: (dest: any) => dest,
+              getAnchorUrl: (anchor: any) => anchor,
+              setHash: () => { },
+              executeNamedAction: () => { },
+            } as any,
+          } as any);
+        }
       } catch (err: any) {
         if (isCurrent && err.name !== 'RenderingCancelledException') {
           console.error("Page render error:", err);
@@ -264,6 +325,16 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       onClick={handleClick}
     >
       <canvas ref={canvasRef} className="block transition-opacity duration-300" />
+
+      {/* PDF.js Text Layer (for selection) */}
+      <div ref={textLayerRef} className="textLayer absolute inset-0 pointer-events-none" />
+
+      {/* PDF.js Annotation Layer (for form fields) */}
+      <div
+        ref={annotationLayerRef}
+        className={`annotationLayer absolute inset-0 ${(isSigningMode || isTextMode) ? 'pointer-events-none' : ''}`}
+      />
+
 
       {/* Search Highlights */}
       {searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
@@ -1729,6 +1800,77 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   };
 
 
+  const handleSaveDocument = async (isSaveAs: boolean = false) => {
+    if (!file || !pdfDoc) return;
+    setLoading(true);
+
+    try {
+      // 1. Get filled form field data from PDF.js
+      const filledPdfBytes = await pdfDoc.saveDocument();
+
+      // 2. Combine with custom annotations and signatures
+      const finalPdfBytes = await applyFullModificationsToPdf(
+        filledPdfBytes,
+        textAnnotations
+          .filter(ann => ann.text.trim().length > 0)
+          .map(ann => ({
+            text: ann.text,
+            pageIndex: ann.pageIndex,
+            x: ann.x,
+            y: ann.y,
+            fontSize: ann.fontSize,
+            fontFamily: ann.fontFamily,
+            color: ann.color,
+            letterSpacing: ann.letterSpacing,
+            lineHeight: ann.lineHeight
+          })),
+        pendingSignatures.map(s => ({
+          pngImageBase64: s.dataUrl,
+          pageIndex: s.pageIndex,
+          x: s.pdfX,
+          y: s.pdfY,
+          width: s.pdfWidth,
+          height: s.pdfHeight
+        }))
+      );
+
+      const fileName = isSaveAs ? `edited_${file.name}` : file.name;
+      const newBlob = new Blob([finalPdfBytes as any], { type: 'application/pdf' });
+      const newFileObj = new File([newBlob], fileName, { type: 'application/pdf' });
+
+      // 3. Trigger Download
+      const url = URL.createObjectURL(newBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      if (!isSaveAs) {
+        // Clear local state if "Save" (since it's now part of the file)
+        setPendingSignatures([]);
+        setTextAnnotations([]);
+
+        // Reload into viewer
+        const newUploadedFile: UploadedFile = {
+          ...file,
+          file: newFileObj,
+          size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
+        };
+        await loadFile(newFileObj, newUploadedFile);
+      }
+
+    } catch (e) {
+      console.error("Failed to save document:", e);
+      alert(t("Failed to save document."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
   // Text Annotation Handlers
   const handleTextClick = (pageIndex: number, x: number, y: number) => {
     if (!isTextMode) return;
@@ -2001,6 +2143,26 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             >
               <Type size={18} />
               <span className="hidden lg:inline">{t('Text')}</span>
+            </button>
+          </div>
+
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
+
+          {/* Save Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handleSaveDocument(false)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
+              title={t('Save and View')}
+            >
+              <Save size={18} />
+            </button>
+            <button
+              onClick={() => handleSaveDocument(true)}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
+              title={t('Save As New File')}
+            >
+              <Download size={18} />
             </button>
           </div>
 
@@ -2339,6 +2501,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                         onSelectText={setSelectedTextId}
                         editingTextId={editingTextId}
                         onEditText={setEditingTextId}
+                        pdfDoc={pdfDoc}
                       />
                     </div>
                   ))}
@@ -2389,6 +2552,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       onSelectText={setSelectedTextId}
                       editingTextId={editingTextId}
                       onEditText={setEditingTextId}
+                      pdfDoc={pdfDoc}
                     />
                   </div>
                 ))}

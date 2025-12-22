@@ -560,5 +560,11 @@
     "SAVE & DOWNLOAD": "SAVE \u0026 DOWNLOAD",
     "Click to Type": "Click to Type",
     "Delete Text": "Delete Text",
-    "Failed to save text annotations to PDF.": "Failed to save text annotations to PDF."
+    "Failed to save text annotations to PDF.": "Failed to save text annotations to PDF.",
+    "Save": "Save",
+    "Save As": "Save As",
+    "Save and View": "Save and View",
+    "Save As New File": "Save As New File",
+    "Failed to save document.": "Failed to save document.",
+    "Change": "Change"
 }

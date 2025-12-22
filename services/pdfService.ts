@@ -1234,6 +1234,71 @@ export const annotatePdf = async (file: File, annotations: Annotation[]): Promis
   return pdfDoc.save();
 };
 
+export const applyFullModificationsToPdf = async (
+  pdfSource: File | Uint8Array,
+  textAnnotations: TextAnnotationAddition[],
+  signatures: SignatureAddition[]
+): Promise<Uint8Array> => {
+  const arrayBuffer = pdfSource instanceof File ? await pdfSource.arrayBuffer() : pdfSource;
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfPages = pdfDoc.getPages();
+
+  // 1. Add Text Annotations
+  for (const ann of textAnnotations) {
+    if (ann.pageIndex < 0 || ann.pageIndex >= pdfPages.length) continue;
+    const page = pdfPages[ann.pageIndex];
+
+    let selectedFont;
+    try {
+      if (ann.fontFamily === 'Courier') selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+      else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') selectedFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+      else selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    } catch {
+      selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    }
+
+    const r = parseInt(ann.color.slice(1, 3), 16) / 255;
+    const g = parseInt(ann.color.slice(3, 5), 16) / 255;
+    const b = parseInt(ann.color.slice(5, 7), 16) / 255;
+
+    const lines = ann.text.split('\n');
+    lines.forEach((line, index) => {
+      page.drawText(line, {
+        x: ann.x,
+        y: ann.y - ((index + 1) * ann.fontSize),
+        size: ann.fontSize,
+        font: selectedFont,
+        color: rgb(r, g, b),
+      });
+    });
+  }
+
+  // 2. Add Signatures
+  for (const sig of signatures) {
+    if (sig.pageIndex < 0 || sig.pageIndex >= pdfPages.length) continue;
+    const page = pdfPages[sig.pageIndex];
+    const signatureImage = await pdfDoc.embedPng(sig.pngImageBase64);
+
+    let finalWidth = sig.width;
+    let finalHeight = sig.height;
+
+    if (!finalWidth || !finalHeight) {
+      const scaled = signatureImage.scale(0.5);
+      finalWidth = scaled.width;
+      finalHeight = scaled.height;
+    }
+
+    page.drawImage(signatureImage, {
+      x: sig.x,
+      y: sig.y,
+      width: finalWidth,
+      height: finalHeight,
+    });
+  }
+
+  return pdfDoc.save();
+};
+
 // --- Utilities ---
 
 export const formatFileSize = (bytes: number): string => {
