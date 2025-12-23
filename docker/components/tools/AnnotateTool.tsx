@@ -495,7 +495,7 @@ export const AnnotateTool: React.FC = () => {
             container.addEventListener('wheel', handleWheel, { passive: false });
             return () => container.removeEventListener('wheel', handleWheel);
         }
-    }, []);
+    }, [file]);
 
     const undo = () => {
         if (undoStack.length === 0) return;

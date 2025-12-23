@@ -136,8 +136,12 @@
   pointer-events: none;
 }
 
-.textLayer :is(span, br) {
-  color: transparent;
+.textLayer span,
+.textLayer br {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  background-color: transparent !important;
   position: absolute;
   white-space: pre;
   cursor: text;

@@ -129,14 +129,25 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
       if (!context) return;
 
+      // Handle HiDPI / Retina displays
+      const outputScale = window.devicePixelRatio || 1;
+
       // Set canvas dimensions (this clears the canvas)
-      canvas.height = viewport.height;
-      canvas.width = viewport.width;
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+
+      // Force logic: Visual size matches viewport, Buffer size matches pixels
+      // Note: We don't set style.width here because it's handled by the parent container or CSS
+
+      const transform = outputScale !== 1
+        ? [outputScale, 0, 0, outputScale, 0, 0]
+        : null;
 
       try {
         renderTaskRef.current = page.render({
           canvasContext: context,
-          viewport: viewport
+          viewport: viewport,
+          transform: transform as any
         });
         await renderTaskRef.current.promise;
 
@@ -311,12 +322,19 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
   const getOverlayStyles = (sig: PendingSignature) => {
     const viewport = page.getViewport({ scale, rotation });
-    const [vx, vy] = viewport.convertToViewportPoint(sig.pdfX, sig.pdfY);
+    // Use center point for robust rotation handling
+    const cx = sig.pdfX + (sig.pdfWidth / 2);
+    const cy = sig.pdfY + (sig.pdfHeight / 2);
+    const [vx, vy] = viewport.convertToViewportPoint(cx, cy);
+
+    const width = sig.pdfWidth * scale;
+    const height = sig.pdfHeight * scale;
+
     return {
-      left: vx,
-      top: vy - (sig.pdfHeight * scale),
-      width: sig.pdfWidth * scale,
-      height: sig.pdfHeight * scale,
+      left: vx - (width / 2),
+      top: vy - (height / 2),
+      width: width,
+      height: height,
     };
   };
 
@@ -429,7 +447,9 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           style={{
             ...getOverlayStyles(sig),
             cursor: isMoving === sig.id ? 'grabbing' : 'grab',
-            boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5'
+            boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5',
+            transform: `rotate(${rotation}deg)`,
+            transformOrigin: 'center center'
           }}
           onMouseDown={(e) => {
             e.stopPropagation();
@@ -491,7 +511,9 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               color: textAnn.color,
               letterSpacing: `${textAnn.letterSpacing * scale}px`,
               lineHeight: textAnn.lineHeight,
-              zIndex: isSelected ? 40 : 30
+              zIndex: isSelected ? 40 : 30,
+              transform: `rotate(${rotation}deg)`,
+              transformOrigin: 'left top'
             }}
             onMouseDown={(e) => {
               if (isEditing) return;
@@ -1530,7 +1552,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       container.addEventListener('wheel', handleWheel, { passive: false });
       return () => container.removeEventListener('wheel', handleWheel);
     }
-  }, []);
+  }, [file]);
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -1733,103 +1755,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setPendingSignatures(prev => prev.filter(sig => sig.id !== id));
   };
 
-  const burnSignature = async () => {
-    if (!file || pendingSignatures.length === 0) return;
-    setLoading(true);
-    const signaturesToBurn = [...pendingSignatures];
-    setPendingSignatures([]);
-
-    try {
-      const newPdfBytes = await addSignaturesToPdf(
-        file.file,
-        signaturesToBurn.map(s => ({
-          pngImageBase64: s.dataUrl,
-          pageIndex: s.pageIndex,
-          x: s.pdfX,
-          y: s.pdfY,
-          width: s.pdfWidth,
-          height: s.pdfHeight
-        }))
-      );
-
-      const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
-      const newFileObj = new File([newBlob], `signed_${file.name}`, { type: 'application/pdf' });
-
-      const url = URL.createObjectURL(newBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `signed_${file.name}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      const newUploadedFile: UploadedFile = {
-        ...file,
-        file: newFileObj,
-        size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
-      };
-      await loadFile(newFileObj, newUploadedFile);
-    } catch (e) {
-      console.error(e);
-      alert(t("Failed to burn signature into PDF."));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const burnTextAnnotations = async () => {
-    if (!file || textAnnotations.length === 0) return;
-    setLoading(true);
-
-    try {
-      const newPdfBytes = await addTextAnnotationsToPdf(
-        file.file,
-        textAnnotations
-          .filter(ann => ann.text.trim().length > 0)
-          .map(ann => ({
-            text: ann.text,
-            pageIndex: ann.pageIndex,
-            x: ann.x,
-            y: ann.y,
-            fontSize: ann.fontSize,
-            fontFamily: ann.fontFamily,
-            color: ann.color,
-            letterSpacing: ann.letterSpacing,
-            lineHeight: ann.lineHeight
-          }))
-      );
-
-      const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
-      const newFileObj = new File([newBlob], `annotated_${file.name}`, { type: 'application/pdf' });
-
-      // Trigger Download
-      const url = URL.createObjectURL(newBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `annotated_${file.name}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      // Load into viewer
-      const newUploadedFile: UploadedFile = {
-        ...file,
-        file: newFileObj,
-        size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
-      };
-      await loadFile(newFileObj, newUploadedFile);
-      setTextAnnotations([]);
-    } catch (e) {
-      console.error(e);
-      alert(t("Failed to save text annotations to PDF."));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-
   const handleSaveDocument = async (isSaveAs: boolean = false) => {
     if (!file || !pdfDoc) return;
     setLoading(true);
@@ -1895,6 +1820,60 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     } catch (e) {
       console.error("Failed to save document:", e);
       alert(t("Failed to save document."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const burnSignature = async () => {
+    await handleSaveDocument(false);
+  };
+
+  const burnTextAnnotations = async () => {
+    await handleSaveDocument(false);
+  };
+
+  const handlePreview = async () => {
+    if (!file) return;
+    setLoading(true);
+
+    try {
+      const formattedSignatures = pendingSignatures.map(s => ({
+        pngImageBase64: s.dataUrl,
+        pageIndex: s.pageIndex,
+        x: s.pdfX,
+        y: s.pdfY,
+        width: s.pdfWidth,
+        height: s.pdfHeight
+      }));
+
+      const formattedText = textAnnotations
+        .filter(ann => ann.text.trim().length > 0)
+        .map(ann => ({
+          text: ann.text,
+          pageIndex: ann.pageIndex,
+          x: ann.x,
+          y: ann.y,
+          fontSize: ann.fontSize,
+          fontFamily: ann.fontFamily,
+          color: ann.color,
+          letterSpacing: ann.letterSpacing,
+          lineHeight: ann.lineHeight
+        }));
+
+      const newPdfBytes = await applyFullModificationsToPdf(
+        file.file,
+        formattedText,
+        formattedSignatures
+      );
+
+      const blob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      console.error("Preview generation failed:", error);
+      alert(t("Failed to generate preview."));
     } finally {
       setLoading(false);
     }
@@ -2442,6 +2421,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             disabled={loading}
           >
             <Printer size={20} />
+          </button>
+
+          <button
+            onClick={handlePreview}
+            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            title={t('Preview with Changes')}
+            disabled={loading}
+          >
+            <Eye size={20} />
           </button>
 
           <button
