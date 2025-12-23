@@ -33,6 +33,7 @@ import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { ToolType } from './types';
 import { Menu, Files, Moon, Sun } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
+import { usePWA } from './hooks/usePWA';
 import gatorLogo from './gator.svg';
 
 export default function App() {
@@ -56,6 +57,7 @@ export default function App() {
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const { theme, toggleTheme } = useTheme();
+  const { isInstallable } = usePWA();
 
   const { t, i18n } = useTranslation();
 
@@ -199,7 +201,7 @@ export default function App() {
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col h-screen transition-all duration-300 overflow-hidden">
+      <div className="flex-1 flex flex-col h-full min-h-0 transition-all duration-300 overflow-hidden relative">
         {/* Mobile Header */}
         <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 sticky top-0 z-30 transition-colors duration-200">
           <div className="flex flex-col gap-4">
@@ -246,12 +248,13 @@ export default function App() {
         )}
 
         <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
-          {/* PWA Install Banner - Shows when app is installable */}
-          <div className="px-4 sm:px-6 lg:px-8 pt-6">
-            <PWAInstallBanner />
-          </div>
+          {isInstallable && (
+            <div className="px-4 sm:px-6 lg:px-8 pt-6 shrink-0">
+              <PWAInstallBanner />
+            </div>
+          )}
 
-          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}
