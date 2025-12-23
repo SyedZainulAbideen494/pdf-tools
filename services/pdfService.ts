@@ -774,8 +774,8 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
   for (const mod of modifications) {
     const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
     if (mod.rotation !== 0) {
-      const currentRot = copiedPage.getRotation().angle;
-      copiedPage.setRotation(degrees((currentRot + mod.rotation) % 360));
+      const currentRot = normalizeRotation(copiedPage.getRotation().angle);
+      copiedPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
     }
     newPdf.addPage(copiedPage);
   }
@@ -794,10 +794,11 @@ export interface ScrambleOptions {
 }
 
 export interface PageTransformation {
-  originalIndex: number;  // Original page number (0-based)
-  newIndex: number;       // New position after scrambling (0-based)
-  rotation: number;       // Rotation applied (0, 90, 180, 270)
-  mirrored: boolean;      // Whether page was mirrored
+  originalIndex: number;      // Original page number (0-based)
+  newIndex: number;           // New position after scrambling (0-based)
+  rotationDelta: number;      // Random rotation applied (0, 90, 180, 270)
+  originalRotation: number;   // Original rotation property of the page
+  mirrored: boolean;          // Whether page was mirrored
 }
 
 export interface ScrambleMetadata {
@@ -813,6 +814,11 @@ export interface ScrambleResult {
   pdfBytes: Uint8Array;
   metadata: ScrambleMetadata;
 }
+
+// Helper function to normalize rotation to [0, 360) range
+const normalizeRotation = (angle: number): number => {
+  return ((angle % 360) + 360) % 360;
+};
 
 // Helper function to generate a verification hash for scrambled PDFs
 const generateScrambleHash = async (pdfBytes: Uint8Array): Promise<string> => {
@@ -862,10 +868,10 @@ export const scramblePdf = async (file: File, options: ScrambleOptions = {
       const pageNum = pageIndices[newIndex];
       const page = await pdfDoc.getPage(pageNum);
 
-      // Determine rotation
-      let rotation = 0;
+      // Determine rotation (delta)
+      let rotationDelta = 0;
       if (options.rotatePages) {
-        rotation = rotations[Math.floor(Math.random() * rotations.length)];
+        rotationDelta = rotations[Math.floor(Math.random() * rotations.length)];
       }
 
       // Determine mirroring
@@ -875,12 +881,14 @@ export const scramblePdf = async (file: File, options: ScrambleOptions = {
       transformations.push({
         originalIndex: pageNum - 1,  // Convert to 0-based
         newIndex: newIndex,
-        rotation: rotation,
+        rotationDelta: rotationDelta,
+        originalRotation: normalizeRotation(page.rotate),
         mirrored: mirrored
       });
 
-      // Adjust viewport for rotation
-      const viewport = page.getViewport({ scale, rotation });
+      // Adjust viewport for rotation - ADDITIVE to intrinsic rotation
+      const targetAbsoluteRotation = normalizeRotation(page.rotate + rotationDelta);
+      const viewport = page.getViewport({ scale, rotation: targetAbsoluteRotation });
 
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width);
@@ -967,19 +975,22 @@ export const scramblePdf = async (file: File, options: ScrambleOptions = {
       const pageIndex = pageIndices[newIndex];
       const [copiedPage] = await newPdf.copyPages(sourcePdf, [pageIndex]);
 
+      // Track rotation Property
+      const currentRot = normalizeRotation(copiedPage.getRotation().angle);
+
       // Apply random rotation if enabled
       let rotation = 0;
       if (options.rotatePages) {
         rotation = rotations[Math.floor(Math.random() * rotations.length)];
-        const currentRot = copiedPage.getRotation().angle;
-        copiedPage.setRotation(degrees((currentRot + rotation) % 360));
+        copiedPage.setRotation(degrees(normalizeRotation(currentRot + rotation)));
       }
 
       // Track transformation
       transformations.push({
         originalIndex: pageIndex,
         newIndex: newIndex,
-        rotation: rotation,
+        rotationDelta: rotation,
+        originalRotation: currentRot,
         mirrored: false  // Fast path doesn't support mirroring
       });
 
@@ -1059,11 +1070,16 @@ export const unscramblePdf = async (scrambledPdf: File, keyFile: File): Promise<
       const scrambledIdx = transformation.newIndex;
       const page = await pdfDoc.getPage(scrambledIdx + 1); // pdf.js is 1-indexed
 
-      // To "un-rotate", we need to apply the negative of that rotation.
-      // pdf.js viewport rotation is additive to intrinsic rotation.
-      // If we added X clockwise, we add 360-X clockwise to get back.
-      const reverseRotation = transformation.rotation !== 0 ? (360 - (transformation.rotation % 360)) % 360 : 0;
-      const viewport = page.getViewport({ scale, rotation: reverseRotation });
+      // Calculate the absolute rotation that was used to RENDER the scrambled page
+      // During scramble, we used: viewportRotation = originalRotation + rotationDelta
+      const appliedRotation = normalizeRotation(transformation.originalRotation + transformation.rotationDelta);
+
+      // To get the content back to an UPRIGHT (0 rotation) image:
+      // We render the scrambled page (which has 0 metadata rotation but content at appliedRotation)
+      // by applying the negative of that applied rotation.
+      const renderRotation = normalizeRotation(-appliedRotation);
+
+      const viewport = page.getViewport({ scale, rotation: renderRotation });
 
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width);
@@ -1094,6 +1110,9 @@ export const unscramblePdf = async (scrambledPdf: File, keyFile: File): Promise<
         width: viewport.width / scale,
         height: viewport.height / scale
       });
+
+      // Restore original rotation property
+      pdfPage.setRotation(degrees(normalizeRotation(transformation.originalRotation)));
     }
 
     return finalPdf.save();
@@ -1112,14 +1131,12 @@ export const unscramblePdf = async (scrambledPdf: File, keyFile: File): Promise<
 
       const [copiedPage] = await finalPdf.copyPages(sourcePdf, [scrambledIdx]);
 
-      // Reverse the rotation
-      if (transformation.rotation !== 0) {
-        // Normalize current rotation to [0, 360)
-        const currentRot = ((copiedPage.getRotation().angle % 360) + 360) % 360;
-        // Subtract the applied scramble rotation and normalize
-        const originalRot = ((currentRot - (transformation.rotation % 360)) + 360) % 360;
-        copiedPage.setRotation(degrees(originalRot));
-      }
+      // Absolute restoration of rotation
+      const targetRot = transformation.originalRotation !== undefined
+        ? transformation.originalRotation
+        : normalizeRotation(normalizeRotation(copiedPage.getRotation().angle) - (transformation.rotationDelta || 0));
+
+      copiedPage.setRotation(degrees(normalizeRotation(targetRot)));
 
       orderedPages[transformation.originalIndex] = copiedPage;
     }
