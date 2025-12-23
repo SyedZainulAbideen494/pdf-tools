@@ -231,23 +231,62 @@ export const SteganographyTool = () => {
         const pagesWithHiddenText: number[] = [];
 
         try {
-            for (let i = 1; i <= Math.min(pdfDoc.numPages, 10); i++) { // Check first 10 pages
+            console.log(`[Detection] Checking ${pdfDoc.numPages} pages for hidden text...`);
+
+            // Check ALL pages, not just first 10
+            for (let i = 1; i <= pdfDoc.numPages; i++) {
                 const page = await pdfDoc.getPage(i);
                 const textContent = await page.getTextContent();
 
+                console.log(`[Detection] Page ${i}: ${textContent.items.length} text items`);
+
                 // Check for text with very small font size or white/transparent text
                 const hiddenItems = textContent.items.filter((item: any) => {
-                    if (item.height && item.height < 0.5) return true; // Very small text
-                    if (item.str && item.str.length > 50 && !item.str.includes(' ')) return true; // Long strings without spaces
+                    // font size is typically at transform[3] or transform[0]
+                    const fontSize = item.transform ? Math.abs(item.transform[3]) : 0;
+                    const fontSizeAlt = item.transform ? Math.abs(item.transform[0]) : 0;
+
+                    // Check for very small text (invisible watermark)
+                    if (fontSize > 0 && fontSize < 1.5) {
+                        console.log(`[Detection] Small text found on page ${i}: fontSize=${fontSize}, text="${item.str}"`);
+                        return true;
+                    }
+                    if (fontSizeAlt > 0 && fontSizeAlt < 1.5) {
+                        console.log(`[Detection] Small text found on page ${i}: fontSizeAlt=${fontSizeAlt}, text="${item.str}"`);
+                        return true;
+                    }
+
+                    // Alternative small text check
+                    if (item.height && item.height > 0 && item.height < 1.5) {
+                        console.log(`[Detection] Small height text found on page ${i}: height=${item.height}, text="${item.str}"`);
+                        return true;
+                    }
+
+                    // Long strings without spaces (potential encoded data)
+                    if (item.str && item.str.length > 50 && !item.str.includes(' ')) {
+                        console.log(`[Detection] Long string found on page ${i}: length=${item.str.length}`);
+                        return true;
+                    }
+
                     return false;
                 });
 
-                if (hiddenItems.length > 5) {
+                if (hiddenItems.length > 0) {
+                    console.log(`[Detection] ✓ Hidden text detected on page ${i}:`, hiddenItems.map(item => {
+                        const text = ('str' in item) ? (item.str || '') : '';
+                        const transform = ('transform' in item) ? item.transform : null;
+                        return {
+                            str: text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+                            fontSize: transform ? Math.abs(transform[3]) : 'N/A'
+                        };
+                    }));
                     pagesWithHiddenText.push(i);
                 }
             }
+
+            console.log(`[Detection] Total pages with hidden text: ${pagesWithHiddenText.length}`);
         } catch (error) {
-            console.error('Error checking hidden text:', error);
+            console.error('[Detection] Error checking hidden text:', error);
         }
 
         return {
@@ -541,13 +580,13 @@ export const SteganographyTool = () => {
                 const firstPage = pages[0];
 
                 if (hiddenText) {
-                    // Add text in very small, white font (invisible)
+                    // Add text in very small, nearly white font (invisible)
                     firstPage.drawText(hiddenText, {
-                        x: 0,
-                        y: 0,
-                        size: 0.1,
-                        color: rgb(1, 1, 1), // White text
-                        opacity: 0.01,
+                        x: 20,
+                        y: 20,
+                        size: 0.5,
+                        color: rgb(0.99, 0.99, 0.99),
+                        opacity: 0.05,
                     });
                 }
             }
@@ -716,26 +755,53 @@ export const SteganographyTool = () => {
                 extracted.attachments = attachments;
             }
 
-            // Try to extract watermark text using PDF.js text layer
+            // Try to extract watermark text using PDF.js text layer - CHECK ALL PAGES
             try {
-                const page = await pdfDoc.getPage(1);
-                const textContent = await page.getTextContent();
+                console.log(`[Extraction] Checking ${pdfDoc.numPages} pages for invisible watermarks...`);
+                const allWatermarkTexts: string[] = [];
 
-                // Look for very small text (font size < 1)
-                const potentialWatermarks = textContent.items.filter((item: any) => {
-                    // transform index 3 is scaleY (font size)
-                    const fontSize = item.transform ? item.transform[3] : 0;
-                    return fontSize > 0 && fontSize < 1;
-                });
+                // Check ALL pages for watermarks, not just page 1
+                for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                    const page = await pdfDoc.getPage(pageNum);
+                    const textContent = await page.getTextContent();
 
-                if (potentialWatermarks.length > 0) {
-                    const text = potentialWatermarks.map((i: any) => i.str).join(' ').trim();
-                    if (text.length > 0) {
-                        extracted.watermarkText = `Hidden text found: "${text}"`;
+                    console.log(`[Extraction] Page ${pageNum}: ${textContent.items.length} text items`);
+
+                    // Look for very small text (font size < 1.5)
+                    const potentialWatermarks = textContent.items.filter((item: any) => {
+                        // transform index 3 is scaleY (font size)
+                        const fontSize = item.transform ? Math.abs(item.transform[3]) : 0;
+                        const fontSizeAlt = item.transform ? Math.abs(item.transform[0]) : 0;
+
+                        if (fontSize > 0 && fontSize < 1.5) {
+                            console.log(`[Extraction] Small text on page ${pageNum}: fontSize=${fontSize}, text="${item.str}"`);
+                            return true;
+                        }
+                        if (fontSizeAlt > 0 && fontSizeAlt < 1.5) {
+                            console.log(`[Extraction] Small text on page ${pageNum}: fontSizeAlt=${fontSizeAlt}, text="${item.str}"`);
+                            return true;
+                        }
+
+                        return false;
+                    });
+
+                    if (potentialWatermarks.length > 0) {
+                        const text = potentialWatermarks.map((i: any) => i.str).join(' ').trim();
+                        console.log(`[Extraction] ✓ Watermarks found on page ${pageNum}: ${potentialWatermarks.length} items, text: "${text}"`);
+                        if (text.length > 0) {
+                            allWatermarkTexts.push(`Page ${pageNum}: "${text}"`);
+                        }
                     }
                 }
+
+                if (allWatermarkTexts.length > 0) {
+                    extracted.watermarkText = allWatermarkTexts.join('\n');
+                    console.log(`[Extraction] ✓ Total watermarks extracted from ${allWatermarkTexts.length} pages`);
+                } else {
+                    console.log('[Extraction] ✗ No invisible watermarks found in any page');
+                }
             } catch (e) {
-                console.log('Error checking for watermarks:', e);
+                console.error('[Extraction] Error checking for watermarks:', e);
             }
 
             setExtractedData(extracted);
@@ -1373,8 +1439,26 @@ export const SteganographyTool = () => {
                                         </div>
                                     )}
 
+                                    {/* Invisible Watermarks */}
+                                    {extractedData.watermarkText && (
+                                        <div className="bg-white dark:bg-slate-900 rounded-xl p-4 mb-4">
+                                            <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
+                                                <Eye size={16} />
+                                                {t('steg_tool.watermark_extracted') || 'Invisible Watermarks Extracted'}
+                                            </h4>
+                                            <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded border border-slate-200 dark:border-slate-700">
+                                                <p className="text-sm text-slate-800 dark:text-white whitespace-pre-wrap font-mono">
+                                                    {extractedData.watermarkText}
+                                                </p>
+                                            </div>
+                                            <p className="text-xs text-slate-500 mt-2 italic">
+                                                {t('steg_tool.watermark_hint') || 'This text was hidden using very small font sizes (invisible to normal viewing)'}
+                                            </p>
+                                        </div>
+                                    )}
+
                                     {/* No Data Found */}
-                                    {!extractedData.hiddenText && !extractedData.attachments && (
+                                    {!extractedData.hiddenText && !extractedData.attachments && !extractedData.watermarkText && (
                                         <div className="bg-white dark:bg-slate-900 rounded-xl p-6 text-center">
                                             <AlertCircle className="mx-auto mb-2 text-slate-400" size={32} />
                                             <p className="text-slate-600 dark:text-slate-400">

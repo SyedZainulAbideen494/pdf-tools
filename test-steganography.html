@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steganography Test</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #4CAF50;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .log {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        .log-entry {
+            margin: 2px 0;
+        }
+        .log-error {
+            color: #ff6b6b;
+        }
+        .log-success {
+            color: #51cf66;
+        }
+        .log-warning {
+            color: #ffd43b;
+        }
+        .results {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 5px;
+        }
+        .result-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            border-left: 4px solid #4CAF50;
+        }
+        input[type="file"] {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Steganography Detection & Extraction Test</h1>
+        
+        <div class="section">
+            <h2>Test PDF File</h2>
+            <input type="file" id="fileInput" accept=".pdf" />
+            <p><em>Select a PDF file to test steganography detection and extraction</em></p>
+        </div>
+
+        <div class="section">
+            <h2>Actions</h2>
+            <button id="detectBtn" disabled>🔍 Detect Steganography</button>
+            <button id="extractBtn" disabled>📤 Extract Hidden Data</button>
+            <button id="clearBtn">🗑️ Clear Log</button>
+        </div>
+
+        <div class="section">
+            <h2>Console Log</h2>
+            <div id="log" class="log"></div>
+        </div>
+
+        <div id="results" class="results" style="display: none;">
+            <h2>Results</h2>
+            <div id="resultsContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configure PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let selectedFile = null;
+        const fileInput = document.getElementById('fileInput');
+        const detectBtn = document.getElementById('detectBtn');
+        const extractBtn = document.getElementById('extractBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const logDiv = document.getElementById('log');
+        const resultsDiv = document.getElementById('results');
+        const resultsContent = document.getElementById('resultsContent');
+
+        // Override console.log to display in UI
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+
+        function addLog(message, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+            
+            // Also log to actual console
+            if (type === 'error') originalError(message);
+            else if (type === 'warning') originalWarn(message);
+            else originalLog(message);
+        }
+
+        console.log = (...args) => addLog(args.join(' '), 'info');
+        console.error = (...args) => addLog(args.join(' '), 'error');
+        console.warn = (...args) => addLog(args.join(' '), 'warning');
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file && file.type === 'application/pdf') {
+                selectedFile = file;
+                detectBtn.disabled = false;
+                extractBtn.disabled = false;
+                addLog(`✓ File selected: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`, 'success');
+            } else {
+                addLog('✗ Please select a valid PDF file', 'error');
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            logDiv.innerHTML = '';
+            resultsDiv.style.display = 'none';
+            resultsContent.innerHTML = '';
+        });
+
+        detectBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            
+            detectBtn.disabled = true;
+            resultsDiv.style.display = 'none';
+            addLog('=== Starting Steganography Detection ===', 'success');
+            
+            try {
+                const arrayBuffer = await selectedFile.arrayBuffer();
+                const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+                const pdfDoc = await loadingTask.promise;
+                
+                addLog(`✓ PDF loaded: ${pdfDoc.numPages} pages`, 'success');
+                
+                const findings = [];
+                
+                // Check metadata
+                addLog('Checking metadata...', 'info');
+                const metadata = await pdfDoc.getMetadata();
+                if (metadata.info) {
+                    const info = metadata.info;
+                    addLog(`Producer: ${info.Producer || 'N/A'}`, 'info');
+                    addLog(`Subject: ${info.Subject || 'N/A'}`, 'info');
+                    addLog(`Keywords: ${info.Keywords || 'N/A'}`, 'info');
+                    
+                    if (info.Producer && (info.Producer.includes('Steganography') || info.Producer.includes('Stego'))) {
+                        findings.push('⚠ Steganography tool signature detected in Producer field');
+                    }
+                }
+                
+                // Check for attachments
+                addLog('Checking for embedded files...', 'info');
+                try {
+                    const attachments = await pdfDoc.getAttachments();
+                    if (attachments && Object.keys(attachments).length > 0) {
+                        const count = Object.keys(attachments).length;
+                        findings.push(`✓ Found ${count} embedded file(s)`);
+                        addLog(`✓ Found ${count} embedded file(s)`, 'success');
+                    } else {
+                        addLog('No embedded files found', 'info');
+                    }
+                } catch (e) {
+                    addLog(`Error checking attachments: ${e.message}`, 'warning');
+                }
+                
+                // Check for invisible watermarks
+                addLog(`Checking all ${pdfDoc.numPages} pages for invisible watermarks...`, 'info');
+                let totalSmallText = 0;
+                const pagesWithWatermarks = [];
+                
+                for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                    const page = await pdfDoc.getPage(pageNum);
+                    const textContent = await page.getTextContent();
+                    
+                    const smallText = textContent.items.filter(item => {
+                        const fontSize = item.transform ? Math.abs(item.transform[3]) : 0;
+                        return fontSize > 0 && fontSize < 1.5;
+                    });
+                    
+                    if (smallText.length > 0) {
+                        totalSmallText += smallText.length;
+                        pagesWithWatermarks.push(pageNum);
+                        const text = smallText.map(i => i.str).join(' ').trim();
+                        addLog(`✓ Page ${pageNum}: Found ${smallText.length} small text items: "${text.substring(0, 100)}${text.length > 100 ? '...' : ''}"`, 'success');
+                    }
+                }
+                
+                if (totalSmallText > 0) {
+                    findings.push(`✓ Found invisible watermarks on ${pagesWithWatermarks.length} page(s): ${pagesWithWatermarks.join(', ')}`);
+                }
+                
+                // Show results
+                addLog('=== Detection Complete ===', 'success');
+                if (findings.length > 0) {
+                    resultsContent.innerHTML = '<h3>Findings:</h3>' + 
+                        findings.map(f => `<div class="result-item">${f}</div>`).join('');
+                    resultsDiv.style.display = 'block';
+                } else {
+                    resultsContent.innerHTML = '<div class="result-item">No steganography detected</div>';
+                    resultsDiv.style.display = 'block';
+                }
+                
+            } catch (error) {
+                addLog(`✗ Error: ${error.message}`, 'error');
+                console.error(error);
+            } finally {
+                detectBtn.disabled = false;
+            }
+        });
+
+        extractBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            
+            extractBtn.disabled = true;
+            resultsDiv.style.display = 'none';
+            addLog('=== Starting Data Extraction ===', 'success');
+            
+            try {
+                const arrayBuffer = await selectedFile.arrayBuffer();
+                const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+                const pdfDoc = await loadingTask.promise;
+                
+                addLog(`✓ PDF loaded: ${pdfDoc.numPages} pages`, 'success');
+                
+                const extracted = {
+                    metadata: null,
+                    hiddenText: [],
+                    attachments: [],
+                    watermarkText: []
+                };
+                
+                // Extract metadata
+                addLog('Extracting metadata...', 'info');
+                const metadata = await pdfDoc.getMetadata();
+                if (metadata.info) {
+                    extracted.metadata = metadata.info;
+                    
+                    // Try to decode Base64 from keywords
+                    if (metadata.info.Keywords) {
+                        const keywords = Array.isArray(metadata.info.Keywords) ? metadata.info.Keywords : [metadata.info.Keywords];
+                        keywords.forEach(keyword => {
+                            try {
+                                const decoded = atob(keyword.trim());
+                                if (decoded && decoded.length > 0) {
+                                    extracted.hiddenText.push(decoded);
+                                    addLog(`✓ Decoded from Keywords: "${decoded}"`, 'success');
+                                }
+                            } catch (e) {
+                                // Not Base64
+                            }
+                        });
+                    }
+                }
+                
+                // Extract attachments
+                addLog('Extracting attachments...', 'info');
+                try {
+                    const attachments = await pdfDoc.getAttachments();
+                    if (attachments) {
+                        Object.keys(attachments).forEach(key => {
+                            const file = attachments[key];
+                            if (file.content) {
+                                extracted.attachments.push({
+                                    name: file.filename || key,
+                                    size: file.content.length
+                                });
+                                addLog(`✓ Extracted: ${file.filename || key} (${file.content.length} bytes)`, 'success');
+                            }
+                        });
+                    }
+                } catch (e) {
+                    addLog(`Error extracting attachments: ${e.message}`, 'warning');
+                }
+                
+                // Extract watermarks
+                addLog(`Extracting watermarks from all ${pdfDoc.numPages} pages...`, 'info');
+                for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                    const page = await pdfDoc.getPage(pageNum);
+                    const textContent = await page.getTextContent();
+                    
+                    const smallText = textContent.items.filter(item => {
+                        const fontSize = item.transform ? Math.abs(item.transform[3]) : 0;
+                        return fontSize > 0 && fontSize < 1.5;
+                    });
+                    
+                    if (smallText.length > 0) {
+                        const text = smallText.map(i => i.str).join(' ').trim();
+                        extracted.watermarkText.push(`Page ${pageNum}: "${text}"`);
+                        addLog(`✓ Page ${pageNum}: "${text.substring(0, 100)}${text.length > 100 ? '...' : ''}"`, 'success');
+                    }
+                }
+                
+                // Show results
+                addLog('=== Extraction Complete ===', 'success');
+                let resultsHtml = '<h3>Extracted Data:</h3>';
+                
+                if (extracted.hiddenText.length > 0) {
+                    resultsHtml += '<div class="result-item"><strong>Hidden Text:</strong><br>' + 
+                        extracted.hiddenText.map(t => `<div>${t}</div>`).join('') + '</div>';
+                }
+                
+                if (extracted.attachments.length > 0) {
+                    resultsHtml += '<div class="result-item"><strong>Attachments:</strong><br>' + 
+                        extracted.attachments.map(a => `<div>${a.name} (${a.size} bytes)</div>`).join('') + '</div>';
+                }
+                
+                if (extracted.watermarkText.length > 0) {
+                    resultsHtml += '<div class="result-item"><strong>Invisible Watermarks:</strong><br>' + 
+                        extracted.watermarkText.map(w => `<div>${w}</div>`).join('') + '</div>';
+                }
+                
+                if (extracted.hiddenText.length === 0 && extracted.attachments.length === 0 && extracted.watermarkText.length === 0) {
+                    resultsHtml += '<div class="result-item">No hidden data found</div>';
+                }
+                
+                resultsContent.innerHTML = resultsHtml;
+                resultsDiv.style.display = 'block';
+                
+            } catch (error) {
+                addLog(`✗ Error: ${error.message}`, 'error');
+                console.error(error);
+            } finally {
+                extractBtn.disabled = false;
+            }
+        });
+
+        addLog('Ready! Please select a PDF file to test.', 'success');
+    </script>
+</body>
+</html>
