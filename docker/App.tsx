@@ -1,0 +1,270 @@
+import React, { useState, useEffect } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { useTranslation } from 'react-i18next';
+import { MergeTool } from './components/tools/MergeTool';
+import { SplitTool } from './components/tools/SplitTool';
+import { RotateTool } from './components/tools/RotateTool';
+import { ConvertTool } from './components/tools/ConvertTool';
+import { CompressTool } from './components/tools/CompressTool';
+import { PageNumberTool } from './components/tools/PageNumberTool';
+import { WatermarkTool } from './components/tools/WatermarkTool';
+import { EncryptTool } from './components/tools/EncryptTool';
+import { MetadataTool } from './components/tools/MetadataTool';
+import { ViewerTool } from './components/tools/ViewerTool';
+import { HelpTool } from './components/tools/HelpTool';
+import { AboutTool } from './components/tools/AboutTool';
+import { ReorganizeTool } from './components/tools/ReorganizeTool';
+import { SignTool } from './components/tools/SignTool';
+import { AnnotateTool } from './components/tools/AnnotateTool';
+import { AutomatedFormFiller } from './components/tools/AutomatedFormFiller';
+import { HashTool } from './components/tools/HashTool';
+import { PrivacyGuides } from './components/tools/PrivacyGuides';
+import { DonateTool } from './components/tools/DonateTool';
+import { RepairTool } from './components/tools/RepairTool';
+import { SteganographyTool } from './components/tools/SteganographyTool';
+import { Footer } from './components/Footer';
+
+
+
+
+import { GoogleAd } from './components/GoogleAd';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { PWAInstallBanner } from './components/PWAInstallBanner';
+import { ToolType } from './types';
+import { Menu, Files, Moon, Sun } from 'lucide-react';
+import { useTheme } from './hooks/useTheme';
+import gatorLogo from './gator.svg';
+
+export default function App() {
+  // Load active tool from localStorage or default to VIEW
+  const [activeTool, setActiveTool] = useState<ToolType>(() => {
+    // Priority: 1. URL Hash, 2. First visit check, 3. Local Storage, 4. Default
+    const hash = window.location.hash.replace('#', '').toUpperCase();
+    if (Object.values(ToolType).includes(hash as ToolType)) {
+      return hash as ToolType;
+    }
+
+    const hasVisited = localStorage.getItem('pdf-gator-has-visited');
+    if (!hasVisited) {
+      // First time user - set flag and return GUIDES
+      localStorage.setItem('pdf-gator-has-visited', 'true');
+      return ToolType.GUIDES;
+    }
+
+    const savedTool = localStorage.getItem('pdf-gator-active-tool');
+    return (savedTool as ToolType) || ToolType.VIEW;
+  });
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { theme, toggleTheme } = useTheme();
+
+  const { t, i18n } = useTranslation();
+
+  // Update document title and meta tags based on active tool for SEO and UX
+  useEffect(() => {
+    const toolTitles: Record<ToolType, string> = {
+      [ToolType.VIEW]: t("PDF Viewer & Signer Title"),
+      [ToolType.SIGN]: t("Cert Sign and Verify PDF Title"),
+      [ToolType.ANNOTATE]: t("Annotate & Edit PDF Title"),
+      [ToolType.MERGE]: t("Merge PDF Files Title"),
+      [ToolType.SPLIT]: t("Split PDF Pages Title"),
+      [ToolType.REORGANIZE]: t("Reorganize & Reorder PDF Title"),
+      [ToolType.ROTATE]: t("Rotate PDF Pages Title"),
+      [ToolType.CONVERT]: t("Convert to/from PDF Title"),
+      [ToolType.COMPRESS]: t("Compress & Optimize PDF Title"),
+      [ToolType.NUMBER_PAGES]: t("Add PDF Page Numbers Title"),
+      [ToolType.WATERMARK]: t("Add PDF Watermark Title"),
+      [ToolType.ENCRYPT]: t("Protect & Encrypt PDF Title"),
+      [ToolType.METADATA]: t("Edit & View PDF Metadata Title"),
+      [ToolType.HASH]: t("Generate PDF Hash Title"),
+      [ToolType.HELP]: t("Help & Support Title"),
+      [ToolType.ABOUT]: t("About PDF Gator Title"),
+      [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
+      [ToolType.DONATE]: t("Support Us"),
+      [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
+      [ToolType.REPAIR]: t("Repair PDF Title"),
+      [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
+    };
+
+    const toolDescriptions: Record<ToolType, string> = {
+      [ToolType.VIEW]: t("View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required."),
+      [ToolType.SIGN]: t("Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily."),
+      [ToolType.ANNOTATE]: t("Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone."),
+      [ToolType.MERGE]: t("Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging."),
+      [ToolType.SPLIT]: t("Split a PDF file into multiple documents by page ranges or extract all pages into separate files."),
+      [ToolType.REORGANIZE]: t("Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool."),
+      [ToolType.ROTATE]: t("Rotate PDF pages vertically or horizontally. Rotate all pages or specific ones with ease."),
+      [ToolType.CONVERT]: t("Convert PDFs to Word, Excel, JPG, and more, or convert other file types to PDF format."),
+      [ToolType.COMPRESS]: t("Reduce PDF file size without losing quality. Optimize your PDFs for web and email delivery."),
+      [ToolType.NUMBER_PAGES]: t("Add page numbers to your PDF documents. Customize position, font, and size of page numbering."),
+      [ToolType.WATERMARK]: t("Add text or image watermarks to your PDF files. Protect your documents with custom watermarks."),
+      [ToolType.ENCRYPT]: t("Secure your PDF files with passwords and encryption. Protect sensitive information easily."),
+      [ToolType.METADATA]: t("View and edit PDF metadata like title, author, subject, and keywords for better organization."),
+      [ToolType.HASH]: t("Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format."),
+      [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use PDF Gator tools effectively."),
+      [ToolType.ABOUT]: t("Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions."),
+      [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
+      [ToolType.DONATE]: t("Help keep PDF Gator free"),
+      [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
+      [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
+      [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
+    };
+
+    const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
+    const description = toolDescriptions[activeTool] || t("Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.");
+
+    document.title = title;
+
+    // Update meta tags
+    const updateMeta = (id: string, content: string, attr: string = 'content') => {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute(attr, content);
+    };
+
+    updateMeta('meta-title-tag', title);
+    updateMeta('meta-description', description);
+    updateMeta('og-title', title);
+    updateMeta('og-description', description);
+    updateMeta('twitter-title', title);
+    updateMeta('twitter-description', description);
+
+    // Update canonical and URL tags (using current location)
+    const currentUrl = window.location.href;
+    updateMeta('og-url', currentUrl);
+    updateMeta('twitter-url', currentUrl);
+    const canonical = document.getElementById('canonical-url');
+    if (canonical) canonical.setAttribute('href', currentUrl);
+
+    // Update JSON-LD URL dynamically
+    const jsonLdScript = document.querySelector('script[type="application/ld+json"]');
+    if (jsonLdScript) {
+      try {
+        const jsonLd = JSON.parse(jsonLdScript.innerHTML);
+        jsonLd.url = window.location.origin + window.location.pathname;
+        jsonLd.description = description;
+        jsonLdScript.innerHTML = JSON.stringify(jsonLd, null, 2);
+      } catch (e) {
+        console.warn("Could not update JSON-LD automatically", e);
+      }
+    }
+  }, [activeTool]);
+
+  // Save active tool to localStorage whenever it changes
+  const handleToolChange = (tool: ToolType) => {
+    setActiveTool(tool);
+    localStorage.setItem('pdf-gator-active-tool', tool);
+    window.location.hash = tool.toLowerCase();
+
+    // Auto-close sidebar on mobile after selection
+    if (window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  };
+
+  const renderTool = () => {
+    switch (activeTool) {
+      case ToolType.VIEW: return <ViewerTool />;
+      case ToolType.SIGN: return <SignTool />;
+      case ToolType.ANNOTATE: return <AnnotateTool />;
+      case ToolType.MERGE: return <MergeTool />;
+      case ToolType.SPLIT: return <SplitTool />;
+      case ToolType.REORGANIZE: return <ReorganizeTool />;
+      case ToolType.ROTATE: return <RotateTool />;
+      case ToolType.CONVERT: return <ConvertTool />;
+      case ToolType.COMPRESS: return <CompressTool />;
+      case ToolType.NUMBER_PAGES: return <PageNumberTool />;
+      case ToolType.WATERMARK: return <WatermarkTool />;
+      case ToolType.ENCRYPT: return <EncryptTool />;
+      case ToolType.METADATA: return <MetadataTool />;
+      case ToolType.HASH: return <HashTool />;
+      case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
+      case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
+      case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
+      case ToolType.DONATE: return <DonateTool />;
+      case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
+      case ToolType.REPAIR: return <RepairTool />;
+      case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
+      default: return <MergeTool />;
+    }
+  };
+
+  return (
+    <div className="h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-slate-100 flex transition-colors duration-200 overflow-hidden">
+      {/* Sidebar */}
+      <Sidebar
+        activeTool={activeTool}
+        onSelectTool={handleToolChange}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
+      />
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col h-screen transition-all duration-300 overflow-hidden">
+        {/* Mobile Header */}
+        <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 sticky top-0 z-30 transition-colors duration-200">
+          <div className="flex flex-col gap-4">
+            {/* Top Row: Brand */}
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-indigo-600 dark:bg-indigo-50 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none transition-all overflow-hidden group">
+                <img src={gatorLogo} alt="PDF Gator" className="w-6 h-6 object-contain" />
+              </div>
+              <span className="font-extrabold text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDF Gator</span>
+            </div>
+
+            {/* Bottom Row: Controls */}
+            <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/40 p-1 rounded-xl border border-slate-100 dark:border-slate-700/50">
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all"
+                  aria-label="Toggle menu"
+                >
+                  <Menu size={22} />
+                </button>
+                <button
+                  onClick={toggleTheme}
+                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all"
+                  aria-label="Toggle theme"
+                >
+                  {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+                </button>
+              </div>
+              <LanguageSwitcher />
+            </div>
+          </div>
+        </header>
+
+        {/* Desktop Sidebar Toggle Button (Floating) */}
+        {!sidebarOpen && (
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="hidden lg:flex fixed top-6 left-6 z-[60] p-3 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 hover:scale-110 active:scale-95 transition-all duration-300 group"
+            title="Open Menu"
+          >
+            <Menu size={20} className="group-hover:rotate-180 transition-transform duration-500" />
+          </button>
+        )}
+
+        <main className="flex-1 flex flex-col w-full relative min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
+          {/* PWA Install Banner - Shows when app is installable */}
+          <div className="px-4 sm:px-6 lg:px-8 pt-6">
+            <PWAInstallBanner />
+          </div>
+
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+            {renderTool()}
+
+            {/* Ad Slot - Content Bottom */}
+            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+              <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8">
+                <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+              </div>
+            )}
+          </div>
+        </main>
+
+        <Footer onSelectTool={handleToolChange} />
+      </div>
+    </div>
+  );
+}

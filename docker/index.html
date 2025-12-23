@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Primary Meta Tags -->
+  <title id="meta-title">PDF Gator - Free & Secure All-in-One PDF Tools</title>
+  <meta id="meta-title-tag" name="title" content="PDF Gator - Free & Secure All-in-One PDF Tools" />
+  <meta id="meta-description" name="description"
+    content="Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online. All-in-one PDF solution for your documents." />
+  <meta name="keywords"
+    content="PDF tools, merge PDF, split PDF, compress PDF, convert PDF, PDF editor, PDF viewer, watermark PDF, PDF page numbers, unlock PDF, sign PDF, annotate PDF, pdf hash, verify pdf integrity, sha256 pdf" />
+  <meta name="author" content="PDF Gator" />
+  <meta name="robots" content="index, follow" />
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta id="og-url" property="og:url" content="/" />
+  <meta id="og-title" property="og:title" content="PDF Gator - Free & Secure All-in-One PDF Tools" />
+  <meta id="og-description" property="og:description"
+    content="Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate and unlock PDFs online." />
+  <meta property="og:image" content="./favicon.jpeg" />
+
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta id="twitter-url" property="twitter:url" content="/" />
+  <meta id="twitter-title" property="twitter:title" content="PDF Gator - Free & Secure All-in-One PDF Tools" />
+  <meta id="twitter-description" property="twitter:description"
+    content="Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate and unlock PDFs online." />
+  <meta property="twitter:image" content="./favicon.jpeg" />
+
+  <!-- Canonical URL -->
+  <link id="canonical-url" rel="canonical" href="/" />
+
+  <!-- Favicons -->
+  <link rel="icon" type="image/svg+xml" href="./gator.svg" />
+  <link rel="shortcut icon" type="image/svg+xml" href="./gator.svg" />
+  <link rel="apple-touch-icon" href="./gator.svg" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PDF Gator" />
+  <link rel="manifest" href="manifest.webmanifest" />
+
+  <!-- Fonts & Styles -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./index.css">
+
+  <!-- JSON-LD Structured Data -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "PDF Gator",
+      "url": "/",
+      "description": "A comprehensive suite of free, secure online PDF tools including merging, splitting, compressing, converting, and editing PDFs.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Any",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "Merge PDF",
+        "Split PDF",
+        "Compress PDF",
+        "Convert PDF",
+        "Rotate PDF",
+        "Sign PDF",
+        "Annotate PDF",
+        "Watermark PDF",
+        "Unlock PDF",
+        "Hash PDF",
+        "Verify PDF Integrity"
+      ]
+    }
+  </script>
+
+  <!-- Google AdSense -->
+  <script>
+    (function () {
+      const client = "%VITE_GOOGLE_ADSENSE_CLIENT%";
+      if (client && client.startsWith('ca-pub-')) {
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+        script.crossOrigin = "anonymous";
+        document.head.appendChild(script);
+      }
+    })();
+  </script>
+</head>
+
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div id="root"></div>
+  <script type="module" src="./index.tsx"></script>
+</body>
+
+</html>

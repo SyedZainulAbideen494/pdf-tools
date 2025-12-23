@@ -44,6 +44,39 @@ The built files will be in the `dist` folder. Deploy the contents to your web se
 
 **Note:** The base path must start and end with a forward slash (e.g., `/pdf-tools/`)
 
+### Deploy with Docker 🐳
+
+The easiest way to deploy this application is using Docker. A complete, self-contained deployment system is available in the `docker/` folder.
+
+**Quick Start:**
+
+```bash
+# Navigate to docker folder
+cd docker
+
+# Run deployment script
+deploy.bat          # Windows
+./deploy.sh         # Linux/Mac
+
+# Or use Docker Compose
+docker compose up -d --build
+```
+
+**Access your application at:** `http://localhost:8080`
+
+**For detailed instructions, see:**
+- 📖 [Docker Deployment Guide](DOCKER_DEPLOYMENT.md)
+- 🚀 [Quick Start Guide](docker/QUICK_START.md)
+- 📚 [Complete Documentation](docker/README.md)
+
+**Features:**
+- ✅ Self-contained deployment (all files in `docker/` folder)
+- ✅ Multi-stage optimized build
+- ✅ Production-ready Nginx configuration
+- ✅ Automated deployment scripts
+- ✅ Health checks and auto-restart
+- ✅ Easy remote deployment
+
 ## Revenue Generation (Google AdSense)
 
 To enable Google AdSense for revenue generation:

@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  pdf-gator:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: pdf-gator
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:80"
+    environment:
+      - NGINX_PORT=80
+      - NGINX_HOST=${NGINX_HOST:-localhost}
+    env_file:
+      - .env.docker
+      # volumes:
+      # Optional: Mount custom nginx config if you want to override
+      # - ./custom-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - pdf-gator-network
+    healthcheck:
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/" ]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+networks:
+  pdf-gator-network:
+    driver: bridge

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWA Debug Helper</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        button {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 5px;
+        }
+        button:hover {
+            background: #4338ca;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success { background: #d1fae5; color: #065f46; }
+        .error { background: #fee2e2; color: #991b1b; }
+        .info { background: #dbeafe; color: #1e40af; }
+        h1 { color: #1f2937; margin-top: 0; }
+        h2 { color: #4b5563; font-size: 18px; margin-top: 20px; }
+        code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔧 PWA Debug Helper</h1>
+        <p>This page helps you debug PWA installation issues.</p>
+    </div>
+
+    <div class="card">
+        <h2>Current Status</h2>
+        <div id="status"></div>
+    </div>
+
+    <div class="card">
+        <h2>Actions</h2>
+        <button onclick="clearAllData()">🗑️ Clear All Site Data</button>
+        <button onclick="unregisterSW()">❌ Unregister Service Worker</button>
+        <button onclick="checkPWAStatus()">🔍 Check PWA Status</button>
+        <button onclick="simulatePrompt()">🎯 Simulate Install Prompt</button>
+        <button onclick="goToApp()">🚀 Go to App</button>
+    </div>
+
+    <div class="card">
+        <h2>Instructions</h2>
+        <ol>
+            <li>Click <strong>"Clear All Site Data"</strong> to remove localStorage, caches, and service workers</li>
+            <li>Close this tab and all other tabs of the app</li>
+            <li>Open a new tab and navigate to <code>http://localhost/pdf-tools/</code></li>
+            <li>Wait 3-5 seconds for the page to load</li>
+            <li>Check if the install badge appears in the sidebar</li>
+        </ol>
+        <p><strong>Note:</strong> The <code>beforeinstallprompt</code> event may not fire in all browsers or situations. Chrome/Edge on desktop typically require HTTPS, but localhost is exempt.</p>
+    </div>
+
+    <script>
+        let deferredPrompt = null;
+
+        // Listen for the beforeinstallprompt event
+        window.addEventListener('beforeinstallprompt', (e) => {
+            console.log('beforeinstallprompt event fired!');
+            e.preventDefault();
+            deferredPrompt = e;
+            showStatus('✅ beforeinstallprompt event detected! App is installable.', 'success');
+        });
+
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.textContent = message;
+            statusDiv.appendChild(div);
+        }
+
+        async function clearAllData() {
+            try {
+                // Clear localStorage
+                localStorage.clear();
+                
+                // Clear sessionStorage
+                sessionStorage.clear();
+                
+                // Unregister service workers
+                if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    for (const registration of registrations) {
+                        await registration.unregister();
+                    }
+                }
+                
+                // Clear caches
+                if ('caches' in window) {
+                    const cacheNames = await caches.keys();
+                    for (const name of cacheNames) {
+                        await caches.delete(name);
+                    }
+                }
+                
+                showStatus('✅ All site data cleared! Close this tab and reopen the app.', 'success');
+            } catch (error) {
+                showStatus('❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        async function unregisterSW() {
+            try {
+                if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    for (const registration of registrations) {
+                        await registration.unregister();
+                    }
+                    showStatus(`✅ Unregistered ${registrations.length} service worker(s)`, 'success');
+                } else {
+                    showStatus('ℹ️ Service workers not supported', 'info');
+                }
+            } catch (error) {
+                showStatus('❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        async function checkPWAStatus() {
+            const status = {
+                protocol: window.location.protocol,
+                isStandalone: window.matchMedia('(display-mode: standalone)').matches,
+                hasManifest: !!document.querySelector('link[rel="manifest"]'),
+                manifestUrl: document.querySelector('link[rel="manifest"]')?.href,
+                hasSW: 'serviceWorker' in navigator,
+                swController: navigator.serviceWorker?.controller?.state,
+                localStorage_dismissed: localStorage.getItem('pwa-install-dismissed'),
+                deferredPrompt: !!deferredPrompt
+            };
+
+            showStatus(JSON.stringify(status, null, 2), 'info');
+            console.log('PWA Status:', status);
+        }
+
+        function simulatePrompt() {
+            const event = new Event('beforeinstallprompt');
+            event.prompt = () => Promise.resolve();
+            event.userChoice = Promise.resolve({ outcome: 'dismissed' });
+            window.dispatchEvent(event);
+            showStatus('🎯 Simulated beforeinstallprompt event', 'info');
+        }
+
+        function goToApp() {
+            window.location.href = '/pdf-tools/';
+        }
+
+        // Check status on load
+        window.addEventListener('load', () => {
+            checkPWAStatus();
+        });
+    </script>
+</body>
+</html>

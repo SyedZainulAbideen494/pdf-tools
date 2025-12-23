@@ -1,0 +1,432 @@
+import React, { useState } from 'react';
+import { FileUploader } from '../FileUploader';
+import { UploadedFile, MergeStatus } from '../../types';
+import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfService';
+import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag } from 'lucide-react';
+import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
+
+export const MetadataTool = () => {
+  const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<'edit' | 'view'>('edit');
+  const [file, setFile] = useState<UploadedFile | null>(null);
+  const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loadingMetadata, setLoadingMetadata] = useState(false);
+
+  // Form State
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [subject, setSubject] = useState('');
+  const [keywords, setKeywords] = useState('');
+  const [creator, setCreator] = useState('');
+  const [producer, setProducer] = useState('');
+
+  const [originalMeta, setOriginalMeta] = useState<PdfMetadata | null>(null);
+
+  const handleFileSelected = async (files: UploadedFile[]) => {
+    if (files.length > 0) {
+      const selectedFile = files[0];
+      setFile(selectedFile);
+      setStatus(MergeStatus.IDLE);
+      setDownloadUrl(null);
+      setError(null);
+      setLoadingMetadata(true);
+
+      try {
+        const meta = await getPdfMetadata(selectedFile.file);
+        setOriginalMeta(meta);
+        setTitle(meta.title || '');
+        setAuthor(meta.author || '');
+        setSubject(meta.subject || '');
+        setKeywords(meta.keywords ? meta.keywords.join(', ') : '');
+        setCreator(meta.creator || '');
+        setProducer(meta.producer || '');
+      } catch (err) {
+        console.error("Error reading metadata:", err);
+        setError(t("Could not read PDF metadata. The file might be corrupted."));
+      } finally {
+        setLoadingMetadata(false);
+      }
+    }
+  };
+
+  const handleSave = async () => {
+    if (!file) return;
+    setStatus(MergeStatus.PROCESSING);
+    setError(null);
+
+    try {
+      const keywordList = keywords.split(',').map(k => k.trim()).filter(k => k.length > 0);
+      const metadata: PdfMetadata = {
+        title,
+        author,
+        subject,
+        keywords: keywordList,
+        creator,
+        producer
+      };
+
+      const pdfBytes = await setPdfMetadata(file.file, metadata);
+      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      setDownloadUrl(url);
+      setStatus(MergeStatus.SUCCESS);
+    } catch (err) {
+      console.error(err);
+      setError(t("Failed to save metadata."));
+      setStatus(MergeStatus.ERROR);
+    }
+  };
+
+  const reset = () => {
+    setFile(null);
+    setStatus(MergeStatus.IDLE);
+    setDownloadUrl(null);
+    setError(null);
+    setOriginalMeta(null);
+    setTitle('');
+    setAuthor('');
+    setSubject('');
+    setKeywords('');
+    setCreator('');
+    setProducer('');
+    setActiveTab('edit');
+  };
+
+  if (!file) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
+        <div className="w-full max-w-4xl space-y-12">
+          <ToolInitialHeader
+            title={t("PDF Properties")}
+            subtitle={t("View or edit hidden document properties including title, author, and creation metadata.")}
+            icon={Info}
+          />
+
+          <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
+            <FileUploader
+              onFilesSelected={handleFileSelected}
+              title={t("Upload your PDF")}
+              subtitle={t("Select a document to view or edit metadata")}
+              allowMultiple={false}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Layers size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Deep Analysis")}</h4>
+              <p className="text-xs text-slate-400">{t("View page counts, sizes, and security status.")}</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><User size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Author Identity")}</h4>
+              <p className="text-xs text-slate-400">{t("Set professional authorship on your documents.")}</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Tag size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("SEO Ready")}</h4>
+              <p className="text-xs text-slate-400">{t("Add keywords and subjects for search crawlers.")}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100 italic tracking-tighter uppercase">{t("Document Intelligence")}</h1>
+            <div className="flex items-center gap-2 mt-1">
+              <Info size={14} className="text-cyan-500" />
+              <span className="text-slate-500 text-xs font-black uppercase tracking-widest">{file.name}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+              <button
+                onClick={() => setActiveTab('view')}
+                className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'view' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              >
+                {t("View Info")}
+              </button>
+              <button
+                onClick={() => setActiveTab('edit')}
+                className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${activeTab === 'edit' ? 'bg-white dark:bg-slate-800 text-cyan-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              >
+                {t("Edit Metadata")}
+              </button>
+            </div>
+            <button onClick={reset} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-xs uppercase tracking-widest border border-slate-200 dark:border-slate-600">
+              {t("Change")}
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden min-h-[500px]">
+          {loadingMetadata ? (
+            <div className="py-24 flex flex-col items-center justify-center text-slate-500 gap-4">
+              <Loader2 size={48} className="animate-spin text-cyan-500" />
+              <p className="font-black uppercase tracking-widest text-xs">{t("Parsing DocumentDNA...")}</p>
+            </div>
+          ) : (
+            <div className="p-8">
+              {activeTab === 'edit' ? (
+                <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                    <div className="space-y-6">
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">{t("Public Information")}</label>
+                      <div className="space-y-5">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Document Title")}</label>
+                          <input
+                            type="text"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                            placeholder={t("e.g. Annual Financial Report 2024")}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Primary Author")}</label>
+                          <input
+                            type="text"
+                            value={author}
+                            onChange={(e) => setAuthor(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                            placeholder={t("e.g. John Doe")}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Final Subject")}</label>
+                          <textarea
+                            value={subject}
+                            onChange={(e) => setSubject(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none h-32 resize-none font-bold transition-all"
+                            placeholder={t("Describe the content briefly...")}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">{t("Technical Metadata")}</label>
+                      <div className="space-y-5">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Search Keywords")}</label>
+                          <input
+                            type="text"
+                            value={keywords}
+                            onChange={(e) => setKeywords(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                            placeholder={t("tax, finance, 2024, confidential")}
+                          />
+                          <p className="text-[10px] text-slate-400 font-bold uppercase">{t("Split by commas")}</p>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Creator Tool")}</label>
+                          <input
+                            type="text"
+                            value={creator}
+                            onChange={(e) => setCreator(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("PDF Producer")}</label>
+                          <input
+                            type="text"
+                            value={producer}
+                            onChange={(e) => setProducer(e.target.value)}
+                            className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-4">
+                    {status === MergeStatus.SUCCESS ? (
+                      <div className="flex flex-col sm:flex-row gap-4">
+                        <a
+                          href={downloadUrl!}
+                          download={`updated_${file.name}`}
+                          className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
+                        >
+                          <Download size={22} />
+                          {t("Download Updated PDF")}
+                        </a>
+                        <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
+                          <RefreshCw size={18} className="mr-2 inline" />
+                          {t("Start Over")}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={handleSave}
+                        disabled={status === MergeStatus.PROCESSING}
+                        className="w-full flex items-center justify-center gap-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-cyan-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-cyan-600/20 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
+                      >
+                        {status === MergeStatus.PROCESSING ? (
+                          <>
+                            <Loader2 size={24} className="animate-spin" />
+                            {t("Applying Changes...")}
+                          </>
+                        ) : (
+                          <>
+                            {t("Update Document Properties")}
+                            <Save size={22} className="group-hover:translate-y-0.5 transition-transform" />
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-10 animate-in fade-in slide-in-from-top-2 duration-500">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    {/* Left Column: Key Stats */}
+                    <div className="lg:col-span-2 space-y-8">
+                      <div className="bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-8 border border-slate-100 dark:border-slate-800">
+                        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-cyan-600 mb-6 flex items-center gap-2">
+                          <Layers size={14} /> {t("Document Architecture")}
+                        </h3>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("Pages")}</p>
+                            <p className="text-2xl font-black text-slate-800 dark:text-white">{originalMeta?.pageCount || '?'}</p>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("File Size")}</p>
+                            <p className="text-2xl font-black text-slate-800 dark:text-white">{file.size}</p>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("Encryption")}</p>
+                            <p className={`text-sm font-black uppercase px-2 py-0.5 rounded-full inline-block ${originalMeta?.isEncrypted ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                              {originalMeta?.isEncrypted ? t('Protected') : t('None')}
+                            </p>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-black text-slate-400 uppercase">{t("Unit")}</p>
+                            <p className="text-2xl font-black text-slate-800 dark:text-white uppercase">{originalMeta?.pageSize?.unit || 'pt'}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-4">
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Internal IDs")}</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">{t("Creator")}</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || t('Unknown')}</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">{t("Producer")}</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || t('Unknown')}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Timeline")}</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">{t("Created")}</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300">
+                                {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : t('N/A')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-500">{t("Modified")}</span>
+                              <span className="text-xs font-black text-slate-700 dark:text-slate-300">
+                                {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : t('N/A')}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Page Geometry")}</h4>
+                        <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl flex items-center gap-6">
+                          <div className="w-16 h-20 bg-white dark:bg-slate-800 rounded-lg border-2 border-cyan-500/20 flex items-center justify-center relative overflow-hidden group">
+                            <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors" />
+                            <span className="text-[10px] font-black text-cyan-500 rotate-90 whitespace-nowrap">PREVIEW</span>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-sm font-black text-slate-700 dark:text-white">{t("Primary Page Size")}</p>
+                            <p className="text-xs font-bold text-slate-500">
+                              {originalMeta?.pageSize?.width || '0'} × {originalMeta?.pageSize?.height || '0'} pts
+                              <span className="ml-2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[9px]">
+                                {originalMeta?.pageSize && (Math.abs(originalMeta.pageSize.width - 612) < 5 && Math.abs(originalMeta.pageSize.height - 792) < 5) ? 'Letter' :
+                                  (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4' : t('Custom')}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Column: Insights */}
+                    <div className="space-y-8">
+                      <div className="p-6 bg-cyan-50 dark:bg-cyan-900/20 rounded-3xl border border-cyan-100 dark:border-cyan-800/50 space-y-4">
+                        <h4 className="text-[10px] font-black text-cyan-600 dark:text-cyan-400 uppercase tracking-widest flex items-center gap-2">
+                          <RefreshCw size={12} /> {t("Optimization Insight")}
+                        </h4>
+                        <div className="space-y-3">
+                          <div className="text-xs font-black text-slate-700 dark:text-slate-200">
+                            {t("This file is {{size_desc}}.", { size_desc: parseInt(file.size) > 1024 * 1024 ? t('relatively large') : t('compact_size') })}
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-relaxed italic">
+                            {parseInt(file.size) > 1024 * 1024
+                              ? t("Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this via email.")
+                              : t("Documents under 1MB are ideal for web sharing and mobile viewing.")}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="p-6 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800 space-y-4">
+                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                          <Save size={12} /> {t("SEO Checklist")}
+                        </h4>
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${originalMeta?.title ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Document Title")}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${originalMeta?.author ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Author Credit")}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Search Keywords")}</span>
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-2">
+                          {t("Filled items improve search engine visibility and accessibility.")}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {error && (
+            <div className="m-8 mt-0 p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center gap-3 border border-rose-100 dark:border-rose-900 font-bold text-sm">
+              <AlertCircle size={20} />
+              {error}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
