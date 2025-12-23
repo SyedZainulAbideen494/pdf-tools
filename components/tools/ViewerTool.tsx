@@ -9,7 +9,7 @@ import {
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
-  AlignLeft, Move
+  AlignLeft, Move, StretchHorizontal, Scan
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -89,7 +89,17 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
 
+  // Smooth Zoom Logic
+  const [renderedScale, setRenderedScale] = useState(scale);
   const renderTaskRef = useRef<any>(null);
+
+  // Debounce scale updates to prevent jitter/flashing during rapid zoom
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setRenderedScale(scale);
+    }, 150); // Wait 150ms after last zoom event before re-rendering canvas
+    return () => clearTimeout(timeout);
+  }, [scale]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -106,20 +116,20 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
       // No delay needed for reader mode anymore
       if (isReaderMode) {
-        // Just ensure a microtask tick
         await Promise.resolve();
       }
 
       if (!isCurrent) return;
 
-      const viewport = page.getViewport({ scale, rotation });
+      // Use renderedScale for the actual canvas buffer dimensions (crispness)
+      const viewport = page.getViewport({ scale: renderedScale, rotation });
       const canvas = canvasRef.current;
       if (!canvas) return;
       const context = canvas.getContext('2d');
 
       if (!context) return;
 
-      // Set canvas dimensions
+      // Set canvas dimensions (this clears the canvas)
       canvas.height = viewport.height;
       canvas.width = viewport.width;
 
@@ -135,7 +145,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           textLayerRef.current.innerHTML = '';
           textLayerRef.current.style.width = `${viewport.width}px`;
           textLayerRef.current.style.height = `${viewport.height}px`;
-          textLayerRef.current.style.setProperty('--scale-factor', String(scale));
+          textLayerRef.current.style.setProperty('--scale-factor', String(renderedScale));
 
           const textContent = await page.getTextContent();
           const textLayer = new pdfjsLib.TextLayer({
@@ -146,7 +156,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           await textLayer.render();
         }
 
-        // Render Annotation Layer (Pre-defined fields)
+        // Render Annotation Layer
         if (annotationLayerRef.current && isCurrent) {
           annotationLayerRef.current.innerHTML = '';
           annotationLayerRef.current.style.width = `${viewport.width}px`;
@@ -157,8 +167,6 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             pdfDoc?.getFieldObjects?.() || Promise.resolve(null),
           ]);
 
-
-          // Use the standard viewport for HTML layers (maps PDF bottom-left to HTML top-left)
           const annLayer = new pdfjsLib.AnnotationLayer({
             div: annotationLayerRef.current,
             viewport: viewport,
@@ -220,7 +228,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, scale, rotation, isNightMode]); // Added isNightMode to refresh on theme change
+  }, [page, renderedScale, rotation, isNightMode]); // Depend on renderedScale instead of scale
 
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -303,12 +311,19 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
   const getOverlayStyles = (sig: PendingSignature) => {
     const viewport = page.getViewport({ scale, rotation });
-    const [vx, vy] = viewport.convertToViewportPoint(sig.pdfX, sig.pdfY);
+    // Use center point for robust rotation handling
+    const cx = sig.pdfX + (sig.pdfWidth / 2);
+    const cy = sig.pdfY + (sig.pdfHeight / 2);
+    const [vx, vy] = viewport.convertToViewportPoint(cx, cy);
+
+    const width = sig.pdfWidth * scale;
+    const height = sig.pdfHeight * scale;
+
     return {
-      left: vx,
-      top: vy - (sig.pdfHeight * scale),
-      width: sig.pdfWidth * scale,
-      height: sig.pdfHeight * scale,
+      left: vx - (width / 2),
+      top: vy - (height / 2),
+      width: width,
+      height: height,
     };
   };
 
@@ -330,8 +345,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       data-page-index={pageIndex}
       className={`page relative bg-white transition-all duration-300 rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
       style={{
-        width: isReaderMode ? '100%' : 'fit-content',
-        height: isReaderMode ? '100%' : 'auto',
+        width: page.getViewport({ scale, rotation }).width,
+        height: page.getViewport({ scale, rotation }).height,
         filter: isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : 'none'
       }}
       onMouseMove={handleMouseMove}
@@ -339,7 +354,14 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       onMouseLeave={() => { setMousePos(null); stopInteracting(); }}
       onClick={handleClick}
     >
-      <canvas ref={canvasRef} className="block transition-opacity duration-300" />
+      <canvas
+        ref={canvasRef}
+        className="block transition-transform duration-75 origin-top-left"
+        style={{
+          width: '100%',
+          height: '100%'
+        }}
+      />
 
       {/* PDF.js Text Layer (for selection) */}
       <div ref={textLayerRef} className="textLayer absolute inset-0" />
@@ -414,7 +436,9 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           style={{
             ...getOverlayStyles(sig),
             cursor: isMoving === sig.id ? 'grabbing' : 'grab',
-            boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5'
+            boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5',
+            transform: `rotate(${rotation}deg)`,
+            transformOrigin: 'center center'
           }}
           onMouseDown={(e) => {
             e.stopPropagation();
@@ -476,7 +500,9 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               color: textAnn.color,
               letterSpacing: `${textAnn.letterSpacing * scale}px`,
               lineHeight: textAnn.lineHeight,
-              zIndex: isSelected ? 40 : 30
+              zIndex: isSelected ? 40 : 30,
+              transform: `rotate(${rotation}deg)`,
+              transformOrigin: 'left top'
             }}
             onMouseDown={(e) => {
               if (isEditing) return;
@@ -1814,6 +1840,51 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   };
 
+  const handlePreview = async () => {
+    if (!file) return;
+    setLoading(true);
+
+    try {
+      const formattedSignatures = pendingSignatures.map(s => ({
+        pngImageBase64: s.dataUrl,
+        pageIndex: s.pageIndex,
+        x: s.pdfX,
+        y: s.pdfY,
+        width: s.pdfWidth,
+        height: s.pdfHeight
+      }));
+
+      const formattedText = textAnnotations
+        .filter(ann => ann.text.trim().length > 0)
+        .map(ann => ({
+          text: ann.text,
+          pageIndex: ann.pageIndex,
+          x: ann.x,
+          y: ann.y,
+          fontSize: ann.fontSize,
+          fontFamily: ann.fontFamily,
+          color: ann.color,
+          letterSpacing: ann.letterSpacing,
+          lineHeight: ann.lineHeight
+        }));
+
+      const newPdfBytes = await applyFullModificationsToPdf(
+        file.file,
+        formattedText,
+        formattedSignatures
+      );
+
+      const blob = new Blob([newPdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      console.error("Preview generation failed:", error);
+      alert(t("Failed to generate preview."));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSaveDocument = async (isSaveAs: boolean = false) => {
     if (!file || !pdfDoc) return;
@@ -2132,6 +2203,51 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               <RefreshCcw size={12} className={scale !== 1 ? 'animate-pulse' : ''} />
               {Math.round(scale * 100)}%
             </button>
+            <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+            <button
+              onClick={() => setRotation(r => (r - 90 + 360) % 360)}
+              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+              title={t('Rotate Counter-Clockwise')}
+            >
+              <RotateCcw size={16} />
+            </button>
+            <button
+              onClick={() => setRotation(r => (r + 90) % 360)}
+              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+              title={t('Rotate Clockwise')}
+            >
+              <RotateCw size={16} />
+            </button>
+            <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+            <button
+              onClick={() => {
+                if (scrollContainerRef.current && pageDimensions.width > 0) {
+                  const width = scrollContainerRef.current.clientWidth - 80; // approximate padding
+                  const newScale = width / pageDimensions.width;
+                  setScale(Math.min(3, Math.max(0.2, newScale)));
+                }
+              }}
+              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+              title={t('Fit to Width')}
+            >
+              <StretchHorizontal size={16} />
+            </button>
+            <button
+              onClick={() => {
+                if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                  const height = scrollContainerRef.current.clientHeight - 60;
+                  const width = scrollContainerRef.current.clientWidth - 80;
+                  const scaleHeight = height / pageDimensions.height;
+                  const scaleWidth = width / pageDimensions.width;
+                  const newScale = Math.min(scaleHeight, scaleWidth);
+                  setScale(Math.min(3, Math.max(0.2, newScale * 0.95))); // 0.95 factor for comfortable margin
+                }
+              }}
+              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+              title={t('Fit to Page')}
+            >
+              <Scan size={16} />
+            </button>
           </div>
         </div>
 
@@ -2382,6 +2498,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             disabled={loading}
           >
             <Printer size={20} />
+          </button>
+
+          <button
+            onClick={handlePreview}
+            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            title={t('Preview with Changes')}
+            disabled={loading}
+          >
+            <Eye size={20} />
           </button>
 
           <button

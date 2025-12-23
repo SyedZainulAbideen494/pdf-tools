@@ -125,7 +125,7 @@ REM Wait a moment for the container to start
 timeout /t 3 /nobreak >nul
 
 REM Check if container is running
-docker ps --format "{{.Names}}" | findstr /x "%CONTAINER_NAME%" >nul 2>&1
+docker ps --format "{{.Names}}" | findstr "%CONTAINER_NAME%" >nul 2>&1
 if not errorlevel 1 (
     echo.
     echo ================================================
