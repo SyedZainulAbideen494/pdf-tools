@@ -35,22 +35,24 @@ copy /Y "%SOURCE_DIR%\vite-env.d.ts" "%DEST_DIR%\" >nul
 REM Sync Directories using Robocopy
 REM /MIR = Mirror (copy new, delete extras in dest)
 REM /NFL /NDL = No File/Dir List (quiet)
-REM /XD = Exclude Directories (node_modules, docker, etc to prevent recursion if misconfigured)
+REM Definition of GitIgnore exclusions for Robocopy
+set EXCLUDE_DIRS=/XD node_modules dist dist-ssr .vscode .idea .cache logs .git .gemini .agent docker
+set EXCLUDE_FILES=/XF *.log *.local .env .env.local .DS_Store Thumbs.db *.tmp *.temp
 
 echo [INFO] Syncing 'public' folder...
-robocopy "%SOURCE_DIR%\public" "%DEST_DIR%\public" /MIR /NFL /NDL /XD node_modules
+robocopy "%SOURCE_DIR%\public" "%DEST_DIR%\public" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo [INFO] Syncing 'components' folder...
-robocopy "%SOURCE_DIR%\components" "%DEST_DIR%\components" /MIR /NFL /NDL
+robocopy "%SOURCE_DIR%\components" "%DEST_DIR%\components" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo [INFO] Syncing 'hooks' folder...
-robocopy "%SOURCE_DIR%\hooks" "%DEST_DIR%\hooks" /MIR /NFL /NDL
+robocopy "%SOURCE_DIR%\hooks" "%DEST_DIR%\hooks" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo [INFO] Syncing 'scripts' folder...
-robocopy "%SOURCE_DIR%\scripts" "%DEST_DIR%\scripts" /MIR /NFL /NDL
+robocopy "%SOURCE_DIR%\scripts" "%DEST_DIR%\scripts" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo [INFO] Syncing 'services' folder...
-robocopy "%SOURCE_DIR%\services" "%DEST_DIR%\services" /MIR /NFL /NDL
+robocopy "%SOURCE_DIR%\services" "%DEST_DIR%\services" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo.
 echo [SUCCESS] Docker folder is now up-to-date with source code.

@@ -19,7 +19,8 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 
 // Ensure worker is set
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 interface PendingSignature {
   id: string;
@@ -134,6 +135,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           textLayerRef.current.innerHTML = '';
           textLayerRef.current.style.width = `${viewport.width}px`;
           textLayerRef.current.style.height = `${viewport.height}px`;
+          textLayerRef.current.style.setProperty('--scale-factor', String(scale));
 
           const textContent = await page.getTextContent();
           const textLayer = new pdfjsLib.TextLayer({
@@ -182,6 +184,19 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               getAnchorUrl: (anchor: any) => anchor,
               setHash: () => { },
               executeNamedAction: () => { },
+              executeSetOCGState: () => { },
+              pagesCount: page.pdfPage?.numPages ?? 0,
+              page: pageIndex + 1,
+              rotation: 0,
+              isInPresentationMode: false,
+              externalLinkEnabled: true,
+              goToDestination: () => { },
+              goToPage: () => { },
+              addLinkAttributes: (link: HTMLAnchorElement, url: string, newWindow: boolean) => {
+                link.href = url;
+                link.target = newWindow ? '_blank' : '_self';
+                link.rel = 'noopener noreferrer';
+              },
             } as any,
           } as any);
         }
@@ -327,7 +342,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       <canvas ref={canvasRef} className="block transition-opacity duration-300" />
 
       {/* PDF.js Text Layer (for selection) */}
-      <div ref={textLayerRef} className="textLayer absolute inset-0 pointer-events-none" />
+      <div ref={textLayerRef} className="textLayer absolute inset-0" />
 
       {/* PDF.js Annotation Layer (for form fields) */}
       <div

@@ -19,7 +19,8 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 
 // Ensure worker is set
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 interface PendingSignature {
   id: string;
@@ -182,6 +183,11 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               getAnchorUrl: (anchor: any) => anchor,
               setHash: () => { },
               executeNamedAction: () => { },
+              addLinkAttributes: (link: HTMLAnchorElement, url: string, newWindow: boolean) => {
+                link.href = url;
+                link.target = newWindow ? '_blank' : '_self';
+                link.rel = 'noopener noreferrer';
+              },
             } as any,
           } as any);
         }
