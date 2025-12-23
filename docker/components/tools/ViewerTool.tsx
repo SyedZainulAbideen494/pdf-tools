@@ -2105,14 +2105,31 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             <input
               type="range"
               min="0.2"
-              max="3"
+              max={(() => {
+                // Calculate max zoom based on mode
+                if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
+                  const containerWidth = scrollContainerRef.current.clientWidth - 160; // padding + gap
+                  const maxScaleForTwoPages = containerWidth / (pageDimensions.width * 2);
+                  return Math.min(3, Math.max(1, maxScaleForTwoPages)).toFixed(1);
+                }
+                return "3";
+              })()}
               step="0.1"
               value={scale}
               onChange={(e) => setScale(parseFloat(e.target.value))}
               className="w-24 sm:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
             />
             <button
-              onClick={() => setScale(s => Math.min(3, s + 0.1))}
+              onClick={() => {
+                const maxZoom = (() => {
+                  if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
+                    const containerWidth = scrollContainerRef.current.clientWidth - 160;
+                    return Math.min(3, Math.max(1, containerWidth / (pageDimensions.width * 2)));
+                  }
+                  return 3;
+                })();
+                setScale(s => Math.min(maxZoom, s + 0.1));
+              }}
               className="text-slate-500 hover:text-indigo-600 transition-colors"
             >
               <ZoomIn size={16} />
@@ -2681,6 +2698,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   gridTemplateColumns: `repeat(${columns}, auto)`,
                   gap: '5rem',
                   justifyContent: 'center',
+                  alignItems: 'start',
                   width: 'fit-content',
                   minWidth: '100%'
                 }}
