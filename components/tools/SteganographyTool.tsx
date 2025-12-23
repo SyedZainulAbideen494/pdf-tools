@@ -8,8 +8,8 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, PDFName, PDFRef, PDFDict } from 'pdf-lib';
 
-// Configure PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+// Configure PDF.js worker - use .mjs for ES module support
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
 
 interface SteganographyResult {
     filename: string;
@@ -100,15 +100,38 @@ export const SteganographyTool = () => {
                 // Continue with basic analysis even if PDF.js fails
             }
 
-            // 1. Check for embedded files (works without PDF.js)
+            // 1. Check for embedded files
             if (arrayBuffer) {
-                const embeddedFiles = await checkEmbeddedFiles(arrayBuffer);
-                if (embeddedFiles.count > 0) {
+                let embeddedFilesCount = 0;
+
+                // Try to use PDF.js to detect attachments (more reliable)
+                if (pdfDoc) {
+                    try {
+                        const attachments = await (pdfDoc as any).getAttachments();
+                        if (attachments && typeof attachments === 'object') {
+                            embeddedFilesCount = Object.keys(attachments).length;
+                            console.log(`PDF.js detected ${embeddedFilesCount} embedded file(s)`);
+                        }
+                    } catch (e) {
+                        console.warn('PDF.js getAttachments failed, falling back to text pattern matching:', e);
+                    }
+                }
+
+                // Fallback to text pattern matching if PDF.js didn't find anything
+                if (embeddedFilesCount === 0) {
+                    const embeddedFiles = await checkEmbeddedFiles(arrayBuffer);
+                    embeddedFilesCount = embeddedFiles.count;
+                    if (embeddedFilesCount > 0) {
+                        console.log(`Text pattern matching detected ${embeddedFilesCount} embedded file(s)`);
+                    }
+                }
+
+                if (embeddedFilesCount > 0) {
                     findings.push({
                         type: 'embedded_files',
-                        severity: embeddedFiles.count > 3 ? 'high' : 'medium',
+                        severity: 'high',
                         description: t('steg_tool.embedded_files_found') || 'Embedded files detected',
-                        details: t('steg_tool.embedded_files_details', { count: embeddedFiles.count }) || `Found ${embeddedFiles.count} embedded file(s)`,
+                        details: t('steg_tool.embedded_files_details', { count: embeddedFilesCount }) || `Found ${embeddedFilesCount} embedded file(s)`,
                         location: 'Document attachments'
                     });
                 }
@@ -405,9 +428,12 @@ export const SteganographyTool = () => {
         const highSeverityCount = findings.filter(f => f.severity === 'high').length;
         const mediumSeverityCount = findings.filter(f => f.severity === 'medium').length;
 
-        if (highSeverityCount >= 2 || (highSeverityCount >= 1 && mediumSeverityCount >= 2)) {
+        // Any high severity finding means high risk
+        if (highSeverityCount >= 1) {
             return 'high';
-        } else if (highSeverityCount >= 1 || mediumSeverityCount >= 2) {
+        } else if (mediumSeverityCount >= 2) {
+            return 'medium';
+        } else if (mediumSeverityCount >= 1) {
             return 'medium';
         }
         return 'low';
@@ -565,137 +591,161 @@ export const SteganographyTool = () => {
         }
     };
 
-const extractSteganography = async () => {
-    if (!extractFile) {
-        alert('Please upload a PDF file to extract from');
-        return;
-    }
-
-    setLoading(true);
-    try {
-        const arrayBuffer = await extractFile.file.arrayBuffer();
-
-        // Use PDF.js instead of pdf-lib for extraction because it handles
-        // stream decoding (FlateDecode, etc.) automatically for attachments
-        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-        const pdfDoc = await loadingTask.promise;
-
-        const extracted: {
-            metadata?: { subject?: string; keywords?: string[]; producer?: string };
-            hiddenText?: string[];
-            attachments?: { name: string; size: number; data: Blob }[];
-            watermarkText?: string;
-        } = {};
-
-        // Extract metadata (using PDF.js API)
-        const { info } = await pdfDoc.getMetadata();
-        const pdfInfo = info as any; // Cast to access properties easily
-
-        extracted.metadata = {
-            subject: pdfInfo?.Subject || undefined,
-            keywords: pdfInfo?.Keywords ? (Array.isArray(pdfInfo.Keywords) ? pdfInfo.Keywords : [pdfInfo.Keywords]) : undefined,
-            producer: pdfInfo?.Producer || undefined
-        };
-
-        // Try to decode Base64 from keywords
-        const hiddenTexts: string[] = [];
-        const keywords = extracted.metadata?.keywords;
-
-        if (keywords) {
-            const keywordArray = Array.isArray(keywords) ? keywords : [keywords];
-            keywordArray.forEach((keyword: string) => {
-                try {
-                    const decoded = atob(keyword.trim());
-                    if (decoded && decoded.length > 0) {
-                        hiddenTexts.push(decoded);
-                    }
-                } catch (e) {
-                    // Not Base64, skip
-                }
-            });
+    const extractSteganography = async () => {
+        if (!extractFile) {
+            alert('Please upload a PDF file to extract from');
+            return;
         }
 
-        // Also check subject for Base64
-        const subject = extracted.metadata?.subject;
-        if (subject) {
-            try {
-                const decoded = atob(subject.trim());
-                if (decoded && decoded.length > 0 && !hiddenTexts.includes(decoded)) {
-                    hiddenTexts.push(decoded);
-                }
-            } catch (e) {
-                // Not Base64, subject might be plain text
-                if (subject.length > 50) {
-                    hiddenTexts.push(subject);
-                }
-            }
-        }
-
-        if (hiddenTexts.length > 0) {
-            extracted.hiddenText = hiddenTexts;
-        }
-
-        // Extract attachments using PDF.js getAttachments() API
-        const attachments: { name: string; size: number; data: Blob }[] = [];
+        setLoading(true);
         try {
-            // Use type assertion if getAttachments is not in definition yet
-            const embeddedFiles = await (pdfDoc as any).getAttachments();
+            const arrayBuffer = await extractFile.file.arrayBuffer();
 
-            if (embeddedFiles) {
-                Object.keys(embeddedFiles).forEach(key => {
-                    const file = embeddedFiles[key];
-                    const content = file.content; // Uint8Array - DECODED content
-                    const filename = file.filename || key;
+            // Use PDF.js instead of pdf-lib for extraction because it handles
+            // stream decoding (FlateDecode, etc.) automatically for attachments
+            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+            const pdfDoc = await loadingTask.promise;
 
-                    if (content) {
-                        const blob = new Blob([content], { type: 'application/octet-stream' });
-                        attachments.push({
-                            name: filename,
-                            size: content.length,
-                            data: blob
-                        });
-                        console.log(`Extracted attachment: ${filename} (${content.length} bytes)`);
+            const extracted: {
+                metadata?: { subject?: string; keywords?: string[]; producer?: string };
+                hiddenText?: string[];
+                attachments?: { name: string; size: number; data: Blob }[];
+                watermarkText?: string;
+            } = {};
+
+            // Extract metadata (using PDF.js API)
+            const { info } = await pdfDoc.getMetadata();
+            const pdfInfo = info as any; // Cast to access properties easily
+
+            extracted.metadata = {
+                subject: pdfInfo?.Subject || undefined,
+                keywords: pdfInfo?.Keywords ? (Array.isArray(pdfInfo.Keywords) ? pdfInfo.Keywords : [pdfInfo.Keywords]) : undefined,
+                producer: pdfInfo?.Producer || undefined
+            };
+
+            // Try to decode Base64 from keywords
+            const hiddenTexts: string[] = [];
+            const keywords = extracted.metadata?.keywords;
+
+            if (keywords) {
+                const keywordArray = Array.isArray(keywords) ? keywords : [keywords];
+                keywordArray.forEach((keyword: string) => {
+                    try {
+                        const decoded = atob(keyword.trim());
+                        if (decoded && decoded.length > 0) {
+                            hiddenTexts.push(decoded);
+                        }
+                    } catch (e) {
+                        // Not Base64, skip
                     }
                 });
             }
-        } catch (e) {
-            console.log('No attachments found or error extracting:', e);
-        }
 
-        if (attachments.length > 0) {
-            extracted.attachments = attachments;
-        }
-
-        // Try to extract watermark text using PDF.js text layer
-        try {
-            const page = await pdfDoc.getPage(1);
-            const textContent = await page.getTextContent();
-
-            // Look for very small text (font size < 1)
-            const potentialWatermarks = textContent.items.filter((item: any) => {
-                // transform index 3 is scaleY (font size)
-                const fontSize = item.transform ? item.transform[3] : 0;
-                return fontSize > 0 && fontSize < 1;
-            });
-
-            if (potentialWatermarks.length > 0) {
-                const text = potentialWatermarks.map((i: any) => i.str).join(' ').trim();
-                if (text.length > 0) {
-                    extracted.watermarkText = `Hidden text found: "${text}"`;
+            // Also check subject for Base64
+            const subject = extracted.metadata?.subject;
+            if (subject) {
+                try {
+                    const decoded = atob(subject.trim());
+                    if (decoded && decoded.length > 0 && !hiddenTexts.includes(decoded)) {
+                        hiddenTexts.push(decoded);
+                    }
+                } catch (e) {
+                    // Not Base64, subject might be plain text
+                    if (subject.length > 50) {
+                        hiddenTexts.push(subject);
+                    }
                 }
             }
-        } catch (e) {
-            console.log('Error checking for watermarks:', e);
-        }
 
-        setExtractedData(extracted);
-    } catch (error) {
-        console.error('Error extracting steganography:', error);
-        alert('Failed to extract data. The file might not contain steganography or is corrupted.');
-    } finally {
-        setLoading(false);
-    }
-};
+            if (hiddenTexts.length > 0) {
+                extracted.hiddenText = hiddenTexts;
+            }
+
+            // Extract attachments using PDF.js getAttachments() API
+            const attachments: { name: string; size: number; data: Blob }[] = [];
+            try {
+                // Use type assertion if getAttachments is not in definition yet
+                const embeddedFiles = await (pdfDoc as any).getAttachments();
+
+                console.log('Embedded files result:', embeddedFiles);
+
+                if (embeddedFiles && typeof embeddedFiles === 'object') {
+                    Object.keys(embeddedFiles).forEach(key => {
+                        const file = embeddedFiles[key];
+                        console.log(`Processing attachment key: ${key}`, file);
+
+                        // PDF.js returns attachment data with 'content' property as Uint8Array
+                        let content: Uint8Array | null = null;
+                        let filename = key;
+
+                        // Try to get content from various possible properties
+                        if (file.content && file.content instanceof Uint8Array) {
+                            content = file.content;
+                        } else if (file.data && file.data instanceof Uint8Array) {
+                            content = file.data;
+                        } else if (file.content && ArrayBuffer.isView(file.content)) {
+                            content = new Uint8Array(file.content.buffer);
+                        }
+
+                        // Try to get filename from various possible properties
+                        if (file.filename) {
+                            filename = file.filename;
+                        } else if (file.name) {
+                            filename = file.name;
+                        }
+
+                        if (content && content.length > 0) {
+                            // Convert Uint8Array to Blob - use slice to create a proper ArrayBuffer
+                            const blob = new Blob([content.slice(0)], { type: 'application/octet-stream' });
+                            attachments.push({
+                                name: filename,
+                                size: content.length,
+                                data: blob
+                            });
+                            console.log(`✓ Extracted attachment: ${filename} (${content.length} bytes)`);
+                        } else {
+                            console.warn(`✗ Could not extract content for: ${key}`, file);
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error('Error extracting attachments:', e);
+            }
+
+            if (attachments.length > 0) {
+                extracted.attachments = attachments;
+            }
+
+            // Try to extract watermark text using PDF.js text layer
+            try {
+                const page = await pdfDoc.getPage(1);
+                const textContent = await page.getTextContent();
+
+                // Look for very small text (font size < 1)
+                const potentialWatermarks = textContent.items.filter((item: any) => {
+                    // transform index 3 is scaleY (font size)
+                    const fontSize = item.transform ? item.transform[3] : 0;
+                    return fontSize > 0 && fontSize < 1;
+                });
+
+                if (potentialWatermarks.length > 0) {
+                    const text = potentialWatermarks.map((i: any) => i.str).join(' ').trim();
+                    if (text.length > 0) {
+                        extracted.watermarkText = `Hidden text found: "${text}"`;
+                    }
+                }
+            } catch (e) {
+                console.log('Error checking for watermarks:', e);
+            }
+
+            setExtractedData(extracted);
+        } catch (error) {
+            console.error('Error extracting steganography:', error);
+            alert('Failed to extract data. The file might not contain steganography or is corrupted.');
+        } finally {
+            setLoading(false);
+        }
+    };
     const downloadAttachment = (attachment: { name: string; data: Blob }) => {
         const url = URL.createObjectURL(attachment.data);
         const a = document.createElement('a');
@@ -726,7 +776,7 @@ const extractSteganography = async () => {
                 icon={mode === 'detect' ? Eye : mode === 'create' ? Lock : Download}
             />
 
-            {/* Mode Tabs */ }
+            {/* Mode Tabs */}
             <div className="flex justify-center -mt-6 mb-12">
                 <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">
                     <button
@@ -762,7 +812,7 @@ const extractSteganography = async () => {
                 </div>
             </div>
 
-            {/* DETECT MODE */ }
+            {/* DETECT MODE */}
             {
                 mode === 'detect' && (
                     <>
@@ -846,7 +896,7 @@ const extractSteganography = async () => {
                                                 <div className="flex-1">
                                                     <h4 className="font-bold text-slate-800 dark:text-white break-all">{result.filename}</h4>
                                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                                        {formatFileSize(result.fileSize)} â€¢ {result.pageCount} {t('steg_tool.pages') || 'pages'}
+                                                        {formatFileSize(result.fileSize)} • {result.pageCount} {t('steg_tool.pages') || 'pages'}
                                                     </p>
                                                     <div className="mt-2">
                                                         <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${getRiskColor(result.overallRisk)}`}>
@@ -973,7 +1023,7 @@ const extractSteganography = async () => {
                 )
             }
 
-            {/* CREATE MODE */ }
+            {/* CREATE MODE */}
             {
                 mode === 'create' && (
                     <>
@@ -1176,7 +1226,7 @@ const extractSteganography = async () => {
                 )
             }
 
-            {/* EXTRACT MODE */ }
+            {/* EXTRACT MODE */}
             {
                 mode === 'extract' && (
                     <>
