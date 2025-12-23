@@ -1558,10 +1558,39 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
   return encryptedBytes;
 };
 
-export const unprotectPdf = async (file: File, password?: string): Promise<Uint8Array> => {
+export const unprotectPdf = async (
+  file: File,
+  password?: string,
+  passwordType: 'owner' | 'user' = 'owner'
+): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
 
-  // Set the worker source for PDF.js (redundant but safe)
+  // Only try Method 1 (quality-preserving) for owner passwords
+  // User passwords should always be rasterized to ensure all restrictions are removed
+  if (passwordType === 'owner') {
+    try {
+      const pdfDoc = await PDFDocument.load(arrayBuffer, {
+        password: password,
+        ignoreEncryption: false,
+        updateMetadata: true
+      });
+
+      // Simply save without encryption - this preserves all PDF features
+      const unprotectedBytes = await pdfDoc.save({
+        useObjectStreams: true,
+        addDefaultPage: false,
+      });
+
+      return unprotectedBytes;
+    } catch (error: any) {
+      // If pdf-lib fails, fall back to rasterization method
+      console.warn('pdf-lib decryption with owner password failed, falling back to rasterization:', error.message);
+    }
+  }
+
+  // Method 2: Rasterization (for user passwords or when Method 1 fails)
+  // This ensures all restrictions are completely removed
+  // Set the worker source for PDF.js
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
   const loadingTask = pdfjsLib.getDocument({
@@ -1572,15 +1601,13 @@ export const unprotectPdf = async (file: File, password?: string): Promise<Uint8
   const pdfDoc = await loadingTask.promise;
   const mergedPdf = await PDFDocument.create();
 
-  // Use 200 DPI for better stability while maintaining good quality
+  // Use 200 DPI for better stability
   const targetDpi = 200;
   const quality = 1.0;
 
   for (let i = 1; i <= pdfDoc.numPages; i++) {
     const page = await pdfDoc.getPage(i);
-    const originalViewport = page.getViewport({ scale: 1 });
-    const scale = getSafeScale(originalViewport.width, originalViewport.height, targetDpi);
-    const viewport = page.getViewport({ scale });
+    const viewport = page.getViewport({ scale: targetDpi / 72 });
 
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.floor(viewport.width));

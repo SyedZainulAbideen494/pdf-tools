@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key } from 'lucide-react';
+import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import JSZip from 'jszip';
 
 type SecurityMode = 'protect' | 'unlock';
 
@@ -28,6 +29,9 @@ export const EncryptTool = () => {
   const [allowPrinting, setAllowPrinting] = useState(true);
   const [allowCopying, setAllowCopying] = useState(true);
   const [allowModifying, setAllowModifying] = useState(true);
+
+  // Password type for unlocking
+  const [passwordType, setPasswordType] = useState<'owner' | 'user'>('owner');
 
   // Track individual file processing status
   const [fileStatuses, setFileStatuses] = useState<{ [key: string]: 'pending' | 'processing' | 'success' | 'error' }>({});
@@ -82,7 +86,7 @@ export const EncryptTool = () => {
         newFileStatuses[file.name] = 'success';
         setFileStatuses({ ...newFileStatuses });
       } catch (err: any) {
-        console.error(`Error encrypting ${file.name}:`, err);
+        console.error(`Error encrypting ${file.name}: `, err);
         newFileStatuses[file.name] = 'error';
         newFileErrors[file.name] = err.message || "Failed to encrypt PDF.";
         setFileStatuses({ ...newFileStatuses });
@@ -117,7 +121,7 @@ export const EncryptTool = () => {
         newFileStatuses[file.name] = 'processing';
         setFileStatuses({ ...newFileStatuses });
 
-        const pdfBytes = await unprotectPdf(file.file, unlockPassword);
+        const pdfBytes = await unprotectPdf(file.file, unlockPassword, passwordType);
 
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
@@ -126,7 +130,7 @@ export const EncryptTool = () => {
         newFileStatuses[file.name] = 'success';
         setFileStatuses({ ...newFileStatuses });
       } catch (err: any) {
-        console.error(`Error unlocking ${file.name}:`, err);
+        console.error(`Error unlocking ${file.name}: `, err);
         newFileStatuses[file.name] = 'error';
 
         if (err.name === 'PasswordException' || err.message?.includes('password')) {
@@ -165,6 +169,49 @@ export const EncryptTool = () => {
     setFileErrors({});
   };
 
+  // Helper function to create proper download filename
+  const getDownloadFilename = (originalName: string) => {
+    // Remove .pdf extension if it exists
+    const nameWithoutExt = originalName.replace(/\.pdf$/i, '');
+    const prefix = mode === 'protect' ? 'protected' : 'unlocked';
+    return `${prefix}_${nameWithoutExt}.pdf`;
+  };
+
+  const downloadAsZip = async () => {
+    if (downloadUrls.length === 0) return;
+
+    try {
+      const zip = new JSZip();
+
+      // Add each file to the ZIP
+      for (const item of downloadUrls) {
+        // Fetch the blob from the URL
+        const response = await fetch(item.url);
+        const blob = await response.blob();
+
+        // Add to ZIP with the original filename (with prefix)
+        const filename = getDownloadFilename(item.name);
+        zip.file(filename, blob);
+      }
+
+      // Generate the ZIP file
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+
+      // Create download link
+      const url = URL.createObjectURL(zipBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${mode === 'protect' ? 'protected' : 'unlocked'}_pdfs_${Date.now()}.zip`;
+      link.click();
+
+      // Cleanup
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error creating ZIP:', error);
+      setError('Failed to create ZIP file. Please try downloading files individually.');
+    }
+  };
+
   if (files.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
@@ -182,14 +229,14 @@ export const EncryptTool = () => {
             <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl inline-flex gap-1 border border-slate-200 dark:border-slate-700 shadow-sm">
               <button
                 onClick={() => setMode('protect')}
-                className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'protect' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'protect' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
               >
                 <Lock size={18} />
                 {t('encrypt_tool.protect_pdf')}
               </button>
               <button
                 onClick={() => setMode('unlock')}
-                className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'unlock' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'unlock' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
               >
                 <Unlock size={18} />
                 {t('encrypt_tool.unlock_pdf')}
@@ -233,7 +280,7 @@ export const EncryptTool = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-4">
-            <div className={`p-3 rounded-2xl ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'}`}>
+            <div className={`p - 3 rounded - 2xl ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'} `}>
               {mode === 'protect' ? <Lock size={28} /> : <Unlock size={28} />}
             </div>
             <div>
@@ -249,7 +296,7 @@ export const EncryptTool = () => {
         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
           <div className="p-6 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-4 mb-4">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'}`}>
+              <div className={`w - 12 h - 12 rounded - 2xl flex items - center justify - center shadow - inner ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'} `}>
                 <ShieldAlert size={24} />
               </div>
               <div>
@@ -370,7 +417,7 @@ export const EncryptTool = () => {
                 <div className="max-w-xl mx-auto space-y-8 py-8">
                   <div className="text-center space-y-2">
                     <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('encrypt_tool.unlock_pdf')}</h3>
-                    <p className="text-sm text-slate-500 font-medium">If the document requires a password to open, please enter it below.</p>
+                    <p className="text-sm text-slate-500 font-medium">Remove password protection and restrictions from your PDF.</p>
                   </div>
 
                   <div>
@@ -380,7 +427,7 @@ export const EncryptTool = () => {
                         type={showUnlockPass ? "text" : "password"}
                         value={unlockPassword}
                         onChange={(e) => setUnlockPassword(e.target.value)}
-                        placeholder="Enter password..."
+                        placeholder="Enter owner or user password..."
                         className="w-full p-4 pr-12 rounded-2xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-emerald-500 outline-none font-black text-xl transition-all"
                       />
                       <button
@@ -390,6 +437,36 @@ export const EncryptTool = () => {
                         {showUnlockPass ? <EyeOff size={24} /> : <Eye size={24} />}
                       </button>
                     </div>
+                    <p className="mt-2 text-xs text-slate-400 flex items-center gap-1">
+                      <Key size={12} />
+                      <span><strong>Tip:</strong> Owner password preserves original PDF quality. User password may require rasterization (quality loss).</span>
+                    </p>
+                  </div>
+
+                  {/* Password Type Selector */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-500 mb-3">Password Type</label>
+                    <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl inline-flex gap-1 border border-slate-200 dark:border-slate-700 shadow-sm w-full">
+                      <button
+                        onClick={() => setPasswordType('owner')}
+                        className={`flex-1 px-6 py-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-2 ${passwordType === 'owner' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                      >
+                        <ShieldCheck size={18} />
+                        Owner Password
+                      </button>
+                      <button
+                        onClick={() => setPasswordType('user')}
+                        className={`flex-1 px-6 py-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-2 ${passwordType === 'user' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                      >
+                        <Key size={18} />
+                        User Password
+                      </button>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-400">
+                      {passwordType === 'owner'
+                        ? '✨ Preserves original PDF quality (recommended)'
+                        : '🔒 Forces rasterization to ensure all restrictions are removed'}
+                    </p>
                   </div>
 
                   <div className="p-4 bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 rounded-2xl flex gap-3 text-amber-700 dark:text-amber-400">
@@ -422,7 +499,7 @@ export const EncryptTool = () => {
                     <a
                       key={index}
                       href={item.url}
-                      download={`${mode === 'protect' ? 'protected' : 'unlocked'}_${item.name}`}
+                      download={getDownloadFilename(item.name)}
                       className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-300 transition-all group"
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -436,22 +513,31 @@ export const EncryptTool = () => {
 
                 <div className="flex flex-col sm:flex-row gap-4 pt-2">
                   {downloadUrls.length > 1 && (
-                    <button
-                      onClick={() => {
-                        downloadUrls.forEach((item, index) => {
-                          setTimeout(() => {
-                            const link = document.createElement('a');
-                            link.href = item.url;
-                            link.download = `${mode === 'protect' ? 'protected' : 'unlocked'}_${item.name}`;
-                            link.click();
-                          }, index * 100);
-                        });
-                      }}
-                      className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
-                    >
-                      <Download size={22} />
-                      Download All ({downloadUrls.length})
-                    </button>
+                    <>
+                      <button
+                        onClick={downloadAsZip}
+                        className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-indigo-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+                      >
+                        <FileArchive size={22} />
+                        Download as ZIP
+                      </button>
+                      <button
+                        onClick={() => {
+                          downloadUrls.forEach((item, index) => {
+                            setTimeout(() => {
+                              const link = document.createElement('a');
+                              link.href = item.url;
+                              link.download = getDownloadFilename(item.name);
+                              link.click();
+                            }, index * 100);
+                          });
+                        }}
+                        className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+                      >
+                        <Download size={22} />
+                        Download All ({downloadUrls.length})
+                      </button>
+                    </>
                   )}
                   <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
                     <RefreshCw size={22} className="mr-2 inline" />
