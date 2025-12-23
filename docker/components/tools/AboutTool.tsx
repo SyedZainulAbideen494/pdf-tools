@@ -48,6 +48,11 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
             icon: Zap,
             title: "AI Automation",
             description: "Smart form filling capabilities."
+        },
+        {
+            icon: Download,
+            title: "Docker Deployment",
+            description: "Self-host on your own infrastructure with Docker. Production-ready, fully containerized deployment with Nginx, health checks, and optimized build (~100-150 MB)."
         }
     ];
 
@@ -143,6 +148,76 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                                 </div>
                             </div>
                         ))}
+                    </div>
+                </div>
+            </div>
+
+            {/* Docker Deployment */}
+            <div className="mb-10">
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-6">Docker Deployment</h2>
+                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-100 dark:border-blue-800 rounded-xl p-6">
+                    <div className="flex items-start gap-4 mb-4">
+                        <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                            <Globe size={24} className="text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <div className="flex-1">
+                            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Self-Host PDF Gator</h3>
+                            <p className="text-slate-600 dark:text-slate-400 text-sm mb-4">
+                                Deploy PDF Gator on your own infrastructure for complete control and privacy. Perfect for organizations, air-gapped environments, or custom deployments.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
+                        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-slate-200 dark:border-slate-700">
+                            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-3 text-sm">Quick Start</h4>
+                            <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                                <div className="flex items-start gap-2">
+                                    <span className="font-bold text-blue-600 dark:text-blue-400 min-w-[16px]">1.</span>
+                                    <span>Navigate to <code className="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded text-xs">docker/</code> folder</span>
+                                </div>
+                                <div className="flex items-start gap-2">
+                                    <span className="font-bold text-blue-600 dark:text-blue-400 min-w-[16px]">2.</span>
+                                    <span>Run <code className="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded text-xs">deploy.sh</code> or <code className="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded text-xs">deploy.bat</code></span>
+                                </div>
+                                <div className="flex items-start gap-2">
+                                    <span className="font-bold text-blue-600 dark:text-blue-400 min-w-[16px]">3.</span>
+                                    <span>Access at <code className="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded text-xs">http://localhost:8080</code></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-slate-200 dark:border-slate-700">
+                            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-3 text-sm">Features</h4>
+                            <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+                                <li className="flex items-center gap-2">
+                                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                                    <span>Multi-stage optimized build</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                                    <span>Production-ready Nginx server</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                                    <span>Auto-restart & health checks</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                                    <span>Security headers included</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                                    <span>~100-150 MB image size</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div className="bg-white/50 dark:bg-slate-800/50 rounded-lg p-3 border border-slate-200 dark:border-slate-700">
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                            <span className="font-bold text-blue-600 dark:text-blue-400">💡 Deployment Options:</span> Local testing, staging servers, production environments, Kubernetes, Docker Swarm, or any Docker-enabled infrastructure.
+                        </p>
                     </div>
                 </div>
             </div>

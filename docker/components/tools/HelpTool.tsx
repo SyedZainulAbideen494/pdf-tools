@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck } from 'lucide-react';
+import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck, Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -161,6 +161,47 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
                     <div className="md:col-span-2 pt-4 border-t border-slate-100 dark:border-slate-700">
                         <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                             <span className="text-emerald-500 font-bold">{t('help.pwa.why.title')}</span> {t('help.pwa.why.desc')}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {/* Docker Deployment Section */}
+            <div className="mb-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-8 overflow-hidden relative">
+                <div className="absolute top-0 right-0 p-8 opacity-5">
+                    <Globe size={160} />
+                </div>
+                <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100 mb-6 flex items-center gap-3">
+                    <Globe className="text-indigo-600" />
+                    Docker Deployment (Self-Hosting)
+                </h2>
+                <div className="relative z-10 space-y-4">
+                    <p className="text-slate-600 dark:text-slate-400">
+                        Want to run PDF Gator on your own server? Deploy it using Docker for a fully self-contained, production-ready installation.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-3">
+                            <h3 className="font-bold text-slate-800 dark:text-white">Quick Start</h3>
+                            <ol className="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-decimal pl-5">
+                                <li>Navigate to the <code className="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">docker/</code> folder</li>
+                                <li>Run <code className="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">deploy.sh</code> (Linux/Mac) or <code className="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">deploy.bat</code> (Windows)</li>
+                                <li>Access at <code className="bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">http://localhost:8080</code></li>
+                            </ol>
+                        </div>
+                        <div className="space-y-3">
+                            <h3 className="font-bold text-slate-800 dark:text-white">Key Features</h3>
+                            <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-2 list-disc pl-5">
+                                <li>Self-contained deployment (all files in docker/ folder)</li>
+                                <li>Production-ready with Nginx web server</li>
+                                <li>~100-150 MB optimized image size</li>
+                                <li>Auto-restart, health checks, security headers</li>
+                                <li>Works on any Docker-enabled machine</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
+                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                            <span className="text-emerald-500 font-bold">Why Docker?</span> Perfect for organizations wanting complete control, air-gapped environments, or custom deployments on internal servers.
                         </p>
                     </div>
                 </div>

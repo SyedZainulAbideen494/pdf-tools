@@ -158,6 +158,11 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             title: t('privacy.principles.offline.title'),
             desc: t('privacy.principles.offline.desc'),
             icon: Globe
+        },
+        {
+            title: 'Docker Self-Hosting',
+            desc: 'Deploy PDF Gator on your own infrastructure using Docker. Complete control, air-gapped environments, and production-ready deployment in minutes.',
+            icon: ServerOff
         }
     ];
 
@@ -176,7 +181,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             </div>
 
             {/* Core Principles */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {principles.map((p, i) => (
                     <div key={i} className="bg-white dark:bg-slate-800 p-8 rounded-[2rem] border border-slate-100 dark:border-slate-700 shadow-sm hover:shadow-md transition-all">
                         <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-2xl flex items-center justify-center mb-6">
@@ -208,6 +213,71 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                         >
                             <Zap size={20} /> {t('privacy.pwa.button')}
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Docker Self-Hosting Section */}
+            <div className="bg-white dark:bg-slate-800 rounded-[3rem] p-12 border border-slate-200 dark:border-slate-700 shadow-lg">
+                <div className="flex items-start gap-6 mb-6">
+                    <div className="p-4 bg-blue-50 dark:bg-blue-900/30 rounded-2xl">
+                        <ServerOff size={32} className="text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div className="flex-1">
+                        <div className="px-4 py-1 bg-blue-100 dark:bg-blue-900/30 rounded-full text-xs font-black uppercase tracking-widest inline-block mb-3 text-blue-600 dark:text-blue-400">
+                            Ultimate Privacy
+                        </div>
+                        <h2 className="text-3xl font-black text-slate-800 dark:text-white mb-3 tracking-tight">
+                            Deploy on Your Own Infrastructure
+                        </h2>
+                        <p className="text-slate-600 dark:text-slate-400 text-lg font-medium mb-6">
+                            For organizations requiring maximum control and privacy, self-host PDF Gator using Docker. Your data never leaves your network.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-6 border border-slate-100 dark:border-slate-700">
+                        <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mb-2">100%</div>
+                        <div className="text-sm font-bold text-slate-800 dark:text-white mb-1">Complete Control</div>
+                        <div className="text-xs text-slate-600 dark:text-slate-400">Full ownership of your installation and data</div>
+                    </div>
+                    <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-6 border border-slate-100 dark:border-slate-700">
+                        <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mb-2">Air-Gapped</div>
+                        <div className="text-sm font-bold text-slate-800 dark:text-white mb-1">Network Isolation</div>
+                        <div className="text-xs text-slate-600 dark:text-slate-400">Works in completely isolated environments</div>
+                    </div>
+                    <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-6 border border-slate-100 dark:border-slate-700">
+                        <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mb-2">5 min</div>
+                        <div className="text-sm font-bold text-slate-800 dark:text-white mb-1">Quick Setup</div>
+                        <div className="text-xs text-slate-600 dark:text-slate-400">Production-ready in minutes</div>
+                    </div>
+                </div>
+
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl p-6 border border-blue-100 dark:border-blue-800">
+                    <h3 className="font-bold text-slate-800 dark:text-white mb-3 text-sm">Quick Start Guide</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                        <div className="flex gap-3">
+                            <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">1</div>
+                            <div>
+                                <div className="font-bold text-slate-800 dark:text-white mb-1">Navigate to docker/</div>
+                                <div className="text-slate-600 dark:text-slate-400">All files self-contained</div>
+                            </div>
+                        </div>
+                        <div className="flex gap-3">
+                            <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">2</div>
+                            <div>
+                                <div className="font-bold text-slate-800 dark:text-white mb-1">Run deploy script</div>
+                                <div className="text-slate-600 dark:text-slate-400">deploy.sh or deploy.bat</div>
+                            </div>
+                        </div>
+                        <div className="flex gap-3">
+                            <div className="flex-shrink-0 w-6 h-6 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">3</div>
+                            <div>
+                                <div className="font-bold text-slate-800 dark:text-white mb-1">Access locally</div>
+                                <div className="text-slate-600 dark:text-slate-400">localhost:8080</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
