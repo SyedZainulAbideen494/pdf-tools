@@ -129,14 +129,25 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
       if (!context) return;
 
+      // Handle HiDPI / Retina displays
+      const outputScale = window.devicePixelRatio || 1;
+
       // Set canvas dimensions (this clears the canvas)
-      canvas.height = viewport.height;
-      canvas.width = viewport.width;
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+
+      // Force logic: Visual size matches viewport, Buffer size matches pixels
+      // Note: We don't set style.width here because it's handled by the parent container or CSS
+
+      const transform = outputScale !== 1
+        ? [outputScale, 0, 0, outputScale, 0, 0]
+        : null;
 
       try {
         renderTaskRef.current = page.render({
           canvasContext: context,
-          viewport: viewport
+          viewport: viewport,
+          transform: transform as any
         });
         await renderTaskRef.current.promise;
 
@@ -1745,99 +1756,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   };
 
   const burnSignature = async () => {
-    if (!file || pendingSignatures.length === 0) return;
-    setLoading(true);
-    const signaturesToBurn = [...pendingSignatures];
-    setPendingSignatures([]);
-
-    try {
-      const newPdfBytes = await addSignaturesToPdf(
-        file.file,
-        signaturesToBurn.map(s => ({
-          pngImageBase64: s.dataUrl,
-          pageIndex: s.pageIndex,
-          x: s.pdfX,
-          y: s.pdfY,
-          width: s.pdfWidth,
-          height: s.pdfHeight
-        }))
-      );
-
-      const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
-      const newFileObj = new File([newBlob], `signed_${file.name}`, { type: 'application/pdf' });
-
-      const url = URL.createObjectURL(newBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `signed_${file.name}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      const newUploadedFile: UploadedFile = {
-        ...file,
-        file: newFileObj,
-        size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
-      };
-      await loadFile(newFileObj, newUploadedFile);
-    } catch (e) {
-      console.error(e);
-      alert(t("Failed to burn signature into PDF."));
-    } finally {
-      setLoading(false);
-    }
+    await handleSaveDocument(false);
   };
 
   const burnTextAnnotations = async () => {
-    if (!file || textAnnotations.length === 0) return;
-    setLoading(true);
-
-    try {
-      const newPdfBytes = await addTextAnnotationsToPdf(
-        file.file,
-        textAnnotations
-          .filter(ann => ann.text.trim().length > 0)
-          .map(ann => ({
-            text: ann.text,
-            pageIndex: ann.pageIndex,
-            x: ann.x,
-            y: ann.y,
-            fontSize: ann.fontSize,
-            fontFamily: ann.fontFamily,
-            color: ann.color,
-            letterSpacing: ann.letterSpacing,
-            lineHeight: ann.lineHeight
-          }))
-      );
-
-      const newBlob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
-      const newFileObj = new File([newBlob], `annotated_${file.name}`, { type: 'application/pdf' });
-
-      // Trigger Download
-      const url = URL.createObjectURL(newBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `annotated_${file.name}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      // Load into viewer
-      const newUploadedFile: UploadedFile = {
-        ...file,
-        file: newFileObj,
-        size: (newFileObj.size / 1024 / 1024).toFixed(2) + ' MB'
-      };
-      await loadFile(newFileObj, newUploadedFile);
-      setTextAnnotations([]);
-    } catch (e) {
-      console.error(e);
-      alert(t("Failed to save text annotations to PDF."));
-    } finally {
-      setLoading(false);
-    }
+    await handleSaveDocument(false);
   };
 
   const handlePreview = async () => {
