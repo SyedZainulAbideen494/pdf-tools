@@ -1,4 +1,4 @@
-import { PDFDocument, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton } from '@cantoo/pdf-lib';
 import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';
@@ -150,6 +150,272 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
   }
 
   return outputBytes;
+};
+
+// --- New Conversion Logic (Flatten, Grayscale, Diff) ---
+
+interface RasterizeOptions {
+  scale: number;
+  quality: number;
+  grayscale?: boolean;
+}
+
+const rasterizeAndRebuildPdf = async (file: File, options: RasterizeOptions): Promise<Uint8Array> => {
+  const mergedPdf = await PDFDocument.create();
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdfDoc = await loadingTask.promise;
+
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale: options.scale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    const context = canvas.getContext('2d');
+
+    if (!context) continue;
+
+    // Set white background
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    // Apply grayscale if needed
+    if (options.grayscale) {
+      const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      for (let j = 0; j < data.length; j += 4) {
+        const avg = (data[j] + data[j + 1] + data[j + 2]) / 3;
+        data[j] = avg;     // R
+        data[j + 1] = avg; // G
+        data[j + 2] = avg; // B
+      }
+      context.putImageData(imageData, 0, 0);
+    }
+
+    const imgBytes = await canvasToBytes(canvas, 'image/jpeg', options.quality);
+    const embeddedImage = await mergedPdf.embedJpg(imgBytes);
+    const newPage = mergedPdf.addPage([viewport.width / options.scale, viewport.height / options.scale]);
+
+    newPage.drawImage(embeddedImage, {
+      x: 0,
+      y: 0,
+      width: viewport.width / options.scale,
+      height: viewport.height / options.scale,
+    });
+  }
+
+  return mergedPdf.save();
+};
+
+export const flattenPdf = async (file: File): Promise<Uint8Array> => {
+  // Flattening is essentially high-quality rasterization
+  // Scale 2.0 = 144 DPI (good for screen/print mix)
+  return rasterizeAndRebuildPdf(file, { scale: 2.0, quality: 0.9 });
+};
+
+export const convertToGrayscale = async (file: File): Promise<Uint8Array> => {
+  // Grayscale conversion
+  return rasterizeAndRebuildPdf(file, { scale: 2.0, quality: 0.9, grayscale: true });
+};
+
+export interface PdfDiffStats {
+  totalPages: number;
+  pagesWithDifferences: number;
+  pageStats: Array<{
+    pageNumber: number;
+    differencePercentage: number;
+    status: 'identical' | 'different' | 'only-in-file1' | 'only-in-file2';
+  }>;
+  overallDifferencePercentage: number;
+}
+
+export const generatePdfDiff = async (file1: File, file2: File): Promise<{ pdfBytes: Uint8Array; stats: PdfDiffStats }> => {
+  const pdf1Task = pdfjsLib.getDocument({ data: await file1.arrayBuffer() });
+  const pdf2Task = pdfjsLib.getDocument({ data: await file2.arrayBuffer() });
+  const doc1 = await pdf1Task.promise;
+  const doc2 = await pdf2Task.promise;
+
+  const diffPdf = await PDFDocument.create();
+  const totalPages = Math.max(doc1.numPages, doc2.numPages);
+
+  // Use a reasonable scale for diffing
+  const scale = 1.5;
+
+  // Statistics tracking
+  const pageStats: PdfDiffStats['pageStats'] = [];
+  let totalDifferentPixels = 0;
+  let totalPixels = 0;
+
+  for (let i = 1; i <= totalPages; i++) {
+    // Render Page 1
+    let canvas1: HTMLCanvasElement | null = null;
+    let width = 0, height = 0;
+
+    if (i <= doc1.numPages) {
+      const page1 = await doc1.getPage(i);
+      const viewport1 = page1.getViewport({ scale });
+      width = viewport1.width;
+      height = viewport1.height;
+      canvas1 = document.createElement('canvas');
+      canvas1.width = width;
+      canvas1.height = height;
+      const ctx1 = canvas1.getContext('2d')!;
+      ctx1.fillStyle = 'white';
+      ctx1.fillRect(0, 0, width, height);
+      await page1.render({ canvasContext: ctx1, viewport: viewport1 }).promise;
+    }
+
+    // Render Page 2
+    let canvas2: HTMLCanvasElement | null = null;
+    if (i <= doc2.numPages) {
+      const page2 = await doc2.getPage(i);
+      // Use viewport from page 1 if available for consistency, else page 2
+      const viewport2 = page2.getViewport({ scale });
+      if (width === 0) {
+        width = viewport2.width;
+        height = viewport2.height;
+      }
+      canvas2 = document.createElement('canvas');
+      canvas2.width = width;
+      canvas2.height = height;
+      const ctx2 = canvas2.getContext('2d')!;
+      ctx2.fillStyle = 'white';
+      ctx2.fillRect(0, 0, width, height);
+      await page2.render({ canvasContext: ctx2, viewport: viewport2 }).promise;
+    }
+
+    // Create Diff Canvas
+    const diffCanvas = document.createElement('canvas');
+    diffCanvas.width = width;
+    diffCanvas.height = height;
+    const diffCtx = diffCanvas.getContext('2d')!;
+
+    // Fill white
+    diffCtx.fillStyle = 'white';
+    diffCtx.fillRect(0, 0, width, height);
+
+    let pageDifferencePercentage = 0;
+    let pageStatus: PdfDiffStats['pageStats'][0]['status'] = 'identical';
+
+    if (canvas1 && canvas2) {
+      // Simple visual diff: Difference blend mode
+      diffCtx.drawImage(canvas1, 0, 0);
+      diffCtx.globalCompositeOperation = 'difference';
+      diffCtx.drawImage(canvas2, 0, 0);
+
+      // Invert to make differences black on white (Difference produces black for identical pixels)
+      // Actually 'difference': identical = black, diff = color. 
+      // We want identical = white, diff = color/black.
+      // So we invert the result.
+      diffCtx.globalCompositeOperation = 'source-over';
+      const imageData = diffCtx.getImageData(0, 0, width, height);
+      const data = imageData.data;
+
+      // Calculate difference statistics
+      let differentPixels = 0;
+      const threshold = 10; // Pixels with difference > threshold are considered different
+
+      for (let j = 0; j < data.length; j += 4) {
+        const originalR = data[j];
+        const originalG = data[j + 1];
+        const originalB = data[j + 2];
+
+        // Invert
+        data[j] = 255 - originalR;
+        data[j + 1] = 255 - originalG;
+        data[j + 2] = 255 - originalB;
+
+        // Check if pixel is different (before inversion, black means identical)
+        if (originalR > threshold || originalG > threshold || originalB > threshold) {
+          differentPixels++;
+        }
+      }
+
+      diffCtx.putImageData(imageData, 0, 0);
+
+      const pagePixels = (width * height);
+      pageDifferencePercentage = (differentPixels / pagePixels) * 100;
+      totalDifferentPixels += differentPixels;
+      totalPixels += pagePixels;
+
+      pageStatus = pageDifferencePercentage > 0.1 ? 'different' : 'identical';
+
+      // Add "Page X" label with difference percentage
+      diffCtx.font = "bold 20px Arial";
+      diffCtx.fillStyle = "red";
+      diffCtx.strokeStyle = "white";
+      diffCtx.lineWidth = 3;
+      const label = `Page ${i} - ${pageDifferencePercentage.toFixed(2)}% different`;
+      diffCtx.strokeText(label, 10, 30);
+      diffCtx.fillText(label, 10, 30);
+    } else if (canvas1) {
+      diffCtx.drawImage(canvas1, 0, 0);
+      diffCtx.font = "bold 20px Arial";
+      diffCtx.fillStyle = "red";
+      diffCtx.strokeStyle = "white";
+      diffCtx.lineWidth = 3;
+      diffCtx.strokeText("Only in File 1", 10, 30);
+      diffCtx.fillText("Only in File 1", 10, 30);
+      pageStatus = 'only-in-file1';
+      pageDifferencePercentage = 100;
+      // Count all pixels as different for overall calculation
+      const pagePixels = width * height;
+      totalDifferentPixels += pagePixels;
+      totalPixels += pagePixels;
+    } else if (canvas2) {
+      diffCtx.drawImage(canvas2, 0, 0);
+      diffCtx.font = "bold 20px Arial";
+      diffCtx.fillStyle = "red";
+      diffCtx.strokeStyle = "white";
+      diffCtx.lineWidth = 3;
+      diffCtx.strokeText("Only in File 2", 10, 30);
+      diffCtx.fillText("Only in File 2", 10, 30);
+      pageStatus = 'only-in-file2';
+      pageDifferencePercentage = 100;
+      // Count all pixels as different for overall calculation
+      const pagePixels = width * height;
+      totalDifferentPixels += pagePixels;
+      totalPixels += pagePixels;
+    }
+
+    pageStats.push({
+      pageNumber: i,
+      differencePercentage: pageDifferencePercentage,
+      status: pageStatus
+    });
+
+    const imgBytes = await canvasToBytes(diffCanvas, 'image/jpeg', 0.8);
+    const embeddedImage = await diffPdf.embedJpg(imgBytes);
+    const pdfPage = diffPdf.addPage([width / scale, height / scale]);
+    pdfPage.drawImage(embeddedImage, {
+      x: 0,
+      y: 0,
+      width: width / scale,
+      height: height / scale
+    });
+  }
+
+  const pagesWithDifferences = pageStats.filter(p => p.status !== 'identical').length;
+  // Calculate overall difference as average of page percentages (more intuitive than pixel-weighted)
+  const overallDifferencePercentage = pageStats.length > 0
+    ? pageStats.reduce((sum, page) => sum + page.differencePercentage, 0) / pageStats.length
+    : 0;
+
+  const stats: PdfDiffStats = {
+    totalPages,
+    pagesWithDifferences,
+    pageStats,
+    overallDifferencePercentage
+  };
+
+  return {
+    pdfBytes: await diffPdf.save(),
+    stats
+  };
 };
 
 // --- Compress Logic (Single File) ---
@@ -515,6 +781,358 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
   }
 
   return newPdf.save();
+};
+
+// --- Scramble PDF Logic ---
+
+export interface ScrambleOptions {
+  reorderPages: boolean;
+  flattenPages: boolean;
+  grayscalePages: boolean;
+  rotatePages: boolean;
+  mirrorPages: boolean;
+}
+
+export interface PageTransformation {
+  originalIndex: number;  // Original page number (0-based)
+  newIndex: number;       // New position after scrambling (0-based)
+  rotation: number;       // Rotation applied (0, 90, 180, 270)
+  mirrored: boolean;      // Whether page was mirrored
+}
+
+export interface ScrambleMetadata {
+  originalFileName: string;
+  totalPages: number;
+  timestamp: string;
+  options: ScrambleOptions;
+  transformations: PageTransformation[];
+  verificationHash: string;  // Hash to verify PDF matches this key
+}
+
+export interface ScrambleResult {
+  pdfBytes: Uint8Array;
+  metadata: ScrambleMetadata;
+}
+
+// Helper function to generate a verification hash for scrambled PDFs
+const generateScrambleHash = async (pdfBytes: Uint8Array): Promise<string> => {
+  // Use Web Crypto API to generate SHA-256 hash
+  // Create a copy or use the original array to ensure we only hash the actual PDF bytes, 
+  // not the entire underlying Buffer if it's larger.
+  // Cast to any to avoid complex BufferSource type issues in some environments
+  const hashBuffer = await crypto.subtle.digest('SHA-256', pdfBytes as any);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return hashHex;
+};
+
+export const scramblePdf = async (file: File, options: ScrambleOptions = {
+  reorderPages: true,
+  flattenPages: false,
+  grayscalePages: false,
+  rotatePages: true,
+  mirrorPages: false
+}): Promise<ScrambleResult> => {
+  const arrayBuffer = await file.arrayBuffer();
+
+  // If we need to flatten, grayscale, or mirror, we need to rasterize
+  if (options.flattenPages || options.grayscalePages || options.mirrorPages) {
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const pdfDoc = await loadingTask.promise;
+    const newPdf = await PDFDocument.create();
+    const totalPages = pdfDoc.numPages;
+
+    // Create array of page indices
+    let pageIndices = Array.from({ length: totalPages }, (_, i) => i + 1);
+    const originalOrder = [...pageIndices];
+
+    // Shuffle if reorder is enabled
+    if (options.reorderPages) {
+      for (let i = pageIndices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pageIndices[i], pageIndices[j]] = [pageIndices[j], pageIndices[i]];
+      }
+    }
+
+    const scale = 2.0; // High quality
+    const rotations = [0, 90, 180, 270];
+    const transformations: PageTransformation[] = [];
+
+    for (let newIndex = 0; newIndex < pageIndices.length; newIndex++) {
+      const pageNum = pageIndices[newIndex];
+      const page = await pdfDoc.getPage(pageNum);
+
+      // Determine rotation
+      let rotation = 0;
+      if (options.rotatePages) {
+        rotation = rotations[Math.floor(Math.random() * rotations.length)];
+      }
+
+      // Determine mirroring
+      const mirrored = options.mirrorPages && Math.random() > 0.5;
+
+      // Track transformation
+      transformations.push({
+        originalIndex: pageNum - 1,  // Convert to 0-based
+        newIndex: newIndex,
+        rotation: rotation,
+        mirrored: mirrored
+      });
+
+      // Adjust viewport for rotation
+      const viewport = page.getViewport({ scale, rotation });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      const context = canvas.getContext('2d');
+
+      if (!context) continue;
+
+      // Set white background
+      context.fillStyle = 'white';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Apply random mirroring if enabled
+      if (mirrored) {
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+      }
+
+      await page.render({ canvasContext: context, viewport }).promise;
+
+      // Apply grayscale if needed
+      if (options.grayscalePages) {
+        const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        for (let j = 0; j < data.length; j += 4) {
+          const avg = (data[j] + data[j + 1] + data[j + 2]) / 3;
+          data[j] = avg;     // R
+          data[j + 1] = avg; // G
+          data[j + 2] = avg; // B
+        }
+        context.putImageData(imageData, 0, 0);
+      }
+
+      const imgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.9);
+      const embeddedImage = await newPdf.embedJpg(imgBytes);
+      const pdfPage = newPdf.addPage([viewport.width / scale, viewport.height / scale]);
+
+      pdfPage.drawImage(embeddedImage, {
+        x: 0,
+        y: 0,
+        width: viewport.width / scale,
+        height: viewport.height / scale
+      });
+    }
+
+    const pdfBytes = await newPdf.save();
+    const verificationHash = await generateScrambleHash(pdfBytes);
+
+    const metadata: ScrambleMetadata = {
+      originalFileName: file.name,
+      totalPages: totalPages,
+      timestamp: new Date().toISOString(),
+      options: options,
+      transformations: transformations,
+      verificationHash: verificationHash
+    };
+
+    return {
+      pdfBytes: pdfBytes,
+      metadata: metadata
+    };
+  } else {
+    // Fast path: just reorder and/or rotate without rasterizing
+    const sourcePdf = await PDFDocument.load(arrayBuffer);
+    const newPdf = await PDFDocument.create();
+    const totalPages = sourcePdf.getPageCount();
+
+    // Create array of page indices
+    let pageIndices = Array.from({ length: totalPages }, (_, i) => i);
+
+    // Shuffle if reorder is enabled
+    if (options.reorderPages) {
+      for (let i = pageIndices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pageIndices[i], pageIndices[j]] = [pageIndices[j], pageIndices[i]];
+      }
+    }
+
+    const rotations = [0, 90, 180, 270];
+    const transformations: PageTransformation[] = [];
+
+    // Copy pages in order with optional rotations
+    for (let newIndex = 0; newIndex < pageIndices.length; newIndex++) {
+      const pageIndex = pageIndices[newIndex];
+      const [copiedPage] = await newPdf.copyPages(sourcePdf, [pageIndex]);
+
+      // Apply random rotation if enabled
+      let rotation = 0;
+      if (options.rotatePages) {
+        rotation = rotations[Math.floor(Math.random() * rotations.length)];
+        const currentRot = copiedPage.getRotation().angle;
+        copiedPage.setRotation(degrees((currentRot + rotation) % 360));
+      }
+
+      // Track transformation
+      transformations.push({
+        originalIndex: pageIndex,
+        newIndex: newIndex,
+        rotation: rotation,
+        mirrored: false  // Fast path doesn't support mirroring
+      });
+
+      newPdf.addPage(copiedPage);
+    }
+
+    const pdfBytes = await newPdf.save();
+    const verificationHash = await generateScrambleHash(pdfBytes);
+
+    const metadata: ScrambleMetadata = {
+      originalFileName: file.name,
+      totalPages: totalPages,
+      timestamp: new Date().toISOString(),
+      options: options,
+      transformations: transformations,
+      verificationHash: verificationHash
+    };
+
+    return {
+      pdfBytes: pdfBytes,
+      metadata: metadata
+    };
+  }
+};
+
+// --- Unscramble PDF Logic ---
+
+export const unscramblePdf = async (scrambledPdf: File, keyFile: File): Promise<Uint8Array> => {
+  // Validate that both files are provided
+  if (!scrambledPdf || !keyFile) {
+    throw new Error("Both scrambled PDF and JSON key file are required.");
+  }
+
+  // Read and parse the key file
+  const keyText = await keyFile.text();
+  let metadata: ScrambleMetadata;
+  try {
+    metadata = JSON.parse(keyText);
+  } catch (e) {
+    throw new Error("Invalid JSON key file. Please upload a valid scramble key.");
+  }
+
+  // Load the scrambled PDF
+  const arrayBuffer = await scrambledPdf.arrayBuffer();
+  const scrambledBytes = new Uint8Array(arrayBuffer);
+
+  // Verify the PDF matches the key file
+  const currentHash = await generateScrambleHash(scrambledBytes);
+  if (currentHash !== metadata.verificationHash) {
+    throw new Error("The JSON key file does not match this PDF. Please ensure you're using the correct key file for this scrambled PDF.");
+  }
+
+  // Check if we need to reverse mirroring (requires rasterization)
+  const hasMirroredPages = metadata.transformations.some(t => t.mirrored);
+
+  // Create a map of scrambled index to transformation data for quick lookup
+  const transformMap = new Map<number, PageTransformation>();
+  metadata.transformations.forEach(t => {
+    transformMap.set(t.newIndex, t);
+  });
+
+  if (hasMirroredPages) {
+    // Rasterization path for mirrored pages
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const pdfDoc = await loadingTask.promise;
+
+    // We will build the new PDF page by page in the ORIGINAL order
+    const finalPdf = await PDFDocument.create();
+    const scale = 2.0; // High quality
+
+    // We iterate from original index 0 to totalPages-1 to build in order
+    for (let originalIdx = 0; originalIdx < metadata.totalPages; originalIdx++) {
+      // Find the transformation that corresponds to this original index
+      const transformation = metadata.transformations.find(t => t.originalIndex === originalIdx);
+      if (!transformation) continue;
+
+      const scrambledIdx = transformation.newIndex;
+      const page = await pdfDoc.getPage(scrambledIdx + 1); // pdf.js is 1-indexed
+
+      // To "un-rotate", we need to apply the negative of that rotation.
+      // pdf.js viewport rotation is additive to intrinsic rotation.
+      // If we added X clockwise, we add 360-X clockwise to get back.
+      const reverseRotation = transformation.rotation !== 0 ? (360 - (transformation.rotation % 360)) % 360 : 0;
+      const viewport = page.getViewport({ scale, rotation: reverseRotation });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      const context = canvas.getContext('2d');
+
+      if (!context) continue;
+
+      // Set white background
+      context.fillStyle = 'white';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      // If page was mirrored, mirror it back
+      if (transformation.mirrored) {
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+      }
+
+      await page.render({ canvasContext: context, viewport }).promise;
+
+      const imgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.95);
+      const embeddedImage = await finalPdf.embedJpg(imgBytes);
+      const pdfPage = finalPdf.addPage([viewport.width / scale, viewport.height / scale]);
+
+      pdfPage.drawImage(embeddedImage, {
+        x: 0,
+        y: 0,
+        width: viewport.width / scale,
+        height: viewport.height / scale
+      });
+    }
+
+    return finalPdf.save();
+  } else {
+    // Fast path: no mirroring, just reorder and un-rotate
+    const sourcePdf = await PDFDocument.load(arrayBuffer);
+    const finalPdf = await PDFDocument.create();
+
+    // Prepare pages in their original order
+    const orderedPages: PDFPage[] = new Array(metadata.totalPages);
+
+    // Process each page in the scrambled PDF and find its original home
+    for (let scrambledIdx = 0; scrambledIdx < sourcePdf.getPageCount(); scrambledIdx++) {
+      const transformation = transformMap.get(scrambledIdx);
+      if (!transformation) continue;
+
+      const [copiedPage] = await finalPdf.copyPages(sourcePdf, [scrambledIdx]);
+
+      // Reverse the rotation
+      if (transformation.rotation !== 0) {
+        // Normalize current rotation to [0, 360)
+        const currentRot = ((copiedPage.getRotation().angle % 360) + 360) % 360;
+        // Subtract the applied scramble rotation and normalize
+        const originalRot = ((currentRot - (transformation.rotation % 360)) + 360) % 360;
+        copiedPage.setRotation(degrees(originalRot));
+      }
+
+      orderedPages[transformation.originalIndex] = copiedPage;
+    }
+
+    // Add pages to final PDF in the original order
+    for (let i = 0; i < orderedPages.length; i++) {
+      if (orderedPages[i]) {
+        finalPdf.addPage(orderedPages[i]);
+      }
+    }
+
+    return finalPdf.save();
+  }
 };
 
 // --- Page Number Logic ---

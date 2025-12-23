@@ -67,7 +67,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
               className="flex items-center gap-2 group"
             >
               <Github size={14} className="text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors" />
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors">zafrulla/pdf-tools</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors">pdf-tools</span>
             </a>
             <div className="text-[9px] font-bold text-slate-400 uppercase bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
               v1.5.0

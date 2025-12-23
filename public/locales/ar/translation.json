@@ -530,6 +530,12 @@
         "fmt_word_desc": "مستند قابل للتحرير (.doc)",
         "fmt_html": "صفحة ويب",
         "fmt_html_desc": "HTML منظم (.html)",
+        "fmt_compare": "مقارنة PDF",
+        "fmt_compare_desc": "فرق مرئي بين ملفين",
+        "fmt_flatten": "تسطيح PDF",
+        "fmt_flatten_desc": "إزالة الطبقات الثابتة والنماذج",
+        "fmt_grayscale": "تدرج رمادي PDF",
+        "fmt_grayscale_desc": "أبيض وأسود لتوفير الحبر",
         "mirror_image": "عكس الصورة",
         "mirror_image_desc": "القلب أفقيًا",
         "btn_generate_pdf": "توليد PDF",
@@ -538,6 +544,9 @@
         "btn_standardize": "توحيد PDF",
         "btn_extract_text": "استخراج النص",
         "btn_mirror_pdf": "عكس PDF",
+        "btn_compare_pdf": "مقارنة ملفات PDF",
+        "btn_flatten_pdf": "تسطيح PDF",
+        "btn_grayscale_pdf": "تدرج رمادي PDF",
         "btn_convert_to": "تحويل إلى {{format}}"
     },
     "annotate_tool": {

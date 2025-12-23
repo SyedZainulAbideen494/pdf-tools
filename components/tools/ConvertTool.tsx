@@ -9,7 +9,14 @@ import {
   convertToPdfA,
   convertFromPdfA,
   pdfToText,
-  mirrorPdf
+  mirrorPdf,
+  flattenPdf,
+  convertToGrayscale,
+  generatePdfDiff,
+  PdfDiffStats,
+  scramblePdf,
+  ScrambleOptions,
+  unscramblePdf
 } from '../../services/pdfService';
 import {
   Download,
@@ -31,12 +38,20 @@ import {
   Zap,
   Lock,
   RectangleHorizontal,
-  FlipHorizontal
+  FlipHorizontal,
+  Split,
+  Layers,
+  Palette,
+  Diff,
+  Shuffle,
+  Unlock,
+  Code,
+  Key
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
-type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf';
+type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf';
 
 export const ConvertTool = () => {
   const { t } = useTranslation();
@@ -48,11 +63,39 @@ export const ConvertTool = () => {
   const [format, setFormat] = useState<string>('doc');
   const [mirror, setMirror] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [diffStats, setDiffStats] = useState<PdfDiffStats | null>(null);
+  const [scrambleOptions, setScrambleOptions] = useState<ScrambleOptions>({
+    reorderPages: true,
+    flattenPages: false,
+    grayscalePages: false,
+    rotatePages: true,
+    mirrorPages: false
+  });
+  const [keyFile, setKeyFile] = useState<UploadedFile | null>(null);
+  const [generateKeyFile, setGenerateKeyFile] = useState<boolean>(true);
 
   const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
-      if (activeTab === 'img-to-pdf') {
+      if (activeTab === 'img-to-pdf' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf') {
+        // Batch mode: allow multiple files
         setFiles(prev => [...prev, ...selectedFiles]);
+      } else if (activeTab === 'pdf-diff') {
+        // For diff we need exactly two or we add to the list but cap at 2
+        setFiles(prev => {
+          const newFiles = [...prev, ...selectedFiles];
+          return newFiles.slice(0, 2);
+        });
+      } else if (activeTab === 'unscramble-pdf') {
+        // For unscramble, we need exactly one PDF and exactly one JSON key file
+        const pdfFiles = selectedFiles.filter(f => f.name.toLowerCase().endsWith('.pdf'));
+        const jsonFiles = selectedFiles.filter(f => f.name.toLowerCase().endsWith('.json'));
+
+        if (pdfFiles.length > 0) {
+          setFiles([pdfFiles[0]]);
+        }
+        if (jsonFiles.length > 0) {
+          setKeyFile(jsonFiles[0]);
+        }
       } else {
         setFiles([selectedFiles[0]]);
       }
@@ -140,6 +183,98 @@ export const ConvertTool = () => {
         setDownloadName(`${file.name.replace('.pdf', '')}_mirrored.pdf`);
         setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
       }
+      else if (activeTab === 'flatten-pdf') {
+        if (files.length === 1) {
+          // Single file mode
+          const file = files[0];
+          const bytes = await flattenPdf(file.file);
+          setDownloadName(`${file.name.replace('.pdf', '')}_flattened.pdf`);
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        } else {
+          // Batch mode - flatten multiple files and create ZIP
+          const zip = new JSZip();
+          for (const file of files) {
+            const bytes = await flattenPdf(file.file);
+            zip.file(`${file.name.replace('.pdf', '')}_flattened.pdf`, bytes);
+          }
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          setDownloadName('flattened_pdfs.zip');
+          setDownloadUrl(URL.createObjectURL(zipBlob));
+        }
+      }
+      else if (activeTab === 'grayscale-pdf') {
+        if (files.length === 1) {
+          // Single file mode
+          const file = files[0];
+          const bytes = await convertToGrayscale(file.file);
+          setDownloadName(`${file.name.replace('.pdf', '')}_grayscale.pdf`);
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        } else {
+          // Batch mode - convert multiple files and create ZIP
+          const zip = new JSZip();
+          for (const file of files) {
+            const bytes = await convertToGrayscale(file.file);
+            zip.file(`${file.name.replace('.pdf', '')}_grayscale.pdf`, bytes);
+          }
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          setDownloadName('grayscale_pdfs.zip');
+          setDownloadUrl(URL.createObjectURL(zipBlob));
+        }
+      }
+      else if (activeTab === 'pdf-diff') {
+        if (files.length < 2) throw new Error("Please upload two PDF files to compare.");
+        const result = await generatePdfDiff(files[0].file, files[1].file);
+        setDiffStats(result.stats);
+        setDownloadName(`comparison_${files[0].name.replace('.pdf', '')}_vs_${files[1].name.replace('.pdf', '')}.pdf`);
+        setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+      }
+      else if (activeTab === 'scramble-pdf') {
+        if (files.length === 1) {
+          // Single file mode
+          const file = files[0];
+          const result = await scramblePdf(file.file, scrambleOptions);
+          const baseName = file.name.replace('.pdf', '');
+
+          if (generateKeyFile) {
+            // Create ZIP with PDF and key
+            const zip = new JSZip();
+            zip.file(`${baseName}_scrambled.pdf`, result.pdfBytes);
+            zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
+
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            setDownloadName(`${baseName}_scrambled.zip`);
+            setDownloadUrl(URL.createObjectURL(zipBlob));
+          } else {
+            // Just download the scrambled PDF without key
+            setDownloadName(`${baseName}_scrambled.pdf`);
+            setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+          }
+        } else {
+          // Batch mode - scramble multiple files and create ZIP
+          const zip = new JSZip();
+          for (const file of files) {
+            const result = await scramblePdf(file.file, scrambleOptions);
+            const baseName = file.name.replace('.pdf', '');
+            zip.file(`${baseName}_scrambled.pdf`, result.pdfBytes);
+            if (generateKeyFile) {
+              zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
+            }
+          }
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          setDownloadName('scrambled_pdfs.zip');
+          setDownloadUrl(URL.createObjectURL(zipBlob));
+        }
+      }
+      else if (activeTab === 'unscramble-pdf') {
+        if (!keyFile) {
+          throw new Error("Please upload both the scrambled PDF and its JSON key file.");
+        }
+        const file = files[0];
+        const bytes = await unscramblePdf(file.file, keyFile.file);
+        const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
+        setDownloadName(`${baseName}_unscrambled.pdf`);
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+      }
 
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
@@ -154,6 +289,7 @@ export const ConvertTool = () => {
     setStatus(MergeStatus.IDLE);
     setDownloadUrl(null);
     setError(null);
+    setDiffStats(null);
   };
 
   const switchTab = (tab: ConvertTab) => {
@@ -183,9 +319,14 @@ export const ConvertTool = () => {
             { id: 'img-to-pdf', icon: ImageIcon, label: 'Image to PDF' },
             { id: 'pdf-to-img', icon: Images, label: 'PDF to Image' },
             { id: 'mirror-pdf', icon: FlipHorizontal, label: 'Mirror PDF' },
-            { id: 'pdfa-archive', icon: Archive, label: 'PDF/A Archiving' },
-            { id: 'pdf-to-office', icon: FileText, label: 'PDF to Word' },
-            { id: 'text-extract', icon: AlignLeft, label: 'Text Extract' },
+            { id: 'pdf-diff', icon: Diff, label: 'Compare PDF' },
+            { id: 'flatten-pdf', icon: Layers, label: 'Flatten PDF' },
+            { id: 'grayscale-pdf', icon: Palette, label: 'Grayscale' },
+            { id: 'scramble-pdf', icon: Shuffle, label: 'Scramble PDF' },
+            { id: 'unscramble-pdf', icon: Unlock, label: 'Unscramble PDF' },
+            { id: 'pdfa-archive', icon: Archive, label: 'PDF/A' },
+            { id: 'pdf-to-office', icon: FileText, label: 'To Word' },
+            { id: 'text-extract', icon: AlignLeft, label: 'Extract Text' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -196,7 +337,7 @@ export const ConvertTool = () => {
                 }`}
             >
               <tab.icon size={18} />
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>
@@ -212,7 +353,12 @@ export const ConvertTool = () => {
                     activeTab === 'pdfa-archive' ? t('PDF Archiving (PDF/A)') :
                       activeTab === 'text-extract' ? t('Text Extraction') :
                         activeTab === 'mirror-pdf' ? t('Mirror PDF') :
-                          t('PDF to Office')}
+                          activeTab === 'pdf-diff' ? t('Compare PDF Files') :
+                            activeTab === 'flatten-pdf' ? t('Flatten PDF') :
+                              activeTab === 'grayscale-pdf' ? t('Convert to Grayscale') :
+                                activeTab === 'scramble-pdf' ? t('Scramble PDF') :
+                                  activeTab === 'unscramble-pdf' ? t('Unscramble PDF') :
+                                    t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
                   ? t('convert_tool.subtitle_img_to_pdf')
                   : activeTab === 'pdf-to-img'
@@ -223,22 +369,37 @@ export const ConvertTool = () => {
                         ? t('convert_tool.subtitle_text')
                         : activeTab === 'mirror-pdf'
                           ? t('convert_tool.subtitle_mirror')
-                          : t('convert_tool.subtitle_office')}
+                          : activeTab === 'pdf-diff'
+                            ? t('Compare two documents visually and highlight differences.')
+                            : activeTab === 'flatten-pdf'
+                              ? t('Convert forms and overlapping layers into a single static image layer.')
+                              : activeTab === 'grayscale-pdf'
+                                ? t('Remove color from your PDF to save on printing costs.')
+                                : activeTab === 'scramble-pdf'
+                                  ? t('Randomly shuffle pages and rotate them to make the document unreadable. Supports batch processing.')
+                                  : activeTab === 'unscramble-pdf'
+                                    ? t('Restore a scrambled PDF using its JSON key file. Reverses page order and rotations.')
+                                    : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
                     activeTab === 'pdfa-archive' ? Archive :
                       activeTab === 'text-extract' ? AlignLeft :
                         activeTab === 'mirror-pdf' ? FlipHorizontal :
-                          FileText}
+                          activeTab === 'pdf-diff' ? Diff :
+                            activeTab === 'flatten-pdf' ? Layers :
+                              activeTab === 'grayscale-pdf' ? Palette :
+                                activeTab === 'scramble-pdf' ? Shuffle :
+                                  activeTab === 'unscramble-pdf' ? Unlock :
+                                    FileText}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
                 <FileUploader
                   onFilesSelected={handleFilesSelected}
-                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : t('convert_tool.drop_pdf')}
-                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : t('convert_tool.supports_pdf')}
-                  allowMultiple={activeTab === 'img-to-pdf'}
-                  accept={activeTab === 'img-to-pdf' ? "image/*" : "application/pdf"}
+                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : t('convert_tool.drop_pdf')}
+                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : t('convert_tool.supports_pdf')}
+                  allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf'}
+                  accept={activeTab === 'img-to-pdf' ? "image/*" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : "application/pdf"}
                 />
               </div>
 
@@ -275,10 +436,16 @@ export const ConvertTool = () => {
                   </div>
                   <div>
                     <h3 className="text-xl font-black text-slate-800 dark:text-white">
-                      {status === MergeStatus.SUCCESS ? t('Ready to Download') : t('convert_tool.settings')}
+                      {status === MergeStatus.SUCCESS
+                        ? t('Ready to Download')
+                        : activeTab === 'unscramble-pdf'
+                          ? 'Unscramble Settings'
+                          : t('convert_tool.settings')}
                     </h3>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-                      {files.length} {files.length === 1 ? 'file' : 'files'} selected
+                      {activeTab === 'unscramble-pdf'
+                        ? `${files.length > 0 ? '1 PDF' : 'No PDF'} & ${keyFile ? '1 Key' : 'No Key'} selected`
+                        : `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`}
                     </p>
                   </div>
                 </div>
@@ -292,24 +459,72 @@ export const ConvertTool = () => {
                   <div className="space-y-3">
                     <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.input_files')}</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {files.map((file) => (
-                        <div key={file.id} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 group">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-500 shadow-sm border border-slate-100 dark:border-slate-700 shrink-0">
-                              {activeTab === 'img-to-pdf' ? <ImageIcon size={20} /> : <FileText size={20} />}
+                      {activeTab === 'unscramble-pdf' ? (
+                        <>
+                          {/* Scrambled PDF slot */}
+                          <div className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${files.length > 0 ? 'bg-indigo-50/30 dark:bg-indigo-900/10 border-indigo-100 dark:border-indigo-800' : 'bg-slate-50 dark:bg-slate-900/20 border-slate-100 dark:border-slate-800 border-dashed opacity-70'}`}>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm border ${files.length > 0 ? 'bg-white dark:bg-slate-800 text-indigo-500 border-indigo-100 dark:border-indigo-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}`}>
+                                <FileText size={20} />
+                              </div>
+                              <div className="min-w-0">
+                                <div className={`font-bold text-sm truncate ${files.length > 0 ? 'text-slate-800 dark:text-white' : 'text-slate-400'}`}>
+                                  {files.length > 0 ? files[0].name : 'Scrambled PDF Missing'}
+                                </div>
+                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                  {files.length > 0 ? files[0].size : 'Action: Upload .pdf'}
+                                </div>
+                              </div>
                             </div>
-                            <div className="min-w-0">
-                              <div className="font-bold text-sm text-slate-800 dark:text-white truncate">{file.name}</div>
-                              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{file.size}</div>
-                            </div>
+                            {files.length > 0 && (
+                              <button onClick={() => setFiles([])} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
+                                <Trash2 size={18} />
+                              </button>
+                            )}
                           </div>
-                          {files.length > 1 && (
-                            <button onClick={() => removeFile(file.id)} className="p-2 text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-all">
-                              <Trash2 size={18} />
-                            </button>
-                          )}
-                        </div>
-                      ))}
+
+                          {/* Key File slot */}
+                          <div className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${keyFile ? 'bg-emerald-50/30 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800' : 'bg-slate-50 dark:bg-slate-900/20 border-slate-100 dark:border-slate-800 border-dashed opacity-70'}`}>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm border ${keyFile ? 'bg-white dark:bg-slate-800 text-emerald-500 border-emerald-100 dark:border-emerald-800' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}`}>
+                                <Code size={20} />
+                              </div>
+                              <div className="min-w-0">
+                                <div className={`font-bold text-sm truncate ${keyFile ? 'text-slate-800 dark:text-white' : 'text-slate-400'}`}>
+                                  {keyFile ? keyFile.name : 'JSON Key Missing'}
+                                </div>
+                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                  {keyFile ? keyFile.size : 'Action: Upload .json'}
+                                </div>
+                              </div>
+                            </div>
+                            {keyFile && (
+                              <button onClick={() => setKeyFile(null)} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
+                                <Trash2 size={18} />
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        files.map((file) => (
+                          <div key={file.id} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 group">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-500 shadow-sm border border-slate-100 dark:border-slate-700 shrink-0">
+                                {activeTab === 'img-to-pdf' ? <ImageIcon size={20} /> : <FileText size={20} />}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-bold text-sm text-slate-800 dark:text-white truncate">{file.name}</div>
+                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{file.size}</div>
+                              </div>
+                            </div>
+                            {files.length > 1 && (
+                              <button onClick={() => removeFile(file.id)} className="p-2 text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-all">
+                                <Trash2 size={18} />
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      )}
                       {activeTab === 'img-to-pdf' && (
                         <div className="relative cursor-pointer group">
                           <FileUploader
@@ -325,167 +540,422 @@ export const ConvertTool = () => {
                     </div>
                   </div>
 
-                  {status !== MergeStatus.SUCCESS && (
+                  {/* Scramble Options Panel */}
+                  {status !== MergeStatus.SUCCESS && activeTab === 'scramble-pdf' && (
                     <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {activeTab === 'img-to-pdf' ? (
-                          <div className="p-6 rounded-2xl border-2 border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 flex items-center justify-between col-span-2">
-                            <div className="text-left">
-                              <div className="font-black text-lg">{t('convert_tool.fmt_pdf_doc')}</div>
-                              <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdf_desc')}</div>
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Randomness Options</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Page Reorder Option */}
+                        <div
+                          onClick={() => setScrambleOptions(prev => ({ ...prev, reorderPages: !prev.reorderPages }))}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${scrambleOptions.reorderPages
+                            ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-orange-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${scrambleOptions.reorderPages
+                              ? 'border-orange-500 bg-orange-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {scrambleOptions.reorderPages && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
                             </div>
-                            <FileText size={32} className="text-indigo-500" />
-                          </div>
-                        ) : activeTab === 'pdf-to-img' ? (
-                          <>
-                            <button
-                              onClick={() => setFormat('jpeg')}
-                              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'jpeg'
-                                ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-900/10 text-amber-700'
-                                : 'border-slate-100 dark:border-slate-800 hover:border-amber-200 text-slate-600 dark:text-slate-400 hover:bg-amber-50/30'}`}
-                            >
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_jpg')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_jpg_desc')}</div>
-                              </div>
-                              <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'jpeg' ? 'text-amber-500' : 'text-slate-300'}`} />
-                            </button>
-                            <button
-                              onClick={() => setFormat('png')}
-                              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'png'
-                                ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/10 text-sky-700'
-                                : 'border-slate-100 dark:border-slate-800 hover:border-sky-200 text-slate-600 dark:text-slate-400 hover:bg-sky-50/30'}`}
-                            >
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_png')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_png_desc')}</div>
-                              </div>
-                              <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'png' ? 'text-sky-500' : 'text-slate-300'}`} />
-                            </button>
-                          </>
-                        ) : activeTab === 'pdfa-archive' ? (
-                          <>
-                            <button
-                              onClick={() => setFormat('pdfa')}
-                              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'pdfa'
-                                ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700'
-                                : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400 hover:bg-indigo-50/30'}`}
-                            >
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_pdfa')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdfa_desc')}</div>
-                              </div>
-                              <ShieldCheck size={32} className={`transition-transform group-hover:scale-110 ${format === 'pdfa' ? 'text-indigo-500' : 'text-slate-300'}`} />
-                            </button>
-                            <button
-                              onClick={() => setFormat('standard')}
-                              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'standard'
-                                ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700'
-                                : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400 hover:bg-indigo-50/30'}`}
-                            >
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_standard')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_standard_desc')}</div>
-                              </div>
-                              <Zap size={32} className={`transition-transform group-hover:scale-110 ${format === 'standard' ? 'text-indigo-500' : 'text-slate-300'}`} />
-                            </button>
-                          </>
-                        ) : activeTab === 'text-extract' ? (
-                          <div className="p-6 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-700 flex items-center justify-between col-span-2">
-                            <div className="text-left">
-                              <div className="font-black text-lg">{t('convert_tool.fmt_txt')}</div>
-                              <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_txt_desc')}</div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Shuffle Pages</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Randomly reorder pages</div>
                             </div>
-                            <AlignLeft size={32} className="text-emerald-500" />
-                          </div>
-                        ) : activeTab === 'mirror-pdf' ? (
-                          <div className="p-6 rounded-2xl border-2 border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 flex items-center justify-between col-span-2">
-                            <div className="text-left">
-                              <div className="font-black text-lg">{t('convert_tool.fmt_mirror')}</div>
-                              <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_mirror_desc')}</div>
-                            </div>
-                            <FlipHorizontal size={32} className="text-indigo-500" />
-                          </div>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => setFormat('doc')}
-                              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'doc'
-                                ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/10 text-blue-700'
-                                : 'border-slate-100 dark:border-slate-800 hover:border-blue-200 text-slate-600 dark:text-slate-400 hover:bg-blue-50/30'}`}
-                            >
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_word')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_word_desc')}</div>
-                              </div>
-                              <FileText size={32} className={`transition-transform group-hover:scale-110 ${format === 'doc' ? 'text-blue-500' : 'text-slate-300'}`} />
-                            </button>
-                            <button
-                              onClick={() => setFormat('html')}
-                              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'html'
-                                ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-700'
-                                : 'border-slate-100 dark:border-slate-800 hover:border-emerald-200 text-slate-600 dark:text-slate-400 hover:bg-emerald-50/30'}`}
-                            >
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_html')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_html_desc')}</div>
-                              </div>
-                              <Globe size={32} className={`transition-transform group-hover:scale-110 ${format === 'html' ? 'text-emerald-500' : 'text-slate-300'}`} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-
-                      {(activeTab === 'img-to-pdf' || activeTab === 'pdf-to-img') && (
-                        <div className="mt-6 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-600 shadow-sm border border-slate-100 dark:border-slate-700">
-                                <ArrowRightLeft size={20} className={mirror ? 'rotate-180 transition-transform' : ''} />
-                              </div>
-                              <div>
-                                <div className="font-black text-sm text-slate-800 dark:text-white">{t('convert_tool.mirror_image')}</div>
-                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{t('convert_tool.mirror_image_desc')}</div>
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => setMirror(!mirror)}
-                              className={`w-14 h-7 rounded-full p-1 transition-all duration-300 ${mirror ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'}`}
-                            >
-                              <div className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${mirror ? 'translate-x-7' : 'translate-x-0'}`} />
-                            </button>
                           </div>
                         </div>
-                      )}
+
+                        {/* Flatten Pages Option */}
+                        <div
+                          onClick={() => setScrambleOptions(prev => ({ ...prev, flattenPages: !prev.flattenPages }))}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${scrambleOptions.flattenPages
+                            ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-orange-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${scrambleOptions.flattenPages
+                              ? 'border-orange-500 bg-orange-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {scrambleOptions.flattenPages && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Flatten Pages</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Convert to static images</div>
+                              {scrambleOptions.flattenPages && (
+                                <div className="flex items-center gap-1 mt-1 text-xs text-amber-600 dark:text-amber-400">
+                                  <AlertCircle size={12} />
+                                  <span className="font-semibold">Permanent - Not reversible</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Grayscale Option */}
+                        <div
+                          onClick={() => setScrambleOptions(prev => ({ ...prev, grayscalePages: !prev.grayscalePages }))}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${scrambleOptions.grayscalePages
+                            ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-orange-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${scrambleOptions.grayscalePages
+                              ? 'border-orange-500 bg-orange-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {scrambleOptions.grayscalePages && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Grayscale</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Remove all colors (B&W)</div>
+                              {scrambleOptions.grayscalePages && (
+                                <div className="flex items-center gap-1 mt-1 text-xs text-amber-600 dark:text-amber-400">
+                                  <AlertCircle size={12} />
+                                  <span className="font-semibold">Permanent - Not reversible</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Rotation Option */}
+                        <div
+                          onClick={() => setScrambleOptions(prev => ({ ...prev, rotatePages: !prev.rotatePages }))}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${scrambleOptions.rotatePages
+                            ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-orange-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${scrambleOptions.rotatePages
+                              ? 'border-orange-500 bg-orange-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {scrambleOptions.rotatePages && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Random Rotation</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Rotate pages randomly</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Mirror Pages Option */}
+                        <div
+                          onClick={() => setScrambleOptions(prev => ({ ...prev, mirrorPages: !prev.mirrorPages }))}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${scrambleOptions.mirrorPages
+                            ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-orange-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${scrambleOptions.mirrorPages
+                              ? 'border-orange-500 bg-orange-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {scrambleOptions.mirrorPages && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Mirror Pages</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Randomly flip horizontally</div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Generate Key File Option */}
+                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <div
+                          onClick={() => setGenerateKeyFile(!generateKeyFile)}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${generateKeyFile
+                            ? 'border-green-500 bg-green-50/50 dark:bg-green-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-green-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${generateKeyFile
+                              ? 'border-green-500 bg-green-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {generateKeyFile && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Generate Key File</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Create JSON key to unscramble later</div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
 
+                  {/* Format Selection - Only show for actual format conversion tools */}
+                  {[
+                    'pdf-to-office',
+                    'img-to-pdf',
+                    'pdf-to-img',
+                    'pdfa-archive',
+                    'text-extract'
+                  ].includes(activeTab) && status !== MergeStatus.SUCCESS && (
+                      <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {activeTab === 'img-to-pdf' ? (
+                            <div className="p-6 rounded-2xl border-2 border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 flex items-center justify-between col-span-2">
+                              <div className="text-left">
+                                <div className="font-black text-lg">{t('convert_tool.fmt_pdf_doc')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdf_desc')}</div>
+                              </div>
+                              <FileText size={32} className="text-indigo-500" />
+                            </div>
+                          ) : activeTab === 'pdf-to-img' ? (
+                            <>
+                              <button
+                                onClick={() => setFormat('jpeg')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'jpeg'
+                                  ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-900/10 text-amber-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-amber-200 text-slate-600 dark:text-slate-400 hover:bg-amber-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_jpg')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_jpg_desc')}</div>
+                                </div>
+                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'jpeg' ? 'text-amber-500' : 'text-slate-300'}`} />
+                              </button>
+                              <button
+                                onClick={() => setFormat('png')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'png'
+                                  ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/10 text-sky-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-sky-200 text-slate-600 dark:text-slate-400 hover:bg-sky-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_png')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_png_desc')}</div>
+                                </div>
+                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'png' ? 'text-sky-500' : 'text-slate-300'}`} />
+                              </button>
+                            </>
+                          ) : activeTab === 'pdfa-archive' ? (
+                            <>
+                              <button
+                                onClick={() => setFormat('pdfa')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'pdfa'
+                                  ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400 hover:bg-indigo-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_pdfa')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdfa_desc')}</div>
+                                </div>
+                                <Archive size={32} className={`transition-transform group-hover:scale-110 ${format === 'pdfa' ? 'text-indigo-500' : 'text-slate-300'}`} />
+                              </button>
+                              <button
+                                onClick={() => setFormat('standard')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'standard'
+                                  ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400 hover:bg-indigo-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_standard')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_standard_desc')}</div>
+                                </div>
+                                <Zap size={32} className={`transition-transform group-hover:scale-110 ${format === 'standard' ? 'text-indigo-500' : 'text-slate-300'}`} />
+                              </button>
+                            </>
+                          ) : activeTab === 'text-extract' ? (
+                            <div className="p-6 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-700 flex items-center justify-between col-span-2">
+                              <div className="text-left">
+                                <div className="font-black text-lg">{t('convert_tool.fmt_txt')}</div>
+                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_txt_desc')}</div>
+                              </div>
+                              <AlignLeft size={32} className="text-emerald-500" />
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => setFormat('doc')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'doc'
+                                  ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/10 text-blue-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-blue-200 text-slate-600 dark:text-slate-400 hover:bg-blue-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_word')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_word_desc')}</div>
+                                </div>
+                                <FileText size={32} className={`transition-transform group-hover:scale-110 ${format === 'doc' ? 'text-blue-500' : 'text-slate-300'}`} />
+                              </button>
+                              <button
+                                onClick={() => setFormat('html')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'html'
+                                  ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10 text-emerald-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-emerald-200 text-slate-600 dark:text-slate-400 hover:bg-emerald-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_html')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_html_desc')}</div>
+                                </div>
+                                <Globe size={32} className={`transition-transform group-hover:scale-110 ${format === 'html' ? 'text-emerald-500' : 'text-slate-300'}`} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+
+                        {(activeTab === 'img-to-pdf' || activeTab === 'pdf-to-img') && (
+                          <div className="mt-6 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-600 shadow-sm border border-slate-100 dark:border-slate-700">
+                                  <ArrowRightLeft size={20} className={mirror ? 'rotate-180 transition-transform' : ''} />
+                                </div>
+                                <div>
+                                  <div className="font-black text-sm text-slate-800 dark:text-white">{t('convert_tool.mirror_image')}</div>
+                                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{t('convert_tool.mirror_image_desc')}</div>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => setMirror(!mirror)}
+                                className={`w-14 h-7 rounded-full p-1 transition-all duration-300 ${mirror ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+                              >
+                                <div className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${mirror ? 'translate-x-7' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                   <div className="pt-4">
                     {status === MergeStatus.SUCCESS ? (
-                      <div className="flex flex-col sm:flex-row gap-4 animate-in fade-in slide-in-from-bottom-2">
-                        <a
-                          href={downloadUrl!}
-                          download={downloadName}
-                          className="flex-1 flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-3xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
-                        >
-                          <Download size={22} />
-                          Download {downloadName.split('.').pop()?.toUpperCase()}
-                        </a>
-                        <button onClick={reset} className="px-8 py-5 rounded-3xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black transition-all hover:bg-slate-200">
-                          <RefreshCw size={22} className="mr-2 inline" />
-                          {t('Start Over')}
-                        </button>
-                      </div>
+                      <>
+                        {/* Statistics Panel for PDF Diff */}
+                        {diffStats && activeTab === 'pdf-diff' && (
+                          <div className="mb-6 p-6 rounded-2xl bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border-2 border-indigo-200 dark:border-indigo-800 animate-in fade-in slide-in-from-bottom-2">
+                            <div className="flex items-center gap-3 mb-4">
+                              <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
+                                <Diff size={20} className="text-white" />
+                              </div>
+                              <h3 className="text-xl font-black text-slate-800 dark:text-white">Comparison Statistics</h3>
+                            </div>
+
+                            {/* Overall Stats */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                              <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Total Pages</div>
+                                <div className="text-3xl font-black text-slate-800 dark:text-white">{diffStats.totalPages}</div>
+                              </div>
+                              <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Pages with Differences</div>
+                                <div className="text-3xl font-black text-orange-600 dark:text-orange-400">{diffStats.pagesWithDifferences}</div>
+                              </div>
+                              <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Overall Difference</div>
+                                <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400">{diffStats.overallDifferencePercentage.toFixed(2)}%</div>
+                              </div>
+                            </div>
+
+                            {/* Calculation Note */}
+                            <div className="mb-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
+                              <div className="flex items-start gap-2">
+                                <AlertCircle size={16} className="text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                                <p className="text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
+                                  <span className="font-bold">How we calculate:</span> Overall difference is the average of all page percentages.
+                                  Example: If you have 4 pages with differences of 20%, 100%, 100%, 100%, the overall is (20+100+100+100)/4 = 80%.
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Per-Page Breakdown */}
+                            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                              <h4 className="text-sm font-black text-slate-700 dark:text-slate-300 mb-3 uppercase tracking-wider">Per-Page Breakdown</h4>
+                              <div className="max-h-64 overflow-y-auto space-y-2">
+                                {diffStats.pageStats.map((page) => (
+                                  <div
+                                    key={page.pageNumber}
+                                    className={`flex items-center justify-between p-3 rounded-lg ${page.status === 'identical'
+                                      ? 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800'
+                                      : page.status === 'different'
+                                        ? 'bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800'
+                                        : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'
+                                      }`}
+                                  >
+                                    <div className="flex items-center gap-3">
+                                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm ${page.status === 'identical'
+                                        ? 'bg-emerald-600 text-white'
+                                        : page.status === 'different'
+                                          ? 'bg-orange-600 text-white'
+                                          : 'bg-red-600 text-white'
+                                        }`}>
+                                        {page.pageNumber}
+                                      </div>
+                                      <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                        {page.status === 'identical' ? '✓ Identical' :
+                                          page.status === 'different' ? '⚠ Different' :
+                                            page.status === 'only-in-file1' ? '📄 Only in File 1' :
+                                              '📄 Only in File 2'}
+                                      </span>
+                                    </div>
+                                    <div className={`text-sm font-black ${page.status === 'identical'
+                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      : page.status === 'different'
+                                        ? 'text-orange-700 dark:text-orange-400'
+                                        : 'text-red-700 dark:text-red-400'
+                                      }`}>
+                                      {page.differencePercentage.toFixed(2)}%
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex flex-col sm:flex-row gap-4 animate-in fade-in slide-in-from-bottom-2">
+                          <a
+                            href={downloadUrl!}
+                            download={downloadName}
+                            className="flex-1 flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-3xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+                          >
+                            <Download size={22} />
+                            Download {downloadName.split('.').pop()?.toUpperCase()}
+                          </a>
+                          <button onClick={reset} className="px-8 py-5 rounded-3xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black transition-all hover:bg-slate-200">
+                            <RefreshCw size={22} className="mr-2 inline" />
+                            {t('Start Over')}
+                          </button>
+                        </div>
+                      </>
                     ) : (
                       <button
                         onClick={handleConvert}
-                        disabled={status === MergeStatus.PROCESSING || files.length === 0}
-                        className={`w-full flex items-center justify-center gap-3 px-8 py-6 rounded-3xl font-black text-xl shadow-2xl transition-all hover:scale-[1.01] active:scale-95 group disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'img-to-pdf' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
+                        disabled={
+                          status === MergeStatus.PROCESSING ||
+                          (activeTab === 'unscramble-pdf'
+                            ? (files.length === 0 || !keyFile)
+                            : files.length === 0)
+                        }
+                        className={`w-full flex items-center justify-center gap-3 px-8 py-6 rounded-3xl font-black text-xl shadow-2xl transition-all hover:scale-[1.01] active:scale-95 group disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'img-to-pdf' || activeTab === 'pdfa-archive' || activeTab === 'mirror-pdf' || activeTab === 'flatten-pdf' || activeTab === 'pdf-diff' || activeTab === 'unscramble-pdf' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
                           activeTab === 'pdf-to-img' ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20 text-white' :
-                            activeTab === 'pdfa-archive' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
-                              activeTab === 'text-extract' ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 text-white' :
-                                'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 text-white'
+                            activeTab === 'grayscale-pdf' ? 'bg-slate-700 hover:bg-slate-800 shadow-slate-600/20 text-white' :
+                              activeTab === 'scramble-pdf' ? 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/20 text-white' :
+                                activeTab === 'text-extract' ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 text-white' :
+                                  'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 text-white'
                           }`}
                       >
                         {status === MergeStatus.PROCESSING ? (
@@ -500,7 +970,12 @@ export const ConvertTool = () => {
                                 activeTab === 'pdfa-archive' ? (format === 'pdfa' ? t('convert_tool.btn_convert_pdfa') : t('convert_tool.btn_standardize')) :
                                   activeTab === 'text-extract' ? t('convert_tool.btn_extract_text') :
                                     activeTab === 'mirror-pdf' ? t('convert_tool.btn_mirror_pdf') :
-                                      t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
+                                      activeTab === 'pdf-diff' ? t('convert_tool.btn_compare_pdf') :
+                                        activeTab === 'flatten-pdf' ? t('convert_tool.btn_flatten_pdf') :
+                                          activeTab === 'grayscale-pdf' ? t('convert_tool.btn_grayscale_pdf') :
+                                            activeTab === 'scramble-pdf' ? (files.length > 1 ? `Scramble ${files.length} PDFs` : 'Scramble PDF') :
+                                              activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
+                                                t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
                             <ArrowRightLeft size={22} className="group-hover:translate-x-1 transition-transform" />
                           </>
                         )}
@@ -522,7 +997,7 @@ export const ConvertTool = () => {
                     <span className="hidden sm:inline w-1 h-1 bg-slate-200 dark:bg-slate-700 rounded-full"></span>
                     <span className="flex items-center gap-1.5"><ImageIcon size={14} className="text-emerald-500" /> High Res</span>
                   </div>
-                  <span>v1.3.0</span>
+                  <span>v1.5.0</span>
                 </div>
               </div>
             </div>

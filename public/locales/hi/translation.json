@@ -541,6 +541,12 @@
         "fmt_word_desc": "संपादन योग्य Doc (.doc)",
         "fmt_html": "वेब पेज",
         "fmt_html_desc": "संरचित HTML (.html)",
+        "fmt_compare": "PDF तुलना",
+        "fmt_compare_desc": "दो फ़ाइलों के बीच विज़ुअल अंतर",
+        "fmt_flatten": "फ़्लैटन PDF",
+        "fmt_flatten_desc": "स्थिर परतें और फॉर्म हटाना",
+        "fmt_grayscale": "ग्रेस्केल PDF",
+        "fmt_grayscale_desc": "स्याही बचाने के लिए ब्लैक एंड व्हाइट",
         "mirror_image": "दर्पण छवि",
         "mirror_image_desc": "क्षैतिज रूप से पलटें",
         "btn_generate_pdf": "PDF उत्पन्न करें",
@@ -549,6 +555,9 @@
         "btn_standardize": "PDF मानकीकृत करें",
         "btn_extract_text": "पाठ निकालें",
         "btn_mirror_pdf": "PDF दर्पण करें",
+        "btn_compare_pdf": "PDF तुलना करें",
+        "btn_flatten_pdf": "PDF फ़्लैटन करें",
+        "btn_grayscale_pdf": "ग्रेस्केल PDF",
         "btn_convert_to": "{{format}} में बदलें"
     },
     "annotate_tool": {
