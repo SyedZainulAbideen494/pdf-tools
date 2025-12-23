@@ -92,6 +92,17 @@ export default defineConfig(({ mode }) => {
           }
         }
       }
+    },
+    worker: {
+      format: 'es',
+      rollupOptions: {
+        output: {
+          entryFileNames: 'assets/[name]-[hash].js'
+        }
+      }
+    },
+    optimizeDeps: {
+      exclude: ['pdfjs-dist']
     }
   };
 });

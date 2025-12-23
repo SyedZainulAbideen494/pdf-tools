@@ -8,8 +8,11 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, PDFName, PDFRef, PDFDict } from 'pdf-lib';
 
-// Configure PDF.js worker - use .mjs for ES module support
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+// Configure PDF.js worker - use local worker from node_modules
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    'pdfjs-dist/build/pdf.worker.min.mjs',
+    import.meta.url
+).toString();
 
 interface SteganographyResult {
     filename: string;
