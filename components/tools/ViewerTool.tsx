@@ -2593,66 +2593,77 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   <ChevronLeft size={32} />
                 </button>
 
-                <HTMLFlipBook
-                  key={`${readerMode}-${scale}-${rotation}`}
-                  width={Math.round((pageDimensions.width / pageDimensions.height) * 850 * scale)}
-                  height={Math.round(850 * scale)}
-                  size="fixed"
-                  minWidth={100}
-                  maxWidth={5000}
-                  minHeight={100}
-                  maxHeight={5000}
-                  maxShadowOpacity={0.5}
-                  showCover={true}
-                  mobileScrollSupport={true}
-                  className="mx-auto shadow-[0_40px_80px_rgba(0,0,0,0.6)]"
-                  ref={flipBookRef}
-                  onFlip={(e) => {
-                    setCurrentPage(e.data);
-                    setPageInput((e.data + 1).toString());
-                  }}
-                  style={{ backgroundColor: 'transparent', margin: 'auto' }}
-                  usePortrait={false}
-                  startZIndex={0}
-                  autoSize={false}
-                  clickEventForward={true}
-                  useMouseEvents={true}
-                  swipeDistance={30}
-                  showPageCorners={true}
-                  disableFlipByClick={false}
-                  flippingTime={800}
-                  drawShadow={true}
-                >
-                  {pages.map((p, idx) => (
-                    <div key={idx} className="bg-white shadow-inner overflow-hidden">
-                      <PdfPage
-                        page={p}
-                        pageIndex={idx}
-                        scale={scale * 1.5} // High quality base multiplied by user zoom
-                        rotation={rotation}
-                        isSigningMode={isSigningMode}
-                        isNightMode={isNightMode}
-                        signatureData={signatureData}
-                        pendingSignatures={pendingSignatures}
-                        onPageClick={handlePageClick}
-                        onUpdatePending={updatePendingSignature}
-                        onRemovePending={removePendingSignature}
-                        isReaderMode={true}
-                        searchResults={searchResults}
-                        isTextMode={isTextMode}
-                        textAnnotations={textAnnotations}
-                        onTextClick={handleTextClick}
-                        onUpdateText={updateTextAnnotation}
-                        onRemoveText={removeTextAnnotation}
-                        selectedTextId={selectedTextId}
-                        onSelectText={setSelectedTextId}
-                        editingTextId={editingTextId}
-                        onEditText={setEditingTextId}
-                        pdfDoc={pdfDoc}
-                      />
-                    </div>
-                  ))}
-                </HTMLFlipBook>
+
+                {(() => {
+                  // Calculate flipbook dimensions
+                  const flipbookWidth = Math.round(Math.min((pageDimensions.width / pageDimensions.height) * 750, 700) * scale);
+                  const flipbookHeight = Math.round(Math.min(750, 700 / (pageDimensions.width / pageDimensions.height)) * scale);
+                  // Calculate the scale needed to fit the original page into the flipbook dimensions
+                  const renderScale = Math.min(flipbookWidth / pageDimensions.width, flipbookHeight / pageDimensions.height);
+
+                  return (
+                    <HTMLFlipBook
+                      key={`${readerMode}-${scale}-${rotation}`}
+                      width={flipbookWidth}
+                      height={flipbookHeight}
+                      size="fixed"
+                      minWidth={100}
+                      maxWidth={5000}
+                      minHeight={100}
+                      maxHeight={5000}
+                      maxShadowOpacity={0.5}
+                      showCover={true}
+                      mobileScrollSupport={false}
+                      className="mx-auto shadow-[0_40px_80px_rgba(0,0,0,0.6)]"
+                      ref={flipBookRef}
+                      onFlip={(e) => {
+                        setCurrentPage(e.data);
+                        setPageInput((e.data + 1).toString());
+                      }}
+                      style={{ backgroundColor: 'transparent', margin: 'auto' }}
+                      usePortrait={false}
+                      startZIndex={0}
+                      autoSize={false}
+                      clickEventForward={true}
+                      useMouseEvents={true}
+                      swipeDistance={30}
+                      showPageCorners={true}
+                      disableFlipByClick={false}
+                      flippingTime={800}
+                      drawShadow={true}
+                    >
+                      {pages.map((p, idx) => (
+                        <div key={idx} className="bg-white shadow-inner overflow-hidden">
+                          <PdfPage
+                            page={p}
+                            pageIndex={idx}
+                            scale={renderScale}
+                            rotation={rotation}
+                            isSigningMode={isSigningMode}
+                            isNightMode={isNightMode}
+                            signatureData={signatureData}
+                            pendingSignatures={pendingSignatures}
+                            onPageClick={handlePageClick}
+                            onUpdatePending={updatePendingSignature}
+                            onRemovePending={removePendingSignature}
+                            isReaderMode={true}
+                            searchResults={searchResults}
+                            isTextMode={isTextMode}
+                            textAnnotations={textAnnotations}
+                            onTextClick={handleTextClick}
+                            onUpdateText={updateTextAnnotation}
+                            onRemoveText={removeTextAnnotation}
+                            selectedTextId={selectedTextId}
+                            onSelectText={setSelectedTextId}
+                            editingTextId={editingTextId}
+                            onEditText={setEditingTextId}
+                            pdfDoc={pdfDoc}
+                          />
+                        </div>
+                      ))}
+                    </HTMLFlipBook>
+                  );
+                })()}
 
                 {/* Floating Nav: Right */}
                 <button
