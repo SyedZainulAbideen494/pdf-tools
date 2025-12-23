@@ -1539,7 +1539,7 @@ export const AnnotateTool: React.FC = () => {
     return (
         <>
             <FontLoader />
-            <div className="flex flex-col h-full bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
+            <div className="flex flex-col h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
                 <input
                     type="file"
                     ref={imageInputRef}
@@ -1548,7 +1548,7 @@ export const AnnotateTool: React.FC = () => {
                     onChange={handleImageUpload}
                 />
                 {/* Top Header */}
-                <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between shadow-sm z-30 transition-colors">
+                <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between shadow-sm z-30 transition-colors shrink-0">
                     <div className="flex items-center gap-4">
                         <button
                             onClick={() => setFile(null)}
@@ -1733,7 +1733,7 @@ export const AnnotateTool: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="flex-1 flex overflow-hidden relative">
+                <div className="flex-1 flex min-h-0 overflow-hidden relative">
                     {/* Left Sidebar - Thumbnails */}
                     {isSidebarOpen && (
                         <div className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transition-all duration-300">
@@ -1833,594 +1833,596 @@ export const AnnotateTool: React.FC = () => {
                     </div>
 
                     {/* PDF Viewport */}
-                    <div className="flex-1 overflow-auto p-8 flex flex-col items-center relative gap-8 scroll-smooth" ref={containerRef}>
-                        {pages.map((page, idx) => (
-                            <div
-                                key={idx}
-                                id={`ann-page-${idx}`}
-                                className={`relative shadow-2xl bg-white mb-12 rounded-sm transition-all duration-500 scale-in select-none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''} ${getCursorStyle()}`}
-                                onMouseDown={(e) => { setCurrentPage(idx); handleMouseDown(e, idx); }}
-                                onMouseMove={handleMouseMove}
-                                onMouseUp={() => handleMouseUp(idx)}
-                            >
-                                <PageCanvas
-                                    page={page}
-                                    scale={scale}
-                                    pdfDoc={pdfDoc}
-                                    activeTool={activeTool}
-                                />
-
-                                {/* Annotation SVG Overlay */}
-                                <svg
-                                    className="absolute inset-0 w-full h-full pointer-events-none"
-                                    viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
+                    <div className="flex-1 overflow-auto p-8 scroll-smooth" ref={containerRef}>
+                        <div className="flex flex-col items-center gap-8 pb-16">
+                            {pages.map((page, idx) => (
+                                <div
+                                    key={idx}
+                                    id={`ann-page-${idx}`}
+                                    className={`relative shadow-2xl bg-white mb-12 rounded-sm transition-all duration-500 scale-in select-none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''} ${getCursorStyle()}`}
+                                    onMouseDown={(e) => { setCurrentPage(idx); handleMouseDown(e, idx); }}
+                                    onMouseMove={handleMouseMove}
+                                    onMouseUp={() => handleMouseUp(idx)}
                                 >
-                                    {/* Search Highlights */}
-                                    {searchHighlights.filter(h => h.pageIndex === idx).map((h, i) => (
-                                        <rect
-                                            key={`highlight-${i}`}
-                                            x={h.x}
-                                            y={h.y}
-                                            width={h.width}
-                                            height={h.height}
-                                            fill="#FFD700"
-                                            opacity={0.4}
-                                            className="search-highlight"
-                                        />
-                                    ))}
+                                    <PageCanvas
+                                        page={page}
+                                        scale={scale}
+                                        pdfDoc={pdfDoc}
+                                        activeTool={activeTool}
+                                    />
 
-                                    {annotations.filter(a => a.pageIndex === idx && !(a.type === 'advanced-text' && editingAdvancedTextId === a.id)).map(ann => (
-                                        <g key={ann.id} className={(activeTool === 'select' || activeTool === 'eraser') ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
-                                            {ann.type === 'pen' || ann.type === 'highlighter' ? (
-                                                <polyline
-                                                    points={ann.points.map(p => `${p.x},${p.y}`).join(' ')}
-                                                    fill="none"
-                                                    stroke={ann.color}
-                                                    strokeWidth={ann.width}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    opacity={ann.opacity}
-                                                />
-                                            ) : (ann.type === 'rect' || ann.type === 'rect-filled') ? (
-                                                <rect
-                                                    x={ann.x} y={ann.y} width={ann.width} height={ann.height}
-                                                    fill={ann.type === 'rect-filled' ? ann.color : "none"}
-                                                    stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
-                                                    opacity={ann.opacity}
-                                                />
-                                            ) : (ann.type === 'circle' || ann.type === 'circle-filled') ? (
-                                                <ellipse
-                                                    cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2}
-                                                    rx={Math.abs(ann.width / 2)} ry={Math.abs(ann.height / 2)}
-                                                    fill={ann.type === 'circle-filled' ? ann.color : "none"}
-                                                    stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
-                                                    opacity={ann.opacity}
-                                                />
-                                            ) : (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') ? (
-                                                <g opacity={ann.opacity}>
-                                                    <line
-                                                        x1={ann.x} y1={ann.y}
-                                                        x2={ann.x + ann.width} y2={ann.y + ann.height}
-                                                        stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                    {/* Annotation SVG Overlay */}
+                                    <svg
+                                        className="absolute inset-0 w-full h-full pointer-events-none"
+                                        viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
+                                    >
+                                        {/* Search Highlights */}
+                                        {searchHighlights.filter(h => h.pageIndex === idx).map((h, i) => (
+                                            <rect
+                                                key={`highlight-${i}`}
+                                                x={h.x}
+                                                y={h.y}
+                                                width={h.width}
+                                                height={h.height}
+                                                fill="#FFD700"
+                                                opacity={0.4}
+                                                className="search-highlight"
+                                            />
+                                        ))}
+
+                                        {annotations.filter(a => a.pageIndex === idx && !(a.type === 'advanced-text' && editingAdvancedTextId === a.id)).map(ann => (
+                                            <g key={ann.id} className={(activeTool === 'select' || activeTool === 'eraser') ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
+                                                {ann.type === 'pen' || ann.type === 'highlighter' ? (
+                                                    <polyline
+                                                        points={ann.points.map(p => `${p.x},${p.y}`).join(' ')}
+                                                        fill="none"
+                                                        stroke={ann.color}
+                                                        strokeWidth={ann.width}
                                                         strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        opacity={ann.opacity}
                                                     />
-                                                    {(ann.type === 'arrow' || ann.type === 'double-arrow') && (() => {
-                                                        const angle = Math.atan2(ann.height, ann.width);
-                                                        const headSize = (ann.strokeWidth || 2) * 4;
-                                                        const x2 = ann.x + ann.width;
-                                                        const y2 = ann.y + ann.height;
-                                                        const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6);
-                                                        const yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
-                                                        const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6);
-                                                        const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
-                                                        return (
-                                                            <polygon
-                                                                points={`${x2},${y2} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
-                                                                fill={ann.color}
-                                                            />
-                                                        );
-                                                    })()}
-                                                    {ann.type === 'double-arrow' && (() => {
-                                                        const angle = Math.atan2(ann.height, ann.width);
-                                                        const headSize = (ann.strokeWidth || 2) * 4;
-                                                        const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6);
-                                                        const yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
-                                                        const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6);
-                                                        const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
-                                                        return (
-                                                            <polygon
-                                                                points={`${ann.x},${ann.y} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
-                                                                fill={ann.color}
-                                                            />
-                                                        );
-                                                    })()}
-                                                </g>
-                                            ) : ann.type === 'checkmark' ? (
-                                                <polyline
-                                                    points={`${ann.x + ann.width * 0.2},${ann.y + ann.height * 0.5} ${ann.x + ann.width * 0.45},${ann.y + ann.height * 0.8} ${ann.x + ann.width * 0.9},${ann.y + ann.height * 0.2}`}
-                                                    fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth}
-                                                    strokeLinecap="round" strokeLinejoin="round" opacity={ann.opacity}
-                                                />
-                                            ) : ann.type === 'cross' ? (
-                                                <g opacity={ann.opacity}>
-                                                    <line
-                                                        x1={ann.x + ann.width * 0.2} y1={ann.y + ann.width * 0.2}
-                                                        x2={ann.x + ann.width * 0.8} y2={ann.y + ann.width * 0.8}
-                                                        stroke={ann.color} strokeWidth={ann.strokeWidth} strokeLinecap="round"
+                                                ) : (ann.type === 'rect' || ann.type === 'rect-filled') ? (
+                                                    <rect
+                                                        x={ann.x} y={ann.y} width={ann.width} height={ann.height}
+                                                        fill={ann.type === 'rect-filled' ? ann.color : "none"}
+                                                        stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                        opacity={ann.opacity}
                                                     />
-                                                    <line
-                                                        x1={ann.x + ann.width * 0.8} y1={ann.y + ann.width * 0.2}
-                                                        x2={ann.x + ann.width * 0.2} y2={ann.y + ann.width * 0.8}
-                                                        stroke={ann.color} strokeWidth={ann.strokeWidth} strokeLinecap="round"
+                                                ) : (ann.type === 'circle' || ann.type === 'circle-filled') ? (
+                                                    <ellipse
+                                                        cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2}
+                                                        rx={Math.abs(ann.width / 2)} ry={Math.abs(ann.height / 2)}
+                                                        fill={ann.type === 'circle-filled' ? ann.color : "none"}
+                                                        stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                        opacity={ann.opacity}
                                                     />
-                                                </g>
-                                            ) : ann.type === 'numbering' ? (
-                                                <g opacity={ann.opacity}>
-                                                    {ann.shape === 'circle' ? (
-                                                        <circle cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2} r={ann.width / 2} fill={ann.color} />
-                                                    ) : (
-                                                        <rect x={ann.x} y={ann.y} width={ann.width} height={ann.height} fill={ann.color} />
-                                                    )}
-                                                    <text
-                                                        x={ann.x + ann.width / 2} y={ann.y + ann.height / 2}
-                                                        fill="white" fontSize={ann.width * 0.5} fontWeight="bold"
-                                                        textAnchor="middle" dominantBaseline="central"
-                                                    >
-                                                        {ann.number}
-                                                    </text>
-                                                </g>
-                                            ) : ann.type === 'emoji' ? (
-                                                <text
-                                                    x={ann.x} y={ann.y} fontSize={ann.fontSize}
-                                                    dominantBaseline="hanging" opacity={ann.opacity}
-                                                    className="select-none"
-                                                >
-                                                    {ann.emoji}
-                                                </text>
-                                            ) : (ann.type === 'text') ? (
-                                                editingTextId === ann.id ? null : (
-                                                    <g
-                                                        onDoubleClick={() => {
-                                                            setEditingTextId(ann.id);
-                                                            setSelectedId(ann.id);
-                                                        }}
-                                                    >
-                                                        {/* Background and Border */}
-                                                        {(ann.backgroundColor !== 'transparent' || (ann.borderColor !== 'transparent' && ann.borderWidth > 0)) && (
-                                                            <rect
-                                                                x={ann.x} y={ann.y}
-                                                                width={ann.width} height={ann.height}
-                                                                fill={ann.backgroundColor}
-                                                                stroke={ann.borderColor}
-                                                                strokeWidth={ann.borderWidth}
-                                                            />
+                                                ) : (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') ? (
+                                                    <g opacity={ann.opacity}>
+                                                        <line
+                                                            x1={ann.x} y1={ann.y}
+                                                            x2={ann.x + ann.width} y2={ann.y + ann.height}
+                                                            stroke={ann.color} strokeWidth={ann.strokeWidth || 2}
+                                                            strokeLinecap="round"
+                                                        />
+                                                        {(ann.type === 'arrow' || ann.type === 'double-arrow') && (() => {
+                                                            const angle = Math.atan2(ann.height, ann.width);
+                                                            const headSize = (ann.strokeWidth || 2) * 4;
+                                                            const x2 = ann.x + ann.width;
+                                                            const y2 = ann.y + ann.height;
+                                                            const xHead1 = x2 - headSize * Math.cos(angle - Math.PI / 6);
+                                                            const yHead1 = y2 - headSize * Math.sin(angle - Math.PI / 6);
+                                                            const xHead2 = x2 - headSize * Math.cos(angle + Math.PI / 6);
+                                                            const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
+                                                            return (
+                                                                <polygon
+                                                                    points={`${x2},${y2} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
+                                                                    fill={ann.color}
+                                                                />
+                                                            );
+                                                        })()}
+                                                        {ann.type === 'double-arrow' && (() => {
+                                                            const angle = Math.atan2(ann.height, ann.width);
+                                                            const headSize = (ann.strokeWidth || 2) * 4;
+                                                            const xHead1 = ann.x + headSize * Math.cos(angle - Math.PI / 6);
+                                                            const yHead1 = ann.y + headSize * Math.sin(angle - Math.PI / 6);
+                                                            const xHead2 = ann.x + headSize * Math.cos(angle + Math.PI / 6);
+                                                            const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
+                                                            return (
+                                                                <polygon
+                                                                    points={`${ann.x},${ann.y} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
+                                                                    fill={ann.color}
+                                                                />
+                                                            );
+                                                        })()}
+                                                    </g>
+                                                ) : ann.type === 'checkmark' ? (
+                                                    <polyline
+                                                        points={`${ann.x + ann.width * 0.2},${ann.y + ann.height * 0.5} ${ann.x + ann.width * 0.45},${ann.y + ann.height * 0.8} ${ann.x + ann.width * 0.9},${ann.y + ann.height * 0.2}`}
+                                                        fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth}
+                                                        strokeLinecap="round" strokeLinejoin="round" opacity={ann.opacity}
+                                                    />
+                                                ) : ann.type === 'cross' ? (
+                                                    <g opacity={ann.opacity}>
+                                                        <line
+                                                            x1={ann.x + ann.width * 0.2} y1={ann.y + ann.width * 0.2}
+                                                            x2={ann.x + ann.width * 0.8} y2={ann.y + ann.width * 0.8}
+                                                            stroke={ann.color} strokeWidth={ann.strokeWidth} strokeLinecap="round"
+                                                        />
+                                                        <line
+                                                            x1={ann.x + ann.width * 0.8} y1={ann.y + ann.width * 0.2}
+                                                            x2={ann.x + ann.width * 0.2} y2={ann.y + ann.width * 0.8}
+                                                            stroke={ann.color} strokeWidth={ann.strokeWidth} strokeLinecap="round"
+                                                        />
+                                                    </g>
+                                                ) : ann.type === 'numbering' ? (
+                                                    <g opacity={ann.opacity}>
+                                                        {ann.shape === 'circle' ? (
+                                                            <circle cx={ann.x + ann.width / 2} cy={ann.y + ann.height / 2} r={ann.width / 2} fill={ann.color} />
+                                                        ) : (
+                                                            <rect x={ann.x} y={ann.y} width={ann.width} height={ann.height} fill={ann.color} />
                                                         )}
                                                         <text
-                                                            x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x}
-                                                            y={ann.y}
-                                                            fill={ann.text === '' ? 'rgba(0,0,0,0.3)' : ann.color}
-                                                            fontSize={ann.fontSize}
-                                                            fontFamily={ann.fontFamily}
-                                                            fontWeight={ann.bold ? 'bold' : 'normal'}
-                                                            fontStyle={ann.text === '' ? 'italic' : (ann.italic ? 'italic' : 'normal')}
-                                                            textDecoration={ann.underline ? 'underline' : 'none'}
-                                                            textAnchor={ann.textAlign === 'center' ? 'middle' : ann.textAlign === 'right' ? 'end' : 'start'}
-                                                            style={{
-                                                                letterSpacing: `${ann.letterSpacing}px`,
-                                                                lineHeight: ann.lineHeight
-                                                            }}
+                                                            x={ann.x + ann.width / 2} y={ann.y + ann.height / 2}
+                                                            fill="white" fontSize={ann.width * 0.5} fontWeight="bold"
+                                                            textAnchor="middle" dominantBaseline="central"
                                                         >
-                                                            {(ann.text === '' ? 'Type something...' : ann.text).split('\n').map((line, i) => (
-                                                                <tspan
-                                                                    key={i}
-                                                                    x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x}
-                                                                    dy={i === 0 ? '0.8em' : `${ann.lineHeight}em`}
-                                                                >
-                                                                    {line}
-                                                                </tspan>
-                                                            ))}
+                                                            {ann.number}
                                                         </text>
                                                     </g>
-                                                )
-                                            ) : ann.type === 'image' ? (
-                                                <image
-                                                    href={ann.dataUrl}
-                                                    x={ann.x} y={ann.y} width={ann.width} height={ann.height}
-                                                />
-                                            ) : null}
-                                        </g>
-                                    ))}
-
-                                    {/* Live Drawing Path */}
-                                    {isDrawing && currentPage === idx && (
-                                        <polyline
-                                            points={currentPath.map(p => `${p.x},${p.y}`).join(' ')}
-                                            fill="none"
-                                            stroke={currentColor}
-                                            strokeWidth={brushWidth}
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            opacity={activeTool === 'highlighter' ? 0.3 : 1}
-                                        />
-                                    )}
-                                </svg>
-
-                                {/* --- INTERACTION LAYER --- */}
-                                <div className="absolute inset-0 pointer-events-none">
-                                    {/* Basic Text Annotations Editing */}
-                                    {
-                                        annotations.filter(a => a.pageIndex === idx && a.type === 'text' && editingTextId === a.id).map(ann => {
-                                            const textAnn = ann as TextAnnotation;
-
-                                            return (
-                                                <div
-                                                    key={ann.id}
-                                                    className="absolute z-[100]"
-                                                    style={{
-                                                        left: textAnn.x * scale,
-                                                        top: textAnn.y * scale,
-                                                        pointerEvents: 'auto'
-                                                    }}
-                                                >
-                                                    <textarea
-                                                        ref={(el) => {
-                                                            if (el && editingTextId === ann.id) {
-                                                                el.focus();
-                                                            }
-                                                        }}
-                                                        value={textAnn.text}
-                                                        onFocus={(e) => {
-                                                            const val = e.target.value;
-                                                            e.target.value = '';
-                                                            e.target.value = val;
-                                                        }}
-                                                        placeholder="Type something..."
-                                                        onChange={(e) => updateTextAnnotation(ann.id, { text: e.target.value })}
-                                                        onBlur={() => setEditingTextId(null)}
-                                                        className="border-2 border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
-                                                        style={{
-                                                            fontSize: `${textAnn.fontSize * scale}px`,
-                                                            fontFamily: textAnn.fontFamily,
-                                                            color: textAnn.color,
-                                                            textAlign: textAnn.textAlign,
-                                                            letterSpacing: `${textAnn.letterSpacing * scale}px`,
-                                                            lineHeight: textAnn.lineHeight,
-                                                            fontWeight: textAnn.bold ? 'bold' : 'normal',
-                                                            fontStyle: textAnn.italic ? 'italic' : 'normal',
-                                                            textDecoration: textAnn.underline ? 'underline' : 'none',
-                                                            backgroundColor: textAnn.backgroundColor,
-                                                            borderColor: textAnn.borderColor,
-                                                            borderWidth: `${textAnn.borderWidth * scale}px`,
-                                                            width: `${Math.max(100, textAnn.width * scale)}px`,
-                                                            height: `${Math.max(40, textAnn.height * scale)}px`,
-                                                            pointerEvents: 'auto'
-                                                        }}
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === 'Enter' && !e.shiftKey) {
-                                                                setEditingTextId(null);
-                                                            }
-                                                        }}
-                                                        rows={textAnn.text.split('\n').length || 1}
+                                                ) : ann.type === 'emoji' ? (
+                                                    <text
+                                                        x={ann.x} y={ann.y} fontSize={ann.fontSize}
+                                                        dominantBaseline="hanging" opacity={ann.opacity}
+                                                        className="select-none"
+                                                    >
+                                                        {ann.emoji}
+                                                    </text>
+                                                ) : (ann.type === 'text') ? (
+                                                    editingTextId === ann.id ? null : (
+                                                        <g
+                                                            onDoubleClick={() => {
+                                                                setEditingTextId(ann.id);
+                                                                setSelectedId(ann.id);
+                                                            }}
+                                                        >
+                                                            {/* Background and Border */}
+                                                            {(ann.backgroundColor !== 'transparent' || (ann.borderColor !== 'transparent' && ann.borderWidth > 0)) && (
+                                                                <rect
+                                                                    x={ann.x} y={ann.y}
+                                                                    width={ann.width} height={ann.height}
+                                                                    fill={ann.backgroundColor}
+                                                                    stroke={ann.borderColor}
+                                                                    strokeWidth={ann.borderWidth}
+                                                                />
+                                                            )}
+                                                            <text
+                                                                x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x}
+                                                                y={ann.y}
+                                                                fill={ann.text === '' ? 'rgba(0,0,0,0.3)' : ann.color}
+                                                                fontSize={ann.fontSize}
+                                                                fontFamily={ann.fontFamily}
+                                                                fontWeight={ann.bold ? 'bold' : 'normal'}
+                                                                fontStyle={ann.text === '' ? 'italic' : (ann.italic ? 'italic' : 'normal')}
+                                                                textDecoration={ann.underline ? 'underline' : 'none'}
+                                                                textAnchor={ann.textAlign === 'center' ? 'middle' : ann.textAlign === 'right' ? 'end' : 'start'}
+                                                                style={{
+                                                                    letterSpacing: `${ann.letterSpacing}px`,
+                                                                    lineHeight: ann.lineHeight
+                                                                }}
+                                                            >
+                                                                {(ann.text === '' ? 'Type something...' : ann.text).split('\n').map((line, i) => (
+                                                                    <tspan
+                                                                        key={i}
+                                                                        x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x}
+                                                                        dy={i === 0 ? '0.8em' : `${ann.lineHeight}em`}
+                                                                    >
+                                                                        {line}
+                                                                    </tspan>
+                                                                ))}
+                                                            </text>
+                                                        </g>
+                                                    )
+                                                ) : ann.type === 'image' ? (
+                                                    <image
+                                                        href={ann.dataUrl}
+                                                        x={ann.x} y={ann.y} width={ann.width} height={ann.height}
                                                     />
-                                                </div>
-                                            );
-                                        })
-                                    }
+                                                ) : null}
+                                            </g>
+                                        ))}
 
-                                    {/* Advanced Text Annotations (HTML-based editing) */}
-                                    {
-                                        annotations.filter(a => a.pageIndex === idx && a.type === 'advanced-text' && editingAdvancedTextId === a.id).map(ann => {
-                                            const advancedAnn = ann as AdvancedTextAnnotation;
-
-                                            return (
-                                                <div
-                                                    key={ann.id}
-                                                    className="absolute z-[100]"
-                                                    style={{
-                                                        left: advancedAnn.x * scale,
-                                                        top: advancedAnn.y * scale,
-                                                        pointerEvents: 'auto'
-                                                    }}
-                                                >
-                                                    <textarea
-                                                        ref={(el) => {
-                                                            if (el && editingAdvancedTextId === ann.id) {
-                                                                el.focus();
-                                                            }
-                                                        }}
-                                                        value={advancedAnn.text}
-                                                        onFocus={(e) => {
-                                                            const val = e.target.value;
-                                                            e.target.value = '';
-                                                            e.target.value = val;
-                                                        }}
-                                                        onChange={(e) => updateAdvancedText(ann.id, { text: e.target.value })}
-                                                        onBlur={() => setEditingAdvancedTextId(null)}
-                                                        className="bg-white/90 dark:bg-slate-900/90 border border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
-                                                        style={{
-                                                            fontSize: `${advancedAnn.fontSize * scale}px`,
-                                                            fontFamily: advancedAnn.fontFamily,
-                                                            color: advancedAnn.color,
-                                                            letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
-                                                            lineHeight: advancedAnn.lineHeight,
-                                                            width: `${Math.max(100, advancedAnn.width * scale)}px`,
-                                                            height: `${Math.max(40, advancedAnn.height * scale)}px`,
-                                                            pointerEvents: 'auto'
-                                                        }}
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === 'Enter' && !e.shiftKey) {
-                                                                setEditingAdvancedTextId(null);
-                                                            }
-                                                        }}
-                                                        rows={advancedAnn.text.split('\n').length || 1}
-                                                    />
-                                                </div>
-                                            );
-                                        })
-                                    }
-                                </div>
-
-                                {/* Cursor Follower for Signature Tool */}
-                                {activeTool === 'sign' && mousePos && signatureData && currentPage === idx && (
-                                    <div
-                                        className="absolute pointer-events-none z-[60]"
-                                        style={{
-                                            left: mousePos.x,
-                                            top: mousePos.y,
-                                            transform: 'translate(-50%, -50%)'
-                                        }}
-                                    >
-                                        <img
-                                            src={signatureData}
-                                            className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-2xl"
-                                            style={{ width: `${200 * scale}px`, height: 'auto' }}
-                                        />
-                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
-                                            Place Signature
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Cursor Follower for Professional Text Tool */}
-                                {activeTool === 'advanced-text' && mousePos && currentPage === idx && (
-                                    <div
-                                        className="absolute pointer-events-none z-[60]"
-                                        style={{
-                                            left: mousePos.x,
-                                            top: mousePos.y
-                                        }}
-                                    >
-                                        <div
-                                            className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
-                                            style={{
-                                                color: advancedTextToolConfig.color,
-                                                fontSize: `${advancedTextToolConfig.fontSize * scale}px`,
-                                                fontFamily: advancedTextToolConfig.fontFamily,
-                                                letterSpacing: `${advancedTextToolConfig.letterSpacing * scale}px`,
-                                                lineHeight: advancedTextToolConfig.lineHeight
-                                            }}
-                                        >
-                                            {'Professional Text'}
-                                        </div>
-                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
-                                            Place Professional Text
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Cursor Follower for Text Tool */}
-                                {activeTool === 'text' && mousePos && currentPage === idx && (
-                                    <div
-                                        className="absolute pointer-events-none z-[60]"
-                                        style={{
-                                            left: mousePos.x,
-                                            top: mousePos.y
-                                        }}
-                                    >
-                                        <div
-                                            className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre"
-                                            style={{
-                                                color: currentText === '' ? 'rgba(0,0,0,0.3)' : currentColor,
-                                                fontSize: `${fontSize * scale}px`,
-                                                fontFamily: currentFontFamily,
-                                                fontWeight: isBold ? 'bold' : 'normal',
-                                                fontStyle: currentText === '' ? 'italic' : (isItalic ? 'italic' : 'normal'),
-                                                textDecoration: isUnderline ? 'underline' : 'none',
-                                                letterSpacing: `${letterSpacing * scale}px`,
-                                                lineHeight: lineHeight,
-                                                textAlign: textAlign,
-                                                backgroundColor: textBackgroundColor,
-                                                borderColor: textBorderColor,
-                                                borderWidth: `${textBorderWidth * scale}px`,
-                                                borderStyle: 'solid'
-                                            }}
-                                        >
-                                            {currentText || 'Type something...'}
-                                        </div>
-                                        <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
-                                            Place Text
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Color Picker Follower */}
-                                {activeTool === 'color-picker' && mousePos && currentPage === idx && (
-                                    <div
-                                        className="absolute pointer-events-none z-[60] flex flex-col items-center gap-2"
-                                        style={{
-                                            left: mousePos.x,
-                                            top: mousePos.y,
-                                            transform: 'translate(-50%, -120%)'
-                                        }}
-                                    >
-                                        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 rounded-xl shadow-2xl animate-in fade-in zoom-in duration-200">
-                                            <div
-                                                className="w-6 h-6 rounded-lg shadow-inner ring-1 ring-black/10"
-                                                style={{ backgroundColor: hoveredColor || 'transparent' }}
+                                        {/* Live Drawing Path */}
+                                        {isDrawing && currentPage === idx && (
+                                            <polyline
+                                                points={currentPath.map(p => `${p.x},${p.y}`).join(' ')}
+                                                fill="none"
+                                                stroke={currentColor}
+                                                strokeWidth={brushWidth}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                opacity={activeTool === 'highlighter' ? 0.3 : 1}
                                             />
-                                            <span className="text-[10px] font-black font-mono text-slate-700 dark:text-slate-300">
-                                                {hoveredColor || 'Detecting...'}
-                                            </span>
-                                            {copyFeedback === hoveredColor && (
-                                                <div className="flex items-center gap-1 text-emerald-500 ml-1">
-                                                    <Copy size={12} />
-                                                    <span className="text-[8px] font-black uppercase tracking-tighter">Copied!</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="bg-indigo-600 text-white text-[8px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
-                                            Click to Copy
-                                        </div>
+                                        )}
+                                    </svg>
+
+                                    {/* --- INTERACTION LAYER --- */}
+                                    <div className="absolute inset-0 pointer-events-none">
+                                        {/* Basic Text Annotations Editing */}
+                                        {
+                                            annotations.filter(a => a.pageIndex === idx && a.type === 'text' && editingTextId === a.id).map(ann => {
+                                                const textAnn = ann as TextAnnotation;
+
+                                                return (
+                                                    <div
+                                                        key={ann.id}
+                                                        className="absolute z-[100]"
+                                                        style={{
+                                                            left: textAnn.x * scale,
+                                                            top: textAnn.y * scale,
+                                                            pointerEvents: 'auto'
+                                                        }}
+                                                    >
+                                                        <textarea
+                                                            ref={(el) => {
+                                                                if (el && editingTextId === ann.id) {
+                                                                    el.focus();
+                                                                }
+                                                            }}
+                                                            value={textAnn.text}
+                                                            onFocus={(e) => {
+                                                                const val = e.target.value;
+                                                                e.target.value = '';
+                                                                e.target.value = val;
+                                                            }}
+                                                            placeholder="Type something..."
+                                                            onChange={(e) => updateTextAnnotation(ann.id, { text: e.target.value })}
+                                                            onBlur={() => setEditingTextId(null)}
+                                                            className="border-2 border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
+                                                            style={{
+                                                                fontSize: `${textAnn.fontSize * scale}px`,
+                                                                fontFamily: textAnn.fontFamily,
+                                                                color: textAnn.color,
+                                                                textAlign: textAnn.textAlign,
+                                                                letterSpacing: `${textAnn.letterSpacing * scale}px`,
+                                                                lineHeight: textAnn.lineHeight,
+                                                                fontWeight: textAnn.bold ? 'bold' : 'normal',
+                                                                fontStyle: textAnn.italic ? 'italic' : 'normal',
+                                                                textDecoration: textAnn.underline ? 'underline' : 'none',
+                                                                backgroundColor: textAnn.backgroundColor,
+                                                                borderColor: textAnn.borderColor,
+                                                                borderWidth: `${textAnn.borderWidth * scale}px`,
+                                                                width: `${Math.max(100, textAnn.width * scale)}px`,
+                                                                height: `${Math.max(40, textAnn.height * scale)}px`,
+                                                                pointerEvents: 'auto'
+                                                            }}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                                    setEditingTextId(null);
+                                                                }
+                                                            }}
+                                                            rows={textAnn.text.split('\n').length || 1}
+                                                        />
+                                                    </div>
+                                                );
+                                            })
+                                        }
+
+                                        {/* Advanced Text Annotations (HTML-based editing) */}
+                                        {
+                                            annotations.filter(a => a.pageIndex === idx && a.type === 'advanced-text' && editingAdvancedTextId === a.id).map(ann => {
+                                                const advancedAnn = ann as AdvancedTextAnnotation;
+
+                                                return (
+                                                    <div
+                                                        key={ann.id}
+                                                        className="absolute z-[100]"
+                                                        style={{
+                                                            left: advancedAnn.x * scale,
+                                                            top: advancedAnn.y * scale,
+                                                            pointerEvents: 'auto'
+                                                        }}
+                                                    >
+                                                        <textarea
+                                                            ref={(el) => {
+                                                                if (el && editingAdvancedTextId === ann.id) {
+                                                                    el.focus();
+                                                                }
+                                                            }}
+                                                            value={advancedAnn.text}
+                                                            onFocus={(e) => {
+                                                                const val = e.target.value;
+                                                                e.target.value = '';
+                                                                e.target.value = val;
+                                                            }}
+                                                            onChange={(e) => updateAdvancedText(ann.id, { text: e.target.value })}
+                                                            onBlur={() => setEditingAdvancedTextId(null)}
+                                                            className="bg-white/90 dark:bg-slate-900/90 border border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
+                                                            style={{
+                                                                fontSize: `${advancedAnn.fontSize * scale}px`,
+                                                                fontFamily: advancedAnn.fontFamily,
+                                                                color: advancedAnn.color,
+                                                                letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
+                                                                lineHeight: advancedAnn.lineHeight,
+                                                                width: `${Math.max(100, advancedAnn.width * scale)}px`,
+                                                                height: `${Math.max(40, advancedAnn.height * scale)}px`,
+                                                                pointerEvents: 'auto'
+                                                            }}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                                    setEditingAdvancedTextId(null);
+                                                                }
+                                                            }}
+                                                            rows={advancedAnn.text.split('\n').length || 1}
+                                                        />
+                                                    </div>
+                                                );
+                                            })
+                                        }
                                     </div>
-                                )}
 
-                                {/* Interactive Handles for Selected Elements */}
-                                {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
-                                    if (!('x' in ann) || !('width' in ann)) return null;
-
-                                    // Check if this is a line-based shape (arrow, line, double-arrow)
-                                    const isLineBased = ['arrow', 'double-arrow', 'line'].includes(ann.type);
-
-                                    return (
+                                    {/* Cursor Follower for Signature Tool */}
+                                    {activeTool === 'sign' && mousePos && signatureData && currentPage === idx && (
                                         <div
-                                            key={`ui-${ann.id}`}
-                                            className="absolute pointer-events-none"
+                                            className="absolute pointer-events-none z-[60]"
                                             style={{
-                                                left: ann.x * scale,
-                                                top: ann.y * scale,
-                                                width: ann.width * scale,
-                                                height: ann.height * scale,
-                                                zIndex: 50
+                                                left: mousePos.x,
+                                                top: mousePos.y,
+                                                transform: 'translate(-50%, -50%)'
                                             }}
                                         >
-                                            {/* Dashed border - hide for line-based shapes */}
-                                            {!isLineBased && (
-                                                <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm cursor-move pointer-events-auto" />
-                                            )}
-
-                                            {/* Handles - dual for lines/arrows, four corners for rectangles */}
-                                            {isLineBased ? (
-                                                <>
-                                                    {/* Start point handle - positioned at actual line start (0, 0) */}
-                                                    <div
-                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
-                                                        style={{
-                                                            left: `${-6}px`,
-                                                            top: `${-6}px`
-                                                        }}
-                                                        onMouseDown={(e) => {
-                                                            e.stopPropagation();
-                                                            e.preventDefault();
-                                                            setIsResizing(ann.id);
-                                                            setResizingHandle('start');
-                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                        }}
-                                                    />
-
-                                                    {/* End point handle - positioned at actual line end (width, height) */}
-                                                    <div
-                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
-                                                        style={{
-                                                            left: `${ann.width * scale - 6}px`,
-                                                            top: `${ann.height * scale - 6}px`
-                                                        }}
-                                                        onMouseDown={(e) => {
-                                                            e.stopPropagation();
-                                                            e.preventDefault();
-                                                            setIsResizing(ann.id);
-                                                            setResizingHandle('end');
-                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                        }}
-                                                    />
-                                                </>
-                                            ) : (
-                                                /* Four corner handles for rectangles/circles */
-                                                <>
-                                                    {/* Top-left corner */}
-                                                    <div
-                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-nw-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
-                                                        style={{
-                                                            left: '-6px',
-                                                            top: '-6px'
-                                                        }}
-                                                        onMouseDown={(e) => {
-                                                            e.stopPropagation();
-                                                            e.preventDefault();
-                                                            setIsResizing(ann.id);
-                                                            setResizingHandle('top-left');
-                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                        }}
-                                                    />
-
-                                                    {/* Top-right corner */}
-                                                    <div
-                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-ne-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
-                                                        style={{
-                                                            right: '-6px',
-                                                            top: '-6px'
-                                                        }}
-                                                        onMouseDown={(e) => {
-                                                            e.stopPropagation();
-                                                            e.preventDefault();
-                                                            setIsResizing(ann.id);
-                                                            setResizingHandle('top-right');
-                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                        }}
-                                                    />
-
-                                                    {/* Bottom-left corner */}
-                                                    <div
-                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-sw-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
-                                                        style={{
-                                                            left: '-6px',
-                                                            bottom: '-6px'
-                                                        }}
-                                                        onMouseDown={(e) => {
-                                                            e.stopPropagation();
-                                                            e.preventDefault();
-                                                            setIsResizing(ann.id);
-                                                            setResizingHandle('bottom-left');
-                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                        }}
-                                                    />
-
-                                                    {/* Bottom-right corner */}
-                                                    <div
-                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-se-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
-                                                        style={{
-                                                            right: '-6px',
-                                                            bottom: '-6px'
-                                                        }}
-                                                        onMouseDown={(e) => {
-                                                            e.stopPropagation();
-                                                            e.preventDefault();
-                                                            setIsResizing(ann.id);
-                                                            setResizingHandle('bottom-right');
-                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                        }}
-                                                    />
-                                                </>
-                                            )}
-
-                                            {/* Delete Button */}
-                                            <button
-                                                onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
-                                                className="absolute -top-10 left-1/2 -translate-x-1/2 w-8 h-8 flex items-center justify-center bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-xl pointer-events-auto transition-all hover:scale-110 active:scale-95 animate-in zoom-in duration-200"
-                                                title={t('Delete Annotation')}
-                                            >
-                                                <X size={16} strokeWidth={3} />
-                                            </button>
+                                            <img
+                                                src={signatureData}
+                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-2xl"
+                                                style={{ width: `${200 * scale}px`, height: 'auto' }}
+                                            />
+                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                                Place Signature
+                                            </div>
                                         </div>
-                                    );
-                                })}
-                            </div>
-                        ))}
+                                    )}
+
+                                    {/* Cursor Follower for Professional Text Tool */}
+                                    {activeTool === 'advanced-text' && mousePos && currentPage === idx && (
+                                        <div
+                                            className="absolute pointer-events-none z-[60]"
+                                            style={{
+                                                left: mousePos.x,
+                                                top: mousePos.y
+                                            }}
+                                        >
+                                            <div
+                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
+                                                style={{
+                                                    color: advancedTextToolConfig.color,
+                                                    fontSize: `${advancedTextToolConfig.fontSize * scale}px`,
+                                                    fontFamily: advancedTextToolConfig.fontFamily,
+                                                    letterSpacing: `${advancedTextToolConfig.letterSpacing * scale}px`,
+                                                    lineHeight: advancedTextToolConfig.lineHeight
+                                                }}
+                                            >
+                                                {'Professional Text'}
+                                            </div>
+                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                                Place Professional Text
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Cursor Follower for Text Tool */}
+                                    {activeTool === 'text' && mousePos && currentPage === idx && (
+                                        <div
+                                            className="absolute pointer-events-none z-[60]"
+                                            style={{
+                                                left: mousePos.x,
+                                                top: mousePos.y
+                                            }}
+                                        >
+                                            <div
+                                                className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre"
+                                                style={{
+                                                    color: currentText === '' ? 'rgba(0,0,0,0.3)' : currentColor,
+                                                    fontSize: `${fontSize * scale}px`,
+                                                    fontFamily: currentFontFamily,
+                                                    fontWeight: isBold ? 'bold' : 'normal',
+                                                    fontStyle: currentText === '' ? 'italic' : (isItalic ? 'italic' : 'normal'),
+                                                    textDecoration: isUnderline ? 'underline' : 'none',
+                                                    letterSpacing: `${letterSpacing * scale}px`,
+                                                    lineHeight: lineHeight,
+                                                    textAlign: textAlign,
+                                                    backgroundColor: textBackgroundColor,
+                                                    borderColor: textBorderColor,
+                                                    borderWidth: `${textBorderWidth * scale}px`,
+                                                    borderStyle: 'solid'
+                                                }}
+                                            >
+                                                {currentText || 'Type something...'}
+                                            </div>
+                                            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                                Place Text
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Color Picker Follower */}
+                                    {activeTool === 'color-picker' && mousePos && currentPage === idx && (
+                                        <div
+                                            className="absolute pointer-events-none z-[60] flex flex-col items-center gap-2"
+                                            style={{
+                                                left: mousePos.x,
+                                                top: mousePos.y,
+                                                transform: 'translate(-50%, -120%)'
+                                            }}
+                                        >
+                                            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 rounded-xl shadow-2xl animate-in fade-in zoom-in duration-200">
+                                                <div
+                                                    className="w-6 h-6 rounded-lg shadow-inner ring-1 ring-black/10"
+                                                    style={{ backgroundColor: hoveredColor || 'transparent' }}
+                                                />
+                                                <span className="text-[10px] font-black font-mono text-slate-700 dark:text-slate-300">
+                                                    {hoveredColor || 'Detecting...'}
+                                                </span>
+                                                {copyFeedback === hoveredColor && (
+                                                    <div className="flex items-center gap-1 text-emerald-500 ml-1">
+                                                        <Copy size={12} />
+                                                        <span className="text-[8px] font-black uppercase tracking-tighter">Copied!</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="bg-indigo-600 text-white text-[8px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
+                                                Click to Copy
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Interactive Handles for Selected Elements */}
+                                    {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
+                                        if (!('x' in ann) || !('width' in ann)) return null;
+
+                                        // Check if this is a line-based shape (arrow, line, double-arrow)
+                                        const isLineBased = ['arrow', 'double-arrow', 'line'].includes(ann.type);
+
+                                        return (
+                                            <div
+                                                key={`ui-${ann.id}`}
+                                                className="absolute pointer-events-none"
+                                                style={{
+                                                    left: ann.x * scale,
+                                                    top: ann.y * scale,
+                                                    width: ann.width * scale,
+                                                    height: ann.height * scale,
+                                                    zIndex: 50
+                                                }}
+                                            >
+                                                {/* Dashed border - hide for line-based shapes */}
+                                                {!isLineBased && (
+                                                    <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm cursor-move pointer-events-auto" />
+                                                )}
+
+                                                {/* Handles - dual for lines/arrows, four corners for rectangles */}
+                                                {isLineBased ? (
+                                                    <>
+                                                        {/* Start point handle - positioned at actual line start (0, 0) */}
+                                                        <div
+                                                            className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                            style={{
+                                                                left: `${-6}px`,
+                                                                top: `${-6}px`
+                                                            }}
+                                                            onMouseDown={(e) => {
+                                                                e.stopPropagation();
+                                                                e.preventDefault();
+                                                                setIsResizing(ann.id);
+                                                                setResizingHandle('start');
+                                                                const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                                setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                            }}
+                                                        />
+
+                                                        {/* End point handle - positioned at actual line end (width, height) */}
+                                                        <div
+                                                            className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                            style={{
+                                                                left: `${ann.width * scale - 6}px`,
+                                                                top: `${ann.height * scale - 6}px`
+                                                            }}
+                                                            onMouseDown={(e) => {
+                                                                e.stopPropagation();
+                                                                e.preventDefault();
+                                                                setIsResizing(ann.id);
+                                                                setResizingHandle('end');
+                                                                const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                                setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                            }}
+                                                        />
+                                                    </>
+                                                ) : (
+                                                    /* Four corner handles for rectangles/circles */
+                                                    <>
+                                                        {/* Top-left corner */}
+                                                        <div
+                                                            className="absolute w-3 h-3 bg-white border-2 border-black cursor-nw-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                            style={{
+                                                                left: '-6px',
+                                                                top: '-6px'
+                                                            }}
+                                                            onMouseDown={(e) => {
+                                                                e.stopPropagation();
+                                                                e.preventDefault();
+                                                                setIsResizing(ann.id);
+                                                                setResizingHandle('top-left');
+                                                                const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                                setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                            }}
+                                                        />
+
+                                                        {/* Top-right corner */}
+                                                        <div
+                                                            className="absolute w-3 h-3 bg-white border-2 border-black cursor-ne-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                            style={{
+                                                                right: '-6px',
+                                                                top: '-6px'
+                                                            }}
+                                                            onMouseDown={(e) => {
+                                                                e.stopPropagation();
+                                                                e.preventDefault();
+                                                                setIsResizing(ann.id);
+                                                                setResizingHandle('top-right');
+                                                                const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                                setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                            }}
+                                                        />
+
+                                                        {/* Bottom-left corner */}
+                                                        <div
+                                                            className="absolute w-3 h-3 bg-white border-2 border-black cursor-sw-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                            style={{
+                                                                left: '-6px',
+                                                                bottom: '-6px'
+                                                            }}
+                                                            onMouseDown={(e) => {
+                                                                e.stopPropagation();
+                                                                e.preventDefault();
+                                                                setIsResizing(ann.id);
+                                                                setResizingHandle('bottom-left');
+                                                                const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                                setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                            }}
+                                                        />
+
+                                                        {/* Bottom-right corner */}
+                                                        <div
+                                                            className="absolute w-3 h-3 bg-white border-2 border-black cursor-se-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                            style={{
+                                                                right: '-6px',
+                                                                bottom: '-6px'
+                                                            }}
+                                                            onMouseDown={(e) => {
+                                                                e.stopPropagation();
+                                                                e.preventDefault();
+                                                                setIsResizing(ann.id);
+                                                                setResizingHandle('bottom-right');
+                                                                const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                                setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                            }}
+                                                        />
+                                                    </>
+                                                )}
+
+                                                {/* Delete Button */}
+                                                <button
+                                                    onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
+                                                    className="absolute -top-10 left-1/2 -translate-x-1/2 w-8 h-8 flex items-center justify-center bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-xl pointer-events-auto transition-all hover:scale-110 active:scale-95 animate-in zoom-in duration-200"
+                                                    title={t('Delete Annotation')}
+                                                >
+                                                    <X size={16} strokeWidth={3} />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ))}
+                        </div>
                     </div>
 
                     {/* Right Property Sidebar */}
