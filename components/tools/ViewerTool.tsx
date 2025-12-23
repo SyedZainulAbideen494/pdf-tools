@@ -1552,7 +1552,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       container.addEventListener('wheel', handleWheel, { passive: false });
       return () => container.removeEventListener('wheel', handleWheel);
     }
-  }, []);
+  }, [file]);
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
