@@ -11,9 +11,9 @@ type SecurityMode = 'protect' | 'unlock';
 
 export const EncryptTool = () => {
   const { t } = useTranslation();
-  const [file, setFile] = useState<UploadedFile | null>(null);
+  const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
-  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [downloadUrls, setDownloadUrls] = useState<{ name: string; url: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<SecurityMode>('protect');
 
@@ -29,17 +29,26 @@ export const EncryptTool = () => {
   const [allowCopying, setAllowCopying] = useState(true);
   const [allowModifying, setAllowModifying] = useState(true);
 
-  const handleFileSelected = (files: UploadedFile[]) => {
-    if (files.length > 0) {
-      setFile(files[0]);
+  // Track individual file processing status
+  const [fileStatuses, setFileStatuses] = useState<{ [key: string]: 'pending' | 'processing' | 'success' | 'error' }>({});
+  const [fileErrors, setFileErrors] = useState<{ [key: string]: string }>({});
+
+  const handleFileSelected = (selectedFiles: UploadedFile[]) => {
+    if (selectedFiles.length > 0) {
+      setFiles(selectedFiles);
       setStatus(MergeStatus.IDLE);
-      setDownloadUrl(null);
+      setDownloadUrls([]);
       setError(null);
+      // Initialize file statuses
+      const statuses: { [key: string]: 'pending' } = {};
+      selectedFiles.forEach(f => statuses[f.name] = 'pending');
+      setFileStatuses(statuses);
+      setFileErrors({});
     }
   };
 
   const handleEncrypt = async () => {
-    if (!file) return;
+    if (files.length === 0) return;
     if (!userPassword) {
       setError("Please set at least a user password.");
       return;
@@ -47,64 +56,116 @@ export const EncryptTool = () => {
 
     setStatus(MergeStatus.PROCESSING);
     setError(null);
+    const urls: { name: string; url: string }[] = [];
+    const newFileStatuses = { ...fileStatuses };
+    const newFileErrors = { ...fileErrors };
 
-    try {
-      const pdfBytes = await encryptPdf(file.file, {
-        userPassword,
-        ownerPassword: ownerPassword || userPassword,
-        permissions: {
-          printing: allowPrinting,
-          copying: allowCopying,
-          modifying: allowModifying
-        }
-      });
+    for (const file of files) {
+      try {
+        newFileStatuses[file.name] = 'processing';
+        setFileStatuses({ ...newFileStatuses });
 
-      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      setDownloadUrl(url);
+        const pdfBytes = await encryptPdf(file.file, {
+          userPassword,
+          ownerPassword: ownerPassword || userPassword,
+          permissions: {
+            printing: allowPrinting,
+            copying: allowCopying,
+            modifying: allowModifying
+          }
+        });
+
+        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        urls.push({ name: file.name, url });
+
+        newFileStatuses[file.name] = 'success';
+        setFileStatuses({ ...newFileStatuses });
+      } catch (err: any) {
+        console.error(`Error encrypting ${file.name}:`, err);
+        newFileStatuses[file.name] = 'error';
+        newFileErrors[file.name] = err.message || "Failed to encrypt PDF.";
+        setFileStatuses({ ...newFileStatuses });
+        setFileErrors({ ...newFileErrors });
+      }
+    }
+
+    setDownloadUrls(urls);
+
+    if (urls.length === files.length) {
       setStatus(MergeStatus.SUCCESS);
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || "Failed to encrypt PDF.");
+    } else if (urls.length > 0) {
+      setStatus(MergeStatus.SUCCESS);
+      setError(`${urls.length} of ${files.length} files encrypted successfully.`);
+    } else {
       setStatus(MergeStatus.ERROR);
+      setError("Failed to encrypt all files.");
     }
   };
 
   const handleUnlock = async () => {
-    if (!file) return;
+    if (files.length === 0) return;
 
     setStatus(MergeStatus.PROCESSING);
     setError(null);
+    const urls: { name: string; url: string }[] = [];
+    const newFileStatuses = { ...fileStatuses };
+    const newFileErrors = { ...fileErrors };
 
-    try {
-      const pdfBytes = await unprotectPdf(file.file, unlockPassword);
+    for (const file of files) {
+      try {
+        newFileStatuses[file.name] = 'processing';
+        setFileStatuses({ ...newFileStatuses });
 
-      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      setDownloadUrl(url);
-      setStatus(MergeStatus.SUCCESS);
-    } catch (err: any) {
-      console.error(err);
-      if (err.name === 'PasswordException' || err.message?.includes('password')) {
-        setError("Invalid password. Please check and try again.");
-      } else {
-        setError(err.message || "Failed to unlock PDF. Some files might have strong encryption that prevents browser-side unlocking.");
+        const pdfBytes = await unprotectPdf(file.file, unlockPassword);
+
+        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        urls.push({ name: file.name, url });
+
+        newFileStatuses[file.name] = 'success';
+        setFileStatuses({ ...newFileStatuses });
+      } catch (err: any) {
+        console.error(`Error unlocking ${file.name}:`, err);
+        newFileStatuses[file.name] = 'error';
+
+        if (err.name === 'PasswordException' || err.message?.includes('password')) {
+          newFileErrors[file.name] = "Invalid password.";
+        } else {
+          newFileErrors[file.name] = err.message || "Failed to unlock PDF.";
+        }
+
+        setFileStatuses({ ...newFileStatuses });
+        setFileErrors({ ...newFileErrors });
       }
+    }
+
+    setDownloadUrls(urls);
+
+    if (urls.length === files.length) {
+      setStatus(MergeStatus.SUCCESS);
+    } else if (urls.length > 0) {
+      setStatus(MergeStatus.SUCCESS);
+      setError(`${urls.length} of ${files.length} files unlocked successfully.`);
+    } else {
       setStatus(MergeStatus.ERROR);
+      setError("Failed to unlock all files. Please check the password.");
     }
   };
 
   const reset = () => {
-    setFile(null);
+    setFiles([]);
     setStatus(MergeStatus.IDLE);
-    setDownloadUrl(null);
+    setDownloadUrls([]);
     setError(null);
     setUserPassword('');
     setOwnerPassword('');
     setUnlockPassword('');
+    setFileStatuses({});
+    setFileErrors({});
   };
 
-  if (!file) {
+  if (files.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
@@ -141,7 +202,7 @@ export const EncryptTool = () => {
               onFilesSelected={handleFileSelected}
               title={mode === 'protect' ? t('encrypt_tool.upload_protect') : t('encrypt_tool.upload_unlock')}
               subtitle={mode === 'protect' ? t('encrypt_tool.select_protect') : t('encrypt_tool.select_unlock')}
-              allowMultiple={false}
+              allowMultiple={true}
             />
           </div>
 
@@ -186,13 +247,49 @@ export const EncryptTool = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-6 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'}`}>
-              <ShieldAlert size={24} />
+          <div className="p-6 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-4 mb-4">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'}`}>
+                <ShieldAlert size={24} />
+              </div>
+              <div>
+                <div className="font-black text-slate-800 dark:text-white">{files.length} {files.length === 1 ? 'File' : 'Files'} Selected</div>
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Batch Mode</div>
+              </div>
             </div>
-            <div>
-              <div className="font-black text-slate-800 dark:text-white truncate max-w-sm">{file.name}</div>
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{file.size}</div>
+
+            {/* File List */}
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {files.map((file, index) => {
+                const fileStatus = fileStatuses[file.name] || 'pending';
+                const fileError = fileErrors[file.name];
+
+                return (
+                  <div key={index} className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-slate-700 dark:text-slate-200 truncate text-sm">{file.name}</div>
+                      <div className="text-[10px] text-slate-400">{file.size}</div>
+                      {fileError && (
+                        <div className="text-[10px] text-rose-500 mt-1">{fileError}</div>
+                      )}
+                    </div>
+                    <div className="ml-4">
+                      {fileStatus === 'pending' && (
+                        <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+                      )}
+                      {fileStatus === 'processing' && (
+                        <Loader2 size={20} className="animate-spin text-indigo-600" />
+                      )}
+                      {fileStatus === 'success' && (
+                        <Check size={20} className="text-emerald-600" />
+                      )}
+                      {fileStatus === 'error' && (
+                        <AlertCircle size={20} className="text-rose-600" />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -310,20 +407,52 @@ export const EncryptTool = () => {
                 <div className="p-6 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 rounded-2xl flex items-center gap-4">
                   <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl shadow-sm"><Check className="text-emerald-500" size={24} /></div>
                   <div>
-                    <h3 className="font-black text-emerald-900 dark:text-emerald-400">{mode === 'protect' ? t('encrypt_tool.success_protect') : t('encrypt_tool.success_unlock')}</h3>
-                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest">{mode === 'protect' ? t('encrypt_tool.success_protect_desc') : t('encrypt_tool.success_unlock_desc')}</p>
+                    <h3 className="font-black text-emerald-900 dark:text-emerald-400">
+                      {downloadUrls.length} {downloadUrls.length === 1 ? 'File' : 'Files'} {mode === 'protect' ? 'Protected' : 'Unlocked'}
+                    </h3>
+                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest">
+                      {mode === 'protect' ? t('encrypt_tool.success_protect_desc') : t('encrypt_tool.success_unlock_desc')}
+                    </p>
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <a
-                    href={downloadUrl!}
-                    download={`${mode === 'protect' ? 'protected' : 'unlocked'}_${file.name}`}
-                    className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
-                  >
-                    <Download size={22} />
-                    {mode === 'protect' ? t('encrypt_tool.download_protected') : t('encrypt_tool.download_unlocked')}
-                  </a>
+                {/* Individual file downloads */}
+                <div className="space-y-2 max-h-80 overflow-y-auto">
+                  {downloadUrls.map((item, index) => (
+                    <a
+                      key={index}
+                      href={item.url}
+                      download={`${mode === 'protect' ? 'protected' : 'unlocked'}_${item.name}`}
+                      className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-300 transition-all group"
+                    >
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <Check size={18} className="text-emerald-600 shrink-0" />
+                        <span className="font-bold text-slate-700 dark:text-slate-200 truncate text-sm">{item.name}</span>
+                      </div>
+                      <Download size={18} className="text-emerald-600 group-hover:translate-y-0.5 transition-transform shrink-0 ml-2" />
+                    </a>
+                  ))}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-4 pt-2">
+                  {downloadUrls.length > 1 && (
+                    <button
+                      onClick={() => {
+                        downloadUrls.forEach((item, index) => {
+                          setTimeout(() => {
+                            const link = document.createElement('a');
+                            link.href = item.url;
+                            link.download = `${mode === 'protect' ? 'protected' : 'unlocked'}_${item.name}`;
+                            link.click();
+                          }, index * 100);
+                        });
+                      }}
+                      className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+                    >
+                      <Download size={22} />
+                      Download All ({downloadUrls.length})
+                    </button>
+                  )}
                   <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
                     <RefreshCw size={22} className="mr-2 inline" />
                     {t('Start Over')}

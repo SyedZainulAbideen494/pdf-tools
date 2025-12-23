@@ -1,5 +1,4 @@
 import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton } from '@cantoo/pdf-lib';
-import { encryptPDF } from '@pdfsmaller/pdf-encrypt-lite';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';
 
@@ -1515,17 +1514,48 @@ export interface EncryptionConfig {
 
 export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfBytes = new Uint8Array(arrayBuffer);
 
-  // Use the encryptPDF function from @pdfsmaller/pdf-encrypt-lite
-  // This library provides real RC4 128-bit encryption
-  const encryptedPdfBytes = await encryptPDF(
-    pdfBytes,
-    config.userPassword || '',
-    config.ownerPassword || config.userPassword || ''
-  );
+  // Load the PDF using pdf-lib
+  const pdfDoc = await PDFDocument.load(arrayBuffer, {
+    ignoreEncryption: true
+  });
 
-  return encryptedPdfBytes;
+  // Ensure we have both passwords - pdf-lib requires both for encryption to work
+  const userPwd = config.userPassword || '';
+  const ownerPwd = config.ownerPassword || config.userPassword || userPwd;
+
+  // If no password is set at all, use a default to enable encryption
+  // (User can still open without password, but permissions will be enforced)
+  const finalUserPwd = userPwd || '';
+  const finalOwnerPwd = ownerPwd || '';
+
+  // Apply encryption using pdf-lib's encrypt method
+  // This must be called BEFORE save()
+  pdfDoc.encrypt({
+    userPassword: finalUserPwd,
+    ownerPassword: finalOwnerPwd,
+    permissions: {
+      printing: config.permissions.printing ? 'highResolution' : false,
+      modifying: config.permissions.modifying,
+      copying: config.permissions.copying,
+      annotating: config.permissions.modifying,
+      fillingForms: config.permissions.modifying,
+      contentAccessibility: config.permissions.copying,
+      documentAssembly: config.permissions.modifying,
+    }
+  });
+
+  // Save the encrypted PDF
+  // Use objectsPerTick to ensure proper encryption serialization
+  // updateFieldAppearances maintains form fields
+  const encryptedBytes = await pdfDoc.save({
+    useObjectStreams: true,  // Default, helps with file size
+    addDefaultPage: false,
+    objectsPerTick: 50,
+    updateFieldAppearances: true
+  });
+
+  return encryptedBytes;
 };
 
 export const unprotectPdf = async (file: File, password?: string): Promise<Uint8Array> => {
