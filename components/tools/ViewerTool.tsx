@@ -1755,60 +1755,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setPendingSignatures(prev => prev.filter(sig => sig.id !== id));
   };
 
-  const burnSignature = async () => {
-    await handleSaveDocument(false);
-  };
-
-  const burnTextAnnotations = async () => {
-    await handleSaveDocument(false);
-  };
-
-  const handlePreview = async () => {
-    if (!file) return;
-    setLoading(true);
-
-    try {
-      const formattedSignatures = pendingSignatures.map(s => ({
-        pngImageBase64: s.dataUrl,
-        pageIndex: s.pageIndex,
-        x: s.pdfX,
-        y: s.pdfY,
-        width: s.pdfWidth,
-        height: s.pdfHeight
-      }));
-
-      const formattedText = textAnnotations
-        .filter(ann => ann.text.trim().length > 0)
-        .map(ann => ({
-          text: ann.text,
-          pageIndex: ann.pageIndex,
-          x: ann.x,
-          y: ann.y,
-          fontSize: ann.fontSize,
-          fontFamily: ann.fontFamily,
-          color: ann.color,
-          letterSpacing: ann.letterSpacing,
-          lineHeight: ann.lineHeight
-        }));
-
-      const newPdfBytes = await applyFullModificationsToPdf(
-        file.file,
-        formattedText,
-        formattedSignatures
-      );
-
-      const blob = new Blob([newPdfBytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) {
-      console.error("Preview generation failed:", error);
-      alert(t("Failed to generate preview."));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSaveDocument = async (isSaveAs: boolean = false) => {
     if (!file || !pdfDoc) return;
     setLoading(true);
@@ -1874,6 +1820,60 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     } catch (e) {
       console.error("Failed to save document:", e);
       alert(t("Failed to save document."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const burnSignature = async () => {
+    await handleSaveDocument(false);
+  };
+
+  const burnTextAnnotations = async () => {
+    await handleSaveDocument(false);
+  };
+
+  const handlePreview = async () => {
+    if (!file) return;
+    setLoading(true);
+
+    try {
+      const formattedSignatures = pendingSignatures.map(s => ({
+        pngImageBase64: s.dataUrl,
+        pageIndex: s.pageIndex,
+        x: s.pdfX,
+        y: s.pdfY,
+        width: s.pdfWidth,
+        height: s.pdfHeight
+      }));
+
+      const formattedText = textAnnotations
+        .filter(ann => ann.text.trim().length > 0)
+        .map(ann => ({
+          text: ann.text,
+          pageIndex: ann.pageIndex,
+          x: ann.x,
+          y: ann.y,
+          fontSize: ann.fontSize,
+          fontFamily: ann.fontFamily,
+          color: ann.color,
+          letterSpacing: ann.letterSpacing,
+          lineHeight: ann.lineHeight
+        }));
+
+      const newPdfBytes = await applyFullModificationsToPdf(
+        file.file,
+        formattedText,
+        formattedSignatures
+      );
+
+      const blob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      console.error("Preview generation failed:", error);
+      alert(t("Failed to generate preview."));
     } finally {
       setLoading(false);
     }
