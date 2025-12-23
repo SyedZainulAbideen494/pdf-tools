@@ -365,6 +365,10 @@ export const EncryptTool = () => {
                               {showUserPass ? <EyeOff size={20} /> : <Eye size={20} />}
                             </button>
                           </div>
+                          <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
+                            <Key size={12} className="mt-0.5 shrink-0" />
+                            <span>Required to open the PDF. When unlocking, this password will <strong>force rasterization</strong> to ensure all restrictions are removed.</span>
+                          </p>
                         </div>
 
                         <div>
@@ -384,6 +388,10 @@ export const EncryptTool = () => {
                               {showOwnerPass ? <EyeOff size={20} /> : <Eye size={20} />}
                             </button>
                           </div>
+                          <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
+                            <ShieldCheck size={12} className="mt-0.5 shrink-0" />
+                            <span>Full administrative access. When unlocking, this password <strong>preserves original PDF quality</strong> (no rasterization).</span>
+                          </p>
                         </div>
                       </div>
                     </div>
