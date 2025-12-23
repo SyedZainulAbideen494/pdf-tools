@@ -424,8 +424,42 @@ export const AnnotateTool: React.FC = () => {
     const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
     const [isMoving, setIsMoving] = useState<string | null>(null);
     const [isResizing, setIsResizing] = useState<string | null>(null);
+    const [resizingHandle, setResizingHandle] = useState<'start' | 'end' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | null>(null); // Track which handle is being dragged
 
     const containerRef = useRef<HTMLDivElement>(null);
+
+    // Helper function to get cursor style based on active tool
+    const getCursorStyle = (): string => {
+        switch (activeTool) {
+            case 'pen':
+            case 'highlighter':
+                return 'cursor-crosshair';
+            case 'text':
+            case 'advanced-text':
+                return 'cursor-text';
+            case 'select':
+                return 'cursor-default';
+            case 'eraser':
+                return 'cursor-not-allowed';
+            case 'color-picker':
+                return 'cursor-crosshair';
+            case 'rect':
+            case 'rect-filled':
+            case 'circle':
+            case 'circle-filled':
+            case 'arrow':
+            case 'double-arrow':
+            case 'line':
+            case 'checkmark':
+            case 'cross':
+            case 'numbering':
+            case 'emoji':
+            case 'sign':
+                return 'cursor-crosshair';
+            default:
+                return 'cursor-default';
+        }
+    };
 
     const handleFileSelected = async (files: UploadedFile[]) => {
         if (files.length > 0) {
@@ -548,6 +582,7 @@ export const AnnotateTool: React.FC = () => {
             };
             setAnnotations(prev => [...prev, newAnnotation]);
             setSelectedId(newAnnotation.id);
+            // Tool will be deselected in handleMouseUp after drawing is complete
         } else if (activeTool === 'checkmark' || activeTool === 'cross') {
             saveToUndo();
             const size = 30;
@@ -584,7 +619,9 @@ export const AnnotateTool: React.FC = () => {
             };
             setAnnotations(prev => [...prev, newNum]);
             setNextNumber(prev => prev + 1);
-            // We stay in numbering mode to allow sequential clicks
+            // Deselect tool after placing numbering for one-time use
+            setActiveTool('select');
+            setSelectedId(newNum.id);
         } else if (activeTool === 'emoji') {
             saveToUndo();
             const eSize = 40;
@@ -740,6 +777,32 @@ export const AnnotateTool: React.FC = () => {
         if (isMoving && dragStart) {
             setAnnotations(prev => prev.map(ann => {
                 if (ann.id === isMoving && 'x' in ann) {
+                    // Get the page dimensions for boundary checking
+                    const page = pages[ann.pageIndex];
+                    if (page) {
+                        const viewport = page.getViewport({ scale: 1.0 });
+                        const pageWidth = viewport.width;
+                        const pageHeight = viewport.height;
+
+                        // Calculate new position
+                        let newX = ann.x + (x - dragStart.x);
+                        let newY = ann.y + (y - dragStart.y);
+
+                        // Use the annotation's width and height if available
+                        const annWidth = 'width' in ann ? ann.width : 0;
+                        const annHeight = 'height' in ann ? ann.height : 0;
+
+                        // Constrain to page boundaries
+                        newX = Math.max(0, Math.min(pageWidth - Math.abs(annWidth), newX));
+                        newY = Math.max(0, Math.min(pageHeight - Math.abs(annHeight), newY));
+
+                        return {
+                            ...ann,
+                            x: newX,
+                            y: newY
+                        } as any;
+                    }
+                    // Fallback if page not found
                     return {
                         ...ann,
                         x: ann.x + (x - dragStart.x),
@@ -755,13 +818,87 @@ export const AnnotateTool: React.FC = () => {
         if (isResizing && dragStart) {
             setAnnotations(prev => prev.map(ann => {
                 if (ann.id === isResizing) {
+                    // Check if this is a line-based shape
+                    const isLineBased = ['arrow', 'double-arrow', 'line'].includes(ann.type);
+
                     if (ann.type === 'advanced-text') {
                         // Resizing advanced text changes font size
                         const newSize = Math.max(8, (x - ann.x) * 1.5);
                         const dims = getTextDimensions(ann.text, newSize, ann.fontFamily, false);
                         return { ...ann, fontSize: newSize, width: dims.width, height: dims.height };
                     }
+
+                    if ('width' in ann && isLineBased && resizingHandle) {
+                        // Handle line-based shapes with independent start/end point control
+                        if (resizingHandle === 'start') {
+                            // Dragging the start point: update x, y and adjust width/height
+                            const deltaX = x - ann.x;
+                            const deltaY = y - ann.y;
+                            return {
+                                ...ann,
+                                x: x,
+                                y: y,
+                                width: ann.width - deltaX,
+                                height: ann.height - deltaY
+                            } as any;
+                        } else {
+                            // Dragging the end point: only adjust width/height
+                            return {
+                                ...ann,
+                                width: x - ann.x,
+                                height: y - ann.y
+                            } as any;
+                        }
+                    }
+
+
+                    if ('width' in ann && resizingHandle && !isLineBased) {
+                        // Handle four corner resize for rectangles/circles
+                        switch (resizingHandle) {
+                            case 'top-left':
+                                // Drag top-left: adjust x, y, width, height (opposite corner fixed)
+                                const deltaXTL = x - ann.x;
+                                const deltaYTL = y - ann.y;
+                                return {
+                                    ...ann,
+                                    x: x,
+                                    y: y,
+                                    width: Math.max(20, ann.width - deltaXTL),
+                                    height: Math.max(20, ann.height - deltaYTL)
+                                } as any;
+
+                            case 'top-right':
+                                // Drag top-right: adjust y, width, height (bottom-left fixed)
+                                const deltaYTR = y - ann.y;
+                                return {
+                                    ...ann,
+                                    y: y,
+                                    width: Math.max(20, x - ann.x),
+                                    height: Math.max(20, ann.height - deltaYTR)
+                                } as any;
+
+                            case 'bottom-left':
+                                // Drag bottom-left: adjust x, width, height (top-right fixed)
+                                const deltaXBL = x - ann.x;
+                                return {
+                                    ...ann,
+                                    x: x,
+                                    width: Math.max(20, ann.width - deltaXBL),
+                                    height: Math.max(20, y - ann.y)
+                                } as any;
+
+                            case 'bottom-right':
+                                // Drag bottom-right: only adjust width, height (top-left fixed)
+                                return {
+                                    ...ann,
+                                    width: Math.max(20, x - ann.x),
+                                    height: Math.max(20, y - ann.y)
+                                } as any;
+                        }
+                    }
+
                     if ('width' in ann) {
+                        // Default resize for rectangles, circles, etc.
                         const newWidth = Math.max(20, x - ann.x);
                         const newHeight = ann.type === 'image' ? (newWidth * (ann.height / ann.width)) : Math.max(20, y - ann.y);
                         return {
@@ -805,10 +942,20 @@ export const AnnotateTool: React.FC = () => {
             setAnnotations(prev => [...prev, newPath]);
             setIsDrawing(false);
             setCurrentPath([]);
+            // Deselect pen/highlighter tool after drawing for one-time use
+            setActiveTool('select');
+            setSelectedId(newPath.id);
         }
+
+        // Deselect shape tools after drawing is complete (on mouse up)
+        if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled'].includes(activeTool)) {
+            setActiveTool('select');
+        }
+
         setDragStart(null);
         setIsMoving(null);
         setIsResizing(null);
+        setResizingHandle(null); // Reset handle tracking
     };
 
     const removeAnnotation = (id: string) => {
@@ -1331,7 +1478,7 @@ export const AnnotateTool: React.FC = () => {
                             <div
                                 key={idx}
                                 id={`ann-page-${idx}`}
-                                className={`relative shadow-2xl bg-white mb-12 rounded-sm transition-all duration-500 scale-in ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''}`}
+                                className={`relative shadow-2xl bg-white mb-12 rounded-sm transition-all duration-500 scale-in select-none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''} ${getCursorStyle()}`}
                                 onMouseDown={(e) => { setCurrentPage(idx); handleMouseDown(e, idx); }}
                                 onMouseMove={handleMouseMove}
                                 onMouseUp={() => handleMouseUp(idx)}
@@ -1534,7 +1681,7 @@ export const AnnotateTool: React.FC = () => {
                                                         }}
                                                         onChange={(e) => updateAdvancedText(ann.id, { text: e.target.value })}
                                                         onBlur={() => setEditingAdvancedTextId(null)}
-                                                        className="bg-white/90 dark:bg-slate-900/90 border border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm"
+                                                        className="bg-white/90 dark:bg-slate-900/90 border border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
                                                         style={{
                                                             fontSize: `${advancedAnn.fontSize * scale}px`,
                                                             fontFamily: advancedAnn.fontFamily,
@@ -1668,6 +1815,10 @@ export const AnnotateTool: React.FC = () => {
                                 {/* Interactive Handles for Selected Elements */}
                                 {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
                                     if (!('x' in ann) || !('width' in ann)) return null;
+
+                                    // Check if this is a line-based shape (arrow, line, double-arrow)
+                                    const isLineBased = ['arrow', 'double-arrow', 'line'].includes(ann.type);
+
                                     return (
                                         <div
                                             key={`ui-${ann.id}`}
@@ -1680,38 +1831,129 @@ export const AnnotateTool: React.FC = () => {
                                                 zIndex: 50
                                             }}
                                         >
-                                            <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm" />
+                                            {/* Dashed border - hide for line-based shapes */}
+                                            {!isLineBased && (
+                                                <div className="absolute inset-0 border-2 border-indigo-600 border-dashed animate-pulse rounded-sm cursor-move pointer-events-auto" />
+                                            )}
 
-                                            {/* Resize Handle (Bottom-Right) */}
-                                            <div
-                                                className="absolute -right-3 -bottom-3 w-6 h-6 bg-white dark:bg-slate-900 border-2 border-indigo-600 rounded-full cursor-nwse-resize pointer-events-auto shadow-xl flex items-center justify-center hover:scale-125 transition-transform"
-                                                onMouseDown={(e) => {
-                                                    e.stopPropagation();
-                                                    e.preventDefault();
-                                                    setIsResizing(ann.id);
-                                                    const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
-                                                    setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
-                                                }}
-                                            >
-                                                <div className="w-2 h-2 bg-indigo-600 rounded-full" />
-                                            </div>
+                                            {/* Handles - dual for lines/arrows, four corners for rectangles */}
+                                            {isLineBased ? (
+                                                <>
+                                                    {/* Start point handle - positioned at actual line start (0, 0) */}
+                                                    <div
+                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                        style={{
+                                                            left: `${-6}px`,
+                                                            top: `${-6}px`
+                                                        }}
+                                                        onMouseDown={(e) => {
+                                                            e.stopPropagation();
+                                                            e.preventDefault();
+                                                            setIsResizing(ann.id);
+                                                            setResizingHandle('start');
+                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                        }}
+                                                    />
 
-                                            {/* Floating Actions Tooltip */}
-                                            <div
-                                                className="absolute -top-14 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900 border border-slate-700 p-1.5 rounded-2xl shadow-2xl pointer-events-auto animate-in zoom-in duration-200 backdrop-blur-md"
-                                                onMouseDown={(e) => e.stopPropagation()}
+                                                    {/* End point handle - positioned at actual line end (width, height) */}
+                                                    <div
+                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                        style={{
+                                                            left: `${ann.width * scale - 6}px`,
+                                                            top: `${ann.height * scale - 6}px`
+                                                        }}
+                                                        onMouseDown={(e) => {
+                                                            e.stopPropagation();
+                                                            e.preventDefault();
+                                                            setIsResizing(ann.id);
+                                                            setResizingHandle('end');
+                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                        }}
+                                                    />
+                                                </>
+                                            ) : (
+                                                /* Four corner handles for rectangles/circles */
+                                                <>
+                                                    {/* Top-left corner */}
+                                                    <div
+                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-nw-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                        style={{
+                                                            left: '-6px',
+                                                            top: '-6px'
+                                                        }}
+                                                        onMouseDown={(e) => {
+                                                            e.stopPropagation();
+                                                            e.preventDefault();
+                                                            setIsResizing(ann.id);
+                                                            setResizingHandle('top-left');
+                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                        }}
+                                                    />
+
+                                                    {/* Top-right corner */}
+                                                    <div
+                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-ne-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                        style={{
+                                                            right: '-6px',
+                                                            top: '-6px'
+                                                        }}
+                                                        onMouseDown={(e) => {
+                                                            e.stopPropagation();
+                                                            e.preventDefault();
+                                                            setIsResizing(ann.id);
+                                                            setResizingHandle('top-right');
+                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                        }}
+                                                    />
+
+                                                    {/* Bottom-left corner */}
+                                                    <div
+                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-sw-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                        style={{
+                                                            left: '-6px',
+                                                            bottom: '-6px'
+                                                        }}
+                                                        onMouseDown={(e) => {
+                                                            e.stopPropagation();
+                                                            e.preventDefault();
+                                                            setIsResizing(ann.id);
+                                                            setResizingHandle('bottom-left');
+                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                        }}
+                                                    />
+
+                                                    {/* Bottom-right corner */}
+                                                    <div
+                                                        className="absolute w-3 h-3 bg-white border-2 border-black cursor-se-resize pointer-events-auto shadow-lg hover:scale-150 transition-transform"
+                                                        style={{
+                                                            right: '-6px',
+                                                            bottom: '-6px'
+                                                        }}
+                                                        onMouseDown={(e) => {
+                                                            e.stopPropagation();
+                                                            e.preventDefault();
+                                                            setIsResizing(ann.id);
+                                                            setResizingHandle('bottom-right');
+                                                            const rect = (e.currentTarget.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+                                                            setDragStart({ x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale });
+                                                        }}
+                                                    />
+                                                </>
+                                            )}
+
+                                            {/* Delete Button */}
+                                            <button
+                                                onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
+                                                className="absolute -top-10 left-1/2 -translate-x-1/2 w-8 h-8 flex items-center justify-center bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-xl pointer-events-auto transition-all hover:scale-110 active:scale-95 animate-in zoom-in duration-200"
+                                                title={t('Delete Annotation')}
                                             >
-                                                <div className="px-3 text-[10px] font-black uppercase text-slate-400 tracking-widest border-r border-slate-700">
-                                                    {ann.type} object
-                                                </div>
-                                                <button
-                                                    onMouseDown={(e) => { e.stopPropagation(); removeAnnotation(ann.id); }}
-                                                    className="w-8 h-8 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition-all"
-                                                    title={t('Delete Annotation')}
-                                                >
-                                                    <X size={16} />
-                                                </button>
-                                            </div>
+                                                <X size={16} strokeWidth={3} />
+                                            </button>
                                         </div>
                                     );
                                 })}
@@ -1807,7 +2049,7 @@ export const AnnotateTool: React.FC = () => {
                                                     setCurrentText(val);
                                                 }
                                             }}
-                                            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                                            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:ring-2 focus:ring-indigo-500 outline-none select-text"
                                             rows={3}
                                         />
                                     </div>
