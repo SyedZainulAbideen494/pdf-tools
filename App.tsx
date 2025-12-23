@@ -21,6 +21,7 @@ import { HashTool } from './components/tools/HashTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { DonateTool } from './components/tools/DonateTool';
 import { RepairTool } from './components/tools/RepairTool';
+import { SteganographyTool } from './components/tools/SteganographyTool';
 import { Footer } from './components/Footer';
 
 
@@ -81,6 +82,7 @@ export default function App() {
       [ToolType.DONATE]: t("Support Us"),
       [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
       [ToolType.REPAIR]: t("Repair PDF Title"),
+      [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -104,6 +106,7 @@ export default function App() {
       [ToolType.DONATE]: t("Help keep PDF Gator free"),
       [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
       [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
+      [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
@@ -179,6 +182,7 @@ export default function App() {
       case ToolType.DONATE: return <DonateTool />;
       case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
       case ToolType.REPAIR: return <RepairTool />;
+      case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
       default: return <MergeTool />;
     }
   };

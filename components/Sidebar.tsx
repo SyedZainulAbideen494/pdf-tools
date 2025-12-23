@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
@@ -62,6 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
         { id: ToolType.FORM_FILLER, label: t('Automated Form Filler'), icon: RefreshCw, desc: t('AI-Powered Bulk Fill'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
         { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
         { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+        { id: ToolType.STEGANOGRAPHY, label: t('Detect Steganography'), icon: ScanEye, desc: t('Find hidden data'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
       ]
     },
     {

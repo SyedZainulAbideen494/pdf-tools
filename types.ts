@@ -54,6 +54,7 @@ export enum ToolType {
   DONATE = 'DONATE',
   FORM_FILLER = 'FORM_FILLER',
   REPAIR = 'REPAIR',
+  STEGANOGRAPHY = 'STEGANOGRAPHY',
 }
 
 export interface EmailDraftRequest {
