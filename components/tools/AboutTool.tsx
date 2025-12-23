@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info, Shield, Zap, Globe, Heart, Smartphone, Download } from 'lucide-react';
+import { Info, Shield, Zap, Globe, Heart, Smartphone, Download, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
@@ -33,6 +33,16 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
             icon: Heart,
             title: t('about.features.free.title'),
             description: t('about.features.free.desc')
+        },
+        {
+            icon: Shield,
+            title: "Advanced PDF Security",
+            description: "Protect PDFs with owner/user passwords, batch mode support, and quality-preserving unlock. Download as ZIP for convenience."
+        },
+        {
+            icon: EyeOff,
+            title: "Steganography Detection",
+            description: "Detect hidden data, embedded files, metadata anomalies, and suspicious content in PDF files - all analyzed locally."
         },
         {
             icon: Zap,

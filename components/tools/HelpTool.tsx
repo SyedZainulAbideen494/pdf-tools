@@ -51,6 +51,21 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
             question: t('help.faqs.cert.q'),
             answer: t('help.faqs.cert.a'),
             icon: ShieldCheck
+        },
+        {
+            question: "What's the difference between Owner and User passwords?",
+            answer: "Owner password provides full administrative access and preserves PDF quality when unlocking. User password is for opening the PDF and forces rasterization when unlocking to ensure all restrictions are removed. Use owner password for best quality.",
+            icon: Lock
+        },
+        {
+            question: "Can I protect multiple PDFs at once?",
+            answer: "Yes! Batch mode allows you to protect or unlock multiple PDFs simultaneously. You can download them individually or as a single ZIP file for convenience.",
+            icon: Download
+        },
+        {
+            question: "How does Steganography Detection work?",
+            answer: "Our tool analyzes PDFs locally in your browser for embedded files, hidden text, metadata anomalies, and suspicious patterns. It scans attachments, streams, and document structure without uploading your files to any server.",
+            icon: Shield
         }
     ];
 
@@ -69,7 +84,8 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: t('Generate Hash'), desc: t('Verify file integrity'), id: ToolType.HASH },
         { name: t('Convert'), desc: t('To/From PDF formats'), id: ToolType.CONVERT },
         { name: t('Automated Form Filler'), desc: t('AI-Powered Bulk Fill'), id: ToolType.FORM_FILLER },
-        { name: t('Reorganize PDF'), desc: t('Rearrange page order'), id: ToolType.REORGANIZE }
+        { name: t('Reorganize PDF'), desc: t('Rearrange page order'), id: ToolType.REORGANIZE },
+        { name: t('Detect Steganography'), desc: t('Find hidden data & files'), id: ToolType.STEGANOGRAPHY }
     ];
 
     return (

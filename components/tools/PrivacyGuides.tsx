@@ -33,13 +33,13 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             id: 'security-guide',
             toolId: ToolType.ENCRYPT,
             title: t('privacy.guides.security.title'),
-            description: t('privacy.guides.security.desc'),
+            description: 'Protect multiple PDFs with passwords and permissions, or unlock them while preserving quality - all locally processed.',
             steps: [
-                t('privacy.guides.security.step1'),
-                t('privacy.guides.security.step2'),
-                t('privacy.guides.security.step3'),
-                t('privacy.guides.security.step4'),
-                t('privacy.guides.security.step5')
+                'Upload single or multiple PDF files (batch mode supported)',
+                'Set user password (for opening) and owner password (for admin access)',
+                'Configure permissions: printing, copying, modifying',
+                'Owner password preserves quality when unlocking, user password ensures complete restriction removal',
+                'Download protected/unlocked files individually or as ZIP'
             ],
             icon: Lock,
             color: "text-emerald-600",
@@ -106,6 +106,22 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                 t('privacy.guides.form_filler.step5')
             ],
             icon: Brain,
+            color: "text-purple-600",
+            bgColor: "bg-purple-50"
+        },
+        {
+            id: 'steganography-guide',
+            toolId: ToolType.STEGANOGRAPHY,
+            title: 'Detect Hidden Data',
+            description: 'Analyze PDFs for steganography, embedded files, and hidden content - all processed locally in your browser.',
+            steps: [
+                'Upload your PDF file for analysis',
+                'Tool scans for embedded files and attachments',
+                'Detects metadata anomalies and suspicious patterns',
+                'Identifies hidden text and steganographic content',
+                'All analysis happens in your browser - no server upload'
+            ],
+            icon: EyeOff,
             color: "text-purple-600",
             bgColor: "bg-purple-50"
         },
