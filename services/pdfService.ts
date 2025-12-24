@@ -1697,6 +1697,7 @@ export const mirrorPdf = async (file: File): Promise<Uint8Array> => {
 // --- Metadata Logic ---
 
 export interface PdfMetadata {
+  // Basic Metadata
   title?: string;
   author?: string;
   subject?: string;
@@ -1705,15 +1706,65 @@ export interface PdfMetadata {
   producer?: string;
   creationDate?: Date;
   modificationDate?: Date;
+
+  // Extended Basic Metadata
+  language?: string;
+  copyright?: string;
+  trapped?: string;
+
+  // Document Structure
   pageCount?: number;
-  version?: string;
-  isEncrypted?: boolean;
-  isOptimized?: boolean;
   pageSize?: {
     width: number;
     height: number;
     unit: string;
   };
+  hasMultiplePageSizes?: boolean;
+  pageMode?: string;
+  pageLayout?: string;
+
+  // Technical Properties
+  version?: string;
+  pdfStandard?: string;
+  isLinearized?: boolean;
+  isTagged?: boolean;
+  isOptimized?: boolean;
+  fileSize?: number;
+
+  // Security & Permissions
+  isEncrypted?: boolean;
+  encryptionLevel?: string;
+  permissions?: {
+    printing?: string;
+    copying?: boolean;
+    modifying?: boolean;
+    annotating?: boolean;
+    formFilling?: boolean;
+    accessibility?: boolean;
+    documentAssembly?: boolean;
+  };
+
+  // Content Analysis
+  imageCount?: number;
+  fontCount?: number;
+  fontList?: string[];
+  embeddedFonts?: string[];
+  attachmentCount?: number;
+  bookmarkCount?: number;
+  annotationCount?: number;
+  formFieldCount?: number;
+  hasJavaScript?: boolean;
+  externalLinkCount?: number;
+
+  // Quality & Compliance
+  compressionRatio?: number;
+  colorSpace?: string[];
+  hasTransparency?: boolean;
+
+  // Structural Elements
+  hasLayers?: boolean;
+  hasSignatures?: boolean;
+  documentId?: string;
 }
 
 export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
@@ -1727,43 +1778,8 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   const pdfDoc = await loadingTask.promise;
   const metadata = await pdfDoc.getMetadata();
 
-  // Get page size info from first page
-  let width = 0;
-  let height = 0;
-  if (pdfDoc.numPages > 0) {
-    const firstPage = await pdfDoc.getPage(1);
-    const viewport = firstPage.getViewport({ scale: 1 });
-    width = viewport.width;
-    height = viewport.height;
-  }
-
   // Extract metadata info - PDF.js provides this in the 'info' object
   const info = metadata.info;
-
-  // Also try to get XMP metadata - it may contain the original creator/producer that wasn't modified
-  let xmpCreator: string | undefined;
-  let xmpProducer: string | undefined;
-
-  if (metadata.metadata) {
-    try {
-      const xmpString = await metadata.metadata.getString();
-      // Parse XMP for creator tool (dc:creator or xmp:CreatorTool)
-      const creatorMatch = xmpString.match(/<xmp:CreatorTool>(.*?)<\/xmp:CreatorTool>/i) ||
-        xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
-      if (creatorMatch && creatorMatch[1]) {
-        xmpCreator = creatorMatch[1].trim();
-      }
-
-      // Parse XMP for producer
-      const producerMatch = xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
-      if (producerMatch && producerMatch[1]) {
-        xmpProducer = producerMatch[1].trim();
-      }
-    } catch (e) {
-      // XMP parsing failed, fall back to Info dictionary
-      console.debug('XMP metadata parsing failed:', e);
-    }
-  }
 
   // Parse dates - PDF dates are in format: D:YYYYMMDDHHmmSSOHH'mm'
   const parseDate = (dateStr: string | undefined): Date | undefined => {
@@ -1784,11 +1800,203 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     }
   };
 
-  // Prefer XMP metadata over Info dictionary for Creator/Producer as it's less likely to be modified
+  // Get page size info and check for multiple sizes
+  let width = 0;
+  let height = 0;
+  let hasMultiplePageSizes = false;
+  const pageSizes = new Set<string>();
+
+  if (pdfDoc.numPages > 0) {
+    const firstPage = await pdfDoc.getPage(1);
+    const viewport = firstPage.getViewport({ scale: 1 });
+    width = viewport.width;
+    height = viewport.height;
+    pageSizes.add(`${Math.round(width)}x${Math.round(height)}`);
+
+    // Check a sample of pages for mixed sizes (first 10 pages or all if less)
+    const samplesToCheck = Math.min(10, pdfDoc.numPages);
+    for (let i = 2; i <= samplesToCheck; i++) {
+      const page = await pdfDoc.getPage(i);
+      const vp = page.getViewport({ scale: 1 });
+      pageSizes.add(`${Math.round(vp.width)}x${Math.round(vp.height)}`);
+    }
+    hasMultiplePageSizes = pageSizes.size > 1;
+  }
+
+  // Try to get XMP metadata - it may contain additional info
+  let xmpCreator: string | undefined;
+  let xmpProducer: string | undefined;
+  let xmpLanguage: string | undefined;
+  let xmpCopyright: string | undefined;
+
+  if (metadata.metadata) {
+    try {
+      const xmpString = await metadata.metadata.getString();
+
+      const creatorMatch = xmpString.match(/<xmp:CreatorTool>(.*?)<\/xmp:CreatorTool>/i);
+      if (creatorMatch && creatorMatch[1]) {
+        xmpCreator = creatorMatch[1].trim();
+      }
+
+      const producerMatch = xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
+      if (producerMatch && producerMatch[1]) {
+        xmpProducer = producerMatch[1].trim();
+      }
+
+      const langMatch = xmpString.match(/<dc:language>(.*?)<\/dc:language>/i);
+      if (langMatch && langMatch[1]) {
+        xmpLanguage = langMatch[1].trim();
+      }
+
+      const copyrightMatch = xmpString.match(/<dc:rights[^>]*>(.*?)<\/dc:rights>/i);
+      if (copyrightMatch && copyrightMatch[1]) {
+        xmpCopyright = copyrightMatch[1].replace(/<[^>]+>/g, '').trim();
+      }
+    } catch (e) {
+      console.debug('XMP metadata parsing failed:', e);
+    }
+  }
+
+  // Prefer XMP metadata over Info dictionary
   const finalCreator = xmpCreator || info.Creator || undefined;
   const finalProducer = xmpProducer || info.Producer || undefined;
 
+  // Analyze content across all pages
+  let totalImages = 0;
+  let totalAnnotations = 0;
+  let totalLinks = 0;
+  const fontSet = new Set<string>();
+  const colorSpaces = new Set<string>();
+  let hasJavaScript = false;
+
+  // Sample pages for content analysis (analyze all pages for complete accuracy)
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i);
+
+    // Count images (operators)
+    const ops = await page.getOperatorList();
+    for (let j = 0; j < ops.fnArray.length; j++) {
+      const fn = ops.fnArray[j];
+      // 85 is paintImageXObject in PDF.js
+      if (fn === 85) {
+        totalImages++;
+      }
+    }
+
+    // Get fonts used on this page
+    const fonts = await page.commonObjs.fontCache;
+    if (fonts) {
+      Object.keys(fonts).forEach(font => fontSet.add(font));
+    }
+
+    // Count annotations
+    const annotations = await page.getAnnotations();
+    totalAnnotations += annotations.length;
+
+    // Check for JavaScript in annotations
+    annotations.forEach((ann: any) => {
+      if (ann.actions || ann.additionalActions) {
+        hasJavaScript = true;
+      }
+      if (ann.subtype === 'Link' && ann.url) {
+        totalLinks++;
+      }
+    });
+  }
+
+  // Get JavaScript from document catalog
+  try {
+    const jsActions = (pdfDoc as any)._pdfInfo?.javaScript;
+    if (jsActions && jsActions.length > 0) {
+      hasJavaScript = true;
+    }
+  } catch (e) {
+    // No JavaScript detected
+  }
+
+  // Get outline/bookmarks
+  let bookmarkCount = 0;
+  try {
+    const outline = await pdfDoc.getOutline();
+    const countBookmarks = (items: any[]): number => {
+      if (!items) return 0;
+      let count = items.length;
+      items.forEach(item => {
+        if (item.items) {
+          count += countBookmarks(item.items);
+        }
+      });
+      return count;
+    };
+    bookmarkCount = outline ? countBookmarks(outline) : 0;
+  } catch (e) {
+    // No outline
+  }
+
+  // Get attachments count
+  let attachmentCount = 0;
+  try {
+    const attachments = await pdfDoc.getAttachments();
+    attachmentCount = attachments ? Object.keys(attachments).length : 0;
+  } catch (e) {
+    // No attachments
+  }
+
+  // PDF Version from header
+  let version = '1.7'; // Default
+  try {
+    const pdfVersion = (pdfDoc as any)._pdfInfo?.version;
+    if (pdfVersion) {
+      version = pdfVersion;
+    }
+  } catch (e) {
+    // Use default
+  }
+
+  // Linearization (Fast Web View)
+  let isLinearized = false;
+  try {
+    isLinearized = !!(pdfDoc as any)._pdfInfo?.linearized;
+  } catch (e) {
+    // Not linearized
+  }
+
+  // Check for layers (Optional Content Groups)
+  let hasLayers = false;
+  try {
+    const layers = (pdfDoc as any)._pdfInfo?.optionalContentConfig;
+    hasLayers = !!layers;
+  } catch (e) {
+    // No layers
+  }
+
+  // Get permissions if encrypted
+  let permissions: any = undefined;
+  if (info.IsEncrypted === 'True') {
+    try {
+      const permFlags = (pdfDoc as any)._pdfInfo?.permissions;
+      if (permFlags !== undefined) {
+        // PDF permission flags
+        permissions = {
+          printing: permFlags & 4 ? 'Allowed' : 'Not Allowed',
+          modifying: !!(permFlags & 8),
+          copying: !!(permFlags & 16),
+          annotating: !!(permFlags & 32),
+          formFilling: !!(permFlags & 256),
+          accessibility: !!(permFlags & 512),
+          documentAssembly: !!(permFlags & 1024)
+        };
+      }
+    } catch (e) {
+      // Permissions not available
+    }
+  }
+
+  // Calculate compression ratio
+  const compressionRatio = file.size > 0 ? arrayBuffer.byteLength / file.size : 1;
+
   return {
+    // Basic Metadata
     title: info.Title || undefined,
     author: info.Author || undefined,
     subject: info.Subject || undefined,
@@ -1797,13 +2005,52 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     producer: finalProducer,
     creationDate: parseDate(info.CreationDate),
     modificationDate: parseDate(info.ModDate),
+
+    // Extended Basic Metadata
+    language: xmpLanguage,
+    copyright: xmpCopyright,
+    trapped: info.Trapped,
+
+    // Document Structure
     pageCount: pdfDoc.numPages,
-    isEncrypted: metadata.info.IsEncrypted === 'True' || false,
     pageSize: {
       width: Math.round(width),
       height: Math.round(height),
       unit: 'pt'
-    }
+    },
+    hasMultiplePageSizes,
+    pageMode: info.PageMode,
+    pageLayout: info.PageLayout,
+
+    // Technical Properties
+    version,
+    pdfStandard: info.PDFFormatVersion,
+    isLinearized,
+    isTagged: info.Marked === 'true',
+    fileSize: file.size,
+
+    // Security & Permissions
+    isEncrypted: info.IsEncrypted === 'True',
+    encryptionLevel: info.IsEncrypted === 'True' ? 'AES' : undefined,
+    permissions,
+
+    // Content Analysis
+    imageCount: totalImages,
+    fontCount: fontSet.size,
+    fontList: Array.from(fontSet).slice(0, 20), // Limit to 20 fonts
+    attachmentCount,
+    bookmarkCount,
+    annotationCount: totalAnnotations,
+    hasJavaScript,
+    externalLinkCount: totalLinks,
+
+    // Quality & Compliance
+    compressionRatio: parseFloat(compressionRatio.toFixed(2)),
+    colorSpace: Array.from(colorSpaces),
+
+    // Structural Elements
+    hasLayers,
+    documentId: info.ID?.[0]
   };
 }
 

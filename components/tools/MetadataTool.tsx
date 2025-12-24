@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag, FileText, FileJson } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 
@@ -95,6 +95,108 @@ export const MetadataTool = () => {
     setActiveTab('edit');
   };
 
+  const exportAsJSON = () => {
+    if (!originalMeta || !file) return;
+
+    const data = {
+      fileName: file.name,
+      fileSize: originalMeta.fileSize,
+      exportDate: new Date().toISOString(),
+      metadata: originalMeta
+    };
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${file.name.replace('.pdf', '')}_metadata.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportAsText = () => {
+    if (!originalMeta || !file) return;
+
+    let text = `PDF METADATA REPORT\n`;
+    text += `==================\n\n`;
+    text += `File: ${file.name}\n`;
+    text += `Size: ${file.size}\n`;
+    text += `Export Date: ${new Date().toLocaleString()}\n\n`;
+
+    text += `--- BASIC INFORMATION ---\n`;
+    text += `Title: ${originalMeta.title || 'N/A'}\n`;
+    text += `Author: ${originalMeta.author || 'N/A'}\n`;
+    text += `Subject: ${originalMeta.subject || 'N/A'}\n`;
+    text += `Keywords: ${originalMeta.keywords?.join(', ') || 'N/A'}\n`;
+    text += `Creator: ${originalMeta.creator || 'N/A'}\n`;
+    text += `Producer: ${originalMeta.producer || 'N/A'}\n`;
+    text += `Language: ${originalMeta.language || 'N/A'}\n`;
+    text += `Copyright: ${originalMeta.copyright || 'N/A'}\n\n`;
+
+    text += `--- DOCUMENT STRUCTURE ---\n`;
+    text += `Page Count: ${originalMeta.pageCount || 0}\n`;
+    text += `Page Size: ${originalMeta.pageSize?.width || 0} x ${originalMeta.pageSize?.height || 0} ${originalMeta.pageSize?.unit || 'pt'}\n`;
+    text += `Multiple Page Sizes: ${originalMeta.hasMultiplePageSizes ? 'Yes' : 'No'}\n`;
+    text += `Page Mode: ${originalMeta.pageMode || 'N/A'}\n`;
+    text += `Page Layout: ${originalMeta.pageLayout || 'N/A'}\n\n`;
+
+    text += `--- TECHNICAL PROPERTIES ---\n`;
+    text += `PDF Version: ${originalMeta.version || 'N/A'}\n`;
+    text += `PDF Standard: ${originalMeta.pdfStandard || 'N/A'}\n`;
+    text += `Linearized (Fast Web View): ${originalMeta.isLinearized ? 'Yes' : 'No'}\n`;
+    text += `Tagged PDF (Accessible): ${originalMeta.isTagged ? 'Yes' : 'No'}\n`;
+    text += `File Size: ${(originalMeta.fileSize || 0)} bytes\n`;
+    text += `Compression Ratio: ${originalMeta.compressionRatio || 'N/A'}\n\n`;
+
+    text += `--- SECURITY & PERMISSIONS ---\n`;
+    text += `Encrypted: ${originalMeta.isEncrypted ? 'Yes' : 'No'}\n`;
+    if (originalMeta.permissions) {
+      text += `Printing: ${originalMeta.permissions.printing || 'N/A'}\n`;
+      text += `Copying: ${originalMeta.permissions.copying ? 'Yes' : 'No'}\n`;
+      text += `Modifying: ${originalMeta.permissions.modifying ? 'Yes' : 'No'}\n`;
+      text += `Annotations: ${originalMeta.permissions.annotating ? 'Yes' : 'No'}\n`;
+      text += `Form Filling: ${originalMeta.permissions.formFilling ? 'Yes' : 'No'}\n`;
+    }
+    text += `\n`;
+
+    text += `--- CONTENT ANALYSIS ---\n`;
+    text += `Images: ${originalMeta.imageCount || 0}\n`;
+    text += `Fonts: ${originalMeta.fontCount || 0}\n`;
+    if (originalMeta.fontList && originalMeta.fontList.length > 0) {
+      text += `Font List: ${originalMeta.fontList.join(', ')}\n`;
+    }
+    text += `Attachments: ${originalMeta.attachmentCount || 0}\n`;
+    text += `Bookmarks: ${originalMeta.bookmarkCount || 0}\n`;
+    text += `Annotations: ${originalMeta.annotationCount || 0}\n`;
+    text += `External Links: ${originalMeta.externalLinkCount || 0}\n`;
+    text += `JavaScript Detected: ${originalMeta.hasJavaScript ? 'Yes' : 'No'}\n\n`;
+
+    text += `--- STRUCTURAL ELEMENTS ---\n`;
+    text += `Layers (Optional Content): ${originalMeta.hasLayers ? 'Yes' : 'No'}\n`;
+    text += `Digital Signatures: ${originalMeta.hasSignatures ? 'Yes' : 'No'}\n`;
+    text += `Document ID: ${originalMeta.documentId || 'N/A'}\n\n`;
+
+    text += `--- DATES ---\n`;
+    text += `Created: ${originalMeta.creationDate ? originalMeta.creationDate.toLocaleString() : 'N/A'}\n`;
+    text += `Modified: ${originalMeta.modificationDate ? originalMeta.modificationDate.toLocaleString() : 'N/A'}\n`;
+
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${file.name.replace('.pdf', '')}_metadata.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const formatBytes = (bytes?: number) => {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
+  };
+
   if (!file) {
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
@@ -147,7 +249,7 @@ export const MetadataTool = () => {
               <span className="text-slate-500 text-xs font-black uppercase tracking-widest">{file.name}</span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
               <button
                 onClick={() => setActiveTab('view')}
@@ -162,6 +264,28 @@ export const MetadataTool = () => {
                 {t("Edit Metadata")}
               </button>
             </div>
+
+            {activeTab === 'view' && (
+              <div className="flex gap-2">
+                <button
+                  onClick={exportAsJSON}
+                  className="px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-colors font-bold text-xs uppercase tracking-wider border border-emerald-200 dark:border-emerald-800 flex items-center gap-2"
+                  title={t("Export as JSON")}
+                >
+                  <FileJson size={16} />
+                  {t("JSON")}
+                </button>
+                <button
+                  onClick={exportAsText}
+                  className="px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors font-bold text-xs uppercase tracking-wider border border-blue-200 dark:border-blue-800 flex items-center gap-2"
+                  title={t("Export as Text")}
+                >
+                  <FileText size={16} />
+                  {t("TXT")}
+                </button>
+              </div>
+            )}
+
             <button onClick={reset} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-xs uppercase tracking-widest border border-slate-200 dark:border-slate-600">
               {t("Change")}
             </button>
