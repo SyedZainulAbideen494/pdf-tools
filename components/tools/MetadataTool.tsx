@@ -394,23 +394,109 @@ export const MetadataTool = () => {
                         <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
                           <Save size={12} /> {t("SEO Checklist")}
                         </h4>
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-2">
-                            <div className={`w-2 h-2 rounded-full ${originalMeta?.title ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Document Title")}</span>
+                        <div className="space-y-4">
+                          {/* Document Title */}
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.title ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Document Title")}</span>
+                              {originalMeta?.title && (
+                                <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                                  {originalMeta.title.length} {t("chars")}
+                                </span>
+                              )}
+                            </div>
+                            {originalMeta?.title ? (
+                              <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-slate-700 truncate">
+                                "{originalMeta.title}"
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-amber-600 dark:text-amber-400 italic">
+                                {t("No title set - search engines won't display a proper heading")}
+                              </p>
+                            )}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <div className={`w-2 h-2 rounded-full ${originalMeta?.author ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Author Credit")}</span>
+
+                          {/* Author Credit */}
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.author ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Author Credit")}</span>
+                              {originalMeta?.author && (
+                                <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                                  {originalMeta.author.length} {t("chars")}
+                                </span>
+                              )}
+                            </div>
+                            {originalMeta?.author ? (
+                              <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-slate-700 truncate">
+                                {originalMeta.author}
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-amber-600 dark:text-amber-400 italic">
+                                {t("No author specified - reduces document credibility")}
+                              </p>
+                            )}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <div className={`w-2 h-2 rounded-full ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Search Keywords")}</span>
+
+                          {/* Search Keywords */}
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Search Keywords")}</span>
+                              {originalMeta?.keywords && originalMeta.keywords.length > 0 && (
+                                <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                                  {originalMeta.keywords.length} {t("tags")}
+                                </span>
+                              )}
+                            </div>
+                            {originalMeta?.keywords && originalMeta.keywords.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {originalMeta.keywords.slice(0, 5).map((keyword, idx) => (
+                                  <span key={idx} className="text-[9px] font-bold bg-cyan-50 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300 px-2 py-1 rounded-md border border-cyan-200 dark:border-cyan-800">
+                                    {keyword}
+                                  </span>
+                                ))}
+                                {originalMeta.keywords.length > 5 && (
+                                  <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 px-2 py-1">
+                                    +{originalMeta.keywords.length - 5} {t("more")}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-[10px] text-amber-600 dark:text-amber-400 italic">
+                                {t("No keywords - harder for search engines to categorize")}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Subject/Description */}
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.subject ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Subject/Description")}</span>
+                              {originalMeta?.subject && (
+                                <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                                  {originalMeta.subject.length} {t("chars")}
+                                </span>
+                              )}
+                            </div>
+                            {originalMeta?.subject ? (
+                              <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-slate-700 line-clamp-2">
+                                {originalMeta.subject}
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 italic">
+                                {t("Optional - helps provide context")}
+                              </p>
+                            )}
                           </div>
                         </div>
-                        <p className="text-[10px] text-slate-400 mt-2">
-                          {t("Filled items improve search engine visibility and accessibility.")}
-                        </p>
+                        <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
+                          <p className="text-[10px] text-slate-400 leading-relaxed">
+                            {t("Filled items improve search engine visibility and accessibility.")}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>

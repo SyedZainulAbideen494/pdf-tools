@@ -1718,25 +1718,87 @@ export interface PdfMetadata {
 
 export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
 
-  const firstPage = pdfDoc.getPageCount() > 0 ? pdfDoc.getPage(0) : null;
-  const { width, height } = firstPage ? firstPage.getSize() : { width: 0, height: 0 };
+  // Use PDF.js to read metadata without modifying it
+  // pdf-lib modifies Producer/Creator fields when loading, so we use PDF.js for accurate metadata reading
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-  // Note: pdf-lib doesn't easily expose the PDF version string in the same way pdf.js does, 
-  // but it usually saves as 1.7. We'll try to get it from the header if possible or default.
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdfDoc = await loadingTask.promise;
+  const metadata = await pdfDoc.getMetadata();
+
+  // Get page size info from first page
+  let width = 0;
+  let height = 0;
+  if (pdfDoc.numPages > 0) {
+    const firstPage = await pdfDoc.getPage(1);
+    const viewport = firstPage.getViewport({ scale: 1 });
+    width = viewport.width;
+    height = viewport.height;
+  }
+
+  // Extract metadata info - PDF.js provides this in the 'info' object
+  const info = metadata.info;
+
+  // Also try to get XMP metadata - it may contain the original creator/producer that wasn't modified
+  let xmpCreator: string | undefined;
+  let xmpProducer: string | undefined;
+
+  if (metadata.metadata) {
+    try {
+      const xmpString = await metadata.metadata.getString();
+      // Parse XMP for creator tool (dc:creator or xmp:CreatorTool)
+      const creatorMatch = xmpString.match(/<xmp:CreatorTool>(.*?)<\/xmp:CreatorTool>/i) ||
+        xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
+      if (creatorMatch && creatorMatch[1]) {
+        xmpCreator = creatorMatch[1].trim();
+      }
+
+      // Parse XMP for producer
+      const producerMatch = xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
+      if (producerMatch && producerMatch[1]) {
+        xmpProducer = producerMatch[1].trim();
+      }
+    } catch (e) {
+      // XMP parsing failed, fall back to Info dictionary
+      console.debug('XMP metadata parsing failed:', e);
+    }
+  }
+
+  // Parse dates - PDF dates are in format: D:YYYYMMDDHHmmSSOHH'mm'
+  const parseDate = (dateStr: string | undefined): Date | undefined => {
+    if (!dateStr) return undefined;
+    try {
+      // Remove D: prefix if present
+      const cleaned = dateStr.replace(/^D:/, '');
+      // Extract YYYY MM DD HH mm SS
+      const year = parseInt(cleaned.substring(0, 4));
+      const month = parseInt(cleaned.substring(4, 6)) - 1; // JS months are 0-indexed
+      const day = parseInt(cleaned.substring(6, 8));
+      const hour = parseInt(cleaned.substring(8, 10)) || 0;
+      const minute = parseInt(cleaned.substring(10, 12)) || 0;
+      const second = parseInt(cleaned.substring(12, 14)) || 0;
+      return new Date(year, month, day, hour, minute, second);
+    } catch {
+      return undefined;
+    }
+  };
+
+  // Prefer XMP metadata over Info dictionary for Creator/Producer as it's less likely to be modified
+  const finalCreator = xmpCreator || info.Creator || undefined;
+  const finalProducer = xmpProducer || info.Producer || undefined;
 
   return {
-    title: pdfDoc.getTitle(),
-    author: pdfDoc.getAuthor(),
-    subject: pdfDoc.getSubject(),
-    keywords: pdfDoc.getKeywords() ? pdfDoc.getKeywords()?.split(/[;,]/).map(k => k.trim()).filter(k => k.length > 0) : [],
-    creator: pdfDoc.getCreator(),
-    producer: pdfDoc.getProducer(),
-    creationDate: pdfDoc.getCreationDate(),
-    modificationDate: pdfDoc.getModificationDate(),
-    pageCount: pdfDoc.getPageCount(),
-    isEncrypted: pdfDoc.isEncrypted,
+    title: info.Title || undefined,
+    author: info.Author || undefined,
+    subject: info.Subject || undefined,
+    keywords: info.Keywords ? info.Keywords.split(/[;,]/).map((k: string) => k.trim()).filter((k: string) => k.length > 0) : [],
+    creator: finalCreator,
+    producer: finalProducer,
+    creationDate: parseDate(info.CreationDate),
+    modificationDate: parseDate(info.ModDate),
+    pageCount: pdfDoc.numPages,
+    isEncrypted: metadata.info.IsEncrypted === 'True' || false,
     pageSize: {
       width: Math.round(width),
       height: Math.round(height),
