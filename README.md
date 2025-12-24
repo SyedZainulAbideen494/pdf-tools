@@ -219,16 +219,8 @@ See [APACHE-SETUP.md](APACHE-SETUP.md) for detailed Apache configuration.
 Create a `.env.local` file:
 
 ```bash
-# Optional: Enable AI features (Form Filler)
-GEMINI_API_KEY=your_gemini_api_key
-
 # Optional: Base path for subdirectory deployment
 VITE_BASE_PATH=/pdf-tools/
-
-# Optional: Google AdSense (monetization)
-VITE_GOOGLE_ADSENSE_CLIENT=ca-pub-XXXXXXXXXXXXXXXX
-VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR=1234567890
-VITE_GOOGLE_ADSENSE_SLOT_FOOTER=0987654321
 ```
 
 ### Docker Configuration
@@ -240,8 +232,6 @@ Edit `docker/.env.docker`:
 HOST_PORT=8080
 NGINX_PORT=80
 
-# Optional: AI features
-GEMINI_API_KEY=your_api_key_here
 ```
 
 ---
@@ -300,7 +290,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🌐 Links
 
-- **Live Demo:** [View in AI Studio](https://ai.studio/apps/drive/1jFYfs9tDcgF_DUuLAlZWRAYW82zu-lOC)
 - **Repository:** [GitHub](https://github.com/zafrullakhan001/pdf-tools)
 - **Docker Hub:** *(Coming soon)*
 
