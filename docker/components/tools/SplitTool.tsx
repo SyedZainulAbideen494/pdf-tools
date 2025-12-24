@@ -187,6 +187,16 @@ export const SplitTool = () => {
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [zipResult, setZipResult] = useState(false);
+
+  // Reset status when any relevant option changes to prevent stale download URLs
+  useEffect(() => {
+    if (status === MergeStatus.SUCCESS) {
+      setStatus(MergeStatus.IDLE);
+      setDownloadUrl(null);
+      setZipResult(false);
+    }
+  }, [splitMode, rangeMode, customRanges, fixedRangeValue, extractMode, pagesToExtract, targetSizeMb, mergeAll]);
 
   useEffect(() => {
     if (file) {
@@ -318,6 +328,18 @@ export const SplitTool = () => {
 
   const handleSplit = async () => {
     if (!file) return;
+
+    // Validation for empty selections
+    if (splitMode === SplitMode.PAGES && extractMode === ExtractMode.SELECT && !pagesToExtract.trim()) {
+      setError("Please specify the pages you want to extract (e.g. 1-5, 8).");
+      return;
+    }
+
+    if (splitMode === SplitMode.RANGE && rangeMode === RangeMode.CUSTOM && customRanges.length === 0) {
+      setError("Please add at least one range.");
+      return;
+    }
+
     setStatus(MergeStatus.PROCESSING);
     setError(null);
 
@@ -338,7 +360,27 @@ export const SplitTool = () => {
         if (extractMode === ExtractMode.ALL) {
           rangeParts = Array.from({ length: totalPages }, (_, i) => (i + 1).toString());
         } else {
-          rangeParts = pagesToExtract.split(',').map(p => p.trim()).filter(p => p.length > 0);
+          const rawParts = pagesToExtract.split(',').map(p => p.trim()).filter(p => p.length > 0);
+          if (!mergeAll) {
+            // Explode ranges into individual pages for "separate files" mode
+            rangeParts = [];
+            rawParts.forEach(part => {
+              if (part.includes('-')) {
+                const [start, end] = part.split('-').map(n => parseInt(n));
+                if (!isNaN(start) && !isNaN(end)) {
+                  const s = Math.min(start, end);
+                  const e = Math.max(start, end);
+                  for (let i = s; i <= e; i++) rangeParts.push(i.toString());
+                } else {
+                  rangeParts.push(part);
+                }
+              } else {
+                rangeParts.push(part);
+              }
+            });
+          } else {
+            rangeParts = rawParts;
+          }
         }
       } else if (splitMode === SplitMode.SIZE) {
         const avgPageSize = file.file.size / totalPages;
@@ -355,12 +397,20 @@ export const SplitTool = () => {
         const splitBytes = await splitPdf(file.file, rangeStr);
         const blob = new Blob([splitBytes as any], { type: 'application/pdf' });
         setDownloadUrl(URL.createObjectURL(blob));
+        setZipResult(false);
       } else {
         // Multiple files -> ZIP
         const results = await splitPdfToMultiple(file.file, rangeStr);
+        if (results.length === 0) {
+          setError("No valid pages found in your selection.");
+          setStatus(MergeStatus.ERROR);
+          return;
+        }
+
         if (results.length === 1) {
           const blob = new Blob([results[0].data as any], { type: 'application/pdf' });
           setDownloadUrl(URL.createObjectURL(blob));
+          setZipResult(false);
         } else {
           const zip = new JSZip();
           results.forEach(res => {
@@ -368,13 +418,14 @@ export const SplitTool = () => {
           });
           const zipBlob = await zip.generateAsync({ type: 'blob' });
           setDownloadUrl(URL.createObjectURL(zipBlob));
+          setZipResult(true);
         }
       }
 
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
       console.error(err);
-      setError("Failed to split PDF. Please verify your ranges.");
+      setError("Failed to split PDF. Please verify your selected pages and ranges.");
       setStatus(MergeStatus.ERROR);
     }
   };
@@ -390,6 +441,7 @@ export const SplitTool = () => {
     setRangeMode(RangeMode.CUSTOM);
     setStatus(MergeStatus.IDLE);
     setDownloadUrl(null);
+    setZipResult(false);
     setError(null);
   };
 
@@ -616,11 +668,11 @@ export const SplitTool = () => {
               <div className="flex gap-2">
                 <a
                   href={downloadUrl!}
-                  download={mergeAll ? `split_${file.name}` : (splitMode === SplitMode.RANGE && rangeMode === RangeMode.CUSTOM && customRanges.length === 1) ? `split_${file.name}` : `split_${file.name.replace(/\.pdf$/, '')}.zip`}
+                  download={zipResult ? `${file.name.replace(/\.pdf$/i, '')}_split.zip` : `${file.name.replace(/\.pdf$/i, '')}_split.pdf`}
                   className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-3 rounded-xl font-bold shadow-lg shadow-green-600/10 transition-all hover:scale-[1.02] active:scale-95 text-sm"
                 >
                   <Download size={18} />
-                  {mergeAll || (splitMode === SplitMode.RANGE && rangeMode === RangeMode.CUSTOM && customRanges.length === 1) ? 'Download PDF' : 'Download ZIP'}
+                  {zipResult ? 'Download ZIP' : 'Download PDF'}
                 </a>
                 <button
                   onClick={reset}
@@ -633,7 +685,11 @@ export const SplitTool = () => {
             ) : (
               <button
                 onClick={handleSplit}
-                disabled={status === MergeStatus.PROCESSING || totalPages === 0}
+                disabled={
+                  status === MergeStatus.PROCESSING ||
+                  totalPages === 0 ||
+                  (splitMode === SplitMode.PAGES && extractMode === ExtractMode.SELECT && !pagesToExtract.trim())
+                }
                 className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-6 py-3.5 rounded-xl font-bold text-base shadow-lg shadow-indigo-600/20 transition-all hover:scale-[1.02] active:scale-95 group"
               >
                 {status === MergeStatus.PROCESSING ? (
@@ -817,10 +873,10 @@ export const SplitTool = () => {
                 <Info size={20} className="text-sky-500 dark:text-sky-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-sky-700 dark:text-sky-300 leading-relaxed font-medium">
                   {extractMode === ExtractMode.ALL
-                    ? `Every page of this PDF will be converted into separate PDF files. ${totalPages} PDF will be created.`
+                    ? (mergeAll ? `Every page of this PDF will be converted and merged into one PDF file.` : `Every page of this PDF will be converted into separate PDF files. ${totalPages} PDF will be created.`)
                     : `${mergeAll ? 'Selected pages will be merged into one PDF file. 1 PDF' : 'Selected pages will be converted into separate PDF files. ' + (pagesToExtract ? pagesToExtract.split(',').reduce((count, part) => {
                       const [start, end] = part.split('-').map(p => parseInt(p.trim()));
-                      if (!isNaN(start) && !isNaN(end)) return count + (end - start + 1);
+                      if (!isNaN(start) && !isNaN(end)) return count + (Math.abs(end - start) + 1);
                       if (!isNaN(start)) return count + 1;
                       return count;
                     }, 0) : 0) + ' PDF'} will be created.`}

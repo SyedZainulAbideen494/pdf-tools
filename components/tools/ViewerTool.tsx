@@ -2065,10 +2065,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   }
 
   return (
-    <div ref={containerRef} className={`flex flex-col flex-1 h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
+    <div ref={containerRef} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
       {/* Dynamic Toolbar */}
-      <div className="h-14 sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 z-50 shrink-0 shadow-sm">
-        <div className="flex items-center gap-2">
+      <div className="min-h-14 sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between px-2 sm:px-4 z-50 shrink-0 shadow-sm gap-2 py-2">
+        <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">
           <button
             onClick={() => setFile(null)}
             className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
@@ -2084,18 +2084,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           >
             <Columns size={20} />
           </button>
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 sm:mx-2 hidden lg:block"></div>
 
-          <div className="flex flex-col max-w-[120px] sm:max-w-[180px] md:max-w-[250px]">
+          <div className="flex flex-col max-w-[100px] sm:max-w-[120px] md:max-w-[180px] lg:max-w-[250px] min-w-0">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
               {file.name}
             </span>
-            <span className="text-[10px] text-slate-400 font-medium">{file.size}</span>
+            <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">{file.size}</span>
           </div>
 
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 sm:mx-2 hidden md:block"></div>
 
-          <div className="flex items-center gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-1.5 border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center gap-1 sm:gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-2 sm:px-3 py-1.5 border border-slate-200 dark:border-slate-700">
             <button
               onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
               className="text-slate-500 hover:text-indigo-600 transition-colors"
@@ -2117,7 +2117,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               step="0.1"
               value={scale}
               onChange={(e) => setScale(parseFloat(e.target.value))}
-              className="w-24 sm:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+              className="w-16 sm:w-24 md:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
             />
             <button
               onClick={() => {
@@ -2192,7 +2192,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         </div>
 
         {/* Center: Pagination */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <button
             disabled={currentPage <= 0}
             onClick={() => {
@@ -2202,11 +2202,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 scrollToPage(Math.max(0, currentPage - columns));
               }
             }}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
-          >
+            className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
             <ChevronLeft size={20} />
           </button>
-          <div className="flex items-center gap-2 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
             <input
               type="text"
               value={pageInput}
@@ -2217,7 +2216,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   if (!isNaN(p) && p > 0 && p <= pages.length) scrollToPage(p - 1);
                 }
               }}
-              className="w-8 bg-transparent text-center text-sm font-bold text-indigo-600 focus:outline-none"
+              className="w-6 sm:w-8 bg-transparent text-center text-sm font-bold text-indigo-600 focus:outline-none"
             />
             <span className="text-xs text-slate-400 font-bold">/</span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
@@ -2231,14 +2230,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 scrollToPage(Math.min(pages.length - 1, currentPage + columns));
               }
             }}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
-          >
+            className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
             <ChevronRight size={20} />
           </button>
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">
           <button
             onClick={() => {
               if (showSearchBar) setSearchResults([]);
@@ -2264,11 +2262,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           <div className="flex items-center gap-1">
             <button
               onClick={initiateSigning}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
-              title={signatureData ? 'Change Signature' : 'Sign Document'}
-            >
+              className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+              title={signatureData ? 'Change Signature' : 'Sign Document'}>
               <PenTool size={18} />
-              <span className="hidden lg:inline">{signatureData ? t('Change') : t('Sign')}</span>
+              <span className="hidden md:inline">{signatureData ? t('Change') : t('Sign')}</span>
             </button>
 
             {signatureData && (
@@ -2289,21 +2286,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 setIsTextMode(!isTextMode);
                 setIsSigningMode(false);
               }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isTextMode
+              className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${isTextMode
                 ? 'bg-purple-600 text-white shadow-lg'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
-              title={t('Add Text Annotation')}
-            >
+              title={t('Add Text Annotation')}>
               <Type size={18} />
-              <span className="hidden lg:inline">{t('Text')}</span>
+              <span className="hidden md:inline">{t('Text')}</span>
             </button>
           </div>
 
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
+          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden lg:block"></div>
 
           {/* Save Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <button
               onClick={() => handleSaveDocument(false)}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
@@ -2535,7 +2531,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden relative min-h-0">
+      <div className="flex-1 flex overflow-hidden relative min-h-0 h-0">
         {/* Sidebar */}
         {isSidebarOpen && (
           <div className="w-64 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 animate-in slide-in-from-left duration-300">
@@ -2594,9 +2590,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         {/* PDF Viewport */}
         <div
           ref={scrollContainerRef}
-          className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-8`}
+          className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6`}
         >
-          <div className="w-full min-w-fit pb-32 flex items-center justify-center min-h-full">
+          <div className="w-full min-w-fit pb-12 flex items-center justify-center min-h-full">
             {readerMode ? (
               <div className="flex items-center justify-center h-full w-full animate-fade-in relative px-12 group">
                 <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
@@ -2693,7 +2689,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
             ) : (
               <div
-                className={`grid pb-32 mx-auto`}
+                className={`grid pb-12 mx-auto`}
                 style={{
                   gridTemplateColumns: `repeat(${columns}, auto)`,
                   gap: '5rem',

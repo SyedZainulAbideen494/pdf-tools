@@ -13,6 +13,8 @@ import {
     Download,
     Maximize,
     Minimize,
+    Maximize2,
+    Minimize2,
     Highlighter,
     Image as ImageIcon,
     Palette,
@@ -468,6 +470,7 @@ export const AnnotateTool: React.FC = () => {
     const [showSignaturePad, setShowSignaturePad] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
+    const [isFullScreen, setIsFullScreen] = useState(false);
     const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
     const [isMoving, setIsMoving] = useState<string | null>(null);
     const [isResizing, setIsResizing] = useState<string | null>(null);
@@ -537,6 +540,16 @@ export const AnnotateTool: React.FC = () => {
             alert('Error loading PDF');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const toggleFullScreen = () => {
+        if (!document.fullscreenElement) {
+            containerRef.current?.requestFullscreen();
+            setIsFullScreen(true);
+        } else {
+            document.exitFullscreen();
+            setIsFullScreen(false);
         }
     };
 
@@ -1539,7 +1552,7 @@ export const AnnotateTool: React.FC = () => {
     return (
         <>
             <FontLoader />
-            <div className="flex flex-col h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
+            <div ref={containerRef} className="flex flex-col h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
                 <input
                     type="file"
                     ref={imageInputRef}
@@ -1548,31 +1561,31 @@ export const AnnotateTool: React.FC = () => {
                     onChange={handleImageUpload}
                 />
                 {/* Top Header */}
-                <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between shadow-sm z-30 transition-colors shrink-0">
-                    <div className="flex items-center gap-4">
+                <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between shadow-sm z-30 transition-colors shrink-0 gap-2 sm:gap-4 min-h-[3.5rem]">
+                    <div className="flex items-center gap-2 sm:gap-4 flex-wrap min-w-0">
                         <button
                             onClick={() => setFile(null)}
-                            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 group transition-all"
+                            className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-500 group transition-all"
                             title={t('Switch / Close File')}
                         >
                             <XCircle size={20} className="group-hover:text-rose-500" />
                         </button>
-                        <div className="h-8 w-[1px] bg-slate-200 dark:bg-slate-800" />
+                        <div className="h-6 sm:h-8 w-[1px] bg-slate-200 dark:bg-slate-800 hidden sm:block" />
                         <button
                             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className={`p-2 rounded-xl transition-all ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                            className={`p-1.5 sm:p-2 rounded-xl transition-all ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                             title={t('Toggle Thumbnails')}
                         >
                             <Columns size={20} />
                         </button>
-                        <div className="h-8 w-[1px] bg-slate-200 dark:bg-slate-800" />
-                        <div>
-                            <h2 className="text-lg font-black leading-tight truncate max-w-[150px]">{file.name}</h2>
-                            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">{pages.length} Pages • {file.size}</p>
+                        <div className="h-6 sm:h-8 w-[1px] bg-slate-200 dark:bg-slate-800 hidden md:block" />
+                        <div className="min-w-0">
+                            <h2 className="text-base sm:text-lg font-black leading-tight truncate max-w-[100px] sm:max-w-[150px] md:max-w-[200px]">{file.name}</h2>
+                            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest hidden sm:block">{pages.length} Pages • {file.size}</p>
                         </div>
                     </div>
 
-                    <div className="flex-1 max-w-xs mx-4 hidden 2xl:flex items-center gap-2 group">
+                    <div className="flex-1 max-w-xs mx-2 sm:mx-4 hidden xl:flex items-center gap-2 group">
                         <div className="relative flex-1">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={14} />
                             <input
@@ -1586,8 +1599,7 @@ export const AnnotateTool: React.FC = () => {
                             {searchQuery && (
                                 <button
                                     onClick={clearSearch}
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-rose-500 transition-colors"
-                                >
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-rose-500 transition-colors">
                                     <X size={12} />
                                 </button>
                             )}
@@ -1614,7 +1626,7 @@ export const AnnotateTool: React.FC = () => {
                         </button>
                     </div>
 
-                    <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2 sm:gap-6 flex-wrap">
                         {/* Zoom Control */}
                         <div className="hidden lg:flex items-center gap-3 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
                             <button
@@ -1671,48 +1683,44 @@ export const AnnotateTool: React.FC = () => {
                         </div>
 
                         <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                            <button onClick={undo} disabled={undoStack.length === 0} className="p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30">
+                            <button onClick={undo} disabled={undoStack.length === 0} className="p-1.5 sm:p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30" title={t('Undo')}>
                                 <Undo2 size={18} />
                             </button>
-                            <button onClick={redo} disabled={redoStack.length === 0} className="p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30">
+                            <button onClick={redo} disabled={redoStack.length === 0} className="p-1.5 sm:p-2 text-slate-500 hover:text-indigo-600 disabled:opacity-30" title={t('Redo')}>
                                 <Redo2 size={18} />
                             </button>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1 sm:gap-2">
                             <button
                                 onClick={handlePreview}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700 hover:-translate-y-0.5 transition-all"
+                                className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700 hover:-translate-y-0.5 transition-all"
                                 title={t('Preview Annotated PDF')}
-                                disabled={loading}
-                            >
+                                disabled={loading}>
                                 <Eye size={18} />
                                 <span className="hidden sm:inline">Preview</span>
                             </button>
 
                             <button
                                 onClick={() => handleSaveDocument(false)}
-                                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
-                                title={t('Save and View')}
-                            >
+                                className="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
+                                title={t('Save and View')}>
                                 <Save size={18} />
                             </button>
                             <button
                                 onClick={() => handleSaveDocument(true)}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
-                                title={t('Save As New File')}
-                            >
+                                className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
+                                title={t('Save As New File')}>
                                 <Download size={18} />
                             </button>
 
-                            <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1" />
+                            <div className="h-4 sm:h-6 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block" />
 
                             <button
                                 onClick={handlePrint}
-                                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
+                                className="p-1.5 sm:p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
                                 title={t('Print Document')}
-                                disabled={loading}
-                            >
+                                disabled={loading}>
                                 <Printer size={20} />
                             </button>
 
@@ -1724,16 +1732,22 @@ export const AnnotateTool: React.FC = () => {
                                         setTimeout(() => URL.revokeObjectURL(url), 60000);
                                     }
                                 }}
-                                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
-                                title={t('Open in Browser PDF Viewer')}
-                            >
+                                className="p-1.5 sm:p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
+                                title={t('Open in Browser PDF Viewer')}>
                                 <ExternalLink size={20} />
+                            </button>
+
+                            <button
+                                onClick={toggleFullScreen}
+                                className="p-1.5 sm:p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
+                                title={isFullScreen ? t('Exit Full Screen') : t('Full Screen')}>
+                                {isFullScreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div className="flex-1 flex min-h-0 overflow-hidden relative">
+                <div className="flex-1 flex min-h-0 h-0 overflow-hidden relative">
                     {/* Left Sidebar - Thumbnails */}
                     {isSidebarOpen && (
                         <div className="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transition-all duration-300">
@@ -1833,13 +1847,13 @@ export const AnnotateTool: React.FC = () => {
                     </div>
 
                     {/* PDF Viewport */}
-                    <div className="flex-1 overflow-auto p-8 scroll-smooth" ref={containerRef}>
-                        <div className="flex flex-col items-center gap-8 pb-16">
+                    <div className="flex-1 overflow-auto p-6 scroll-smooth" ref={containerRef}>
+                        <div className="flex flex-col items-center gap-8">
                             {pages.map((page, idx) => (
                                 <div
                                     key={idx}
                                     id={`ann-page-${idx}`}
-                                    className={`relative shadow-2xl bg-white mb-12 rounded-sm transition-all duration-500 scale-in select-none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''} ${getCursorStyle()}`}
+                                    className={`relative shadow-2xl bg-white mb-6 rounded-sm transition-all duration-500 scale-in select-none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''} ${getCursorStyle()}`}
                                     onMouseDown={(e) => { setCurrentPage(idx); handleMouseDown(e, idx); }}
                                     onMouseMove={handleMouseMove}
                                     onMouseUp={() => handleMouseUp(idx)}
@@ -3228,19 +3242,47 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
 
 const ThumbnailCanvas: React.FC<{ page: any }> = ({ page }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const renderTaskRef = useRef<any>(null);
 
     useEffect(() => {
+        let isCurrent = true;
         const render = async () => {
             if (!canvasRef.current) return;
+
+            // Cancel any pending render
+            if (renderTaskRef.current) {
+                renderTaskRef.current.cancel();
+                renderTaskRef.current = null;
+            }
+
             const viewport = page.getViewport({ scale: 0.15 });
             const canvas = canvasRef.current;
             const context = canvas.getContext('2d');
             if (!context) return;
             canvas.width = viewport.width;
             canvas.height = viewport.height;
-            await page.render({ canvasContext: context, viewport }).promise;
+
+            try {
+                renderTaskRef.current = page.render({ canvasContext: context, viewport });
+                await renderTaskRef.current.promise;
+            } catch (err: any) {
+                if (isCurrent && err.name !== 'RenderingCancelledException') {
+                    console.error("Thumbnail render error:", err);
+                }
+            } finally {
+                if (isCurrent) {
+                    renderTaskRef.current = null;
+                }
+            }
         };
         render();
+        return () => {
+            isCurrent = false;
+            if (renderTaskRef.current) {
+                renderTaskRef.current.cancel();
+                renderTaskRef.current = null;
+            }
+        };
     }, [page]);
 
     return <canvas ref={canvasRef} className="w-full grayscale group-hover:grayscale-0 transition-all duration-500" />;
@@ -3250,11 +3292,19 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const annotationLayerRef = useRef<HTMLDivElement>(null);
     const textLayerRef = useRef<HTMLDivElement>(null);
+    const renderTaskRef = useRef<any>(null);
 
     useEffect(() => {
         let isCurrent = true;
         const render = async () => {
             if (!canvasRef.current || !page) return;
+
+            // Cancel any pending render
+            if (renderTaskRef.current) {
+                renderTaskRef.current.cancel();
+                renderTaskRef.current = null;
+            }
+
             const viewport = page.getViewport({ scale });
             const canvas = canvasRef.current;
             const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -3264,8 +3314,8 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
             canvas.height = viewport.height;
 
             try {
-                const renderTask = page.render({ canvasContext: context, viewport });
-                await renderTask.promise;
+                renderTaskRef.current = page.render({ canvasContext: context, viewport });
+                await renderTaskRef.current.promise;
 
                 if (!isCurrent) return;
 
@@ -3322,16 +3372,33 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
                             getAnchorUrl: (anchor: any) => anchor,
                             setHash: () => { },
                             executeNamedAction: () => { },
+                            addLinkAttributes: (link: HTMLAnchorElement, url: string, newWindow?: boolean) => {
+                                link.href = url;
+                                if (newWindow) {
+                                    link.target = newWindow ? '_blank' : '';
+                                    link.rel = 'noopener noreferrer';
+                                }
+                            },
                         } as any,
                     } as any);
                 }
-            } catch (err) {
-                console.error("Page render error:", err);
+            } catch (err: any) {
+                if (isCurrent && err.name !== 'RenderingCancelledException') {
+                    console.error("Page render error:", err);
+                }
+            } finally {
+                if (isCurrent) {
+                    renderTaskRef.current = null;
+                }
             }
         };
         render();
         return () => {
             isCurrent = false;
+            if (renderTaskRef.current) {
+                renderTaskRef.current.cancel();
+                renderTaskRef.current = null;
+            }
         };
     }, [page, scale, pdfDoc]);
 

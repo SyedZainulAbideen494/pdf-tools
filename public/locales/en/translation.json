@@ -1001,5 +1001,16 @@
     "steg_tool.metadata_extraction": "Metadata Extraction:",
     "steg_tool.metadata_extraction_desc": "Automatically decodes Base64-encoded data hidden in PDF metadata fields.",
     "steg_tool.attachment_extraction": "Attachment Extraction:",
-    "steg_tool.attachment_extraction_desc": "Retrieves files embedded as PDF attachments and allows you to download them."
+    "steg_tool.attachment_extraction_desc": "Retrieves files embedded as PDF attachments and allows you to download them.",
+    "Toggle Thumbnails": "Toggle Thumbnails",
+    "Toggle Properties": "Toggle Properties",
+    "Show Footer": "Show Footer",
+    "Hide Footer": "Hide Footer",
+    "Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone.": "Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone.",
+    "Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents.": "Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents.",
+    "Rotate Counter-Clockwise": "Rotate Counter-Clockwise",
+    "Rotate Clockwise": "Rotate Clockwise",
+    "Fit to Width": "Fit to Width",
+    "Fit to Page": "Fit to Page",
+    "Preview with Changes": "Preview with Changes"
 }

@@ -1001,5 +1001,8 @@
     "steg_tool.metadata_extraction": "Metadata Extraction:",
     "steg_tool.metadata_extraction_desc": "Automatically decodes Base64-encoded data hidden in PDF metadata fields.",
     "steg_tool.attachment_extraction": "Attachment Extraction:",
-    "steg_tool.attachment_extraction_desc": "Retrieves files embedded as PDF attachments and allows you to download them."
+    "steg_tool.attachment_extraction_desc": "Retrieves files embedded as PDF attachments and allows you to download them.",
+    "Toggle Thumbnails": "Toggle Thumbnails",
+    "Toggle Properties": "Toggle Properties",
+    "Show Footer": "Show Footer"
 }

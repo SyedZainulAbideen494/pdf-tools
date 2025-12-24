@@ -201,7 +201,7 @@ export default function App() {
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col h-full min-h-0 transition-all duration-300 overflow-hidden relative">
+      <div className="flex-1 flex flex-col h-full h-0 min-h-0 transition-all duration-300 overflow-hidden relative">
         {/* Mobile Header */}
         <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 sticky top-0 z-30 transition-colors duration-200">
           <div className="flex flex-col gap-4">
@@ -254,7 +254,7 @@ export default function App() {
             </div>
           )}
 
-          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}
