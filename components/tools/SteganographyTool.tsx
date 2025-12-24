@@ -24,7 +24,7 @@ interface SteganographyResult {
 }
 
 interface SuspiciousFinding {
-    type: 'hidden_text' | 'embedded_files' | 'metadata_anomaly' | 'unusual_objects' | 'suspicious_streams';
+    type: 'hidden_text' | 'embedded_files' | 'metadata_anomaly' | 'unusual_objects' | 'suspicious_streams' | 'eof_injection' | 'invisible_chars' | 'whitespace_stego';
     severity: 'low' | 'medium' | 'high';
     description: string;
     details: string;
@@ -43,7 +43,7 @@ export const SteganographyTool = () => {
     const [carrierFile, setCarrierFile] = useState<UploadedFile | null>(null);
     const [hiddenText, setHiddenText] = useState('');
     const [hiddenFiles, setHiddenFiles] = useState<File[]>([]);
-    const [stegoMethod, setStegoMethod] = useState<'metadata' | 'attachment' | 'watermark'>('metadata');
+    const [stegoMethod, setStegoMethod] = useState<'metadata' | 'attachment' | 'watermark' | 'eof_injection' | 'zero_width' | 'whitespace'>('metadata');
     const [createdFile, setCreatedFile] = useState<Blob | null>(null);
 
     // Extract mode states
@@ -54,6 +54,11 @@ export const SteganographyTool = () => {
         attachments?: { name: string; size: number; data: Blob }[];
         watermarkText?: string;
     } | null>(null);
+
+    const getUnsupportedExtractionMessage = (type: string) => {
+        // All types are now supported
+        return null;
+    };
 
     const handleFileSelected = async (uploadedFiles: UploadedFile[]) => {
         if (uploadedFiles.length > 0) {
@@ -160,6 +165,17 @@ export const SteganographyTool = () => {
                         details: suspiciousStreams.details,
                     });
                 }
+
+                // 6. Check for EOF Injection (works without PDF.js)
+                const eofInjection = await checkEOFInjection(arrayBuffer);
+                if (eofInjection.found) {
+                    findings.push({
+                        type: 'eof_injection',
+                        severity: 'high',
+                        description: t('steg_tool.eof_injection') || 'Data appended after EOF',
+                        details: eofInjection.details,
+                    });
+                }
             }
 
             // Only perform these checks if PDF.js successfully parsed the file
@@ -173,6 +189,27 @@ export const SteganographyTool = () => {
                         description: t('steg_tool.hidden_text_found') || 'Hidden text layers detected',
                         details: t('steg_tool.hidden_text_details') || 'Text content that may not be visible in normal viewing',
                         location: `Pages: ${hiddenText.pages.join(', ')}`
+                    });
+                }
+
+                // 2.a Check for Text Steganography (Zero-width chars, Whitespace)
+                const textAnomalies = await checkTextContentAnomalies(pdfDoc);
+                if (textAnomalies.zeroWidth.found) {
+                    findings.push({
+                        type: 'invisible_chars',
+                        severity: 'high',
+                        description: t('steg_tool.invisible_chars') || 'Zero-width characters detected',
+                        details: textAnomalies.zeroWidth.details,
+                        location: `Pages: ${textAnomalies.zeroWidth.pages.join(', ')}`
+                    });
+                }
+                if (textAnomalies.whitespace.found) {
+                    findings.push({
+                        type: 'whitespace_stego',
+                        severity: 'medium',
+                        description: t('steg_tool.whitespace_stego') || 'Suspicious whitespace patterns (SNOW)',
+                        details: textAnomalies.whitespace.details,
+                        location: `Pages: ${textAnomalies.whitespace.pages.join(', ')}`
                     });
                 }
 
@@ -464,6 +501,90 @@ export const SteganographyTool = () => {
         };
     };
 
+    const checkEOFInjection = async (arrayBuffer: ArrayBuffer): Promise<{ found: boolean; details: string }> => {
+        const text = new TextDecoder().decode(arrayBuffer);
+        const lastEOFIndex = text.lastIndexOf('%%EOF');
+
+        if (lastEOFIndex === -1) {
+            return { found: false, details: 'No EOF marker found (file might be corrupted)' };
+        }
+
+        // Check if there is significant data after the last %%EOF
+        // We allow some whitespace/newlines which are normal
+        const dataAfterEOF = text.substring(lastEOFIndex + 5);
+
+        // Remove whitespace
+        const cleanDataAfterEOF = dataAfterEOF.replace(/[\s\r\n]/g, '');
+
+        if (cleanDataAfterEOF.length > 10) {
+            // It's likely hidden data
+            // Check if it looks like ASCII or binary
+            const isReadable = /^[\x20-\x7E]*$/.test(cleanDataAfterEOF.substring(0, 50));
+            const preview = cleanDataAfterEOF.substring(0, 50) + (cleanDataAfterEOF.length > 50 ? '...' : '');
+
+            return {
+                found: true,
+                details: `Found ${cleanDataAfterEOF.length} bytes of ${isReadable ? 'text' : 'binary'} data appended after the EOF marker. content: "${preview}"`
+            };
+        }
+
+        return { found: false, details: '' };
+    };
+
+    const checkTextContentAnomalies = async (pdfDoc: pdfjsLib.PDFDocumentProxy) => {
+        const zeroWidthPages: number[] = [];
+        const whitespacePages: number[] = [];
+        let zeroWidthDetails = '';
+        let whitespaceDetails = '';
+
+        try {
+            for (let i = 1; i <= pdfDoc.numPages; i++) {
+                const page = await pdfDoc.getPage(i);
+                const textContent = await page.getTextContent();
+
+                let pageHasZeroWidth = false;
+                let pageHasWhitespace = false;
+
+                textContent.items.forEach((item: any) => {
+                    const str = item.str;
+                    if (!str) return;
+
+                    // Check for Zero Width Characters and other invisible Unicode
+                    // U+200B (Zero Width Space), U+200C (Zero Width Non-Joiner), U+200D (Zero Width Joiner), U+FEFF (Zero Width No-Break Space)
+                    if (/[\u200B\u200C\u200D\uFEFF]/.test(str)) {
+                        pageHasZeroWidth = true;
+                    }
+
+                    // Check for Whitespace Steganography (SNOW patterns)
+                    // Patterns of tabs and spaces at the end of strings or specific alternating patterns
+                    // e.g., "text   \t \t"
+                    if (/[\t ]{2,}$/.test(str)) {
+                        pageHasWhitespace = true;
+                    }
+                });
+
+                if (pageHasZeroWidth) zeroWidthPages.push(i);
+                if (pageHasWhitespace) whitespacePages.push(i);
+            }
+
+            if (zeroWidthPages.length > 0) {
+                zeroWidthDetails = `Detected invisible zero-width characters commonly used for hiding text on pages: ${zeroWidthPages.join(', ')}`;
+            }
+
+            if (whitespacePages.length > 0) {
+                whitespaceDetails = `Detected suspicious trailing whitespace patterns (potential SNOW steganography) on pages: ${whitespacePages.join(', ')}`;
+            }
+
+        } catch (e) {
+            console.error('Error checking text anomalies:', e);
+        }
+
+        return {
+            zeroWidth: { found: zeroWidthPages.length > 0, details: zeroWidthDetails, pages: zeroWidthPages },
+            whitespace: { found: whitespacePages.length > 0, details: whitespaceDetails, pages: whitespacePages }
+        };
+    };
+
     const calculateRisk = (findings: SuspiciousFinding[]): 'low' | 'medium' | 'high' => {
         if (findings.length === 0) return 'low';
 
@@ -526,26 +647,52 @@ export const SteganographyTool = () => {
             case 'low': return <Info size={16} className="text-blue-500" />;
             case 'medium': return <AlertTriangle size={16} className="text-yellow-500" />;
             case 'high': return <AlertCircle size={16} className="text-red-500" />;
+            default: return <Info size={16} />;
         }
     };
 
     // Create Steganography Functions
-    const handleCarrierFileSelected = async (uploadedFiles: UploadedFile[]) => {
+    const handleCarrierFileSelected = (uploadedFiles: UploadedFile[]) => {
         if (uploadedFiles.length > 0) {
             setCarrierFile(uploadedFiles[0]);
-            setCreatedFile(null);
         }
     };
 
-    const handleHiddenFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files) {
-            setHiddenFiles(Array.from(e.target.files));
+    const handleHiddenFilesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (event.target.files) {
+            setHiddenFiles(Array.from(event.target.files));
         }
     };
 
-    const createSteganography = async () => {
-        if (!carrierFile) {
-            alert('Please upload a carrier PDF file');
+    // Encoding helpers for new steganography methods
+    const textToBinary = (text: string): string => {
+        return text.split('').map(char => {
+            return char.charCodeAt(0).toString(2).padStart(8, '0');
+        }).join('');
+    };
+
+    const encodeZeroWidth = (text: string): string => {
+        const binary = textToBinary(text);
+        return binary.split('').map(bit => {
+            return bit === '1' ? '\u200C' : '\u200B'; // 1 -> ZWNJ, 0 -> ZWSP
+        }).join('');
+    };
+
+    const encodeWhitespace = (text: string): string => {
+        const binary = textToBinary(text);
+        return binary.split('').map(bit => {
+            return bit === '1' ? '\t' : ' '; // 1 -> Tab, 0 -> Space
+        }).join('');
+    };
+
+    const handleCreateSteganography = async () => {
+        if (!carrierFile) return;
+        if (stegoMethod === 'attachment' && hiddenFiles.length === 0) {
+            alert(t('steg_tool.alert_select_files') || 'Please select files to hide');
+            return;
+        }
+        if (stegoMethod !== 'attachment' && !hiddenText) {
+            alert(t('steg_tool.alert_enter_text') || 'Please enter text to hide');
             return;
         }
 
@@ -554,28 +701,21 @@ export const SteganographyTool = () => {
             const arrayBuffer = await carrierFile.file.arrayBuffer();
             const pdfDoc = await PDFDocument.load(arrayBuffer);
 
+            // Handle standard PDF-lib modifications
             if (stegoMethod === 'metadata') {
-                // Hide data in metadata
-                if (hiddenText) {
-                    pdfDoc.setTitle(pdfDoc.getTitle() || 'Document');
-                    pdfDoc.setSubject(hiddenText); // Hide text in subject field
-                    pdfDoc.setKeywords([btoa(hiddenText)]); // Base64 encode and hide in keywords
-                    pdfDoc.setProducer('PDF Gator Steganography Tool');
-                }
+                // Add metadata
+                pdfDoc.setSubject(btoa(hiddenText)); // Simple Base64 encoding for demo
+                pdfDoc.setKeywords([btoa(hiddenText)]); // Also add to keywords
             } else if (stegoMethod === 'attachment') {
-                // Embed files as attachments
+                // Attach files
                 for (const file of hiddenFiles) {
-                    const fileBytes = await file.arrayBuffer();
-                    await pdfDoc.attach(
-                        new Uint8Array(fileBytes),
-                        file.name,
-                        {
-                            mimeType: file.type || 'application/octet-stream',
-                            description: 'Hidden file',
-                            creationDate: new Date(),
-                            modificationDate: new Date(),
-                        }
-                    );
+                    const fileBuffer = await file.arrayBuffer();
+                    await pdfDoc.attach(fileBuffer, file.name, {
+                        mimeType: file.type,
+                        description: 'Hidden via SteganographyTool',
+                        creationDate: new Date(),
+                        modificationDate: new Date(),
+                    });
                 }
             } else if (stegoMethod === 'watermark') {
                 // Add invisible watermark with hidden text
@@ -592,9 +732,48 @@ export const SteganographyTool = () => {
                         opacity: 0.05,
                     });
                 }
+            } else if (stegoMethod === 'zero_width') {
+                // Inject zero-width characters
+                const encodedText = encodeZeroWidth(hiddenText);
+                const pages = pdfDoc.getPages();
+                const firstPage = pages[0];
+
+                // We append it to the page, effectively invisible
+                firstPage.drawText(encodedText, {
+                    x: 0,
+                    y: 0,
+                    size: 1,
+                    opacity: 0, // Ensure it's not visually obtrusive even if font renders placeholders
+                });
+            } else if (stegoMethod === 'whitespace') {
+                // Inject whitespace encoding (SNOW)
+                const encodedText = encodeWhitespace(hiddenText);
+                const pages = pdfDoc.getPages();
+                const firstPage = pages[0];
+
+                // Append as invisible text containing only spaces/tabs
+                firstPage.drawText(encodedText, {
+                    x: 0,
+                    y: 0,
+                    size: 1,
+                    opacity: 0,
+                });
             }
 
-            const pdfBytes = await pdfDoc.save();
+            // Save the document
+            let pdfBytes = await pdfDoc.save();
+
+            // Handle EOF Injection (post-save modification)
+            if (stegoMethod === 'eof_injection') {
+                const encoder = new TextEncoder();
+                // Add a small delimiter to separate from legitimate EOF
+                const dataToAppend = encoder.encode('\n' + hiddenText);
+                const combined = new Uint8Array(pdfBytes.length + dataToAppend.length);
+                combined.set(pdfBytes);
+                combined.set(dataToAppend, pdfBytes.length);
+                pdfBytes = combined;
+            }
+
             const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
             setCreatedFile(blob);
         } catch (error) {
@@ -608,7 +787,6 @@ export const SteganographyTool = () => {
     const downloadStegoFile = () => {
         if (!createdFile || !carrierFile) return;
 
-        const url = URL.createObjectURL(createdFile);
         const a = document.createElement('a');
         a.href = url;
         a.download = `stego_${carrierFile.name}`;
@@ -638,6 +816,70 @@ export const SteganographyTool = () => {
             alert('Please upload a PDF file to extract from');
             return;
         }
+
+        // Decoding helpers
+        const extractEOFData = (buffer: ArrayBuffer): string | null => {
+            const text = new TextDecoder().decode(buffer);
+            const eofIndex = text.lastIndexOf('%%EOF');
+            if (eofIndex !== -1 && eofIndex + 5 < text.length) {
+                const potentialData = text.substring(eofIndex + 5).trim();
+                if (potentialData.length > 0) {
+                    return potentialData;
+                }
+            }
+            return null;
+        };
+
+        const decodeZeroWidth = (text: string): string | null => {
+            // Find sequences of ZWSP (\u200B) and ZWNJ (\u200C)
+            // We look for at least 8 chars (1 byte)
+            const matches = text.match(/[\u200B\u200C]{8,}/g);
+            if (!matches) return null;
+
+            let result = '';
+            for (const match of matches) {
+                // 0 -> ZWSP, 1 -> ZWNJ
+                const binary = match.replace(/\u200B/g, '0').replace(/\u200C/g, '1');
+                for (let i = 0; i < binary.length; i += 8) {
+                    const byte = binary.substr(i, 8);
+                    if (byte.length === 8) {
+                        result += String.fromCharCode(parseInt(byte, 2));
+                    }
+                }
+            }
+            return result.length > 0 ? result : null;
+        };
+
+        const decodeWhitespace = (text: string): string | null => {
+            // Look for long sequences of spaces and tabs (SNOW) at end of strings mainly
+            // But for simplicity, we scan the whole text for sequences that look like our encoding.
+            // Our encoding uses Space(0) and Tab(1).
+            // Check for at least 8 chars of pure space/tab
+            const matches = text.match(/[ \t]{8,}/g);
+            if (!matches) return null;
+
+            let result = '';
+            for (const match of matches) {
+                // Check if it's statistically likely to be data (mix of space and tab)
+                // Normal text usually doesn't have 8 tabs/spaces mixed unless formatting.
+                // We assume it's our data if it decodes to printable ASCII.
+
+                const binary = match.replace(/ /g, '0').replace(/\t/g, '1');
+                let chunkStr = '';
+                for (let i = 0; i < binary.length; i += 8) {
+                    const byte = binary.substr(i, 8);
+                    if (byte.length === 8) {
+                        const charCode = parseInt(byte, 2);
+                        // Filter for printable chars to avoid garbage
+                        if (charCode >= 32 && charCode <= 126) {
+                            chunkStr += String.fromCharCode(charCode);
+                        }
+                    }
+                }
+                if (chunkStr.length > 0) result += chunkStr + ' ';
+            }
+            return result.trim().length > 0 ? result.trim() : null;
+        };
 
         setLoading(true);
         try {
@@ -756,6 +998,38 @@ export const SteganographyTool = () => {
 
             if (attachments.length > 0) {
                 extracted.attachments = attachments;
+            }
+
+            // 3. Extract EOF Injection
+            const eofData = extractEOFData(arrayBuffer);
+            if (eofData) {
+                hiddenTexts.push(`[EOF Injection] ${eofData}`);
+            }
+
+            // 4. Extract Text Steganography (Zero-Width + Whitespace)
+            // Get all text content
+            let fullText = '';
+            const totalPages = pdfDoc.numPages;
+            for (let i = 1; i <= totalPages; i++) {
+                const page = await pdfDoc.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map((item: any) => item.str).join('');
+                fullText += pageText;
+            }
+
+            const zwData = decodeZeroWidth(fullText);
+            if (zwData) {
+                hiddenTexts.push(`[Zero-Width] ${zwData}`);
+            }
+
+            const snowData = decodeWhitespace(fullText);
+            if (snowData) {
+                hiddenTexts.push(`[Whitespace] ${snowData}`);
+            }
+
+            // Update state with any hidden texts found
+            if (hiddenTexts.length > 0) {
+                extracted.hiddenText = hiddenTexts;
             }
 
             // Try to extract watermark text using PDF.js text layer - CHECK ALL PAGES
@@ -985,6 +1259,44 @@ export const SteganographyTool = () => {
                                                 >
                                                     <Download size={18} />
                                                 </button>
+                                                <div className="relative group">
+                                                    <button
+                                                        className="p-2 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-all"
+                                                        title={t('steg_tool.export_options') || 'Export Options'}
+                                                    >
+                                                        <FileUp size={18} />
+                                                    </button>
+                                                    <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-700 z-10 hidden group-hover:block">
+                                                        <button
+                                                            onClick={() => downloadReport(result)}
+                                                            className="w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm text-slate-700 dark:text-slate-300 first:rounded-t-lg"
+                                                        >
+                                                            {t('steg_tool.export_json') || 'Export as JSON'}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => {
+                                                                const text = `Steganography Report for ${result.filename}\n\n` +
+                                                                    `Risk Level: ${result.overallRisk.toUpperCase()}\n` +
+                                                                    `Findings: ${result.suspiciousFindings.length}\n\n` +
+                                                                    result.suspiciousFindings.map(f =>
+                                                                        `- ${f.description} (${f.severity.toUpperCase()})\n  ${f.details}`
+                                                                    ).join('\n\n');
+                                                                const blob = new Blob([text], { type: 'text/plain' });
+                                                                const url = URL.createObjectURL(blob);
+                                                                const a = document.createElement('a');
+                                                                a.href = url;
+                                                                a.download = `${result.filename}_report.txt`;
+                                                                document.body.appendChild(a);
+                                                                a.click();
+                                                                document.body.removeChild(a);
+                                                                URL.revokeObjectURL(url);
+                                                            }}
+                                                            className="w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm text-slate-700 dark:text-slate-300 last:rounded-b-lg"
+                                                        >
+                                                            {t('steg_tool.export_txt') || 'Export as Text'}
+                                                        </button>
+                                                    </div>
+                                                </div>
                                                 <button
                                                     onClick={() => removeFile(index)}
                                                     className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
@@ -996,53 +1308,64 @@ export const SteganographyTool = () => {
                                         </div>
 
                                         {/* Findings */}
-                                        {result.suspiciousFindings.length > 0 ? (
-                                            <div className="space-y-3">
-                                                <h5 className="font-bold text-sm text-slate-700 dark:text-slate-300">
-                                                    {t('steg_tool.findings') || 'Findings'} ({result.suspiciousFindings.length})
-                                                </h5>
-                                                {result.suspiciousFindings.map((finding, fIndex) => (
-                                                    <div key={fIndex} className="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
-                                                        <div className="flex items-start gap-3">
-                                                            <div className="mt-0.5">
-                                                                {getSeverityIcon(finding.severity)}
-                                                            </div>
-                                                            <div className="flex-1">
-                                                                <div className="flex items-center gap-2 mb-1">
-                                                                    <h6 className="font-bold text-sm text-slate-800 dark:text-white">
-                                                                        {finding.description}
-                                                                    </h6>
-                                                                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${finding.severity === 'high' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300' :
-                                                                        finding.severity === 'medium' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300' :
-                                                                            'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
-                                                                        }`}>
-                                                                        {finding.severity}
-                                                                    </span>
+                                        {
+                                            result.suspiciousFindings.length > 0 ? (
+                                                <div className="space-y-3">
+                                                    <h5 className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                                                        {t('steg_tool.findings') || 'Findings'} ({result.suspiciousFindings.length})
+                                                    </h5>
+                                                    {result.suspiciousFindings.map((finding, fIndex) => {
+                                                        const unsupportedMsg = getUnsupportedExtractionMessage(finding.type);
+                                                        return (
+                                                            <div key={fIndex} className="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+                                                                <div className="flex items-start gap-3">
+                                                                    <div className="mt-0.5">
+                                                                        {getSeverityIcon(finding.severity)}
+                                                                    </div>
+                                                                    <div className="flex-1">
+                                                                        <div className="flex items-center gap-2 mb-1">
+                                                                            <h6 className="font-bold text-sm text-slate-800 dark:text-white">
+                                                                                {finding.description}
+                                                                            </h6>
+                                                                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${finding.severity === 'high' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300' :
+                                                                                finding.severity === 'medium' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300' :
+                                                                                    'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                                                                                }`}>
+                                                                                {finding.severity}
+                                                                            </span>
+                                                                        </div>
+                                                                        <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">
+                                                                            {finding.details}
+                                                                        </p>
+                                                                        {finding.location && (
+                                                                            <p className="text-xs text-slate-500 dark:text-slate-500 italic">
+                                                                                {finding.location}
+                                                                            </p>
+                                                                        )}
+                                                                        {unsupportedMsg && (
+                                                                            <div className="mt-2 text-xs flex items-center gap-1.5 text-orange-600 dark:text-orange-400 font-medium bg-orange-50 dark:bg-orange-900/20 px-2 py-1.5 rounded-lg border border-orange-100 dark:border-orange-900/30 w-full sm:w-fit">
+                                                                                <Info size={14} className="flex-shrink-0" />
+                                                                                <span>{unsupportedMsg}</span>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
                                                                 </div>
-                                                                <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">
-                                                                    {finding.details}
-                                                                </p>
-                                                                {finding.location && (
-                                                                    <p className="text-xs text-slate-500 dark:text-slate-500 italic">
-                                                                        {finding.location}
-                                                                    </p>
-                                                                )}
                                                             </div>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <div className="bg-white dark:bg-slate-900 rounded-xl p-6 border border-slate-200 dark:border-slate-700 text-center">
-                                                <CheckCircle className="mx-auto mb-2 text-green-600 dark:text-green-400" size={32} />
-                                                <p className="font-medium text-slate-800 dark:text-white">
-                                                    {t('steg_tool.no_issues') || 'No suspicious content detected'}
-                                                </p>
-                                                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                                                    {t('steg_tool.file_appears_clean') || 'This file appears to be clean'}
-                                                </p>
-                                            </div>
-                                        )}
+                                                        );
+                                                    })}
+                                                </div>
+                                            ) : (
+                                                <div className="bg-white dark:bg-slate-900 rounded-xl p-6 border border-slate-200 dark:border-slate-700 text-center">
+                                                    <CheckCircle className="mx-auto mb-2 text-green-600 dark:text-green-400" size={32} />
+                                                    <p className="font-medium text-slate-800 dark:text-white">
+                                                        {t('steg_tool.no_issues') || 'No suspicious content detected'}
+                                                    </p>
+                                                    <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                                                        {t('steg_tool.file_appears_clean') || 'This file appears to be clean'}
+                                                    </p>
+                                                </div>
+                                            )
+                                        }
                                     </div>
                                 ))}
 
@@ -1080,6 +1403,67 @@ export const SteganographyTool = () => {
                                     <strong className="text-slate-800 dark:text-white">{t('steg_tool.privacy') || 'Privacy:'}</strong>{' '}
                                     {t('steg_tool.privacy_desc') || 'All analysis is performed locally in your browser. Your files never leave your device.'}
                                 </p>
+                            </div>
+
+                            <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800">
+                                <h4 className="font-bold text-slate-800 dark:text-white mb-4">Supported Methods</h4>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm text-left text-slate-600 dark:text-slate-400">
+                                        <thead className="text-xs text-slate-700 uppercase bg-slate-50 dark:bg-slate-800 dark:text-slate-300">
+                                            <tr>
+                                                <th className="px-4 py-3 rounded-tl-lg">Method</th>
+                                                <th className="px-4 py-3">Creatable</th>
+                                                <th className="px-4 py-3">Detectable</th>
+                                                <th className="px-4 py-3">Extractable</th>
+                                                <th className="px-4 py-3 rounded-tr-lg">Complexity & Notes</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
+                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Metadata Hiding</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3">Low. Hides data in standard PDF metadata fields.</td>
+                                            </tr>
+                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
+                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">File Embedding</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3">Medium. Standard PDF attachment feature.</td>
+                                            </tr>
+                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
+                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Invisible Watermark</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3">Medium. Uses tiny or transparent text objects.</td>
+                                            </tr>
+                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
+                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">EOF Injection</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3">Low. Data appended after file end marker.</td>
+                                            </tr>
+                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
+                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Zero-Width Chars</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3">High. Invisible Unicode characters in text.</td>
+                                            </tr>
+                                            <tr className="bg-white dark:bg-slate-900">
+                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Whitespace (SNOW)</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
+                                                <td className="px-4 py-3">Medium. Trailing spaces/tabs encode data.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
 
@@ -1133,6 +1517,36 @@ export const SteganographyTool = () => {
                                     <div className="font-bold text-sm mb-1">{t('steg_tool.method_watermark') || 'Invisible Watermark'}</div>
                                     <div className="text-xs opacity-75">{t('steg_tool.method_watermark_desc') || 'Add hidden text overlay'}</div>
                                 </button>
+                                <button
+                                    onClick={() => setStegoMethod('eof_injection')}
+                                    className={`p-4 rounded-xl border-2 transition-all ${stegoMethod === 'eof_injection'
+                                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 shadow-sm'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                        }`}
+                                >
+                                    <div className="font-bold text-sm mb-1">{t('steg_tool.method_eof') || 'EOF Injection'}</div>
+                                    <div className="text-xs opacity-75">{t('steg_tool.method_eof_desc') || 'Append data after EOF marker'}</div>
+                                </button>
+                                <button
+                                    onClick={() => setStegoMethod('zero_width')}
+                                    className={`p-4 rounded-xl border-2 transition-all ${stegoMethod === 'zero_width'
+                                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 shadow-sm'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                        }`}
+                                >
+                                    <div className="font-bold text-sm mb-1">{t('steg_tool.method_zero_width') || 'Zero-Width Chars'}</div>
+                                    <div className="text-xs opacity-75">{t('steg_tool.method_zero_width_desc') || 'Hide data in invisible chars'}</div>
+                                </button>
+                                <button
+                                    onClick={() => setStegoMethod('whitespace')}
+                                    className={`p-4 rounded-xl border-2 transition-all ${stegoMethod === 'whitespace'
+                                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 shadow-sm'
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                                        }`}
+                                >
+                                    <div className="font-bold text-sm mb-1">{t('steg_tool.method_whitespace') || 'Whitespace (SNOW)'}</div>
+                                    <div className="text-xs opacity-75">{t('steg_tool.method_whitespace_desc') || 'Encode data in whitespace'}</div>
+                                </button>
                             </div>
                         </div>
 
@@ -1179,7 +1593,8 @@ export const SteganographyTool = () => {
                                 <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-6">
                                     <h3 className="font-bold text-lg text-slate-800 dark:text-white mb-4">{t('steg_tool.hidden_data') || 'Hidden Data'}</h3>
 
-                                    {(stegoMethod === 'metadata' || stegoMethod === 'watermark') && (
+
+                                    {(stegoMethod !== 'attachment') && (
                                         <div>
                                             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                                                 {t('steg_tool.hidden_text') || 'Text to Hide'}
