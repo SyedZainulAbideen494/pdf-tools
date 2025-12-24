@@ -54,6 +54,9 @@ robocopy "%SOURCE_DIR%\scripts" "%DEST_DIR%\scripts" /MIR /NFL /NDL %EXCLUDE_DIR
 echo [INFO] Syncing 'services' folder...
 robocopy "%SOURCE_DIR%\services" "%DEST_DIR%\services" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
+echo [INFO] Syncing 'src' folder (includes bundled translations)...
+robocopy "%SOURCE_DIR%\src" "%DEST_DIR%\src" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
+
 echo.
 echo [SUCCESS] Docker folder is now up-to-date with source code.
 echo.
