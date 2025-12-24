@@ -1392,10 +1392,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [isNightMode, setIsNightMode] = useState(false);
 
   useEffect(() => {
-    if (readerMode) {
+    if (readerMode || fullScreen) {
       setIsSidebarOpen(false);
     }
-  }, [readerMode]);
+  }, [readerMode, fullScreen]);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
@@ -1418,6 +1418,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [pendingSignatures, setPendingSignatures] = useState<PendingSignature[]>([]);
   const [pageDimensions, setPageDimensions] = useState<{ width: number, height: number }>({ width: 595, height: 842 });
+  // Max dimensions across all pages - used for book reading mode to ensure all pages fit
+  const [maxPageDimensions, setMaxPageDimensions] = useState<{ width: number, height: number }>({ width: 595, height: 842 });
 
   // Text Annotation
   const [isTextMode, setIsTextMode] = useState(false);
@@ -1431,6 +1433,30 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     letterSpacing: 0,
     lineHeight: 1.0
   });
+
+  // Full Screen Controls Visibility
+  const [showControls, setShowControls] = useState(true);
+  const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseMove = () => {
+    setShowControls(true);
+    if (controlsTimeoutRef.current) {
+      clearTimeout(controlsTimeoutRef.current);
+    }
+    controlsTimeoutRef.current = setTimeout(() => {
+      if (fullScreen) {
+        setShowControls(false);
+      }
+    }, 3000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (controlsTimeoutRef.current) {
+        clearTimeout(controlsTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Saved Signatures
   const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() => {
@@ -1585,8 +1611,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       setPages(loadedPages);
 
       if (loadedPages.length > 0) {
+        // Calculate dimensions for first page (used for normal view)
         const viewport = loadedPages[0].getViewport({ scale: 1 });
         setPageDimensions({ width: viewport.width, height: viewport.height });
+
+        // Find the maximum dimensions across all pages for book reading mode
+        let maxWidth = 0;
+        let maxHeight = 0;
+        loadedPages.forEach(page => {
+          const pageViewport = page.getViewport({ scale: 1 });
+          maxWidth = Math.max(maxWidth, pageViewport.width);
+          maxHeight = Math.max(maxHeight, pageViewport.height);
+        });
+        setMaxPageDimensions({ width: maxWidth, height: maxHeight });
       }
 
       // Load Outline
@@ -2065,477 +2102,477 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   }
 
   return (
-    <div ref={containerRef} className={`flex flex-col flex-1 h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
-      {/* Dynamic Toolbar */}
-      <div className="h-14 sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 z-50 shrink-0 shadow-sm">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setFile(null)}
-            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-            title={t('Switch / Close File')}
-          >
-            <XCircle size={20} />
-          </button>
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
-          <button
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title={t('Toggle Sidebar')}
-          >
-            <Columns size={20} />
-          </button>
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
-
-          <div className="flex flex-col max-w-[120px] sm:max-w-[180px] md:max-w-[250px]">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
-              {file.name}
-            </span>
-            <span className="text-[10px] text-slate-400 font-medium">{file.size}</span>
-          </div>
-
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
-
-          <div className="flex items-center gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-1.5 border border-slate-200 dark:border-slate-700">
-            <button
-              onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
-              className="text-slate-500 hover:text-indigo-600 transition-colors"
-            >
-              <ZoomOut size={16} />
-            </button>
-            <input
-              type="range"
-              min="0.2"
-              max={(() => {
-                // Calculate max zoom based on mode
-                if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
-                  const containerWidth = scrollContainerRef.current.clientWidth - 160; // padding + gap
-                  const maxScaleForTwoPages = containerWidth / (pageDimensions.width * 2);
-                  return Math.min(3, Math.max(1, maxScaleForTwoPages)).toFixed(1);
-                }
-                return "3";
-              })()}
-              step="0.1"
-              value={scale}
-              onChange={(e) => setScale(parseFloat(e.target.value))}
-              className="w-24 sm:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
-            />
-            <button
-              onClick={() => {
-                const maxZoom = (() => {
-                  if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
-                    const containerWidth = scrollContainerRef.current.clientWidth - 160;
-                    return Math.min(3, Math.max(1, containerWidth / (pageDimensions.width * 2)));
-                  }
-                  return 3;
-                })();
-                setScale(s => Math.min(maxZoom, s + 0.1));
-              }}
-              className="text-slate-500 hover:text-indigo-600 transition-colors"
-            >
-              <ZoomIn size={16} />
-            </button>
-            <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-            <button
-              onClick={() => setScale(1.0)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${scale === 1 ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
-              title={t('Reset Zoom')}
-            >
-              <RefreshCcw size={12} className={scale !== 1 ? 'animate-pulse' : ''} />
-              {Math.round(scale * 100)}%
-            </button>
-            <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-            <button
-              onClick={() => setRotation(r => (r - 90 + 360) % 360)}
-              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-              title={t('Rotate Counter-Clockwise')}
-            >
-              <RotateCcw size={16} />
-            </button>
-            <button
-              onClick={() => setRotation(r => (r + 90) % 360)}
-              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-              title={t('Rotate Clockwise')}
-            >
-              <RotateCw size={16} />
-            </button>
-            <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-            <button
-              onClick={() => {
-                if (scrollContainerRef.current && pageDimensions.width > 0) {
-                  const width = scrollContainerRef.current.clientWidth - 80; // approximate padding
-                  const newScale = width / pageDimensions.width;
-                  setScale(Math.min(3, Math.max(0.2, newScale)));
-                }
-              }}
-              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-              title={t('Fit to Width')}
-            >
-              <StretchHorizontal size={16} />
-            </button>
-            <button
-              onClick={() => {
-                if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                  const height = scrollContainerRef.current.clientHeight - 60;
-                  const width = scrollContainerRef.current.clientWidth - 80;
-                  const scaleHeight = height / pageDimensions.height;
-                  const scaleWidth = width / pageDimensions.width;
-                  const newScale = Math.min(scaleHeight, scaleWidth);
-                  setScale(Math.min(3, Math.max(0.2, newScale * 0.95))); // 0.95 factor for comfortable margin
-                }
-              }}
-              className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-              title={t('Fit to Page')}
-            >
-              <Scan size={16} />
-            </button>
-          </div>
-        </div>
-
-        {/* Center: Pagination */}
-        <div className="flex items-center gap-2">
-          <button
-            disabled={currentPage <= 0}
-            onClick={() => {
-              if (readerMode && flipBookRef.current) {
-                flipBookRef.current.pageFlip().flipPrev();
-              } else {
-                scrollToPage(Math.max(0, currentPage - columns));
-              }
-            }}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <div className="flex items-center gap-2 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-            <input
-              type="text"
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const p = parseInt(pageInput);
-                  if (!isNaN(p) && p > 0 && p <= pages.length) scrollToPage(p - 1);
-                }
-              }}
-              className="w-8 bg-transparent text-center text-sm font-bold text-indigo-600 focus:outline-none"
-            />
-            <span className="text-xs text-slate-400 font-bold">/</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
-          </div>
-          <button
-            disabled={currentPage >= pages.length - 1}
-            onClick={() => {
-              if (readerMode && flipBookRef.current) {
-                flipBookRef.current.pageFlip().flipNext();
-              } else {
-                scrollToPage(Math.min(pages.length - 1, currentPage + columns));
-              }
-            }}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors"
-          >
-            <ChevronRight size={20} />
-          </button>
-        </div>
-
-        {/* Right: Actions */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <button
-            onClick={() => {
-              if (showSearchBar) setSearchResults([]);
-              setShowSearchBar(!showSearchBar);
-            }}
-            className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title={t('Search')}
-          >
-            <Search size={20} />
-          </button>
-
-          <button
-            onClick={() => setIsNightMode(!isNightMode)}
-            className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-50 text-amber-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title={t('Night Mode')}
-          >
-            <Moon size={20} />
-          </button>
-
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
-
-          {/* Signature Controls */}
-          <div className="flex items-center gap-1">
-            <button
-              onClick={initiateSigning}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
-              title={signatureData ? 'Change Signature' : 'Sign Document'}
-            >
-              <PenTool size={18} />
-              <span className="hidden lg:inline">{signatureData ? t('Change') : t('Sign')}</span>
-            </button>
-
-            {signatureData && (
+    <div ref={containerRef} onMouseMove={handleMouseMove} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
+      {/* Dynamic Toolbar - Hidden in Full Screen */}
+      {!fullScreen && (
+        <>
+          <div className="min-h-14 sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between px-2 sm:px-4 z-50 shrink-0 shadow-sm gap-2 py-2">
+            <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">
               <button
-                onClick={resetSignature}
-                className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
-                title="Reset Signature"
+                onClick={() => setFile(null)}
+                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                title={t('Switch / Close File')}
               >
-                <RefreshCcw size={18} />
+                <XCircle size={20} />
               </button>
-            )}
-          </div>
+              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
+              <button
+                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                title={t('Toggle Sidebar')}
+              >
+                <Columns size={20} />
+              </button>
+              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 sm:mx-2 hidden lg:block"></div>
 
-          {/* Text Tool Controls */}
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => {
-                setIsTextMode(!isTextMode);
-                setIsSigningMode(false);
-              }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${isTextMode
-                ? 'bg-purple-600 text-white shadow-lg'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              title={t('Add Text Annotation')}
-            >
-              <Type size={18} />
-              <span className="hidden lg:inline">{t('Text')}</span>
-            </button>
-          </div>
-
-          <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
-
-          {/* Save Actions */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSaveDocument(false)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
-              title={t('Save and View')}
-            >
-              <Save size={18} />
-            </button>
-            <button
-              onClick={() => handleSaveDocument(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
-              title={t('Save As New File')}
-            >
-              <Download size={18} />
-            </button>
-          </div>
-
-          {/* Floating Controls Panel */}
-          {selectedTextId && (
-            <div className="absolute top-24 right-6 bg-white dark:bg-slate-800 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-slate-200 dark:border-slate-700 p-6 z-[100] w-80 animate-in slide-in-from-right-10 duration-500 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center text-purple-600">
-                    <Type size={20} />
-                  </div>
-                  <h3 className="font-black text-slate-800 dark:text-white uppercase tracking-tighter italic">
-                    {t('Text Controls')}
-                  </h3>
-                </div>
-                <button
-                  onClick={() => {
-                    setIsTextMode(false);
-                    setSelectedTextId(null);
-                  }}
-                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-                >
-                  <X size={20} />
-                </button>
+              <div className="flex flex-col max-w-[100px] sm:max-w-[120px] md:max-w-[180px] lg:max-w-[250px] min-w-0">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
+                  {file.name}
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">{file.size}</span>
               </div>
 
-              <div className="space-y-6">
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Size')}</label>
-                    <span className="text-xs font-bold text-purple-600 bg-purple-50 dark:bg-purple-900/20 px-2 py-0.5 rounded-md">{textToolConfig.fontSize}px</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <button
-                      onClick={() => {
-                        const newSize = Math.max(8, textToolConfig.fontSize - 2);
-                        setTextToolConfig(p => ({ ...p, fontSize: newSize }));
-                        if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
-                      }}
-                      className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
-                    >
-                      <MinusIcon size={16} />
-                    </button>
-                    <input
-                      type="range" min="8" max="72" value={textToolConfig.fontSize}
-                      onChange={(e) => {
-                        const newSize = parseInt(e.target.value);
-                        setTextToolConfig(p => ({ ...p, fontSize: newSize }));
-                        if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
-                      }}
-                      className="flex-1 accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
-                    />
-                    <button
-                      onClick={() => {
-                        const newSize = Math.min(72, textToolConfig.fontSize + 2);
-                        setTextToolConfig(p => ({ ...p, fontSize: newSize }));
-                        if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
-                      }}
-                      className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                </div>
+              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 sm:mx-2 hidden md:block"></div>
 
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Letter Spacing')}</label>
-                    <span className="text-xs font-bold text-slate-600">{textToolConfig.letterSpacing}px</span>
-                  </div>
-                  <input
-                    type="range" min="-2" max="10" step="0.5" value={textToolConfig.letterSpacing}
-                    onChange={(e) => {
-                      const newSpacing = parseFloat(e.target.value);
-                      setTextToolConfig(p => ({ ...p, letterSpacing: newSpacing }));
-                      if (selectedTextId) updateTextAnnotation(selectedTextId, { letterSpacing: newSpacing });
-                    }}
-                    className="w-full accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
-                  />
-                </div>
+              <div className="flex items-center gap-1 sm:gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-2 sm:px-3 py-1.5 border border-slate-200 dark:border-slate-700">
+                <button
+                  onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
+                  className="text-slate-500 hover:text-indigo-600 transition-colors"
+                >
+                  <ZoomOut size={16} />
+                </button>
+                <input
+                  type="range"
+                  min="0.2"
+                  max={(() => {
+                    // Calculate max zoom based on mode
+                    if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
+                      const containerWidth = scrollContainerRef.current.clientWidth - 160; // padding + gap
+                      const maxScaleForTwoPages = containerWidth / (pageDimensions.width * 2);
+                      return Math.min(3, Math.max(1, maxScaleForTwoPages)).toFixed(1);
+                    }
+                    return "3";
+                  })()}
+                  step="0.1"
+                  value={scale}
+                  onChange={(e) => setScale(parseFloat(e.target.value))}
+                  className="w-16 sm:w-24 md:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+                />
+                <button
+                  onClick={() => {
+                    const maxZoom = (() => {
+                      if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
+                        const containerWidth = scrollContainerRef.current.clientWidth - 160;
+                        return Math.min(3, Math.max(1, containerWidth / (pageDimensions.width * 2)));
+                      }
+                      return 3;
+                    })();
+                    setScale(s => Math.min(maxZoom, s + 0.1));
+                  }}
+                  className="text-slate-500 hover:text-indigo-600 transition-colors"
+                >
+                  <ZoomIn size={16} />
+                </button>
+                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+                <button
+                  onClick={() => setScale(1.0)}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${scale === 1 ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
+                  title={t('Reset Zoom')}
+                >
+                  <RefreshCcw size={12} className={scale !== 1 ? 'animate-pulse' : ''} />
+                  {Math.round(scale * 100)}%
+                </button>
+                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+                <button
+                  onClick={() => setRotation(r => (r - 90 + 360) % 360)}
+                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+                  title={t('Rotate Counter-Clockwise')}
+                >
+                  <RotateCcw size={16} />
+                </button>
+                <button
+                  onClick={() => setRotation(r => (r + 90) % 360)}
+                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+                  title={t('Rotate Clockwise')}
+                >
+                  <RotateCw size={16} />
+                </button>
+                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+                <button
+                  onClick={() => {
+                    if (scrollContainerRef.current && pageDimensions.width > 0) {
+                      const width = scrollContainerRef.current.clientWidth - 80; // approximate padding
+                      const newScale = width / pageDimensions.width;
+                      setScale(Math.min(3, Math.max(0.2, newScale)));
+                    }
+                  }}
+                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+                  title={t('Fit to Width')}
+                >
+                  <StretchHorizontal size={16} />
+                </button>
+                <button
+                  onClick={() => {
+                    if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                      const height = scrollContainerRef.current.clientHeight - 60;
+                      const width = scrollContainerRef.current.clientWidth - 80;
+                      const scaleHeight = height / pageDimensions.height;
+                      const scaleWidth = width / pageDimensions.width;
+                      const newScale = Math.min(scaleHeight, scaleWidth);
+                      setScale(Math.min(3, Math.max(0.2, newScale * 0.95))); // 0.95 factor for comfortable margin
+                    }
+                  }}
+                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+                  title={t('Fit to Page')}
+                >
+                  <Scan size={16} />
+                </button>
+              </div>
+            </div>
 
-                <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">{t('Pick Color')}</label>
-                  <div className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    <input
-                      type="color" value={textToolConfig.color}
-                      onChange={(e) => {
-                        const newColor = e.target.value;
-                        setTextToolConfig(p => ({ ...p, color: newColor }));
-                        if (selectedTextId) updateTextAnnotation(selectedTextId, { color: newColor });
-                      }}
-                      className="w-12 h-12 rounded-xl cursor-pointer border-none bg-transparent"
-                    />
-                    <div className="flex-1">
-                      <div className="text-[10px] font-bold text-slate-400 uppercase">{t('Hex Code')}</div>
-                      <div className="text-sm font-black text-slate-700 dark:text-slate-200 font-mono tracking-tighter">{textToolConfig.color.toUpperCase()}</div>
-                    </div>
-                  </div>
-                </div>
+            {/* Center: Pagination */}
+            <div className="flex items-center gap-1 sm:gap-2">
+              <button
+                disabled={currentPage <= 0}
+                onClick={() => {
+                  if (readerMode && flipBookRef.current) {
+                    flipBookRef.current.pageFlip().flipPrev();
+                  } else {
+                    scrollToPage(Math.max(0, currentPage - columns));
+                  }
+                }}
+                className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
+                <ChevronLeft size={20} />
+              </button>
+              <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                <input
+                  type="text"
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const p = parseInt(pageInput);
+                      if (!isNaN(p) && p > 0 && p <= pages.length) scrollToPage(p - 1);
+                    }
+                  }}
+                  className="w-6 sm:w-8 bg-transparent text-center text-sm font-bold text-indigo-600 focus:outline-none"
+                />
+                <span className="text-xs text-slate-400 font-bold">/</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
+              </div>
+              <button
+                disabled={currentPage >= pages.length - 1}
+                onClick={() => {
+                  if (readerMode && flipBookRef.current) {
+                    flipBookRef.current.pageFlip().flipNext();
+                  } else {
+                    scrollToPage(Math.min(pages.length - 1, currentPage + columns));
+                  }
+                }}
+                className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
+                <ChevronRight size={20} />
+              </button>
+            </div>
 
-                {selectedTextId && (
+            {/* Right: Actions */}
+            <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">
+              <button
+                onClick={() => {
+                  if (showSearchBar) setSearchResults([]);
+                  setShowSearchBar(!showSearchBar);
+                }}
+                className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                title={t('Search')}
+              >
+                <Search size={20} />
+              </button>
+
+              <button
+                onClick={() => setIsNightMode(!isNightMode)}
+                className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-50 text-amber-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                title={t('Night Mode')}
+              >
+                <Moon size={20} />
+              </button>
+
+              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
+
+              {/* Signature Controls */}
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={initiateSigning}
+                  className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+                  title={signatureData ? 'Change Signature' : 'Sign Document'}>
+                  <PenTool size={18} />
+                  <span className="hidden md:inline">{signatureData ? t('Change') : t('Sign')}</span>
+                </button>
+
+                {signatureData && (
                   <button
-                    onClick={() => removeTextAnnotation(selectedTextId)}
-                    className="w-full py-4 bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                    onClick={resetSignature}
+                    className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
+                    title="Reset Signature"
                   >
-                    <Trash2 size={16} />
-                    {t('Delete Annotation')}
+                    <RefreshCcw size={18} />
                   </button>
                 )}
               </div>
-            </div>
-          )}
 
-
-          <button
-            onClick={handlePrint}
-            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title={t('Print Document')}
-            disabled={loading}
-          >
-            <Printer size={20} />
-          </button>
-
-          <button
-            onClick={handlePreview}
-            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title={t('Preview with Changes')}
-            disabled={loading}
-          >
-            <Eye size={20} />
-          </button>
-
-          <button
-            onClick={() => {
-              if (file) {
-                const url = URL.createObjectURL(file.file);
-                window.open(url, '_blank');
-                // Cleanup URL after some time to avoid memory leaks
-                setTimeout(() => URL.revokeObjectURL(url), 60000);
-              }
-            }}
-            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title={t('Open in Browser PDF Viewer')}
-          >
-            <ExternalLink size={20} />
-          </button>
-
-          <button
-            onClick={() => setReaderMode(!readerMode)}
-            className={`p-2 rounded-lg transition-colors ${readerMode ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-            title={t('Reader Mode (Book View)')}
-          >
-            <BookOpen size={20} />
-          </button>
-
-          {!readerMode && (
-            <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700 hidden sm:flex">
-              <button
-                onClick={() => setColumns(1)}
-                className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                title={t('Single Page')}
-              >
-                <FileText size={16} />
-              </button>
-              <button
-                onClick={() => setColumns(2)}
-                className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                title={t('Two Pages Side-by-Side')}
-              >
-                <Columns size={16} />
-              </button>
-            </div>
-          )}
-
-          <button
-            onClick={toggleFullScreen}
-            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-            title={t('Fullscreen')}
-          >
-            {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
-          </button>
-        </div>
-      </div>
-
-      {/* Floating Search Bar */}
-      {showSearchBar && (
-        <div className="absolute top-16 right-4 z-[60] animate-in fade-in slide-in-from-top-2">
-          <div className="bg-white dark:bg-slate-800 shadow-2xl rounded-2xl p-2 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
-            <input
-              autoFocus
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder={t('Find text...')}
-              className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
-            />
-            {searchResults.length > 0 && (
-              <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
-                <span className="text-[10px] font-black text-slate-400 px-2">
-                  {currentResultIndex + 1}/{searchResults.length}
-                </span>
-                <button onClick={prevMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronLeft size={16} /></button>
-                <button onClick={nextMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronRight size={16} /></button>
+              {/* Text Tool Controls */}
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => {
+                    setIsTextMode(!isTextMode);
+                    setIsSigningMode(false);
+                  }}
+                  className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${isTextMode
+                    ? 'bg-purple-600 text-white shadow-lg'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  title={t('Add Text Annotation')}>
+                  <Type size={18} />
+                  <span className="hidden md:inline">{t('Text')}</span>
+                </button>
               </div>
-            )}
-            <button
-              onClick={handleSearch}
-              className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
-            >
-              {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
-            </button>
-            <button onClick={() => { setShowSearchBar(false); setSearchResults([]); }} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
+
+              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden lg:block"></div>
+
+              {/* Save Actions */}
+              <div className="flex items-center gap-1 sm:gap-2">
+                <button
+                  onClick={() => handleSaveDocument(false)}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
+                  title={t('Save and View')}
+                >
+                  <Save size={18} />
+                </button>
+                <button
+                  onClick={() => handleSaveDocument(true)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
+                  title={t('Save As New File')}
+                >
+                  <Download size={18} />
+                </button>
+              </div>
+
+              {/* Floating Controls Panel */}
+              {selectedTextId && (
+                <div className="absolute top-24 right-6 bg-white dark:bg-slate-800 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-slate-200 dark:border-slate-700 p-6 z-[100] w-80 animate-in slide-in-from-right-10 duration-500 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95">
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center text-purple-600">
+                        <Type size={20} />
+                      </div>
+                      <h3 className="font-black text-slate-800 dark:text-white uppercase tracking-tighter italic">
+                        {t('Text Controls')}
+                      </h3>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setIsTextMode(false);
+                        setSelectedTextId(null);
+                      }}
+                      className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+                    >
+                      <X size={20} />
+                    </button>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div>
+                      <div className="flex justify-between items-center mb-2">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Size')}</label>
+                        <span className="text-xs font-bold text-purple-600 bg-purple-50 dark:bg-purple-900/20 px-2 py-0.5 rounded-md">{textToolConfig.fontSize}px</span>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <button
+                          onClick={() => {
+                            const newSize = Math.max(8, textToolConfig.fontSize - 2);
+                            setTextToolConfig(p => ({ ...p, fontSize: newSize }));
+                            if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                          }}
+                          className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
+                        >
+                          <MinusIcon size={16} />
+                        </button>
+                        <input
+                          type="range" min="8" max="72" value={textToolConfig.fontSize}
+                          onChange={(e) => {
+                            const newSize = parseInt(e.target.value);
+                            setTextToolConfig(p => ({ ...p, fontSize: newSize }));
+                            if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                          }}
+                          className="flex-1 accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
+                        />
+                        <button
+                          onClick={() => {
+                            const newSize = Math.min(72, textToolConfig.fontSize + 2);
+                            setTextToolConfig(p => ({ ...p, fontSize: newSize }));
+                            if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                          }}
+                          className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
+                        >
+                          <Plus size={16} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-2">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Letter Spacing')}</label>
+                        <span className="text-xs font-bold text-slate-600">{textToolConfig.letterSpacing}px</span>
+                      </div>
+                      <input
+                        type="range" min="-2" max="10" step="0.5" value={textToolConfig.letterSpacing}
+                        onChange={(e) => {
+                          const newSpacing = parseFloat(e.target.value);
+                          setTextToolConfig(p => ({ ...p, letterSpacing: newSpacing }));
+                          if (selectedTextId) updateTextAnnotation(selectedTextId, { letterSpacing: newSpacing });
+                        }}
+                        className="w-full accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">{t('Pick Color')}</label>
+                      <div className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                        <input
+                          type="color" value={textToolConfig.color}
+                          onChange={(e) => {
+                            const newColor = e.target.value;
+                            setTextToolConfig(p => ({ ...p, color: newColor }));
+                            if (selectedTextId) updateTextAnnotation(selectedTextId, { color: newColor });
+                          }}
+                          className="w-12 h-12 rounded-xl cursor-pointer border-none bg-transparent"
+                        />
+                        <div className="flex-1">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase">{t('Hex Code')}</div>
+                          <div className="text-sm font-black text-slate-700 dark:text-slate-200 font-mono tracking-tighter">{textToolConfig.color.toUpperCase()}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {selectedTextId && (
+                      <button
+                        onClick={() => removeTextAnnotation(selectedTextId)}
+                        className="w-full py-4 bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                      >
+                        <Trash2 size={16} />
+                        {t('Delete Annotation')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+
+              <button
+                onClick={handlePrint}
+                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                title={t('Print Document')}
+                disabled={loading}
+              >
+                <Printer size={20} />
+              </button>
+
+              <button
+                onClick={handlePreview}
+                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                title={t('Preview with Changes')}
+                disabled={loading}
+              >
+                <Eye size={20} />
+              </button>
+
+              <button
+                onClick={() => {
+                  if (file) {
+                    const url = URL.createObjectURL(file.file);
+                    window.open(url, '_blank');
+                    // Cleanup URL after some time to avoid memory leaks
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
+                  }
+                }}
+                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                title={t('Open in Browser PDF Viewer')}
+              >
+                <ExternalLink size={20} />
+              </button>
+
+              <button
+                onClick={() => setReaderMode(!readerMode)}
+                className={`p-2 rounded-lg transition-colors ${readerMode ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                title={t('Reader Mode (Book View)')}
+              >
+                <BookOpen size={20} />
+              </button>
+
+              {!readerMode && (
+                <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700 hidden sm:flex">
+                  <button
+                    onClick={() => setColumns(1)}
+                    className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                    title={t('Single Page')}
+                  >
+                    <FileText size={16} />
+                  </button>
+                  <button
+                    onClick={() => setColumns(2)}
+                    className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                    title={t('Two Pages Side-by-Side')}
+                  >
+                    <Columns size={16} />
+                  </button>
+                </div>
+              )}
+
+              <button
+                onClick={toggleFullScreen}
+                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                title={t('Fullscreen')}
+              >
+                {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+              </button>
+            </div>
           </div>
-        </div>
+
+          {/* Floating Search Bar */}
+          {showSearchBar && (
+            <div className="absolute top-16 right-4 z-[60] animate-in fade-in slide-in-from-top-2">
+              <div className="bg-white dark:bg-slate-800 shadow-2xl rounded-2xl p-2 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                <input
+                  autoFocus
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                  placeholder={t('Find text...')}
+                  className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
+                />
+                {searchResults.length > 0 && (
+                  <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
+                    <span className="text-[10px] font-black text-slate-400 px-2">
+                      {currentResultIndex + 1}/{searchResults.length}
+                    </span>
+                    <button onClick={prevMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronLeft size={16} /></button>
+                    <button onClick={nextMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronRight size={16} /></button>
+                  </div>
+                )}
+                <button
+                  onClick={handleSearch}
+                  className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                >
+                  {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
+                </button>
+                <button onClick={() => { setShowSearchBar(false); setSearchResults([]); }} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden relative min-h-0">
+      <div className="flex-1 flex overflow-hidden relative min-h-0 h-0">
         {/* Sidebar */}
         {isSidebarOpen && (
           <div className="w-64 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 animate-in slide-in-from-left duration-300">
@@ -2594,9 +2631,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         {/* PDF Viewport */}
         <div
           ref={scrollContainerRef}
-          className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-8`}
+          className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6`}
         >
-          <div className="w-full min-w-fit pb-32 flex items-center justify-center min-h-full">
+          <div className="w-full min-w-fit pb-12 flex items-center justify-center min-h-full">
             {readerMode ? (
               <div className="flex items-center justify-center h-full w-full animate-fade-in relative px-12 group">
                 <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
@@ -2612,11 +2649,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
 
                 {(() => {
-                  // Calculate flipbook dimensions
-                  const flipbookWidth = Math.round(Math.min((pageDimensions.width / pageDimensions.height) * 750, 700) * scale);
-                  const flipbookHeight = Math.round(Math.min(750, 700 / (pageDimensions.width / pageDimensions.height)) * scale);
+                  // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
+                  const containerHeight = scrollContainerRef.current?.clientHeight || 800;
+                  // Use most of the available height (minimal padding for better space utilization)
+                  const availableHeight = containerHeight - 40;
+
+                  // Calculate width based on max page aspect ratio, allowing it to scale larger
+                  const flipbookWidth = Math.round((maxPageDimensions.width / maxPageDimensions.height) * availableHeight * scale);
+                  // Use nearly all available height for better readability
+                  const flipbookHeight = Math.round(availableHeight * scale);
                   // Calculate the scale needed to fit the original page into the flipbook dimensions
-                  const renderScale = Math.min(flipbookWidth / pageDimensions.width, flipbookHeight / pageDimensions.height);
+                  const renderScale = Math.min(flipbookWidth / maxPageDimensions.width, flipbookHeight / maxPageDimensions.height);
 
                   return (
                     <HTMLFlipBook
@@ -2693,7 +2736,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
             ) : (
               <div
-                className={`grid pb-32 mx-auto`}
+                className={`grid pb-12 mx-auto`}
                 style={{
                   gridTemplateColumns: `repeat(${columns}, auto)`,
                   gap: '5rem',
@@ -2816,6 +2859,38 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           </div>
         )}
       </div>
+
+      {/* Full Screen Zen Mode Controls */}
+      {fullScreen && (
+        <div
+          className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] transition-all duration-500 ease-out ${showControls ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95 pointer-events-none'}`}
+        >
+          <div className="bg-slate-900/90 backdrop-blur-xl border border-white/10 text-white rounded-full px-6 py-3 flex items-center gap-6 shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+            {/* Zoom Controls */}
+            <div className="flex items-center gap-4 border-r border-white/20 pr-6">
+              <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomOut size={20} /></button>
+              <span className="font-mono text-sm min-w-[3ch] text-center font-bold">{Math.round(scale * 100)}%</span>
+              <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomIn size={20} /></button>
+            </div>
+
+            {/* Page Status */}
+            <div className="font-mono text-sm whitespace-nowrap">
+              <span className="text-white/50">Page</span> <span className="font-bold text-white px-1">{currentPage + 1}</span> <span className="text-white/30">/</span> <span className="text-white/50 px-1">{pages.length}</span>
+            </div>
+
+            {/* Exit */}
+            <div className="border-l border-white/20 pl-6">
+              <button
+                onClick={toggleFullScreen}
+                className="flex items-center gap-2 hover:text-rose-400 transition-colors group"
+              >
+                <Minimize size={20} className="group-hover:scale-90 transition-transform" />
+                <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Exit</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {
         showSignaturePad && (

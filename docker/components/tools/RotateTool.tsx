@@ -34,7 +34,10 @@ import {
   ZoomOut,
   X,
   RefreshCw,
-  GripVertical
+  GripVertical,
+  FlipHorizontal,
+  Check,
+  Eye
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -46,19 +49,23 @@ interface PageItem {
   id: string; // original index as string or unique id
   originalIndex: number;
   canvasUrl: string;
+  canvasUrl: string;
   rotation: number;
+  mirrored: boolean;
 }
 
 interface RotatePageProps {
   page: PageItem;
   isSelected: boolean;
   onRotate: (id: string, degrees: number) => void;
+  onMirror: (id: string) => void;
   onRemove: (id: string) => void;
   onToggleSelect: (id: string) => void;
   onPreview: (page: PageItem) => void;
 }
 
-const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onRemove, onToggleSelect, onPreview }) => {
+const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onMirror, onRemove, onToggleSelect, onPreview }) => {
+  const { t } = useTranslation();
   const {
     attributes,
     listeners,
@@ -161,7 +168,7 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onR
             src={page.canvasUrl}
             alt={`Page ${page.originalIndex + 1}`}
             className="max-w-full max-h-full object-contain shadow-sm transition-transform duration-300"
-            style={{ transform: `rotate(${page.rotation}deg)` }}
+            style={{ transform: `scaleX(${page.mirrored ? -1 : 1}) rotate(${page.rotation}deg)` }}
           />
           {isSelected && (
             <div className="absolute inset-0 bg-indigo-600/10 flex items-center justify-center pointer-events-none">
@@ -191,11 +198,17 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onR
           className="p-1 text-slate-500 hover:text-indigo-600 transition-colors"
           title="Rotate Counter-Clockwise"
         >
-          <RotateCcw size={14} />
         </button>
-        <div className="flex-1 h-1 flex items-center justify-center pointer-events-none">
-          <div className="w-8 h-1 bg-slate-200 dark:bg-slate-700 rounded-full"></div>
-        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onMirror(page.id);
+          }}
+          className={`p-1 transition-colors ${page.mirrored ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 rounded' : 'text-slate-400 hover:text-indigo-600'}`}
+          title={t("rotate_tool.mirror_individual")}
+        >
+          <FlipHorizontal size={14} />
+        </button>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -215,13 +228,16 @@ interface PreviewModalProps {
   file: File;
   pageIndex: number;
   initialRotation: number;
+  initialMirrored: boolean;
   onClose: () => void;
+  onKeep: (rotation: number, mirrored: boolean) => void;
 }
 
-const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, onClose }) => {
+const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, initialMirrored, onClose, onKeep }) => {
   const { t } = useTranslation();
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(initialRotation);
+  const [mirrored, setMirrored] = useState(initialMirrored);
   const [rendering, setRendering] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [pdfPage, setPdfPage] = useState<any>(null);
@@ -296,6 +312,14 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
             </div>
             <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-4">
               <button
+                onClick={() => setMirrored(!mirrored)}
+                className={`p-2 rounded-lg transition-colors ${mirrored ? 'bg-white dark:bg-slate-700 text-indigo-600' : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'}`}
+                title={t("rotate_tool.mirror_individual")}
+              >
+                <FlipHorizontal size={18} />
+              </button>
+              <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1 self-center"></div>
+              <button
                 onClick={() => setRotation(r => (r - 90 + 360) % 360)}
                 className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
                 title="Rotate Counter-Clockwise"
@@ -318,7 +342,11 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
 
         <div className="flex-1 overflow-auto p-8 bg-slate-100 dark:bg-slate-950 flex justify-center items-start">
           <div className="relative bg-white shadow-2xl rounded-sm overflow-hidden min-w-[200px] min-h-[200px] flex items-center justify-center">
-            <canvas ref={canvasRef} className="block shadow-md" />
+            <canvas
+              ref={canvasRef}
+              className="block shadow-md transition-transform duration-300"
+              style={{ transform: mirrored ? (rotation % 180 === 0 ? 'scaleX(-1)' : 'scaleY(-1)') : 'none' }}
+            />
             {rendering && (
               <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-black/50 backdrop-blur-[1px]">
                 <Loader2 className="animate-spin text-indigo-500" size={32} />
@@ -330,16 +358,23 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-800/50">
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
           <button
             onClick={onClose}
-            className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700"
+            className="px-6 py-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 font-bold transition-all"
           >
             {t("Cancel")}
           </button>
+          <button
+            onClick={() => onKeep(rotation, mirrored)}
+            className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
+          >
+            <Check size={18} />
+            {t("rotate_tool.keep_changes")}
+          </button>
         </div>
       </div>
-    </div>
+    </div >
   );
 };
 
@@ -353,6 +388,7 @@ export const RotateTool = () => {
   const [previewPage, setPreviewPage] = useState<PageItem | null>(null);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [zoomLevel, setZoomLevel] = useState(0); // 0: Small (Default), 1: Medium, 2: Large
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -399,7 +435,8 @@ export const RotateTool = () => {
             id: Math.random().toString(36).substr(2, 9), // Use random ID for better DND stability
             originalIndex: i - 1,
             canvasUrl: canvas.toDataURL('image/jpeg', 0.8),
-            rotation: 0
+            rotation: 0,
+            mirrored: false
           });
         }
       }
@@ -457,6 +494,15 @@ export const RotateTool = () => {
     }));
   };
 
+  const handleMirror = (id: string) => {
+    setPages(prevPages => prevPages.map(page => {
+      if (page.id === id) {
+        return { ...page, mirrored: !page.mirrored };
+      }
+      return page;
+    }));
+  };
+
   const handleRotateSelected = (degrees: number) => {
     if (selectedIds.length === 0) {
       setPages(prevPages => prevPages.map(page => ({
@@ -467,6 +513,22 @@ export const RotateTool = () => {
       setPages(prevPages => prevPages.map(page => {
         if (selectedIds.includes(page.id)) {
           return { ...page, rotation: (page.rotation + degrees + 360) % 360 };
+        }
+        return page;
+      }));
+    }
+  };
+
+  const handleMirrorSelected = () => {
+    if (selectedIds.length === 0) {
+      setPages(prevPages => prevPages.map(page => ({
+        ...page,
+        mirrored: !page.mirrored
+      })));
+    } else {
+      setPages(prevPages => prevPages.map(page => {
+        if (selectedIds.includes(page.id)) {
+          return { ...page, mirrored: !page.mirrored };
         }
         return page;
       }));
@@ -491,27 +553,89 @@ export const RotateTool = () => {
     if (file) loadFile(file);
   };
 
+  const generatePdfBytes = async (items: PageItem[]) => {
+    if (!file) return null;
+    const modifications = items.map(p => ({
+      originalIndex: p.originalIndex,
+      rotation: p.rotation,
+      mirrored: p.mirrored
+    }));
+    return await modifyPdfPages(file.file, modifications);
+  };
+
   const handleSave = async () => {
     if (!file || pages.length === 0) return;
 
     setProcessing(true);
     setStatus(MergeStatus.PROCESSING);
     try {
-      const modifications = pages.map(p => ({
-        originalIndex: p.originalIndex,
-        rotation: p.rotation
-      }));
-
-      const resultBytes = await modifyPdfPages(file.file, modifications);
-
-      const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      setDownloadUrl(url);
-      setStatus(MergeStatus.SUCCESS);
+      const resultBytes = await generatePdfBytes(pages);
+      if (resultBytes) {
+        const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        setDownloadUrl(url);
+        setStatus(MergeStatus.SUCCESS);
+      } else {
+        throw new Error("Failed to generate PDF");
+      }
     } catch (e) {
       console.error(e);
       setStatus(MergeStatus.ERROR);
       alert("Failed to process PDF.");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handlePreviewBrowser = async () => {
+    if (!file || pages.length === 0) return;
+
+    // Use a simpler loading state if desired, or reuse processing
+    const originalStatus = status;
+    setProcessing(true);
+
+    try {
+      const resultBytes = await generatePdfBytes(pages);
+      if (resultBytes) {
+        const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Failed to preview PDF.");
+    } finally {
+      setProcessing(false);
+      // Restore status if we were in success state, otherwise keep idle/error
+      if (originalStatus === MergeStatus.SUCCESS) setStatus(MergeStatus.SUCCESS);
+    }
+  };
+
+  const handleExportSelected = async () => {
+    if (!file || selectedIds.length === 0) return;
+
+    setProcessing(true);
+
+    try {
+      const selectedPages = pages.filter(p => selectedIds.includes(p.id));
+      const resultBytes = await generatePdfBytes(selectedPages);
+
+      if (resultBytes) {
+        const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+
+        // Trigger download immediately
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `selected_pages_${file.name}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Failed to export selected pages.");
     } finally {
       setProcessing(false);
     }
@@ -585,16 +709,34 @@ export const RotateTool = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           {selectedIds.length > 0 && (
-            <button
-              onClick={handleRemoveSelected}
-              className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800"
-            >
-              <Trash2 size={18} />
-              <span className="hidden sm:inline">{t("reorganize_tool.remove_selected")}</span> ({selectedIds.length})
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleExportSelected}
+                disabled={processing}
+                className="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors flex items-center gap-2 border border-indigo-100 dark:border-indigo-800"
+              >
+                <Download size={18} />
+                <span className="hidden sm:inline">{t("rotate_tool.export_selected")}</span>
+              </button>
+              <button
+                onClick={handleRemoveSelected}
+                className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800"
+              >
+                <Trash2 size={18} />
+                <span className="hidden sm:inline">{t("reorganize_tool.remove_selected")}</span> ({selectedIds.length})
+              </button>
+            </div>
           )}
 
           <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mx-2">
+            <button
+              onClick={handleMirrorSelected}
+              className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
+              title={t("rotate_tool.mirror_selected")}
+            >
+              <FlipHorizontal size={18} />
+            </button>
+            <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1"></div>
             <button
               onClick={() => handleRotateSelected(-90)}
               className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
@@ -608,6 +750,28 @@ export const RotateTool = () => {
               title="Rotate Selected Clockwise"
             >
               <RotateCw size={18} />
+            </button>
+          </div>
+
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mx-2 hidden md:flex">
+            <button
+              onClick={() => setZoomLevel(prev => Math.max(0, prev - 1))}
+              disabled={zoomLevel === 0}
+              className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300 disabled:opacity-50"
+              title={t("Zoom Out")}
+            >
+              <ZoomOut size={18} />
+            </button>
+            <span className="px-2 flex items-center text-xs font-bold text-slate-400 select-none">
+              {Math.round((zoomLevel + 1) * 33)}%
+            </span>
+            <button
+              onClick={() => setZoomLevel(prev => Math.min(2, prev + 1))}
+              disabled={zoomLevel === 2}
+              className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300 disabled:opacity-50"
+              title={t("Zoom In")}
+            >
+              <ZoomIn size={18} />
             </button>
           </div>
 
@@ -639,6 +803,20 @@ export const RotateTool = () => {
               {t("rotate_tool.save_rotation")}
             </button>
           )}
+
+
+
+          <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
+
+          <button
+            onClick={handlePreviewBrowser}
+            disabled={processing || pages.length === 0}
+            className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-700"
+            title={t("rotate_tool.preview_pdf")}
+          >
+            <Eye size={18} />
+            <span className="hidden sm:inline">{t("Preview")}</span>
+          </button>
 
           <button
             onClick={changeFile}
@@ -685,13 +863,17 @@ export const RotateTool = () => {
                 items={pages.map(p => p.id)}
                 strategy={rectSortingStrategy}
               >
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10 gap-6 pb-20">
+                <div className={`grid gap-6 pb-20 ${zoomLevel === 0 ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10' :
+                    zoomLevel === 1 ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5' :
+                      'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
+                  }`}>
                   {pages.map((page) => (
                     <RotatePage
                       key={page.id}
                       page={page}
                       isSelected={selectedIds.includes(page.id)}
                       onRotate={handleRotate}
+                      onMirror={handleMirror}
                       onRemove={handleRemove}
                       onToggleSelect={handleToggleSelect}
                       onPreview={(p) => setPreviewPage(p)}
@@ -706,7 +888,17 @@ export const RotateTool = () => {
                 file={file.file}
                 pageIndex={previewPage.originalIndex}
                 initialRotation={previewPage.rotation}
+                initialMirrored={previewPage.mirrored}
                 onClose={() => setPreviewPage(null)}
+                onKeep={(rotation, mirrored) => {
+                  setPages(prev => prev.map(p => {
+                    if (p.id === previewPage.id) {
+                      return { ...p, rotation, mirrored };
+                    }
+                    return p;
+                  }));
+                  setPreviewPage(null);
+                }}
               />
             )}
           </div>

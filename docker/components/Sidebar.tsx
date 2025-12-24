@@ -275,7 +275,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
           {/* Footer */}
           <div className="p-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 transition-colors">
             <p className="text-xs text-slate-400 dark:text-slate-500 text-center uppercase tracking-widest font-bold">
-              v1.5.0 • Client-side Only
+              v1.6.0 • Client-side Only
             </p>
           </div>
         </div>

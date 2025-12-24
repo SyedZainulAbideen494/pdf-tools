@@ -63,8 +63,8 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
             icon: Download
         },
         {
-            question: "How does Steganography Detection work?",
-            answer: "Our tool analyzes PDFs locally in your browser for embedded files, hidden text, metadata anomalies, and suspicious patterns. It scans attachments, streams, and document structure without uploading your files to any server.",
+            question: "How does Steganography work?",
+            answer: "Our tool allows you to both EMBED secret messages/files using advanced methods (EOF Injection, Zero-width characters) and DETECT hidden content. All processing is done locally in your browser for maximum privacy.",
             icon: Shield
         }
     ];
@@ -85,7 +85,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: t('Convert'), desc: t('To/From PDF formats'), id: ToolType.CONVERT },
         { name: t('Automated Form Filler'), desc: t('AI-Powered Bulk Fill'), id: ToolType.FORM_FILLER },
         { name: t('Reorganize PDF'), desc: t('Rearrange page order'), id: ToolType.REORGANIZE },
-        { name: t('Detect Steganography'), desc: t('Find hidden data & files'), id: ToolType.STEGANOGRAPHY }
+        { name: t('Steganography Suite'), desc: t('Embed & Detect hidden data'), id: ToolType.STEGANOGRAPHY }
     ];
 
     return (

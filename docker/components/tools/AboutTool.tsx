@@ -37,12 +37,12 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
         {
             icon: Shield,
             title: "Advanced PDF Security",
-            description: "Protect PDFs with owner/user passwords, batch mode support, and quality-preserving unlock. Download as ZIP for convenience."
+            description: "Protect PDFs with owner/user passwords, batch mode support, and quality-preserving unlock. Now with improved permission controls."
         },
         {
             icon: EyeOff,
-            title: "Steganography Detection",
-            description: "Detect hidden data, embedded files, metadata anomalies, and suspicious content in PDF files - all analyzed locally."
+            title: "Steganography Suite",
+            description: "Embed hidden messages or files using advanced techniques (EOF, Zero-width, Whitespace) and detect suspicious content - all locally."
         },
         {
             icon: Zap,

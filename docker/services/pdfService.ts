@@ -763,6 +763,7 @@ export const rotateSpecificPages = async (file: File, rotations: number[]): Prom
 export interface PageModification {
   originalIndex: number;
   rotation: number;
+  mirrored?: boolean; // New option for mirroring
 }
 
 export const modifyPdfPages = async (file: File, modifications: PageModification[]): Promise<Uint8Array> => {
@@ -770,13 +771,47 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
   const sourcePdf = await PDFDocument.load(arrayBuffer);
   const newPdf = await PDFDocument.create();
 
+  // Helper to check if we need to use embedding (for mirroring)
+  // Copying is preferred for non-mirrored pages as it preserves annotations/forms better
+
   for (const mod of modifications) {
-    const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
-    if (mod.rotation !== 0) {
-      const currentRot = normalizeRotation(copiedPage.getRotation().angle);
-      copiedPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
+    if (mod.mirrored) {
+      // Mirroring requires embedding the page and drawing it flipped
+      const [embeddedPage] = await newPdf.embedPdf(sourcePdf, [mod.originalIndex]);
+      const sourcePage = sourcePdf.getPages()[mod.originalIndex];
+      const { width, height } = embeddedPage;
+
+      // Add a page with the same dimensions
+      const newPage = newPdf.addPage([width, height]);
+
+      // Draw the page flipped horizontally
+      // xScale -1 flips around the y-axis (x=0). We need to shift it back by width.
+      newPage.drawPage(embeddedPage, {
+        x: width,
+        y: 0,
+        xScale: -1,
+        yScale: 1,
+      });
+
+      // Apply rotation on top of the mirrored content
+      if (mod.rotation !== 0) {
+        // We accumulate rotation on top of any existing rotation in the source
+        const currentRot = normalizeRotation(sourcePage.getRotation().angle);
+        newPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
+      } else {
+        // Keep original rotation if no change requested
+        const currentRot = normalizeRotation(sourcePage.getRotation().angle);
+        newPage.setRotation(degrees(currentRot));
+      }
+    } else {
+      // Standard copy for non-mirrored pages
+      const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
+      if (mod.rotation !== 0) {
+        const currentRot = normalizeRotation(copiedPage.getRotation().angle);
+        copiedPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
+      }
+      newPdf.addPage(copiedPage);
     }
-    newPdf.addPage(copiedPage);
   }
 
   return newPdf.save();
@@ -1326,18 +1361,30 @@ export interface WatermarkOptions {
   style: WatermarkStyle;
   fontSize?: number; // Custom font size (if not provided, auto-calculate)
   rotation?: number; // Custom rotation in degrees (0-360)
+  fontFamily?: string;
+  flatten?: boolean;
+  removePermissions?: boolean;
 }
 
 export const watermarkPdf = async (
   file: File,
   options: WatermarkOptions
 ): Promise<Uint8Array> => {
-  const { text, position, colorHex, opacity, style, fontSize: customFontSize, rotation: customRotation } = options;
+  const { text, position, colorHex, opacity, style, fontSize: customFontSize, rotation: customRotation, fontFamily, flatten, removePermissions } = options;
 
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
-  // Use Bold font for watermarks as they need to stand out
-  const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  // Font selection logic
+  let font;
+  if (fontFamily === 'Times New Roman' || fontFamily === 'Times') {
+    font = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  } else if (fontFamily === 'Courier' || fontFamily === 'Courier New') {
+    font = await pdfDoc.embedFont(StandardFonts.CourierBold);
+  } else {
+    font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  }
+
   const color = hexToRgb(colorHex);
 
   const pages = pdfDoc.getPages();
@@ -1347,9 +1394,6 @@ export const watermarkPdf = async (
 
     // Dynamic sizing logic based on page size and style
     let fontSize = customFontSize || 0;
-    let x = 0;
-    let y = 0;
-    let rotate = degrees(customRotation !== undefined ? customRotation : 0);
 
     // Calculate default font size if not provided
     if (!fontSize) {
@@ -1368,19 +1412,75 @@ export const watermarkPdf = async (
     const textHeight = font.heightAtSize(fontSize);
     const margin = 30;
 
-    // Style-specific rendering
-    if (style === 'circle') {
-      // Circle seal style - draw circle with text in center
-      const radius = Math.max(textWidth, textHeight) * 0.8;
-      const cx = position === 'center' ? width / 2 :
-        position.includes('l') ? margin + radius :
-          position.includes('r') ? width - margin - radius :
-            width / 2;
-      const cy = position.includes('t') ? height - margin - radius :
-        position.includes('b') ? margin + radius :
-          height / 2;
+    // Determine the geometric center of the watermark (cx, cy)
+    let objectWidth = textWidth;
+    let objectHeight = textHeight;
+    const padding = 15;
 
-      // Draw circle border
+    if (style === 'rectangle') {
+      objectWidth += padding * 2;
+      objectHeight += padding * 2;
+    } else if (style === 'circle') {
+      const radius = Math.max(textWidth, textHeight) * 0.8;
+      objectWidth = radius * 2;
+      objectHeight = radius * 2;
+    }
+
+    let cx = width / 2;
+    let cy = height / 2;
+
+    if (style === 'diagonal') {
+      // Diagonal is always centered
+      cx = width / 2;
+      cy = height / 2;
+    } else if (position === 'center') {
+      cx = width / 2;
+      cy = height / 2;
+    } else if (position === 'top') {
+      cx = width / 2;
+      cy = height - margin - objectHeight / 2;
+    } else if (position === 'bottom') {
+      cx = width / 2;
+      cy = margin + objectHeight / 2;
+    } else if (position === 'tl') {
+      cx = margin + objectWidth / 2;
+      cy = height - margin - objectHeight / 2;
+    } else if (position === 'tr') {
+      cx = width - margin - objectWidth / 2;
+      cy = height - margin - objectHeight / 2;
+    } else if (position === 'bl') {
+      cx = margin + objectWidth / 2;
+      cy = margin + objectHeight / 2;
+    } else if (position === 'br') {
+      cx = width - margin - objectWidth / 2;
+      cy = margin + objectHeight / 2;
+    }
+
+    // Helper to calculate Drawing Origin for centered rotation
+    // We want the center of the aligned object (w x h) to be at (cx, cy).
+    const getDrawOrigin = (centerx: number, centery: number, w: number, h: number, rotDegrees: number) => {
+      const rad = rotDegrees * (Math.PI / 180);
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      // To have the center of the rect at (centerx, centery) after rotation around the start point (x,y),
+      // we need to offset the start point.
+      // Unrotated center relative to start point is (w/2, h/2).
+      // Rotated center relative to start point is:
+      // dx = (w/2)*cos - (h/2)*sin
+      // dy = (w/2)*sin + (h/2)*cos
+      // So centerx = x + dx => x = centerx - dx
+
+      return {
+        x: centerx - ((w / 2) * cos - (h / 2) * sin),
+        y: centery - ((w / 2) * sin + (h / 2) * cos)
+      };
+    };
+
+    // Rendering Logic
+    if (style === 'circle') {
+      // Circle style - Draw circle at (cx, cy) - Circle drawing is center-based
+      const radius = objectWidth / 2;
+
       page.drawCircle({
         x: cx,
         y: cy,
@@ -1390,7 +1490,6 @@ export const watermarkPdf = async (
         opacity: opacity,
       });
 
-      // Draw inner circle
       page.drawCircle({
         x: cx,
         y: cy,
@@ -1400,104 +1499,130 @@ export const watermarkPdf = async (
         opacity: opacity,
       });
 
-      // Draw text in center
-      x = cx - (textWidth / 2);
-      y = cy - (textHeight / 2);
+      // Text inside circle
+      // If rotated, rotate text around center
+      const rotVal = customRotation !== undefined ? customRotation : 0;
+      const rotate = degrees(rotVal);
+      const { x, y } = getDrawOrigin(cx, cy, textWidth, textHeight, rotVal);
+
+      page.drawText(text, {
+        x: x,
+        y: y,
+        size: fontSize,
+        font,
+        color: rgb(color.r, color.g, color.b),
+        opacity: opacity,
+        rotate: rotate,
+      });
 
     } else if (style === 'rectangle') {
-      // Rectangular stamp style
-      const padding = 15;
-      const rectWidth = textWidth + padding * 2;
-      const rectHeight = textHeight + padding * 2;
+      // Rectangle style
+      const rotVal = customRotation !== undefined ? customRotation : 0;
+      const rotate = degrees(rotVal);
 
-      // Calculate rectangle position
-      const rx = position === 'center' ? (width / 2) - (rectWidth / 2) :
-        position.includes('l') ? margin :
-          position.includes('r') ? width - margin - rectWidth :
-            (width / 2) - (rectWidth / 2);
-      const ry = position.includes('t') ? height - margin - rectHeight :
-        position.includes('b') ? margin :
-          (height / 2) - (rectHeight / 2);
+      // Draw Rectangle Border
+      // pdf-lib drawRectangle rotates around its origin (bottom-left x,y)
+      // So we need to calculate the origin for the rectangle wrapper itself
+      const rectOrigin = getDrawOrigin(cx, cy, objectWidth, objectHeight, rotVal);
 
-      // Draw rectangle border
       page.drawRectangle({
-        x: rx,
-        y: ry,
-        width: rectWidth,
-        height: rectHeight,
+        x: rectOrigin.x,
+        y: rectOrigin.y,
+        width: objectWidth,
+        height: objectHeight,
         borderColor: rgb(color.r, color.g, color.b),
         borderWidth: 3,
         opacity: opacity,
+        rotate: rotate,
       });
 
-      // Draw inner rectangle
+      // Inner rectangle
+      const innerW = objectWidth - 10;
+      const innerH = objectHeight - 10;
+      // Center is the same (cx, cy)
+      const innerOrigin = getDrawOrigin(cx, cy, innerW, innerH, rotVal);
+
       page.drawRectangle({
-        x: rx + 5,
-        y: ry + 5,
-        width: rectWidth - 10,
-        height: rectHeight - 10,
+        x: innerOrigin.x,
+        y: innerOrigin.y,
+        width: innerW,
+        height: innerH,
         borderColor: rgb(color.r, color.g, color.b),
         borderWidth: 1.5,
         opacity: opacity,
+        rotate: rotate,
       });
 
-      // Draw text in center
-      x = rx + padding;
-      y = ry + padding;
-
-    } else if (style === 'diagonal') {
-      // Diagonal banner style - always centered and rotated
-      const cx = width / 2;
-      const cy = height / 2;
-
-      // Use custom rotation or default to 45 degrees
-      rotate = degrees(customRotation !== undefined ? customRotation : 45);
-
-      x = cx - (textWidth / 2) * Math.cos(rotate.angle * Math.PI / 180);
-      y = cy - (textWidth / 2) * Math.sin(rotate.angle * Math.PI / 180);
+      // Text inside
+      const textOrigin = getDrawOrigin(cx, cy, textWidth, textHeight, rotVal);
+      page.drawText(text, {
+        x: textOrigin.x,
+        y: textOrigin.y,
+        size: fontSize,
+        font,
+        color: rgb(color.r, color.g, color.b),
+        opacity: opacity,
+        rotate: rotate,
+      });
 
     } else {
-      // Text style (simple text placement)
-      if (position === 'center') {
-        x = (width / 2) - (textWidth / 2);
-        y = (height / 2) - (textHeight / 2);
-        if (customRotation === undefined) {
-          rotate = degrees(45); // Default diagonal for center text
-        }
-      } else if (position === 'top') {
-        x = (width / 2) - (textWidth / 2);
-        y = height - margin - textHeight;
-      } else if (position === 'bottom') {
-        x = (width / 2) - (textWidth / 2);
-        y = margin;
-      } else if (position === 'tl') {
-        x = margin;
-        y = height - margin - textHeight;
-      } else if (position === 'tr') {
-        x = width - margin - textWidth;
-        y = height - margin - textHeight;
-      } else if (position === 'bl') {
-        x = margin;
-        y = margin;
-      } else if (position === 'br') {
-        x = width - margin - textWidth;
-        y = margin;
-      }
-    }
+      // Text / Diagonal style
+      let rotVal = customRotation;
 
-    // Draw the text
-    page.drawText(text, {
-      x,
-      y,
-      size: fontSize,
-      font,
-      color: rgb(color.r, color.g, color.b),
-      opacity: opacity,
-      rotate: rotate,
-    });
+      // Defaults if no custom rotation
+      if (rotVal === undefined) {
+        if (style === 'diagonal') rotVal = 45;
+        else if (position === 'center') rotVal = 45;
+        else rotVal = 0;
+      }
+
+      const rotate = degrees(rotVal);
+      const { x, y } = getDrawOrigin(cx, cy, textWidth, textHeight, rotVal);
+
+      page.drawText(text, {
+        x,
+        y,
+        size: fontSize,
+        font,
+        color: rgb(color.r, color.g, color.b),
+        opacity: opacity,
+        rotate: rotate,
+      });
+    }
   });
 
-  return pdfDoc.save();
+  // Apply permissions if requested
+  if (removePermissions) {
+    // Generate a secure random owner password
+    const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+
+    pdfDoc.encrypt({
+      startEncrypted: true, // v2.0 feature?
+      userPassword: '',
+      ownerPassword: ownerPassword,
+      permissions: {
+        printing: 'lowResolution', // Options: 'lowResolution', 'highResolution', false (none)
+        modifying: false,
+        copying: false,
+        annotating: false,
+        fillingForms: false,
+        contentAccessibility: true, // Accessibility allowed
+        documentAssembly: false,
+      }
+    });
+  }
+
+  const savedBytes = await pdfDoc.save();
+
+  // If flattening is requested
+  if (flatten) {
+    const blob = new Blob([savedBytes], { type: 'application/pdf' });
+    const flattenedFile = new File([blob], "temp_flatten.pdf", { type: 'application/pdf' });
+    return flattenPdf(flattenedFile);
+  }
+
+  return savedBytes;
 };
 
 // --- Encrypt Logic ---
@@ -1697,6 +1822,7 @@ export const mirrorPdf = async (file: File): Promise<Uint8Array> => {
 // --- Metadata Logic ---
 
 export interface PdfMetadata {
+  // Basic Metadata
   title?: string;
   author?: string;
   subject?: string;
@@ -1705,43 +1831,364 @@ export interface PdfMetadata {
   producer?: string;
   creationDate?: Date;
   modificationDate?: Date;
+
+  // Extended Basic Metadata
+  language?: string;
+  copyright?: string;
+  trapped?: string;
+
+  // Document Structure
   pageCount?: number;
-  version?: string;
-  isEncrypted?: boolean;
-  isOptimized?: boolean;
   pageSize?: {
     width: number;
     height: number;
     unit: string;
   };
+  hasMultiplePageSizes?: boolean;
+  pageMode?: string;
+  pageLayout?: string;
+
+  // Technical Properties
+  version?: string;
+  pdfStandard?: string;
+  isLinearized?: boolean;
+  isTagged?: boolean;
+  isOptimized?: boolean;
+  fileSize?: number;
+
+  // Security & Permissions
+  isEncrypted?: boolean;
+  encryptionLevel?: string;
+  permissions?: {
+    printing?: string;
+    copying?: boolean;
+    modifying?: boolean;
+    annotating?: boolean;
+    formFilling?: boolean;
+    accessibility?: boolean;
+    documentAssembly?: boolean;
+  };
+
+  // Content Analysis
+  imageCount?: number;
+  fontCount?: number;
+  fontList?: string[];
+  embeddedFonts?: string[];
+  attachmentCount?: number;
+  bookmarkCount?: number;
+  annotationCount?: number;
+  formFieldCount?: number;
+  hasJavaScript?: boolean;
+  externalLinkCount?: number;
+
+  // Quality & Compliance
+  compressionRatio?: number;
+  colorSpace?: string[];
+  hasTransparency?: boolean;
+
+  // Structural Elements
+  hasLayers?: boolean;
+  hasSignatures?: boolean;
+  documentId?: string;
 }
 
 export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
 
-  const firstPage = pdfDoc.getPageCount() > 0 ? pdfDoc.getPage(0) : null;
-  const { width, height } = firstPage ? firstPage.getSize() : { width: 0, height: 0 };
+  // Use PDF.js to read metadata without modifying it
+  // pdf-lib modifies Producer/Creator fields when loading, so we use PDF.js for accurate metadata reading
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
-  // Note: pdf-lib doesn't easily expose the PDF version string in the same way pdf.js does, 
-  // but it usually saves as 1.7. We'll try to get it from the header if possible or default.
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdfDoc = await loadingTask.promise;
+  const metadata = await pdfDoc.getMetadata();
+
+  // Extract metadata info - PDF.js provides this in the 'info' object
+  const info = metadata.info;
+
+  // Parse dates - PDF dates are in format: D:YYYYMMDDHHmmSSOHH'mm'
+  const parseDate = (dateStr: string | undefined): Date | undefined => {
+    if (!dateStr) return undefined;
+    try {
+      // Remove D: prefix if present
+      const cleaned = dateStr.replace(/^D:/, '');
+      // Extract YYYY MM DD HH mm SS
+      const year = parseInt(cleaned.substring(0, 4));
+      const month = parseInt(cleaned.substring(4, 6)) - 1; // JS months are 0-indexed
+      const day = parseInt(cleaned.substring(6, 8));
+      const hour = parseInt(cleaned.substring(8, 10)) || 0;
+      const minute = parseInt(cleaned.substring(10, 12)) || 0;
+      const second = parseInt(cleaned.substring(12, 14)) || 0;
+      return new Date(year, month, day, hour, minute, second);
+    } catch {
+      return undefined;
+    }
+  };
+
+  // Get page size info and check for multiple sizes
+  let width = 0;
+  let height = 0;
+  let hasMultiplePageSizes = false;
+  const pageSizes = new Set<string>();
+
+  if (pdfDoc.numPages > 0) {
+    const firstPage = await pdfDoc.getPage(1);
+    const viewport = firstPage.getViewport({ scale: 1 });
+    width = viewport.width;
+    height = viewport.height;
+    pageSizes.add(`${Math.round(width)}x${Math.round(height)}`);
+
+    // Check a sample of pages for mixed sizes (first 10 pages or all if less)
+    const samplesToCheck = Math.min(10, pdfDoc.numPages);
+    for (let i = 2; i <= samplesToCheck; i++) {
+      const page = await pdfDoc.getPage(i);
+      const vp = page.getViewport({ scale: 1 });
+      pageSizes.add(`${Math.round(vp.width)}x${Math.round(vp.height)}`);
+    }
+    hasMultiplePageSizes = pageSizes.size > 1;
+  }
+
+  // Try to get XMP metadata - it may contain additional info
+  let xmpCreator: string | undefined;
+  let xmpProducer: string | undefined;
+  let xmpLanguage: string | undefined;
+  let xmpCopyright: string | undefined;
+
+  if (metadata.metadata) {
+    try {
+      let xmpString = '';
+      // @ts-ignore - Handle potential API differences in PDF.js versions
+      if (typeof metadata.metadata.getRaw === 'function') {
+        // @ts-ignore
+        xmpString = metadata.metadata.getRaw();
+      } else if (typeof metadata.metadata.getString === 'function') {
+        // @ts-ignore
+        xmpString = metadata.metadata.getString();
+      } else {
+        // Fallback or generic string conversion
+        xmpString = String(metadata.metadata);
+      }
+
+      if (xmpString) {
+        const creatorMatch = xmpString.match(/<xmp:CreatorTool>(.*?)<\/xmp:CreatorTool>/i);
+        if (creatorMatch && creatorMatch[1]) {
+          xmpCreator = creatorMatch[1].trim();
+        }
+
+        const producerMatch = xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
+        if (producerMatch && producerMatch[1]) {
+          xmpProducer = producerMatch[1].trim();
+        }
+
+        const langMatch = xmpString.match(/<dc:language>(.*?)<\/dc:language>/i);
+        if (langMatch && langMatch[1]) {
+          xmpLanguage = langMatch[1].trim();
+        }
+
+        const copyrightMatch = xmpString.match(/<dc:rights[^>]*>(.*?)<\/dc:rights>/i);
+        if (copyrightMatch && copyrightMatch[1]) {
+          xmpCopyright = copyrightMatch[1].replace(/<[^>]+>/g, '').trim();
+        }
+      }
+    } catch (e) {
+      console.debug('XMP metadata parsing failed:', e);
+    }
+  }
+
+  // Prefer XMP metadata over Info dictionary
+  const finalCreator = xmpCreator || info.Creator || undefined;
+  const finalProducer = xmpProducer || info.Producer || undefined;
+
+  // Analyze content across all pages
+  let totalImages = 0;
+  let totalAnnotations = 0;
+  let totalLinks = 0;
+  const fontSet = new Set<string>();
+  const colorSpaces = new Set<string>();
+  let hasJavaScript = false;
+
+  // Sample pages for content analysis (analyze all pages for complete accuracy)
+  for (let i = 1; i <= pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i);
+
+    // Count images (operators)
+    const ops = await page.getOperatorList();
+    for (let j = 0; j < ops.fnArray.length; j++) {
+      const fn = ops.fnArray[j];
+      // 85 is paintImageXObject in PDF.js
+      if (fn === 85) {
+        totalImages++;
+      }
+    }
+
+    // Get fonts used on this page
+    const fonts = await page.commonObjs.fontCache;
+    if (fonts) {
+      Object.keys(fonts).forEach(font => fontSet.add(font));
+    }
+
+    // Count annotations
+    const annotations = await page.getAnnotations();
+    totalAnnotations += annotations.length;
+
+    // Check for JavaScript in annotations
+    annotations.forEach((ann: any) => {
+      if (ann.actions || ann.additionalActions) {
+        hasJavaScript = true;
+      }
+      if (ann.subtype === 'Link' && ann.url) {
+        totalLinks++;
+      }
+    });
+  }
+
+  // Get JavaScript from document catalog
+  try {
+    const jsActions = (pdfDoc as any)._pdfInfo?.javaScript;
+    if (jsActions && jsActions.length > 0) {
+      hasJavaScript = true;
+    }
+  } catch (e) {
+    // No JavaScript detected
+  }
+
+  // Get outline/bookmarks
+  let bookmarkCount = 0;
+  try {
+    const outline = await pdfDoc.getOutline();
+    const countBookmarks = (items: any[]): number => {
+      if (!items) return 0;
+      let count = items.length;
+      items.forEach(item => {
+        if (item.items) {
+          count += countBookmarks(item.items);
+        }
+      });
+      return count;
+    };
+    bookmarkCount = outline ? countBookmarks(outline) : 0;
+  } catch (e) {
+    // No outline
+  }
+
+  // Get attachments count
+  let attachmentCount = 0;
+  try {
+    const attachments = await pdfDoc.getAttachments();
+    attachmentCount = attachments ? Object.keys(attachments).length : 0;
+  } catch (e) {
+    // No attachments
+  }
+
+  // PDF Version from header
+  let version = '1.7'; // Default
+  try {
+    const pdfVersion = (pdfDoc as any)._pdfInfo?.version;
+    if (pdfVersion) {
+      version = pdfVersion;
+    }
+  } catch (e) {
+    // Use default
+  }
+
+  // Linearization (Fast Web View)
+  let isLinearized = false;
+  try {
+    isLinearized = !!(pdfDoc as any)._pdfInfo?.linearized;
+  } catch (e) {
+    // Not linearized
+  }
+
+  // Check for layers (Optional Content Groups)
+  let hasLayers = false;
+  try {
+    const layers = (pdfDoc as any)._pdfInfo?.optionalContentConfig;
+    hasLayers = !!layers;
+  } catch (e) {
+    // No layers
+  }
+
+  // Get permissions if encrypted
+  let permissions: any = undefined;
+  if (info.IsEncrypted === 'True') {
+    try {
+      const permFlags = (pdfDoc as any)._pdfInfo?.permissions;
+      if (permFlags !== undefined) {
+        // PDF permission flags
+        permissions = {
+          printing: permFlags & 4 ? 'Allowed' : 'Not Allowed',
+          modifying: !!(permFlags & 8),
+          copying: !!(permFlags & 16),
+          annotating: !!(permFlags & 32),
+          formFilling: !!(permFlags & 256),
+          accessibility: !!(permFlags & 512),
+          documentAssembly: !!(permFlags & 1024)
+        };
+      }
+    } catch (e) {
+      // Permissions not available
+    }
+  }
+
+  // Calculate compression ratio
+  const compressionRatio = file.size > 0 ? arrayBuffer.byteLength / file.size : 1;
 
   return {
-    title: pdfDoc.getTitle(),
-    author: pdfDoc.getAuthor(),
-    subject: pdfDoc.getSubject(),
-    keywords: pdfDoc.getKeywords() ? pdfDoc.getKeywords()?.split(/[;,]/).map(k => k.trim()).filter(k => k.length > 0) : [],
-    creator: pdfDoc.getCreator(),
-    producer: pdfDoc.getProducer(),
-    creationDate: pdfDoc.getCreationDate(),
-    modificationDate: pdfDoc.getModificationDate(),
-    pageCount: pdfDoc.getPageCount(),
-    isEncrypted: pdfDoc.isEncrypted,
+    // Basic Metadata
+    title: info.Title || undefined,
+    author: info.Author || undefined,
+    subject: info.Subject || undefined,
+    keywords: info.Keywords ? info.Keywords.split(/[;,]/).map((k: string) => k.trim()).filter((k: string) => k.length > 0) : [],
+    creator: finalCreator,
+    producer: finalProducer,
+    creationDate: parseDate(info.CreationDate),
+    modificationDate: parseDate(info.ModDate),
+
+    // Extended Basic Metadata
+    language: xmpLanguage,
+    copyright: xmpCopyright,
+    trapped: info.Trapped,
+
+    // Document Structure
+    pageCount: pdfDoc.numPages,
     pageSize: {
       width: Math.round(width),
       height: Math.round(height),
       unit: 'pt'
-    }
+    },
+    hasMultiplePageSizes,
+    pageMode: info.PageMode,
+    pageLayout: info.PageLayout,
+
+    // Technical Properties
+    version,
+    pdfStandard: info.PDFFormatVersion,
+    isLinearized,
+    isTagged: info.Marked === 'true',
+    fileSize: file.size,
+
+    // Security & Permissions
+    isEncrypted: info.IsEncrypted === 'True',
+    encryptionLevel: info.IsEncrypted === 'True' ? 'AES' : undefined,
+    permissions,
+
+    // Content Analysis
+    imageCount: totalImages,
+    fontCount: fontSet.size,
+    fontList: Array.from(fontSet).slice(0, 20), // Limit to 20 fonts
+    attachmentCount,
+    bookmarkCount,
+    annotationCount: totalAnnotations,
+    hasJavaScript,
+    externalLinkCount: totalLinks,
+
+    // Quality & Compliance
+    compressionRatio: parseFloat(compressionRatio.toFixed(2)),
+    colorSpace: Array.from(colorSpaces),
+
+    // Structural Elements
+    hasLayers,
+    documentId: info.ID?.[0]
   };
 }
 

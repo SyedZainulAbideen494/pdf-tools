@@ -112,14 +112,14 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         {
             id: 'steganography-guide',
             toolId: ToolType.STEGANOGRAPHY,
-            title: 'Detect Hidden Data',
-            description: 'Analyze PDFs for steganography, embedded files, and hidden content - all processed locally in your browser.',
+            title: 'Embed & Detect Hidden Data',
+            description: 'Securely bury secret messages or analyze PDFs for hidden content. Both embedding and detection happen entirely in your browser.',
             steps: [
-                'Upload your PDF file for analysis',
-                'Tool scans for embedded files and attachments',
-                'Detects metadata anomalies and suspicious patterns',
-                'Identifies hidden text and steganographic content',
-                'All analysis happens in your browser - no server upload'
+                'Select "Create" to embed data using EOF, Zero-width, or Whitespace methods',
+                'Select "Extract" to analyze files for hidden content',
+                'All processing (embedding & detection) occurs in browser memory',
+                'No data ever leaves your device',
+                'Perfect for secure communication channels'
             ],
             icon: EyeOff,
             color: "text-purple-600",

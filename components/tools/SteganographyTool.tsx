@@ -97,12 +97,18 @@ export const SteganographyTool = () => {
         try {
             // Read PDF file as array buffer first (this rarely fails)
             arrayBuffer = await uploadedFile.file.arrayBuffer();
+            console.log('[Analysis] Original arrayBuffer size:', arrayBuffer.byteLength);
 
             // Try to parse with PDF.js
             let pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
             try {
-                pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                // Create a complete copy for PDF.js to avoid detaching the original arrayBuffer
+                // Using slice() creates a new ArrayBuffer with copied data
+                const pdfJsBuffer = arrayBuffer.slice(0);
+                const pdfJsData = new Uint8Array(pdfJsBuffer);
+                pdfDoc = await pdfjsLib.getDocument({ data: pdfJsData }).promise;
                 pageCount = pdfDoc.numPages;
+                console.log('[Analysis] PDF.js parsed successfully, pages:', pageCount);
             } catch (pdfError) {
                 console.warn('PDF.js parsing failed, will perform basic analysis only:', pdfError);
                 // Continue with basic analysis even if PDF.js fails
@@ -167,6 +173,7 @@ export const SteganographyTool = () => {
                 }
 
                 // 6. Check for EOF Injection (works without PDF.js)
+                console.log('[Analysis] ArrayBuffer size before EOF check:', arrayBuffer?.byteLength || 0);
                 const eofInjection = await checkEOFInjection(arrayBuffer);
                 if (eofInjection.found) {
                     findings.push({
@@ -259,7 +266,7 @@ export const SteganographyTool = () => {
     };
 
     const checkEmbeddedFiles = async (arrayBuffer: ArrayBuffer): Promise<{ count: number }> => {
-        const text = new TextDecoder().decode(arrayBuffer);
+        const text = new TextDecoder().decode(new Uint8Array(arrayBuffer));
         // Look for /EmbeddedFile or /Filespec patterns
         const embeddedFileMatches = text.match(/\/EmbeddedFile/g);
         const filespecMatches = text.match(/\/Filespec/g);
@@ -349,7 +356,9 @@ export const SteganographyTool = () => {
                 if (info.Producer && typeof info.Producer === 'string') {
                     if (info.Producer.includes('PDF Gator Steganography Tool') ||
                         info.Producer.includes('Steganography') ||
-                        info.Producer.includes('Stego')) {
+                        info.Producer.includes('Stego') ||
+                        info.Producer.includes('[ZW:') ||
+                        info.Producer.includes('[WS:')) {
                         suspiciousPatterns.push('Steganography tool signature detected in Producer field');
                         maxSeverity = 'high';
                     }
@@ -440,7 +449,7 @@ export const SteganographyTool = () => {
     };
 
     const checkUnusualObjects = async (arrayBuffer: ArrayBuffer): Promise<{ found: boolean; severity: 'low' | 'medium' | 'high'; details: string }> => {
-        const text = new TextDecoder().decode(arrayBuffer);
+        const text = new TextDecoder().decode(new Uint8Array(arrayBuffer));
         const issues: string[] = [];
 
         // Check for JavaScript
@@ -476,7 +485,7 @@ export const SteganographyTool = () => {
     };
 
     const checkSuspiciousStreams = async (arrayBuffer: ArrayBuffer): Promise<{ found: boolean; details: string }> => {
-        const text = new TextDecoder().decode(arrayBuffer);
+        const text = new TextDecoder().decode(new Uint8Array(arrayBuffer));
         const issues: string[] = [];
 
         // Check for encoded streams
@@ -502,8 +511,11 @@ export const SteganographyTool = () => {
     };
 
     const checkEOFInjection = async (arrayBuffer: ArrayBuffer): Promise<{ found: boolean; details: string }> => {
-        const text = new TextDecoder().decode(arrayBuffer);
+        const text = new TextDecoder().decode(new Uint8Array(arrayBuffer));
         const lastEOFIndex = text.lastIndexOf('%%EOF');
+
+        console.log('[EOF Detection] File size:', arrayBuffer.byteLength);
+        console.log('[EOF Detection] Last %%EOF index:', lastEOFIndex);
 
         if (lastEOFIndex === -1) {
             return { found: false, details: 'No EOF marker found (file might be corrupted)' };
@@ -512,22 +524,28 @@ export const SteganographyTool = () => {
         // Check if there is significant data after the last %%EOF
         // We allow some whitespace/newlines which are normal
         const dataAfterEOF = text.substring(lastEOFIndex + 5);
+        console.log('[EOF Detection] Data after EOF (raw length):', dataAfterEOF.length);
+        console.log('[EOF Detection] Data after EOF (first 100 chars):', JSON.stringify(dataAfterEOF.substring(0, 100)));
 
         // Remove whitespace
         const cleanDataAfterEOF = dataAfterEOF.replace(/[\s\r\n]/g, '');
+        console.log('[EOF Detection] Clean data length:', cleanDataAfterEOF.length);
+        console.log('[EOF Detection] Clean data:', JSON.stringify(cleanDataAfterEOF.substring(0, 100)));
 
-        if (cleanDataAfterEOF.length > 10) {
+        if (cleanDataAfterEOF.length > 0) {
             // It's likely hidden data
             // Check if it looks like ASCII or binary
             const isReadable = /^[\x20-\x7E]*$/.test(cleanDataAfterEOF.substring(0, 50));
             const preview = cleanDataAfterEOF.substring(0, 50) + (cleanDataAfterEOF.length > 50 ? '...' : '');
 
+            console.log('[EOF Detection] ✓ Found hidden data!');
             return {
                 found: true,
-                details: `Found ${cleanDataAfterEOF.length} bytes of ${isReadable ? 'text' : 'binary'} data appended after the EOF marker. content: "${preview}"`
+                details: `Found ${cleanDataAfterEOF.length} bytes of ${isReadable ? 'text' : 'binary'} data appended after the EOF marker. Preview: "${preview}"`
             };
         }
 
+        console.log('[EOF Detection] ✗ No hidden data found');
         return { found: false, details: '' };
     };
 
@@ -733,31 +751,35 @@ export const SteganographyTool = () => {
                     });
                 }
             } else if (stegoMethod === 'zero_width') {
-                // Inject zero-width characters
+                // Store zero-width encoded data in metadata (can't use drawText due to encoding issues)
                 const encodedText = encodeZeroWidth(hiddenText);
-                const pages = pdfDoc.getPages();
-                const firstPage = pages[0];
+                console.log('[ZW Creation] Original text:', hiddenText);
+                console.log('[ZW Creation] Encoded text (first 50 chars):', encodedText.substring(0, 50));
 
-                // We append it to the page, effectively invisible
-                firstPage.drawText(encodedText, {
-                    x: 0,
-                    y: 0,
-                    size: 1,
-                    opacity: 0, // Ensure it's not visually obtrusive even if font renders placeholders
-                });
+                // Convert Unicode string to UTF-8 bytes, then to Base64
+                const utf8Bytes = new TextEncoder().encode(encodedText);
+                const base64Encoded = btoa(String.fromCharCode(...utf8Bytes));
+                console.log('[ZW Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
+
+                // Store in Producer field with a marker
+                const producerValue = `PDF Gator [ZW:${base64Encoded}]`;
+                console.log('[ZW Creation] Producer value:', producerValue);
+                pdfDoc.setProducer(producerValue);
             } else if (stegoMethod === 'whitespace') {
-                // Inject whitespace encoding (SNOW)
+                // Store whitespace encoded data in metadata (can't use drawText due to encoding issues)
                 const encodedText = encodeWhitespace(hiddenText);
-                const pages = pdfDoc.getPages();
-                const firstPage = pages[0];
+                console.log('[WS Creation] Original text:', hiddenText);
+                console.log('[WS Creation] Encoded text (first 50 chars):', encodedText.substring(0, 50));
 
-                // Append as invisible text containing only spaces/tabs
-                firstPage.drawText(encodedText, {
-                    x: 0,
-                    y: 0,
-                    size: 1,
-                    opacity: 0,
-                });
+                // Convert to UTF-8 bytes, then to Base64
+                const utf8Bytes = new TextEncoder().encode(encodedText);
+                const base64Encoded = btoa(String.fromCharCode(...utf8Bytes));
+                console.log('[WS Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
+
+                // Store in Producer field with a marker
+                const producerValue = `PDF Gator [WS:${base64Encoded}]`;
+                console.log('[WS Creation] Producer value:', producerValue);
+                pdfDoc.setProducer(producerValue);
             }
 
             // Save the document
@@ -765,13 +787,25 @@ export const SteganographyTool = () => {
 
             // Handle EOF Injection (post-save modification)
             if (stegoMethod === 'eof_injection') {
+                console.log('[EOF Creation] Original PDF size:', pdfBytes.length);
+                console.log('[EOF Creation] Hidden text to inject:', hiddenText);
+
                 const encoder = new TextEncoder();
                 // Add a small delimiter to separate from legitimate EOF
                 const dataToAppend = encoder.encode('\n' + hiddenText);
+                console.log('[EOF Creation] Data to append size:', dataToAppend.length);
+
                 const combined = new Uint8Array(pdfBytes.length + dataToAppend.length);
                 combined.set(pdfBytes);
                 combined.set(dataToAppend, pdfBytes.length);
                 pdfBytes = combined;
+
+                console.log('[EOF Creation] Final PDF size:', pdfBytes.length);
+
+                // Verify the data was appended
+                const decoder = new TextDecoder();
+                const lastPart = decoder.decode(pdfBytes.slice(-100));
+                console.log('[EOF Creation] Last 100 bytes of file:', JSON.stringify(lastPart));
             }
 
             const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
@@ -787,6 +821,7 @@ export const SteganographyTool = () => {
     const downloadStegoFile = () => {
         if (!createdFile || !carrierFile) return;
 
+        const url = URL.createObjectURL(createdFile);
         const a = document.createElement('a');
         a.href = url;
         a.download = `stego_${carrierFile.name}`;
@@ -819,14 +854,18 @@ export const SteganographyTool = () => {
 
         // Decoding helpers
         const extractEOFData = (buffer: ArrayBuffer): string | null => {
-            const text = new TextDecoder().decode(buffer);
+            console.log('[EOF Extraction] Buffer size:', buffer.byteLength);
+            const text = new TextDecoder().decode(new Uint8Array(buffer));
             const eofIndex = text.lastIndexOf('%%EOF');
+            console.log('[EOF Extraction] EOF index:', eofIndex);
             if (eofIndex !== -1 && eofIndex + 5 < text.length) {
                 const potentialData = text.substring(eofIndex + 5).trim();
+                console.log('[EOF Extraction] Data found:', potentialData);
                 if (potentialData.length > 0) {
                     return potentialData;
                 }
             }
+            console.log('[EOF Extraction] No data found');
             return null;
         };
 
@@ -884,10 +923,13 @@ export const SteganographyTool = () => {
         setLoading(true);
         try {
             const arrayBuffer = await extractFile.file.arrayBuffer();
+            console.log('[Extraction] Original arrayBuffer size:', arrayBuffer.byteLength);
 
             // Use PDF.js instead of pdf-lib for extraction because it handles
             // stream decoding (FlateDecode, etc.) automatically for attachments
-            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+            // Create a copy to avoid detaching the original arrayBuffer
+            const pdfJsBuffer = arrayBuffer.slice(0);
+            const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(pdfJsBuffer) });
             const pdfDoc = await loadingTask.promise;
 
             const extracted: {
@@ -1003,33 +1045,55 @@ export const SteganographyTool = () => {
             // 3. Extract EOF Injection
             const eofData = extractEOFData(arrayBuffer);
             if (eofData) {
-                hiddenTexts.push(`[EOF Injection] ${eofData}`);
+                if (!extracted.hiddenText) extracted.hiddenText = [];
+                extracted.hiddenText.push(`[EOF Injection] ${eofData}`);
             }
 
-            // 4. Extract Text Steganography (Zero-Width + Whitespace)
-            // Get all text content
-            let fullText = '';
-            const totalPages = pdfDoc.numPages;
-            for (let i = 1; i <= totalPages; i++) {
-                const page = await pdfDoc.getPage(i);
-                const textContent = await page.getTextContent();
-                const pageText = textContent.items.map((item: any) => item.str).join('');
-                fullText += pageText;
-            }
+            // 4. Extract Text Steganography from metadata (Zero-Width + Whitespace)
+            const producer = extracted.metadata?.producer;
+            console.log('[Extraction] Producer field:', producer);
+            if (producer) {
+                // Check for Zero-Width encoding marker
+                const zwMatch = producer.match(/\[ZW:([A-Za-z0-9+/=]+)\]/);
+                console.log('[Extraction] Zero-Width match:', zwMatch);
+                if (zwMatch) {
+                    try {
+                        // Decode Base64 to bytes, then UTF-8 to Unicode string
+                        const base64Decoded = atob(zwMatch[1]);
+                        const utf8Bytes = Uint8Array.from(base64Decoded, c => c.charCodeAt(0));
+                        const encodedData = new TextDecoder().decode(utf8Bytes);
+                        console.log('[Extraction] Zero-Width encoded data:', encodedData.substring(0, 50));
+                        const decoded = decodeZeroWidth(encodedData);
+                        console.log('[Extraction] Zero-Width decoded:', decoded);
+                        if (decoded) {
+                            if (!extracted.hiddenText) extracted.hiddenText = [];
+                            extracted.hiddenText.push(`[Zero-Width] ${decoded}`);
+                        }
+                    } catch (e) {
+                        console.error('Failed to decode zero-width data:', e);
+                    }
+                }
 
-            const zwData = decodeZeroWidth(fullText);
-            if (zwData) {
-                hiddenTexts.push(`[Zero-Width] ${zwData}`);
-            }
-
-            const snowData = decodeWhitespace(fullText);
-            if (snowData) {
-                hiddenTexts.push(`[Whitespace] ${snowData}`);
-            }
-
-            // Update state with any hidden texts found
-            if (hiddenTexts.length > 0) {
-                extracted.hiddenText = hiddenTexts;
+                // Check for Whitespace encoding marker
+                const wsMatch = producer.match(/\[WS:([A-Za-z0-9+/=]+)\]/);
+                console.log('[Extraction] Whitespace match:', wsMatch);
+                if (wsMatch) {
+                    try {
+                        // Decode Base64 to bytes, then UTF-8 to Unicode string
+                        const base64Decoded = atob(wsMatch[1]);
+                        const utf8Bytes = Uint8Array.from(base64Decoded, c => c.charCodeAt(0));
+                        const encodedData = new TextDecoder().decode(utf8Bytes);
+                        console.log('[Extraction] Whitespace encoded data:', encodedData.substring(0, 50));
+                        const decoded = decodeWhitespace(encodedData);
+                        console.log('[Extraction] Whitespace decoded:', decoded);
+                        if (decoded) {
+                            if (!extracted.hiddenText) extracted.hiddenText = [];
+                            extracted.hiddenText.push(`[Whitespace] ${decoded}`);
+                        }
+                    } catch (e) {
+                        console.error('Failed to decode whitespace data:', e);
+                    }
+                }
             }
 
             // Try to extract watermark text using PDF.js text layer - CHECK ALL PAGES
@@ -1638,7 +1702,7 @@ export const SteganographyTool = () => {
                                 {/* Create Button */}
                                 <div className="flex justify-center">
                                     <button
-                                        onClick={createSteganography}
+                                        onClick={handleCreateSteganography}
                                         disabled={loading || (stegoMethod !== 'attachment' && !hiddenText) || (stegoMethod === 'attachment' && hiddenFiles.length === 0)}
                                         className={`flex items-center gap-2 px-8 py-4 rounded-xl font-bold text-white shadow-lg transition-all ${loading || (stegoMethod !== 'attachment' && !hiddenText) || (stegoMethod === 'attachment' && hiddenFiles.length === 0)
                                             ? 'bg-slate-400 cursor-not-allowed'
@@ -1792,19 +1856,19 @@ export const SteganographyTool = () => {
                                                 {extractedData.metadata.producer && (
                                                     <div>
                                                         <span className="font-medium text-slate-600 dark:text-slate-400">Producer:</span>
-                                                        <span className="ml-2 text-slate-800 dark:text-white">{extractedData.metadata.producer}</span>
+                                                        <span className="ml-2 text-slate-800 dark:text-white break-words">{extractedData.metadata.producer}</span>
                                                     </div>
                                                 )}
                                                 {extractedData.metadata.subject && (
                                                     <div>
                                                         <span className="font-medium text-slate-600 dark:text-slate-400">Subject:</span>
-                                                        <span className="ml-2 text-slate-800 dark:text-white">{extractedData.metadata.subject}</span>
+                                                        <span className="ml-2 text-slate-800 dark:text-white break-words">{extractedData.metadata.subject}</span>
                                                     </div>
                                                 )}
                                                 {extractedData.metadata.keywords && extractedData.metadata.keywords.length > 0 && (
                                                     <div>
                                                         <span className="font-medium text-slate-600 dark:text-slate-400">Keywords:</span>
-                                                        <span className="ml-2 text-slate-800 dark:text-white">{extractedData.metadata.keywords.join(', ')}</span>
+                                                        <span className="ml-2 text-slate-800 dark:text-white break-words">{extractedData.metadata.keywords.join(', ')}</span>
                                                     </div>
                                                 )}
                                             </div>
