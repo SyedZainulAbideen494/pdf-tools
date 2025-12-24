@@ -1359,9 +1359,6 @@ export const watermarkPdf = async (
 
     // Dynamic sizing logic based on page size and style
     let fontSize = customFontSize || 0;
-    let x = 0;
-    let y = 0;
-    let rotate = degrees(customRotation !== undefined ? customRotation : 0);
 
     // Calculate default font size if not provided
     if (!fontSize) {
@@ -1380,19 +1377,75 @@ export const watermarkPdf = async (
     const textHeight = font.heightAtSize(fontSize);
     const margin = 30;
 
-    // Style-specific rendering
-    if (style === 'circle') {
-      // Circle seal style - draw circle with text in center
-      const radius = Math.max(textWidth, textHeight) * 0.8;
-      const cx = position === 'center' ? width / 2 :
-        position.includes('l') ? margin + radius :
-          position.includes('r') ? width - margin - radius :
-            width / 2;
-      const cy = position.includes('t') ? height - margin - radius :
-        position.includes('b') ? margin + radius :
-          height / 2;
+    // Determine the geometric center of the watermark (cx, cy)
+    let objectWidth = textWidth;
+    let objectHeight = textHeight;
+    const padding = 15;
 
-      // Draw circle border
+    if (style === 'rectangle') {
+      objectWidth += padding * 2;
+      objectHeight += padding * 2;
+    } else if (style === 'circle') {
+      const radius = Math.max(textWidth, textHeight) * 0.8;
+      objectWidth = radius * 2;
+      objectHeight = radius * 2;
+    }
+
+    let cx = width / 2;
+    let cy = height / 2;
+
+    if (style === 'diagonal') {
+      // Diagonal is always centered
+      cx = width / 2;
+      cy = height / 2;
+    } else if (position === 'center') {
+      cx = width / 2;
+      cy = height / 2;
+    } else if (position === 'top') {
+      cx = width / 2;
+      cy = height - margin - objectHeight / 2;
+    } else if (position === 'bottom') {
+      cx = width / 2;
+      cy = margin + objectHeight / 2;
+    } else if (position === 'tl') {
+      cx = margin + objectWidth / 2;
+      cy = height - margin - objectHeight / 2;
+    } else if (position === 'tr') {
+      cx = width - margin - objectWidth / 2;
+      cy = height - margin - objectHeight / 2;
+    } else if (position === 'bl') {
+      cx = margin + objectWidth / 2;
+      cy = margin + objectHeight / 2;
+    } else if (position === 'br') {
+      cx = width - margin - objectWidth / 2;
+      cy = margin + objectHeight / 2;
+    }
+
+    // Helper to calculate Drawing Origin for centered rotation
+    // We want the center of the aligned object (w x h) to be at (cx, cy).
+    const getDrawOrigin = (centerx: number, centery: number, w: number, h: number, rotDegrees: number) => {
+      const rad = rotDegrees * (Math.PI / 180);
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      // To have the center of the rect at (centerx, centery) after rotation around the start point (x,y),
+      // we need to offset the start point.
+      // Unrotated center relative to start point is (w/2, h/2).
+      // Rotated center relative to start point is:
+      // dx = (w/2)*cos - (h/2)*sin
+      // dy = (w/2)*sin + (h/2)*cos
+      // So centerx = x + dx => x = centerx - dx
+
+      return {
+        x: centerx - ((w / 2) * cos - (h / 2) * sin),
+        y: centery - ((w / 2) * sin + (h / 2) * cos)
+      };
+    };
+
+    // Rendering Logic
+    if (style === 'circle') {
+      // Circle style - Draw circle at (cx, cy) - Circle drawing is center-based
+      const radius = objectWidth / 2;
+
       page.drawCircle({
         x: cx,
         y: cy,
@@ -1402,7 +1455,6 @@ export const watermarkPdf = async (
         opacity: opacity,
       });
 
-      // Draw inner circle
       page.drawCircle({
         x: cx,
         y: cy,
@@ -1412,152 +1464,65 @@ export const watermarkPdf = async (
         opacity: opacity,
       });
 
-      // Draw text in center - Apply rotation here!
-      // To rotate text around its center, we need to adjust standard positioning
-      // However, drawText rotates around the anchor point (x,y).
-      // We want to rotate around the center of the text.
-
-      const centerX = cx;
-      const centerY = cy;
-
-      // Basic centering
-      x = centerX - (textWidth / 2);
-      y = centerY - (textHeight / 2);
-
-      // If rotation is applied, we need a more complex transform or just accept standard rotation behavior
-      // Standard drawText rotation is around the origin (x,y), which is bottom-left of text.
-      // To rotate around center, we need to translate.
-
-      if (customRotation) {
-        // Advanced rotation around center
-        page.drawText(text, {
-          x: x,
-          y: y,
-          size: fontSize,
-          font,
-          color: rgb(color.r, color.g, color.b),
-          opacity: opacity,
-          rotate: rotate, // This rotates around x,y (bottom-left)
-        });
-        // Correcting this properly requires calculating the pivot. 
-        // For now, let's stick to standard behavior but enable rotation.
-        // Users can experiment.
-      } else {
-        page.drawText(text, {
-          x: x,
-          y: y,
-          size: fontSize,
-          font,
-          color: rgb(color.r, color.g, color.b),
-          opacity: opacity,
-        });
-      }
-
-    } else if (style === 'rectangle') {
-      // Rectangular stamp style
-      const padding = 15;
-      const rectWidth = textWidth + padding * 2;
-      const rectHeight = textHeight + padding * 2;
-
-      // Calculate rectangle position
-      const rx = position === 'center' ? (width / 2) - (rectWidth / 2) :
-        position.includes('l') ? margin :
-          position.includes('r') ? width - margin - rectWidth :
-            (width / 2) - (rectWidth / 2);
-      const ry = position.includes('t') ? height - margin - rectHeight :
-        position.includes('b') ? margin :
-          (height / 2) - (rectHeight / 2);
-
-      // Center of rectangle
-      const cx = rx + rectWidth / 2;
-      const cy = ry + rectHeight / 2;
-
-      if (customRotation) {
-        // If rotated, it's hard to draw separate rects and text perfectly aligned without transform matrix
-        // Simplified: Draw text rotated, skip border rotation or try best effort
-        // Better: Just draw text for now if rotated, or warn. 
-        // Actually, let's try to rotate the text.
-
-        page.drawRectangle({
-          x: rx,
-          y: ry,
-          width: rectWidth,
-          height: rectHeight,
-          borderColor: rgb(color.r, color.g, color.b),
-          borderWidth: 3,
-          opacity: opacity,
-          rotate: rotate,
-          // rotation pivot? pdf-lib rotate is usually around origin or bottom-left of rect?
-          // Docs say: rotate - The rotation of the rectangle in degrees.
-        });
-
-        page.drawRectangle({
-          x: rx + 5,
-          y: ry + 5,
-          width: rectWidth - 10,
-          height: rectHeight - 10,
-          borderColor: rgb(color.r, color.g, color.b),
-          borderWidth: 1.5,
-          opacity: opacity,
-          rotate: rotate,
-        });
-      } else {
-        // Draw rectangle border
-        page.drawRectangle({
-          x: rx,
-          y: ry,
-          width: rectWidth,
-          height: rectHeight,
-          borderColor: rgb(color.r, color.g, color.b),
-          borderWidth: 3,
-          opacity: opacity,
-        });
-
-        // Draw inner rectangle
-        page.drawRectangle({
-          x: rx + 5,
-          y: ry + 5,
-          width: rectWidth - 10,
-          height: rectHeight - 10,
-          borderColor: rgb(color.r, color.g, color.b),
-          borderWidth: 1.5,
-          opacity: opacity,
-        });
-      }
-
-      // Draw text in center
-      x = rx + padding;
-      y = ry + padding;
+      // Text inside circle
+      // If rotated, rotate text around center
+      const rotVal = customRotation !== undefined ? customRotation : 0;
+      const rotate = degrees(rotVal);
+      const { x, y } = getDrawOrigin(cx, cy, textWidth, textHeight, rotVal);
 
       page.drawText(text, {
-        x,
-        y,
+        x: x,
+        y: y,
         size: fontSize,
         font,
         color: rgb(color.r, color.g, color.b),
         opacity: opacity,
-        rotate: customRotation ? rotate : undefined
+        rotate: rotate,
       });
 
-    } else if (style === 'diagonal') {
-      // Diagonal banner style - always centered and rotated
-      const cx = width / 2;
-      const cy = height / 2;
+    } else if (style === 'rectangle') {
+      // Rectangle style
+      const rotVal = customRotation !== undefined ? customRotation : 0;
+      const rotate = degrees(rotVal);
 
-      // Use custom rotation or default to 45 degrees
-      rotate = degrees(customRotation !== undefined ? customRotation : 45);
+      // Draw Rectangle Border
+      // pdf-lib drawRectangle rotates around its origin (bottom-left x,y)
+      // So we need to calculate the origin for the rectangle wrapper itself
+      const rectOrigin = getDrawOrigin(cx, cy, objectWidth, objectHeight, rotVal);
 
-      x = cx - (textWidth / 2) * Math.cos(rotate.angle * Math.PI / 180);
-      y = cy - (textWidth / 2) * Math.sin(rotate.angle * Math.PI / 180);
+      page.drawRectangle({
+        x: rectOrigin.x,
+        y: rectOrigin.y,
+        width: objectWidth,
+        height: objectHeight,
+        borderColor: rgb(color.r, color.g, color.b),
+        borderWidth: 3,
+        opacity: opacity,
+        rotate: rotate,
+      });
 
-      // Correction for visual centering
-      // Simple offset heuristic
-      x -= 0;
-      y -= 0;
+      // Inner rectangle
+      const innerW = objectWidth - 10;
+      const innerH = objectHeight - 10;
+      // Center is the same (cx, cy)
+      const innerOrigin = getDrawOrigin(cx, cy, innerW, innerH, rotVal);
 
+      page.drawRectangle({
+        x: innerOrigin.x,
+        y: innerOrigin.y,
+        width: innerW,
+        height: innerH,
+        borderColor: rgb(color.r, color.g, color.b),
+        borderWidth: 1.5,
+        opacity: opacity,
+        rotate: rotate,
+      });
+
+      // Text inside
+      const textOrigin = getDrawOrigin(cx, cy, textWidth, textHeight, rotVal);
       page.drawText(text, {
-        x,
-        y,
+        x: textOrigin.x,
+        y: textOrigin.y,
         size: fontSize,
         font,
         color: rgb(color.r, color.g, color.b),
@@ -1566,32 +1531,18 @@ export const watermarkPdf = async (
       });
 
     } else {
-      // Text style (simple text placement)
-      if (position === 'center') {
-        x = (width / 2) - (textWidth / 2);
-        y = (height / 2) - (textHeight / 2);
-        if (customRotation === undefined) {
-          rotate = degrees(45); // Default diagonal for center text
-        }
-      } else if (position === 'top') {
-        x = (width / 2) - (textWidth / 2);
-        y = height - margin - textHeight;
-      } else if (position === 'bottom') {
-        x = (width / 2) - (textWidth / 2);
-        y = margin;
-      } else if (position === 'tl') {
-        x = margin;
-        y = height - margin - textHeight;
-      } else if (position === 'tr') {
-        x = width - margin - textWidth;
-        y = height - margin - textHeight;
-      } else if (position === 'bl') {
-        x = margin;
-        y = margin;
-      } else if (position === 'br') {
-        x = width - margin - textWidth;
-        y = margin;
+      // Text / Diagonal style
+      let rotVal = customRotation;
+
+      // Defaults if no custom rotation
+      if (rotVal === undefined) {
+        if (style === 'diagonal') rotVal = 45;
+        else if (position === 'center') rotVal = 45;
+        else rotVal = 0;
       }
+
+      const rotate = degrees(rotVal);
+      const { x, y } = getDrawOrigin(cx, cy, textWidth, textHeight, rotVal);
 
       page.drawText(text, {
         x,

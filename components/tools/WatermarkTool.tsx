@@ -158,7 +158,7 @@ export const WatermarkTool = () => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+    <div className="flex-1 overflow-y-auto p-4 sm:p-8">
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div>
@@ -170,288 +170,329 @@ export const WatermarkTool = () => {
           </button>
         </div>
 
-        {/* File List */}
-        {files.length > 0 && (
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-4">
-            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest">{t("Files to Watermark")} ({files.length})</h3>
-            <div className="flex flex-wrap gap-2">
-              {files.map((file, index) => (
-                <div key={index} className="flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
-                  <FileText size={14} className="text-indigo-600" />
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate max-w-[200px]">{file.name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT COLUMN - Preview & Files */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-6">
+            {/* Visual Preview */}
+            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+              <h3 className="font-bold text-slate-800 dark:text-white text-sm mb-4 flex items-center gap-2">
+                <Eye size={16} className="text-indigo-500" />
+                {t("Live Preview")}
+              </h3>
 
-        {/* Visual Preview - Separate Block */}
-        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
-          <h3 className="font-bold text-slate-800 dark:text-white text-sm mb-4">{t("Visual Preview")}</h3>
-          <div className="relative w-full max-w-md mx-auto aspect-[4/3] bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-4">
-            <div className="relative w-full h-full bg-white dark:bg-slate-800 shadow-lg border border-slate-200 dark:border-slate-700 rounded-sm flex flex-col justify-between p-3 overflow-hidden">
-              <div className="space-y-1 opacity-[0.05] dark:opacity-[0.03]">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className={`h-1 rounded-full bg-slate-900 dark:bg-white`} style={{ width: `${Math.random() * 40 + 60}%` }}></div>
-                ))}
-              </div>
+              <div className="relative w-full aspect-[4/3] bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-6 shadow-inner">
+                <div className="relative w-full h-full bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 rounded-sm flex flex-col justify-between p-4 overflow-hidden transition-all duration-300">
+                  <div className="space-y-2 opacity-[0.05] dark:opacity-[0.03] select-none pointer-events-none">
+                    <div className="h-4 w-1/3 bg-slate-900 dark:bg-white rounded mb-8"></div>
+                    {Array.from({ length: 12 }).map((_, i) => (
+                      <div key={i} className={`h-1.5 rounded-full bg-slate-900 dark:bg-white`} style={{ width: `${Math.random() * 40 + 60}%` }}></div>
+                    ))}
+                  </div>
 
-              {/* Simulated Watermark */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300">
-                <div
-                  style={{
-                    color: color,
-                    opacity: opacity,
-                    fontSize: fontSize > 0 ? `${fontSize / 4}px` : (style === 'diagonal' ? '14px' : '8px'),
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    position: 'absolute',
-                    textAlign: 'center',
-                    fontFamily: fontFamily === 'Courier' ? 'Courier New, Courier, monospace' : (fontFamily === 'Times' ? 'Times New Roman, Times, serif' : 'Helvetica, Arial, sans-serif'),
-                    ...(position === 'center' && { top: '50%', left: '50%', transform: `translate(-50%, -50%) rotate(-${rotation}deg)` }),
-                    ...(position === 'top' && { top: '10px' }),
-                    ...(position === 'bottom' && { bottom: '10px' }),
-                    ...(position === 'tl' && { top: '10px', left: '10px' }),
-                    ...(position === 'tr' && { top: '10px', right: '10px' }),
-                    ...(position === 'bl' && { bottom: '10px', left: '10px' }),
-                    ...(position === 'br' && { bottom: '10px', right: '10px' }),
-                  }}
-                  className={style === 'seal' || style === 'circle' ? 'border-2 border-current rounded-full p-1 aspect-square flex items-center justify-center text-[8px]' : (style === 'rectangle' ? 'border-2 border-current p-1 text-[8px]' : '')}
-                >
-                  {text || 'PREVIEW'}
+                  {/* Simulated Watermark */}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300 z-10">
+                    <div
+                      style={{
+                        color: color,
+                        opacity: opacity,
+                        fontSize: fontSize > 0 ? `${fontSize / 3}px` : (style === 'diagonal' ? '24px' : '16px'),
+                        fontWeight: 900,
+                        textTransform: 'uppercase',
+                        position: 'absolute',
+                        textAlign: 'center',
+                        fontFamily: fontFamily === 'Courier' ? 'Courier New, Courier, monospace' : (fontFamily === 'Times' ? 'Times New Roman, Times, serif' : 'Helvetica, Arial, sans-serif'),
+                        lineHeight: 1,
+                        whiteSpace: 'nowrap',
+                        ...(position === 'center' && { top: '50%', left: '50%', transform: `translate(-50%, -50%) rotate(-${rotation}deg)` }),
+                        ...(position === 'top' && { top: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                        ...(position === 'bottom' && { bottom: '20px', left: '50%', transform: 'translateX(-50%)' }),
+                        ...(position === 'tl' && { top: '20px', left: '20px' }),
+                        ...(position === 'tr' && { top: '20px', right: '20px' }),
+                        ...(position === 'bl' && { bottom: '20px', left: '20px' }),
+                        ...(position === 'br' && { bottom: '20px', right: '20px' }),
+                      }}
+                      className={style === 'seal' || style === 'circle' ? 'border-4 border-current rounded-full p-4 aspect-square flex items-center justify-center' : (style === 'rectangle' ? 'border-4 border-current p-3 px-6' : '')}
+                    >
+                      {text || 'PREVIEW'}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Position Buttons - Compact */}
-          <div className="grid grid-cols-4 gap-1 mt-4 max-w-md mx-auto">
-            {['tl', 'top', 'tr', 'center', 'bl', 'bottom', 'br'].map((pos) => (
-              <button
-                key={pos}
-                onClick={() => setPosition(pos as WatermarkPosition)}
-                className={`p-1.5 rounded-lg text-[9px] font-black uppercase tracking-tighter transition-all border ${position === pos
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-white dark:bg-slate-900 text-slate-400 border-slate-200 dark:border-slate-700 hover:border-indigo-200'
-                  } ${pos === 'center' ? 'col-span-4' : (pos === 'top' || pos === 'bottom' ? 'col-span-2' : '')}`}
-              >
-                {pos}
-              </button>
-            ))}
-          </div>
-        </div>
+              {/* Position Grid */}
+              <div className="mt-6">
+                <label className="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider text-center">{t("Positioning")}</label>
+                <div className="grid grid-cols-3 gap-2 max-w-[200px] mx-auto">
+                  <button onClick={() => setPosition('tl')} className={`h-10 rounded-lg border transition-all ${position === 'tl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Left"></button>
+                  <button onClick={() => setPosition('top')} className={`h-10 rounded-lg border transition-all ${position === 'top' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Center"></button>
+                  <button onClick={() => setPosition('tr')} className={`h-10 rounded-lg border transition-all ${position === 'tr' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Right"></button>
 
-        {/* Settings/Formatting Block */}
-        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-5">
-          <div className="grid grid-cols-1 gap-6">
-            <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Watermark Text")}</label>
-                <input
-                  type="text"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none font-black uppercase tracking-wider text-lg"
-                  placeholder={t("ENTER TEXT...")}
-                />
-              </div>
+                  <button onClick={() => setPosition('center')} className={`h-10 col-span-3 rounded-lg border transition-all text-[10px] font-bold uppercase tracking-widest ${position === 'center' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-400'}`}>Center</button>
 
-            </div>
-
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Font Style")}</label>
-              <div className="grid grid-cols-3 gap-2">
-                {['Helvetica', 'Times', 'Courier'].map((font) => (
-                  <button
-                    key={font}
-                    onClick={() => setFontFamily(font)}
-                    className={`p-3 rounded-xl border text-sm font-bold transition-all ${fontFamily === font
-                        ? 'bg-slate-800 text-white border-slate-800'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-400'
-                      }`}
-                  >
-                    {font}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest text-[10px]">{t("Style Selection")}</label>
-              <div className="grid grid-cols-2 gap-3">
-                {styleOptions.map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setStyle(opt.value)}
-                    className={`flex items-center gap-3 p-4 rounded-xl border-2 transition-all ${style === opt.value
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:border-indigo-300'
-                      }`}
-                  >
-                    <opt.icon size={20} />
-                    <span className="font-bold text-sm">{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Color")}</label>
-                <div className="flex items-center gap-3 p-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
-                  <input
-                    type="color"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
-                    className="h-10 w-14 rounded-lg cursor-pointer bg-transparent border-none"
-                  />
-                  <span className="text-xs font-black text-slate-500 font-mono">{color.toUpperCase()}</span>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-widest text-[10px]">{t("Opacity")}</label>
-                <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-4">
-                  <input
-                    type="range"
-                    min="0.1"
-                    max="1"
-                    step="0.05"
-                    value={opacity}
-                    onChange={(e) => setOpacity(parseFloat(e.target.value))}
-                    className="flex-1 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full"
-                  />
-                  <span className="text-xs font-black text-indigo-600 min-w-[30px]">{Math.round(opacity * 100)}%</span>
+                  <button onClick={() => setPosition('bl')} className={`h-10 rounded-lg border transition-all ${position === 'bl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Left"></button>
+                  <button onClick={() => setPosition('bottom')} className={`h-10 rounded-lg border transition-all ${position === 'bottom' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Center"></button>
+                  <button onClick={() => setPosition('br')} className={`h-10 rounded-lg border transition-all ${position === 'br' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Right"></button>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 uppercase tracking-widest text-[10px]">{t("Presets")}</label>
-              <div className="grid grid-cols-2 gap-2">
-                {presets.map((preset) => (
-                  <button
-                    key={preset.label}
-                    onClick={() => applyPreset(preset)}
-                    className={`flex items-center gap-2 p-3 rounded-xl border transition-all text-xs font-bold ${text === preset.label
-                        ? 'bg-slate-800 text-white border-slate-800'
-                        : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800 hover:bg-slate-50'
-                      }`}
-                  >
-                    <preset.icon size={14} />
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-6 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl space-y-4 border border-indigo-100 dark:border-indigo-900/30">
-              <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest">{t("Advanced Layout")}</span>
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
-                  <span>{t("Font Size")}</span>
-                  <span className="text-indigo-600">{fontSize === 0 ? t('Auto Scaling') : `${fontSize}px`}</span>
+            {/* File List */}
+            {files.length > 0 && (
+              <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
+                <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-widest flex items-center justify-between">
+                  <span>{t("Selected Files")}</span>
+                  <span className="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full text-[10px]">{files.length}</span>
+                </h3>
+                <div className="flex flex-col gap-2 max-h-[200px] overflow-y-auto custom-scrollbar pr-2">
+                  {files.map((file, index) => (
+                    <div key={index} className="flex items-center gap-3 px-3 py-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
+                      <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <FileText size={14} />
+                      </div>
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">{file.name}</span>
+                    </div>
+                  ))}
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="144"
-                  step="4"
-                  value={fontSize}
-                  onChange={(e) => setFontSize(parseInt(e.target.value))}
-                  className="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full"
-                />
               </div>
-
-            </div>
-
-            <div className="space-y-2 pt-2">
-              <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300">
-                <span>{t("Rotation Range")}</span>
-                <span className="text-indigo-600">{rotation}°</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="360"
-                step="5"
-                value={rotation}
-                onChange={(e) => setRotation(parseInt(e.target.value))}
-                className="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            <label className="flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-100 transition-colors">
-              <input
-                type="checkbox"
-                checked={flatten}
-                onChange={(e) => setFlatten(e.target.checked)}
-                className="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200 text-sm">
-                  <Layers size={16} />
-                  {t("Flatten PDF")}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">{t("Merge watermark permanently into the page image")}</p>
-              </div>
-            </label>
-
-            <label className="flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-100 transition-colors">
-              <input
-                type="checkbox"
-                checked={removePermissions}
-                onChange={(e) => setRemovePermissions(e.target.checked)}
-                className="w-5 h-5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200 text-sm">
-                  <Lock size={16} />
-                  {t("Remove Permissions")}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">{t("Restrict copying, printing, and modifying")}</p>
-              </div>
-            </label>
-          </div>
-
-          <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-            {status === MergeStatus.SUCCESS ? (
-              <div className="flex flex-col sm:flex-row gap-4">
-                <a
-                  href={downloadUrl!}
-                  download={downloadName}
-                  className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
-                >
-                  <Download size={22} />
-                  {t("Download PDF")}
-                </a>
-                <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
-                  <RefreshCw size={22} className="mr-2 inline" />
-                  {t("Start Over")}
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={handleProcess}
-                disabled={status === MergeStatus.PROCESSING || !text}
-                className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95 group"
-              >
-                {status === MergeStatus.PROCESSING ? (
-                  <>
-                    <Loader2 size={24} className="animate-spin" />
-                    {t("Stamping PDF...")}
-                  </>
-                ) : (
-                  <>
-                    {t("Apply Watermark")} {files.length > 1 && <span className="text-sm opacity-80 font-normal ml-1">({files.length} files)</span>}
-                    <Stamp size={22} className="group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </button>
             )}
+          </div>
+
+          {/* RIGHT COLUMN - Settings */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 md:p-8 space-y-8">
+
+              {/* Text Input */}
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[11px]">
+                  <Type size={14} className="text-indigo-500" />
+                  {t("Watermark Text")}
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    className="w-full p-4 pl-12 rounded-2xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 focus:ring-4 focus:ring-indigo-100 dark:focus:ring-indigo-900/30 focus:border-indigo-500 transition-all outline-none font-black uppercase tracking-wider text-lg"
+                    placeholder={t("ENTER TEXT...")}
+                  />
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                    <Type size={20} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Presets - Horizontal Scroll for compactness */}
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider">{t("Quick Presets")}</label>
+                <div className="flex flex-wrap gap-2">
+                  {presets.map((preset) => (
+                    <button
+                      key={preset.label}
+                      onClick={() => applyPreset(preset)}
+                      className={`group flex items-center gap-2 px-3 py-2 rounded-xl border transition-all text-xs font-bold ${text === preset.label
+                        ? 'bg-slate-800 text-white border-slate-800 shadow-lg shadow-slate-200'
+                        : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                    >
+                      <preset.icon size={12} className={text === preset.label ? 'text-white' : 'text-slate-400 group-hover:text-slate-600'} />
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
+
+              {/* Customization Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+
+                {/* Visual Style */}
+                <div className="space-y-3">
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Visual Style")}</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {styleOptions.map((opt) => (
+                      <button
+                        key={opt.value}
+                        onClick={() => setStyle(opt.value)}
+                        className={`flex flex-col items-center justify-center gap-1 p-3 rounded-xl border transition-all text-center h-20 ${style === opt.value
+                          ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700/50'
+                          : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                          }`}
+                      >
+                        <opt.icon size={18} />
+                        <span className="text-[10px] font-bold">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Font Family */}
+                <div className="space-y-3">
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Typography")}</label>
+                  <div className="space-y-2">
+                    {['Helvetica', 'Times', 'Courier'].map((font) => (
+                      <button
+                        key={font}
+                        onClick={() => setFontFamily(font)}
+                        className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${fontFamily === font
+                          ? 'bg-slate-800 text-white border-slate-800'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 hover:bg-slate-50'
+                          }`}
+                      >
+                        <span>{font}</span>
+                        {fontFamily === font && <CheckCircle2 size={12} />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Color & Opacity */}
+                <div className="space-y-4">
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Appearance")}</label>
+
+                  <div className="flex items-center gap-3">
+                    <div className="relative overflow-hidden w-12 h-12 rounded-xl border border-slate-200 ring-2 ring-transparent hover:ring-indigo-100 transition-all">
+                      <input
+                        type="color"
+                        value={color}
+                        onChange={(e) => setColor(e.target.value)}
+                        className="absolute inset-0 w-[150%] h-[150%] -translate-x-1/4 -translate-y-1/4 p-0 m-0 border-none cursor-pointer"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Color Code</div>
+                      <div className="text-[10px] font-mono text-slate-400 bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded border border-slate-100 inline-block">{color.toUpperCase()}</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                      <span>OPACITY</span>
+                      <span>{Math.round(opacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.1"
+                      max="1"
+                      step="0.05"
+                      value={opacity}
+                      onChange={(e) => setOpacity(parseFloat(e.target.value))}
+                      className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Metrics */}
+                <div className="space-y-4">
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">{t("Dimensions")}</label>
+
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                        <span>SIZE SCALING</span>
+                        <span className="text-indigo-600">{fontSize === 0 ? 'AUTO' : `${fontSize}px`}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="144"
+                        step="4"
+                        value={fontSize}
+                        onChange={(e) => setFontSize(parseInt(e.target.value))}
+                        className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                        <span>ROTATION</span>
+                        <span className="text-indigo-600">{rotation}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="360"
+                        step="5"
+                        value={rotation}
+                        onChange={(e) => setRotation(parseInt(e.target.value))}
+                        className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
+
+              {/* Advanced Checkboxes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={flatten}
+                    onChange={(e) => setFlatten(e.target.checked)}
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                  />
+                  <div>
+                    <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">{t("Flatten PDF")}</div>
+                    <div className="text-[10px] text-slate-400">{t("Merge watermark permanently")}</div>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={removePermissions}
+                    onChange={(e) => setRemovePermissions(e.target.checked)}
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                  />
+                  <div>
+                    <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">{t("Lock Document")}</div>
+                    <div className="text-[10px] text-slate-400">{t("Prevent further edits")}</div>
+                  </div>
+                </label>
+              </div>
+
+            </div>
+
+            {/* Actions */}
+            <div className="">
+              {status === MergeStatus.SUCCESS ? (
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <a
+                    href={downloadUrl!}
+                    download={downloadName}
+                    className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-4 rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95"
+                  >
+                    <Download size={20} />
+                    {t("Download Result")}
+                  </a>
+                  <button onClick={reset} className="px-8 py-4 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
+                    <RefreshCw size={20} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={handleProcess}
+                  disabled={status === MergeStatus.PROCESSING || !text}
+                  className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-bold text-lg shadow-xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95"
+                >
+                  {status === MergeStatus.PROCESSING ? (
+                    <>
+                      <Loader2 size={24} className="animate-spin" />
+                      {t("Processing...")}
+                    </>
+                  ) : (
+                    <>
+                      <Stamp size={22} />
+                      {t("Apply Watermark")}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
           </div>
         </div>
       </div>
