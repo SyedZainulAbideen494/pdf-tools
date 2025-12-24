@@ -1831,26 +1831,39 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
 
   if (metadata.metadata) {
     try {
-      const xmpString = await metadata.metadata.getString();
-
-      const creatorMatch = xmpString.match(/<xmp:CreatorTool>(.*?)<\/xmp:CreatorTool>/i);
-      if (creatorMatch && creatorMatch[1]) {
-        xmpCreator = creatorMatch[1].trim();
+      let xmpString = '';
+      // @ts-ignore - Handle potential API differences in PDF.js versions
+      if (typeof metadata.metadata.getRaw === 'function') {
+        // @ts-ignore
+        xmpString = metadata.metadata.getRaw();
+      } else if (typeof metadata.metadata.getString === 'function') {
+        // @ts-ignore
+        xmpString = metadata.metadata.getString();
+      } else {
+        // Fallback or generic string conversion
+        xmpString = String(metadata.metadata);
       }
 
-      const producerMatch = xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
-      if (producerMatch && producerMatch[1]) {
-        xmpProducer = producerMatch[1].trim();
-      }
+      if (xmpString) {
+        const creatorMatch = xmpString.match(/<xmp:CreatorTool>(.*?)<\/xmp:CreatorTool>/i);
+        if (creatorMatch && creatorMatch[1]) {
+          xmpCreator = creatorMatch[1].trim();
+        }
 
-      const langMatch = xmpString.match(/<dc:language>(.*?)<\/dc:language>/i);
-      if (langMatch && langMatch[1]) {
-        xmpLanguage = langMatch[1].trim();
-      }
+        const producerMatch = xmpString.match(/<pdf:Producer>(.*?)<\/pdf:Producer>/i);
+        if (producerMatch && producerMatch[1]) {
+          xmpProducer = producerMatch[1].trim();
+        }
 
-      const copyrightMatch = xmpString.match(/<dc:rights[^>]*>(.*?)<\/dc:rights>/i);
-      if (copyrightMatch && copyrightMatch[1]) {
-        xmpCopyright = copyrightMatch[1].replace(/<[^>]+>/g, '').trim();
+        const langMatch = xmpString.match(/<dc:language>(.*?)<\/dc:language>/i);
+        if (langMatch && langMatch[1]) {
+          xmpLanguage = langMatch[1].trim();
+        }
+
+        const copyrightMatch = xmpString.match(/<dc:rights[^>]*>(.*?)<\/dc:rights>/i);
+        if (copyrightMatch && copyrightMatch[1]) {
+          xmpCopyright = copyrightMatch[1].replace(/<[^>]+>/g, '').trim();
+        }
       }
     } catch (e) {
       console.debug('XMP metadata parsing failed:', e);
