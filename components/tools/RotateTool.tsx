@@ -40,7 +40,8 @@ import {
   Check,
   Eye,
   Wand2,
-  FlipVertical
+  FlipVertical,
+  FileX
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -71,9 +72,11 @@ interface RotatePageProps {
   onRemove: (id: string) => void;
   onToggleSelect: (id: string) => void;
   onPreview: (page: PageItem) => void;
+  ocrProcessing: boolean;
+  ocrProgress: { current: number; total: number };
 }
 
-const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onMirror, onMirrorV, onRemove, onToggleSelect, onPreview }) => {
+const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onMirror, onMirrorV, onRemove, onToggleSelect, onPreview, ocrProcessing, ocrProgress }) => {
   const { t } = useTranslation();
   const {
     attributes,
@@ -231,6 +234,19 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
                 'bg-rose-500'
               }`}>
               {page.ocrConfidence.toFixed(0)}%
+            </div>
+          )}
+          {/* OCR Processing Animation */}
+          {ocrProcessing && ocrProgress.current === page.originalIndex + 1 && (
+            <div className="absolute inset-0 bg-purple-600/20 backdrop-blur-[2px] flex items-center justify-center pointer-events-none animate-pulse">
+              <div className="bg-purple-600 text-white rounded-lg px-3 py-2 shadow-2xl flex flex-col items-center gap-1">
+                <Loader2 size={24} className="animate-spin" />
+                <span className="text-[10px] font-bold">ANALYZING...</span>
+              </div>
+              {/* Scanning line animation */}
+              <div className="absolute inset-0 overflow-hidden">
+                <div className="absolute w-full h-1 bg-gradient-to-r from-transparent via-purple-400 to-transparent animate-scan"></div>
+              </div>
             </div>
           )}
         </div>
@@ -571,6 +587,8 @@ export const RotateTool = () => {
   const [ocrQuality, setOcrQuality] = useState(1.5); // OCR rendering quality: 0.5 (fast), 1.0 (balanced), 1.5 (high), 2.0 (best)
   const [ocrSettingsOpen, setOcrSettingsOpen] = useState(false); // OCR settings sidebar visibility
   const ocrCancelRef = useRef(false); // Flag to cancel OCR processing
+  const ocrStartTimeRef = useRef<number | null>(null); // Track OCR start time for calculations
+  const [ocrEstimatedTime, setOcrEstimatedTime] = useState<string>(''); // Estimated time remaining
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -941,6 +959,8 @@ export const RotateTool = () => {
     setOcrProcessing(true);
     setOcrProgress({ current: 0, total: pages.length });
     ocrCancelRef.current = false; // Reset cancel flag
+    ocrStartTimeRef.current = Date.now(); // Track start time
+    setOcrEstimatedTime('Calculating...');
 
     try {
       const worker = await createWorker('eng');
@@ -961,6 +981,17 @@ export const RotateTool = () => {
 
         const page = pages[i];
         setOcrProgress({ current: i + 1, total: pages.length });
+
+        // Calculate and update estimated time
+        // Calculate and update estimated time
+        if (i > 0 && ocrStartTimeRef.current) {
+          const elapsed = Date.now() - ocrStartTimeRef.current;
+          const avgTimePerPage = elapsed / i;
+          const remaining = (pages.length - i) * avgTimePerPage;
+          const minutes = Math.floor(remaining / 60000);
+          const seconds = Math.floor((remaining % 60000) / 1000);
+          setOcrEstimatedTime(minutes > 0 ? `~${minutes}m ${seconds}s` : `~${seconds}s`);
+        }
 
         try {
           // Render page at high resolution (same as preview dialog)
@@ -1136,6 +1167,8 @@ export const RotateTool = () => {
     } finally {
       setOcrProcessing(false);
       setOcrProgress({ current: 0, total: 0 });
+      ocrStartTimeRef.current = null;
+      setOcrEstimatedTime('');
     }
   };
 
@@ -1201,7 +1234,7 @@ export const RotateTool = () => {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden">
       {/* Header Controls */}
-      <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 p-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 p-4 md:px-8 flex flex-col gap-4">
         <div className="space-y-1">
           <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">{t("Rotate Pages")}</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest">
@@ -1314,7 +1347,7 @@ Click the settings button to adjust thresholds.`}
                 <Loader2 size={18} className="animate-spin" />
                 <span className="hidden sm:inline">
                   {ocrProgress.current > 0
-                    ? `${t("rotate_tool.analyzing")} (${ocrProgress.current}/${ocrProgress.total})`
+                    ? `${t("rotate_tool.analyzing")} (${ocrProgress.current}/${ocrProgress.total}) ${ocrEstimatedTime ? `• ${ocrEstimatedTime}` : ''}`
                     : t("rotate_tool.analyzing")}
                 </span>
               </>
@@ -1332,7 +1365,7 @@ Click the settings button to adjust thresholds.`}
             className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-600"
             title="Close file and select a new one"
           >
-            <X size={18} />
+            <FileX size={18} />
             <span className="hidden sm:inline">Close File</span>
           </button>
 
@@ -1400,14 +1433,6 @@ Click the settings button to adjust thresholds.`}
             <Eye size={18} />
             <span className="hidden sm:inline">{t("Preview")}</span>
           </button>
-
-          <button
-            onClick={changeFile}
-            className="p-2 text-slate-400 hover:text-rose-500 transition-colors"
-            title="Close File"
-          >
-            <X size={20} />
-          </button>
         </div>
       </div>
 
@@ -1461,6 +1486,8 @@ Click the settings button to adjust thresholds.`}
                       onRemove={handleRemove}
                       onToggleSelect={handleToggleSelect}
                       onPreview={(p) => setPreviewPage(p)}
+                      ocrProcessing={ocrProcessing}
+                      ocrProgress={ocrProgress}
                     />
                   ))}
                 </div>
