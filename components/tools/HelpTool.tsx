@@ -3,6 +3,7 @@ import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, 
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import gatorLogo from '../../src/PDF_Gator_New_Logo.svg';
 
 interface HelpToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -85,11 +86,21 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
         { name: t('Convert'), desc: t('To/From PDF formats'), id: ToolType.CONVERT },
         { name: t('Automated Form Filler'), desc: t('AI-Powered Bulk Fill'), id: ToolType.FORM_FILLER },
         { name: t('Reorganize PDF'), desc: t('Rearrange page order'), id: ToolType.REORGANIZE },
-        { name: t('Steganography Suite'), desc: t('Embed & Detect hidden data'), id: ToolType.STEGANOGRAPHY }
+        { name: t('Steganography Suite'), desc: t('Embed & Detect hidden data'), id: ToolType.STEGANOGRAPHY },
+        { name: t('OCR PDF'), desc: t('To Text, Word & HTML'), id: ToolType.OCR },
+        { name: t('Corrupt PDF'), desc: t('Damage for testing'), id: ToolType.REPAIR }
     ];
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
+            {/* Gator Logo */}
+            <div className="flex justify-center mb-6">
+                <img
+                    src={gatorLogo}
+                    alt="PDF Gator Logo"
+                    className="h-32 w-auto object-contain drop-shadow-xl"
+                />
+            </div>
             {/* Header */}
             <ToolInitialHeader
                 title={t('help.title')}

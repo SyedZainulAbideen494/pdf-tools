@@ -764,7 +764,8 @@ export const rotateSpecificPages = async (file: File, rotations: number[]): Prom
 export interface PageModification {
   originalIndex: number;
   rotation: number;
-  mirrored?: boolean; // New option for mirroring
+  mirrored?: boolean; // New option for mirroring (horizontal)
+  mirroredV?: boolean; // New option for vertical mirroring
 }
 
 export const modifyPdfPages = async (file: File, modifications: PageModification[]): Promise<Uint8Array> => {
@@ -776,7 +777,7 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
   // Copying is preferred for non-mirrored pages as it preserves annotations/forms better
 
   for (const mod of modifications) {
-    if (mod.mirrored) {
+    if (mod.mirrored || mod.mirroredV) {
       // Mirroring requires embedding the page and drawing it flipped
       const [embeddedPage] = await newPdf.embedPdf(sourcePdf, [mod.originalIndex]);
       const sourcePage = sourcePdf.getPages()[mod.originalIndex];
@@ -785,23 +786,21 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
       // Add a page with the same dimensions
       const newPage = newPdf.addPage([width, height]);
 
-      // Draw the page flipped horizontally
-      // xScale -1 flips around the y-axis (x=0). We need to shift it back by width.
+      // Draw the page flipped
+      // xScale -1 flips around the x=0 axis. Shift x by width to bring it back.
+      // yScale -1 flips around the y=0 axis. Shift y by height to bring it back.
       newPage.drawPage(embeddedPage, {
-        x: width,
-        y: 0,
-        xScale: -1,
-        yScale: 1,
+        x: mod.mirrored ? width : 0,
+        y: mod.mirroredV ? height : 0,
+        xScale: mod.mirrored ? -1 : 1,
+        yScale: mod.mirroredV ? -1 : 1,
       });
 
       // Apply rotation on top of the mirrored content
+      const currentRot = normalizeRotation(sourcePage.getRotation().angle);
       if (mod.rotation !== 0) {
-        // We accumulate rotation on top of any existing rotation in the source
-        const currentRot = normalizeRotation(sourcePage.getRotation().angle);
         newPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
       } else {
-        // Keep original rotation if no change requested
-        const currentRot = normalizeRotation(sourcePage.getRotation().angle);
         newPage.setRotation(degrees(currentRot));
       }
     } else {
@@ -2474,6 +2473,108 @@ export const pdfToImages = async (file: File, format: 'jpeg' | 'png' = 'jpeg', q
   return results;
 };
 
+export const imagesToSvg = async (files: File[]): Promise<{ name: string; blob: Blob }[]> => {
+  const results: { name: string; blob: Blob }[] = [];
+
+  for (const file of files) {
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.readAsDataURL(file);
+    });
+
+    // Get dimensions
+    const img = new Image();
+    await new Promise((resolve) => {
+      img.onload = resolve;
+      img.src = dataUrl;
+    });
+
+    const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="${img.width}" height="${img.height}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<image width="${img.width}" height="${img.height}" xlink:href="${dataUrl}" />
+</svg>`;
+
+    const blob = new Blob([svgContent], { type: 'image/svg+xml' });
+    results.push({
+      name: `${file.name.split('.')[0]}.svg`,
+      blob
+    });
+  }
+  return results;
+};
+
+export const svgToImages = async (files: File[], format: 'jpeg' | 'png' = 'png'): Promise<{ name: string; blob: Blob }[]> => {
+  const results: { name: string; blob: Blob }[] = [];
+
+  for (const file of files) {
+    const svgText = await file.text();
+    const parser = new DOMParser();
+    const svgDoc = parser.parseFromString(svgText, "image/svg+xml");
+    const svgElement = svgDoc.documentElement;
+
+    // Get dimensions
+    let width = parseFloat(svgElement.getAttribute("width") || "0");
+    let height = parseFloat(svgElement.getAttribute("height") || "0");
+
+    // If width/height not set, try viewBox
+    if (!width || !height) {
+      const viewBox = svgElement.getAttribute("viewBox");
+      if (viewBox) {
+        const parts = viewBox.split(/\s+|,/).map(parseFloat);
+        if (parts.length === 4) {
+          width = parts[2];
+          height = parts[3];
+        }
+      }
+    }
+
+    // Default if still unknown
+    if (!width) width = 800;
+    if (!height) height = 600;
+
+    // Render to canvas
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    // White background for JPEG
+    if (format === 'jpeg') {
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+
+    const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const imgBytes = await canvasToBytes(canvas, mimeType, 0.9);
+    const blob = new Blob([imgBytes.buffer as ArrayBuffer], { type: mimeType });
+
+    const extension = format === 'jpeg' ? 'jpg' : 'png';
+    results.push({
+      name: `${file.name.split('.')[0]}.${extension}`,
+      blob
+    });
+  }
+
+  return results;
+};
+
 export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
@@ -2794,13 +2895,86 @@ export const generatePdfHash = async (
 
 export const repairPdf = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
+  const uint8 = new Uint8Array(arrayBuffer);
+
+  // Convert to binary string (preserves all byte values 0-255)
+  let binaryString = '';
+  for (let i = 0; i < uint8.length; i++) {
+    binaryString += String.fromCharCode(uint8[i]);
+  }
+
+  let wasRepaired = false;
+
+  // 0. Fix corrupted PDF header (MUST BE FIRST)
+  if (binaryString.includes('%XDF-')) {
+    binaryString = binaryString.replace(/%XDF-/g, '%PDF-');
+    wasRepaired = true;
+  }
+
+  // 1. Fix corrupted EOF marker
+  if (binaryString.includes('%%EXF')) {
+    binaryString = binaryString.replace(/%%EXF/g, '%%EOF');
+    wasRepaired = true;
+  }
+
+  // 2. Fix corrupted XREF markers
+  if (binaryString.includes('xrex') || binaryString.includes('startxrex')) {
+    binaryString = binaryString.replace(/\bxrex\b/g, 'xref');
+    binaryString = binaryString.replace(/\bstartxrex\b/g, 'startxref');
+    wasRepaired = true;
+  }
+
+  // 3. Fix corrupted object markers
+  if (binaryString.includes(' obx')) {
+    binaryString = binaryString.replace(/(\d+ \d+ )obx/g, '$1obj');
+    wasRepaired = true;
+  }
+
+  // 4. Fix corrupted stream markers
+  if (binaryString.includes('steram') || binaryString.includes('endstram')) {
+    binaryString = binaryString.replace(/\bsteram\b/g, 'stream');
+    binaryString = binaryString.replace(/\bendstram\b/g, 'endstream');
+    wasRepaired = true;
+  }
+
+  // 5. Remove garbage data markers
+  if (binaryString.includes('%GARBAGE_DATA_INSERTED_HERE') ||
+    binaryString.includes('%CORRUPT_MARKER_') ||
+    binaryString.includes('%INVALID_COMMENT_BLOCK')) {
+    binaryString = binaryString.replace(/\n%GARBAGE_DATA_INSERTED_HERE\n/g, '\n');
+    binaryString = binaryString.replace(/\n%CORRUPT_MARKER_\d+\n/g, '\n');
+    binaryString = binaryString.replace(/\n%INVALID_COMMENT_BLOCK\n/g, '\n');
+    wasRepaired = true;
+  }
+
+  // 6. Ensure EOF marker exists at the end
+  if (!binaryString.trim().endsWith('%%EOF')) {
+    binaryString = binaryString.trimEnd() + '\n%%EOF';
+    wasRepaired = true;
+  }
+
+  // Convert binary string back to Uint8Array
+  const repairedBytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    repairedBytes[i] = binaryString.charCodeAt(i) & 0xFF;
+  }
+
   try {
-    // Attempt standard load first
-    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    // Attempt to load and re-save with pdf-lib (this will rebuild XREF if needed)
+    const pdfDoc = await PDFDocument.load(repairedBytes, {
+      ignoreEncryption: true,
+      updateMetadata: false
+    });
     return await pdfDoc.save();
   } catch (error) {
-    console.warn("Standard repair failed, trying with lenient parser if available or throwing", error);
-    throw new Error("Could not repair PDF file. It may be too severely corrupted.");
+    // If pdf-lib fails but we made repairs, return the repaired bytes
+    if (wasRepaired) {
+      console.warn("PDF-lib failed to load, but text-based repairs were applied", error);
+      return repairedBytes;
+    }
+
+    console.error("Repair failed completely", error);
+    throw new Error("Could not repair PDF file. It may be too severely corrupted or have lost critical data.");
   }
 };
 
@@ -2815,6 +2989,9 @@ export interface PdfAnalysisResult {
   fileSize: number;
   corruptionLevel: 'Healthy' | 'Minor' | 'Major' | 'Critical';
   repairability: 'High' | 'Medium' | 'Low' | 'None';
+  recoveryRate: number; // 0-100 percentage
+  canBeRepaired: boolean; // true if recoveryRate >= 50
+  detectedCorruptions: string[]; // List of detected corruption types
   headerRaw: string | null;
   xrefType: 'Standard' | 'Stream' | 'None';
 }
@@ -2873,9 +3050,10 @@ export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult
   const streamMatches = rawText.match(/stream/g);
   streamCount = streamMatches ? streamMatches.length : 0;
 
-  // 5. Determine Levels
+  // 5. Determine Levels and Recovery Rate
   let corruptionLevel: 'Healthy' | 'Minor' | 'Major' | 'Critical' = 'Healthy';
   let repairability: 'High' | 'Medium' | 'Low' | 'None' = 'High';
+  let recoveryRate = 100;
 
   try {
     // Try actual load to confirm health
@@ -2885,24 +3063,96 @@ export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult
     isValid = false;
   }
 
-  if (isValid) {
-    corruptionLevel = 'Healthy';
-    repairability = 'None'; // No repair needed
-  } else {
-    if (!headerFound) {
-      corruptionLevel = 'Critical';
-      repairability = 'None'; // If no header, it's virtually impossible to recover as PDF
-    } else if (!eofFound) {
-      corruptionLevel = 'Major';
-      repairability = 'Medium'; // Truncated file, might be recoverable if objects are intact
-    } else if (!xrefFound) {
-      corruptionLevel = 'Major';
-      repairability = 'High'; // Missing XRef can often be rebuilt by scanning objects
-    } else {
+  // Check for specific corruptions we can detect
+  const hasCorruptedHeader = rawText.includes('%XDF-');
+  const hasCorruptedEOF = rawText.includes('%%EXF');
+  const hasCorruptedXRef = rawText.includes('xrex') || rawText.includes('startxrex');
+  const hasCorruptedObjects = rawText.includes(' obx');
+  const hasCorruptedStreams = rawText.includes('steram') || rawText.includes('endstram');
+  const hasGarbage = rawText.includes('%GARBAGE_DATA_INSERTED_HERE');
+
+  // Detect truncation: missing EOF AND file doesn't end properly AND no corrupted EOF marker
+  const isTruncated = !eofFound && !rawText.trim().endsWith('%%EOF') && !hasCorruptedEOF;
+
+  // Count ALL issues (not just structural ones)
+  const structuralIssues = [
+    !headerFound || hasCorruptedHeader,
+    !eofFound || hasCorruptedEOF,
+    !xrefFound || hasCorruptedXRef
+  ].filter(Boolean).length;
+
+  const contentIssues = [
+    hasCorruptedObjects,
+    hasCorruptedStreams,
+    hasGarbage
+  ].filter(Boolean).length;
+
+  const totalIssues = structuralIssues + contentIssues;
+
+  // Check for known corruptions FIRST, even if pdf-lib can load it
+  if (!headerFound && !hasCorruptedHeader) {
+    // No header at all - cannot repair
+    corruptionLevel = 'Critical';
+    repairability = 'None';
+    recoveryRate = 0;
+  } else if (isTruncated) {
+    // Truncated file - data is permanently lost, cannot repair
+    corruptionLevel = 'Critical';
+    repairability = 'None';
+    recoveryRate = 0;
+  } else if (hasCorruptedHeader || hasCorruptedEOF || hasCorruptedXRef || hasCorruptedObjects || hasCorruptedStreams || hasGarbage) {
+    // Known corruptions we can fix (even if pdf-lib can still load it)
+    if (totalIssues === 1) {
       corruptionLevel = 'Minor';
-      repairability = 'High'; // Other structural errors logic can fix
+      repairability = 'High';
+      recoveryRate = 90;
+    } else if (totalIssues === 2) {
+      corruptionLevel = 'Major';
+      repairability = 'High';
+      recoveryRate = 75;
+    } else if (totalIssues >= 3) {
+      corruptionLevel = 'Critical';
+      repairability = 'Medium';
+      recoveryRate = 60;
+    } else {
+      // Fallback
+      corruptionLevel = 'Minor';
+      repairability = 'High';
+      recoveryRate = 85;
     }
+  } else if (isValid) {
+    // No known corruptions and pdf-lib can load it
+    corruptionLevel = 'Healthy';
+    repairability = 'None';
+    recoveryRate = 100;
+  } else if (!eofFound) {
+    corruptionLevel = 'Major';
+    repairability = 'Medium';
+    recoveryRate = 70;
+  } else if (!xrefFound) {
+    corruptionLevel = 'Major';
+    repairability = 'High';
+    recoveryRate = 80;
+  } else {
+    corruptionLevel = 'Minor';
+    repairability = 'High';
+    recoveryRate = 85;
   }
+
+  const canBeRepaired = recoveryRate >= 50 && recoveryRate < 100;
+
+  // Build list of detected corruptions
+  const detectedCorruptions: string[] = [];
+  if (isTruncated) detectedCorruptions.push('File Truncated (Data Loss)');
+  if (hasCorruptedHeader) detectedCorruptions.push('Corrupted PDF Header');
+  if (hasCorruptedEOF) detectedCorruptions.push('Corrupted EOF Marker');
+  if (hasCorruptedXRef) detectedCorruptions.push('Corrupted XREF Table');
+  if (hasCorruptedObjects) detectedCorruptions.push('Corrupted Object Markers');
+  if (hasCorruptedStreams) detectedCorruptions.push('Corrupted Stream Markers');
+  if (hasGarbage) detectedCorruptions.push('Garbage Data Present');
+  if (!headerFound && !hasCorruptedHeader) detectedCorruptions.push('Missing PDF Header');
+  if (!eofFound && !hasCorruptedEOF && !isTruncated) detectedCorruptions.push('Missing EOF Marker');
+  if (!xrefFound && !hasCorruptedXRef) detectedCorruptions.push('Missing XREF Table');
 
   return {
     isValid,
@@ -2915,6 +3165,9 @@ export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult
     fileSize,
     corruptionLevel,
     repairability,
+    recoveryRate,
+    canBeRepaired,
+    detectedCorruptions,
     headerRaw: headerMatch ? headerMatch[0] : null,
     xrefType
   };

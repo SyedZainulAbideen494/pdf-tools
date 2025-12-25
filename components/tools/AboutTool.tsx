@@ -1,10 +1,10 @@
 import React from 'react';
-import { Info, Shield, Zap, Globe, Heart, Smartphone, Download, EyeOff } from 'lucide-react';
+import { Info, Shield, Zap, Globe, Heart, Smartphone, Download, EyeOff, FileText, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import gatorLogo from '../../gator.svg';
+import gatorLogo from '../../src/PDF_Gator_New_Logo.svg';
 
 interface AboutToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -50,6 +50,16 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
             description: "Smart form filling capabilities."
         },
         {
+            icon: FileText,
+            title: "OCR Capabilities",
+            description: "Extract text from images and scanned PDFs with high accuracy. Integrated into rotation tool for on-the-fly corrections."
+        },
+        {
+            icon: AlertTriangle,
+            title: "Corruption Testing",
+            description: "Intentionally corrupt PDFs to test repair resilience. Simulate header errors, truncated files, and XRef damage for QA."
+        },
+        {
             icon: Download,
             title: "Docker Deployment",
             description: "Self-host on your own infrastructure with Docker. Production-ready, fully containerized deployment with Nginx, health checks, and optimized build (~100-150 MB)."
@@ -76,7 +86,7 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                 <img
                     src={gatorLogo}
                     alt="PDF Gator Logo"
-                    className="w-64 h-64 object-contain drop-shadow-xl"
+                    className="h-32 w-auto object-contain drop-shadow-xl"
                 />
             </div>
             {/* Header */}

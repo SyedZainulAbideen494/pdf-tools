@@ -3,7 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
-import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, Skull } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -473,7 +473,7 @@ export const RepairTool = () => {
                                 ? t("Deep scan your PDF to check for corruption, missing XREF tables, and structural integrity.")
                                 : t("Intentionally corrupt PDF files for testing repair tools and understanding PDF structure.")
                         }
-                        icon={activeTab === 'repair' ? Wrench : activeTab === 'analyze' ? Activity : Skull}
+                        icon={activeTab === 'repair' ? Wrench : activeTab === 'analyze' ? Activity : AlertTriangle}
                     />
 
                     {/* Tab Switcher */}
@@ -548,7 +548,7 @@ export const RepairTool = () => {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
                     <div className="flex items-center gap-4">
                         <div className={`w-12 h-12 ${activeTab === 'corrupt' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-600' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600'} rounded-2xl flex items-center justify-center`}>
-                            {activeTab === 'repair' ? <Wrench size={24} /> : activeTab === 'analyze' ? <Activity size={24} /> : <Skull size={24} />}
+                            {activeTab === 'repair' ? <Wrench size={24} /> : activeTab === 'analyze' ? <Activity size={24} /> : <AlertTriangle size={24} />}
                         </div>
                         <div>
                             <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">
@@ -742,7 +742,7 @@ export const RepairTool = () => {
                                 <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 shadow-sm border border-slate-200 dark:border-slate-700 space-y-6">
                                     <div className="space-y-4">
                                         <div className="flex items-center gap-3">
-                                            <Skull size={24} className="text-rose-500" />
+                                            <AlertTriangle size={24} className="text-rose-500" />
                                             <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">Corruption Options</h3>
                                         </div>
                                         <div className="p-4 bg-rose-50 dark:bg-rose-900/10 rounded-xl border border-rose-100 dark:border-rose-900/20">
@@ -834,7 +834,7 @@ export const RepairTool = () => {
                                                 ) : (
                                                     <>
                                                         CORRUPT PDF
-                                                        <Skull size={18} className="group-hover:rotate-12 transition-transform" />
+                                                        <AlertTriangle size={18} className="group-hover:rotate-12 transition-transform" />
                                                     </>
                                                 )}
                                             </button>

@@ -16,7 +16,9 @@ import {
   PdfDiffStats,
   scramblePdf,
   ScrambleOptions,
-  unscramblePdf
+  unscramblePdf,
+  imagesToSvg,
+  svgToImages
 } from '../../services/pdfService';
 import {
   Download,
@@ -51,7 +53,7 @@ import {
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
-type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf';
+type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img';
 
 export const ConvertTool = () => {
   const { t } = useTranslation();
@@ -76,7 +78,7 @@ export const ConvertTool = () => {
 
   const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
-      if (activeTab === 'img-to-pdf' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf') {
+      if (activeTab === 'img-to-pdf' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img') {
         // Batch mode: allow multiple files
         setFiles(prev => [...prev, ...selectedFiles]);
       } else if (activeTab === 'pdf-diff') {
@@ -275,6 +277,36 @@ export const ConvertTool = () => {
         setDownloadName(`${baseName}_unscrambled.pdf`);
         setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
       }
+      else if (activeTab === 'img-to-svg') {
+        const results = await imagesToSvg(files.map(f => f.file));
+        if (results.length === 1) {
+          setDownloadUrl(URL.createObjectURL(results[0].blob));
+          setDownloadName(results[0].name);
+        } else {
+          const zip = new JSZip();
+          results.forEach(res => {
+            zip.file(res.name, res.blob);
+          });
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          setDownloadUrl(URL.createObjectURL(zipBlob));
+          setDownloadName('images_to_svg.zip');
+        }
+      }
+      else if (activeTab === 'svg-to-img') {
+        const results = await svgToImages(files.map(f => f.file), format as 'jpeg' | 'png');
+        if (results.length === 1) {
+          setDownloadUrl(URL.createObjectURL(results[0].blob));
+          setDownloadName(results[0].name);
+        } else {
+          const zip = new JSZip();
+          results.forEach(res => {
+            zip.file(res.name, res.blob);
+          });
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          setDownloadUrl(URL.createObjectURL(zipBlob));
+          setDownloadName('svg_to_images.zip');
+        }
+      }
 
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
@@ -299,6 +331,7 @@ export const ConvertTool = () => {
     else if (tab === 'pdf-to-img') setFormat('jpeg');
     else if (tab === 'pdfa-archive') setFormat('pdfa');
     else if (tab === 'text-extract') setFormat('txt');
+    else if (tab === 'svg-to-img') setFormat('png');
   };
 
   return (
@@ -318,6 +351,8 @@ export const ConvertTool = () => {
           {[
             { id: 'img-to-pdf', icon: ImageIcon, label: 'Image to PDF' },
             { id: 'pdf-to-img', icon: Images, label: 'PDF to Image' },
+            { id: 'img-to-svg', icon: FileCode, label: 'Image to SVG' },
+            { id: 'svg-to-img', icon: ImageIcon, label: 'SVG to Image' },
             { id: 'mirror-pdf', icon: FlipHorizontal, label: 'Mirror PDF' },
             { id: 'pdf-diff', icon: Diff, label: 'Compare PDF' },
             { id: 'flatten-pdf', icon: Layers, label: 'Flatten PDF' },
@@ -358,7 +393,9 @@ export const ConvertTool = () => {
                               activeTab === 'grayscale-pdf' ? t('Convert to Grayscale') :
                                 activeTab === 'scramble-pdf' ? t('Scramble PDF') :
                                   activeTab === 'unscramble-pdf' ? t('Unscramble PDF') :
-                                    t('PDF to Office')}
+                                    activeTab === 'img-to-svg' ? 'Convert Image to SVG' :
+                                      activeTab === 'svg-to-img' ? 'Convert SVG to Image' :
+                                        t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
                   ? t('convert_tool.subtitle_img_to_pdf')
                   : activeTab === 'pdf-to-img'
@@ -379,7 +416,11 @@ export const ConvertTool = () => {
                                   ? t('Randomly shuffle pages and rotate them to make the document unreadable. Supports batch processing.')
                                   : activeTab === 'unscramble-pdf'
                                     ? t('Restore a scrambled PDF using its JSON key file. Reverses page order and rotations.')
-                                    : t('convert_tool.subtitle_office')}
+                                    : activeTab === 'img-to-svg'
+                                      ? 'Convert raster images (JPG, PNG) into Scalable Vector Graphics (SVG).'
+                                      : activeTab === 'svg-to-img'
+                                        ? 'Render SVG files into raster images (PNG, JPG) for universal compatibility.'
+                                        : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
                     activeTab === 'pdfa-archive' ? Archive :
@@ -390,16 +431,18 @@ export const ConvertTool = () => {
                               activeTab === 'grayscale-pdf' ? Palette :
                                 activeTab === 'scramble-pdf' ? Shuffle :
                                   activeTab === 'unscramble-pdf' ? Unlock :
-                                    FileText}
+                                    activeTab === 'img-to-svg' ? FileCode :
+                                      activeTab === 'svg-to-img' ? ImageIcon :
+                                        FileText}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
                 <FileUploader
                   onFilesSelected={handleFilesSelected}
-                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : t('convert_tool.drop_pdf')}
-                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : t('convert_tool.supports_pdf')}
-                  allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf'}
-                  accept={activeTab === 'img-to-pdf' ? "image/*" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : "application/pdf"}
+                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : t('convert_tool.drop_pdf')}
+                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : t('convert_tool.supports_pdf')}
+                  allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img'}
+                  accept={activeTab === 'img-to-pdf' || activeTab === 'img-to-svg' ? "image/*" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : activeTab === 'svg-to-img' ? "image/svg+xml" : "application/pdf"}
                 />
               </div>
 
@@ -510,7 +553,7 @@ export const ConvertTool = () => {
                           <div key={file.id} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 group">
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-500 shadow-sm border border-slate-100 dark:border-slate-700 shrink-0">
-                                {activeTab === 'img-to-pdf' ? <ImageIcon size={20} /> : <FileText size={20} />}
+                                {activeTab === 'img-to-pdf' || activeTab === 'svg-to-img' ? <ImageIcon size={20} /> : activeTab === 'img-to-svg' ? <FileCode size={20} /> : <FileText size={20} />}
                               </div>
                               <div className="min-w-0">
                                 <div className="font-bold text-sm text-slate-800 dark:text-white truncate">{file.name}</div>
@@ -712,7 +755,10 @@ export const ConvertTool = () => {
                     'img-to-pdf',
                     'pdf-to-img',
                     'pdfa-archive',
-                    'text-extract'
+                    'pdf-to-img',
+                    'pdfa-archive',
+                    'text-extract',
+                    'svg-to-img'
                   ].includes(activeTab) && status !== MergeStatus.SUCCESS && (
                       <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
@@ -787,6 +833,33 @@ export const ConvertTool = () => {
                               </div>
                               <AlignLeft size={32} className="text-emerald-500" />
                             </div>
+                          ) : activeTab === 'svg-to-img' ? (
+                            <>
+                              <button
+                                onClick={() => setFormat('jpeg')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'jpeg'
+                                  ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-900/10 text-amber-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-amber-200 text-slate-600 dark:text-slate-400 hover:bg-amber-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_jpg')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_jpg_desc')}</div>
+                                </div>
+                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'jpeg' ? 'text-amber-500' : 'text-slate-300'}`} />
+                              </button>
+                              <button
+                                onClick={() => setFormat('png')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'png'
+                                  ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/10 text-sky-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-sky-200 text-slate-600 dark:text-slate-400 hover:bg-sky-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_png')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_png_desc')}</div>
+                                </div>
+                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'png' ? 'text-sky-500' : 'text-slate-300'}`} />
+                              </button>
+                            </>
                           ) : (
                             <>
                               <button

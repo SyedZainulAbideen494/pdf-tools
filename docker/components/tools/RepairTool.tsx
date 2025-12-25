@@ -2,14 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight } from 'lucide-react';
+import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
+import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
 
-type Tab = 'repair' | 'analyze';
+type Tab = 'repair' | 'analyze' | 'corrupt';
 
 export const RepairTool = () => {
     const { t } = useTranslation();
@@ -27,6 +28,20 @@ export const RepairTool = () => {
     const [analysisResults, setAnalysisResults] = useState<Record<string, PdfAnalysisResult>>({});
     const [analyzingFiles, setAnalyzingFiles] = useState<Record<string, boolean>>({});
     const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(null);
+
+    // Corruption State
+    const [corruptionOptions, setCorruptionOptions] = useState<CorruptionOptions>({
+        corruptHeader: false,
+        corruptEOF: false,
+        corruptXRef: false,
+        truncateFile: false,
+        corruptObjects: false,
+        corruptStreams: false,
+        addGarbage: false,
+        removeTrailer: false,
+    });
+    const [corruptingFiles, setCorruptingFiles] = useState<boolean>(false);
+    const [corruptedDownloadUrl, setCorruptedDownloadUrl] = useState<string | null>(null);
 
     // Effect to select the first file when files are added and none is selected
     useEffect(() => {
@@ -99,6 +114,17 @@ export const RepairTool = () => {
         setAnalysisResults({});
         setAnalyzingFiles({});
         setSelectedAnalysisId(null);
+        setCorruptedDownloadUrl(null);
+        setCorruptionOptions({
+            corruptHeader: false,
+            corruptEOF: false,
+            corruptXRef: false,
+            truncateFile: false,
+            corruptObjects: false,
+            corruptStreams: false,
+            addGarbage: false,
+            removeTrailer: false,
+        });
     };
 
     const handleRepair = async () => {
@@ -142,6 +168,51 @@ export const RepairTool = () => {
             setStatus(MergeStatus.ERROR);
         }
     };
+
+    const handleCorrupt = async () => {
+        if (files.length === 0) return;
+
+        // Check if at least one corruption option is selected
+        const hasSelectedOption = Object.values(corruptionOptions).some(v => v === true);
+        if (!hasSelectedOption) {
+            setError("Please select at least one corruption option.");
+            return;
+        }
+
+        setCorruptingFiles(true);
+        setError(null);
+
+        try {
+            if (files.length === 1) {
+                const corruptedBytes = await corruptPdf(files[0].file, corruptionOptions);
+                const blob = new Blob([corruptedBytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                setCorruptedDownloadUrl(url);
+            } else {
+                const zip = new JSZip();
+
+                for (const fileItem of files) {
+                    try {
+                        const corruptedBytes = await corruptPdf(fileItem.file, corruptionOptions);
+                        zip.file(`corrupted_${fileItem.name}`, corruptedBytes);
+                    } catch (e) {
+                        console.error(`Failed to corrupt ${fileItem.name}`, e);
+                        zip.file(`error_${fileItem.name}.txt`, `Failed to corrupt file: ${e instanceof Error ? e.message : 'Unknown error'}`);
+                    }
+                }
+
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const url = URL.createObjectURL(zipBlob);
+                setCorruptedDownloadUrl(url);
+            }
+        } catch (err) {
+            console.error(err);
+            setError("Corruption failed. Please try again.");
+        } finally {
+            setCorruptingFiles(false);
+        }
+    };
+
 
     const renderAnalysisDetail = (fileId: string) => {
         const result = analysisResults[fileId];
@@ -192,10 +263,73 @@ export const RepairTool = () => {
 
                         <p className="text-slate-600 dark:text-slate-300 max-w-2xl text-lg leading-relaxed">
                             {result.corruptionLevel === 'Healthy' && "No structural issues detected. The PDF has a valid header, end-of-file marker, and readable XREF table."}
-                            {result.corruptionLevel === 'Minor' && "Some minor irregularities found, but the file is likely readable by most viewers. Repair is recommended for long-term archiving."}
+                            {result.corruptionLevel === 'Minor' && result.detectedCorruptions && result.detectedCorruptions.length > 0 &&
+                                `${result.detectedCorruptions.length} corruption${result.detectedCorruptions.length > 1 ? 's' : ''} detected. The file structure is damaged but can be repaired. Some viewers may still be able to open it.`}
+                            {result.corruptionLevel === 'Minor' && (!result.detectedCorruptions || result.detectedCorruptions.length === 0) &&
+                                "Some minor irregularities found, but the file is likely readable by most viewers. Repair is recommended for long-term archiving."}
                             {result.corruptionLevel === 'Major' && "Significant structural damage detected (e.g., missing EOF or broken cross-reference table). This file may not open in some viewers."}
                             {result.corruptionLevel === 'Critical' && "Severe corruption. The file header is missing or unreadable. Recovery chance is low."}
                         </p>
+
+                        {/* Recovery Rate Display */}
+                        {!result.isValid && (
+                            <div className="mt-6 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Recovery Rate</span>
+                                    <span className={`text-2xl font-black ${result.recoveryRate >= 80 ? 'text-emerald-600 dark:text-emerald-400' :
+                                        result.recoveryRate >= 50 ? 'text-amber-600 dark:text-amber-400' :
+                                            'text-rose-600 dark:text-rose-400'
+                                        }`}>
+                                        {result.recoveryRate}%
+                                    </span>
+                                </div>
+                                <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                    <div
+                                        className={`h-full transition-all duration-500 ${result.recoveryRate >= 80 ? 'bg-emerald-500' :
+                                            result.recoveryRate >= 50 ? 'bg-amber-500' :
+                                                'bg-rose-500'
+                                            }`}
+                                        style={{ width: `${result.recoveryRate}%` }}
+                                    />
+                                </div>
+                                {result.canBeRepaired && (
+                                    <p className="mt-3 text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-2">
+                                        <CheckCircle2 size={14} />
+                                        This PDF can be repaired. Switch to the Repair tab to fix it.
+                                    </p>
+                                )}
+                                {!result.canBeRepaired && result.recoveryRate > 0 && (
+                                    <p className="mt-3 text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-2">
+                                        <AlertCircle size={14} />
+                                        Low recovery rate. Repair may not fully restore the file.
+                                    </p>
+                                )}
+                                {result.recoveryRate === 0 && (
+                                    <p className="mt-3 text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-2">
+                                        <AlertCircle size={14} />
+                                        Cannot be repaired. Critical data is missing or corrupted.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Detected Corruptions */}
+                        {result.detectedCorruptions && result.detectedCorruptions.length > 0 && (
+                            <div className="mt-6 p-4 bg-rose-50 dark:bg-rose-900/10 rounded-xl border border-rose-200 dark:border-rose-800">
+                                <h3 className="text-sm font-bold text-rose-800 dark:text-rose-300 mb-3 flex items-center gap-2">
+                                    <AlertCircle size={16} />
+                                    Detected Issues ({result.detectedCorruptions.length})
+                                </h3>
+                                <ul className="space-y-2">
+                                    {result.detectedCorruptions.map((corruption, index) => (
+                                        <li key={index} className="flex items-start gap-2 text-xs text-rose-700 dark:text-rose-400">
+                                            <span className="text-rose-500 mt-0.5">•</span>
+                                            <span className="font-medium">{corruption}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -332,12 +466,14 @@ export const RepairTool = () => {
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
                     <ToolInitialHeader
-                        title={activeTab === 'repair' ? t("Repair PDF") : t("Analyze PDF Structure")}
+                        title={activeTab === 'repair' ? t("Repair PDF") : activeTab === 'analyze' ? t("Analyze PDF Structure") : t("Corrupt PDF")}
                         subtitle={activeTab === 'repair'
                             ? t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables.")
-                            : t("Deep scan your PDF to check for corruption, missing XREF tables, and structural integrity.")
+                            : activeTab === 'analyze'
+                                ? t("Deep scan your PDF to check for corruption, missing XREF tables, and structural integrity.")
+                                : t("Intentionally corrupt PDF files for testing repair tools and understanding PDF structure.")
                         }
-                        icon={activeTab === 'repair' ? Wrench : Activity}
+                        icon={activeTab === 'repair' ? Wrench : activeTab === 'analyze' ? Activity : AlertTriangle}
                     />
 
                     {/* Tab Switcher */}
@@ -354,6 +490,12 @@ export const RepairTool = () => {
                                 className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'analyze' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
                             >
                                 {t("Structure Analysis")}
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('corrupt')}
+                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'corrupt' ? 'bg-white dark:bg-slate-700 shadow-sm text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                            >
+                                {t("Corrupt Tool")}
                             </button>
                         </div>
                     </div>
@@ -405,17 +547,19 @@ export const RepairTool = () => {
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
                     <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl flex items-center justify-center">
-                            {activeTab === 'repair' ? <Wrench size={24} /> : <Activity size={24} />}
+                        <div className={`w-12 h-12 ${activeTab === 'corrupt' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-600' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600'} rounded-2xl flex items-center justify-center`}>
+                            {activeTab === 'repair' ? <Wrench size={24} /> : activeTab === 'analyze' ? <Activity size={24} /> : <AlertTriangle size={24} />}
                         </div>
                         <div>
                             <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">
-                                {activeTab === 'repair' ? t("Repair PDF") : t("PDF Analysis")}
+                                {activeTab === 'repair' ? t("Repair PDF") : activeTab === 'analyze' ? t("PDF Analysis") : t("Corrupt PDF")}
                             </h1>
                             <p className="text-slate-500 text-sm font-medium">
                                 {activeTab === 'repair'
                                     ? `${files.length} ${files.length === 1 ? 'document' : 'documents'} ready for repair`
-                                    : `${files.length} ${files.length === 1 ? 'document' : 'documents'} analyzed`
+                                    : activeTab === 'analyze'
+                                        ? `${files.length} ${files.length === 1 ? 'document' : 'documents'} analyzed`
+                                        : `${files.length} ${files.length === 1 ? 'document' : 'documents'} ready to corrupt`
                                 }
                             </p>
                         </div>
@@ -434,6 +578,12 @@ export const RepairTool = () => {
                                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'analyze' ? 'bg-white dark:bg-slate-600 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'}`}
                             >
                                 {t("Analyze")}
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('corrupt')}
+                                className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${activeTab === 'corrupt' ? 'bg-white dark:bg-slate-600 shadow-sm text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'}`}
+                            >
+                                {t("Corrupt")}
                             </button>
                         </div>
 
@@ -482,7 +632,7 @@ export const RepairTool = () => {
                                             }
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="font-bold text-slate-700 dark:text-slate-200 text-sm truncate">{file.name}</div>
+                                            <div className="font-bold text-slate-700 dark:text-slate-200 text-sm truncate" title={file.name}>{file.name}</div>
                                             <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{file.size}</div>
                                         </div>
                                     </div>
@@ -521,7 +671,7 @@ export const RepairTool = () => {
                         )}
                     </div>
 
-                    {/* Right Pane: Controls or Analysis Details */}
+                    {/* Right Pane: Controls or Analysis Details or Corruption Options */}
                     <div className="flex-1 w-full min-w-0">
                         {activeTab === 'repair' ? (
                             <div className="sticky top-8">
@@ -574,7 +724,7 @@ export const RepairTool = () => {
                                     </div>
                                 </div>
                             </div>
-                        ) : (
+                        ) : activeTab === 'analyze' ? (
                             // Analysis Detail View
                             <div className="space-y-6">
                                 {selectedAnalysisId ? (
@@ -585,6 +735,114 @@ export const RepairTool = () => {
                                         <p className="text-slate-500 font-medium">Select a file from the list to view analysis details.</p>
                                     </div>
                                 )}
+                            </div>
+                        ) : (
+                            // Corruption Options View
+                            <div className="sticky top-8">
+                                <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 shadow-sm border border-slate-200 dark:border-slate-700 space-y-6">
+                                    <div className="space-y-4">
+                                        <div className="flex items-center gap-3">
+                                            <AlertTriangle size={24} className="text-rose-500" />
+                                            <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">Corruption Options</h3>
+                                        </div>
+                                        <div className="p-4 bg-rose-50 dark:bg-rose-900/10 rounded-xl border border-rose-100 dark:border-rose-900/20">
+                                            <p className="text-sm text-rose-700 dark:text-rose-300 font-medium">
+                                                ⚠️ Warning: This will intentionally damage your PDF files. Use only for testing repair tools.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Corruption Toggle Buttons */}
+                                    <div className="space-y-3">
+                                        {(Object.keys(corruptionOptions) as Array<keyof CorruptionOptions>).map((option) => {
+                                            const severity = getCorruptionSeverity(option);
+                                            const repairability = getCorruptionRepairability(option);
+                                            const isEnabled = corruptionOptions[option];
+                                            const severityColors = {
+                                                Critical: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
+                                                Major: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+                                                Minor: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+                                            };
+
+                                            return (
+                                                <div key={option} className={`p-4 rounded-xl border transition-all ${isEnabled ? 'bg-rose-50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800' : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700'}`}>
+                                                    <div className="flex items-start justify-between gap-4">
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                                                <h4 className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                                                                    {option.replace(/([A-Z])/g, ' $1').trim()}
+                                                                </h4>
+                                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${severityColors[severity]}`}>
+                                                                    {severity}
+                                                                </span>
+                                                                <span
+                                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${repairability.repairable
+                                                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                                                                        : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                                                                        }`}
+                                                                    title={repairability.reason}
+                                                                >
+                                                                    {repairability.repairable ? '✓ Repairable' : '✗ Not Repairable'}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-2">
+                                                                {getCorruptionDescription(option)}
+                                                            </p>
+                                                            <p className="text-[11px] text-slate-500 dark:text-slate-500 italic">
+                                                                💡 {repairability.reason}
+                                                            </p>
+                                                        </div>
+                                                        <button
+                                                            onClick={() => setCorruptionOptions(prev => ({ ...prev, [option]: !prev[option] }))}
+                                                            className={`shrink-0 w-12 h-6 rounded-full transition-all ${isEnabled ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                                        >
+                                                            <div className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform ${isEnabled ? 'translate-x-6' : 'translate-x-0.5'}`} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+
+                                    {/* Action Buttons */}
+                                    <div className="pt-2 space-y-3">
+                                        {corruptedDownloadUrl ? (
+                                            <div className="flex flex-col gap-2">
+                                                <a
+                                                    href={corruptedDownloadUrl}
+                                                    download={files.length === 1 ? `corrupted_${files[0].name}` : `corrupted_files.zip`}
+                                                    className="w-full h-14 flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black shadow-lg shadow-rose-500/20 transition-all hover:scale-[1.02]"
+                                                >
+                                                    <Download size={20} />
+                                                    Download Corrupted PDF
+                                                </a>
+                                                <button onClick={reset} className="w-full py-3 h-12 flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold hover:bg-slate-200 transition-colors">
+                                                    <RefreshCw size={16} /> New Session
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <button
+                                                onClick={handleCorrupt}
+                                                disabled={corruptingFiles || files.length === 0}
+                                                className="w-full h-16 relative overflow-hidden flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white rounded-2xl font-black text-lg transition-all hover:scale-[1.01] active:translate-y-0.5 group shadow-xl shadow-rose-500/20"
+                                            >
+                                                {corruptingFiles ? (
+                                                    <div className="flex items-center gap-2">
+                                                        <Loader2 size={18} className="animate-spin" />
+                                                        <span className="text-sm uppercase tracking-widest">Corrupting...</span>
+                                                    </div>
+                                                ) : (
+                                                    <>
+                                                        CORRUPT PDF
+                                                        <AlertTriangle size={18} className="group-hover:rotate-12 transition-transform" />
+                                                    </>
+                                                )}
+                                            </button>
+                                        )}
+
+                                        {error && <div className="mt-4 p-3 bg-rose-50 text-rose-600 rounded-xl flex items-center gap-2 border border-rose-100 font-bold text-[10px] uppercase tracking-wider"><AlertCircle size={14} /> {error} </div>}
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </div>

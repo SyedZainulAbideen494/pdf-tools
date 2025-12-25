@@ -2473,6 +2473,108 @@ export const pdfToImages = async (file: File, format: 'jpeg' | 'png' = 'jpeg', q
   return results;
 };
 
+export const imagesToSvg = async (files: File[]): Promise<{ name: string; blob: Blob }[]> => {
+  const results: { name: string; blob: Blob }[] = [];
+
+  for (const file of files) {
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.readAsDataURL(file);
+    });
+
+    // Get dimensions
+    const img = new Image();
+    await new Promise((resolve) => {
+      img.onload = resolve;
+      img.src = dataUrl;
+    });
+
+    const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="${img.width}" height="${img.height}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<image width="${img.width}" height="${img.height}" xlink:href="${dataUrl}" />
+</svg>`;
+
+    const blob = new Blob([svgContent], { type: 'image/svg+xml' });
+    results.push({
+      name: `${file.name.split('.')[0]}.svg`,
+      blob
+    });
+  }
+  return results;
+};
+
+export const svgToImages = async (files: File[], format: 'jpeg' | 'png' = 'png'): Promise<{ name: string; blob: Blob }[]> => {
+  const results: { name: string; blob: Blob }[] = [];
+
+  for (const file of files) {
+    const svgText = await file.text();
+    const parser = new DOMParser();
+    const svgDoc = parser.parseFromString(svgText, "image/svg+xml");
+    const svgElement = svgDoc.documentElement;
+
+    // Get dimensions
+    let width = parseFloat(svgElement.getAttribute("width") || "0");
+    let height = parseFloat(svgElement.getAttribute("height") || "0");
+
+    // If width/height not set, try viewBox
+    if (!width || !height) {
+      const viewBox = svgElement.getAttribute("viewBox");
+      if (viewBox) {
+        const parts = viewBox.split(/\s+|,/).map(parseFloat);
+        if (parts.length === 4) {
+          width = parts[2];
+          height = parts[3];
+        }
+      }
+    }
+
+    // Default if still unknown
+    if (!width) width = 800;
+    if (!height) height = 600;
+
+    // Render to canvas
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    // White background for JPEG
+    if (format === 'jpeg') {
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+
+    const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const imgBytes = await canvasToBytes(canvas, mimeType, 0.9);
+    const blob = new Blob([imgBytes.buffer as ArrayBuffer], { type: mimeType });
+
+    const extension = format === 'jpeg' ? 'jpg' : 'png';
+    results.push({
+      name: `${file.name.split('.')[0]}.${extension}`,
+      blob
+    });
+  }
+
+  return results;
+};
+
 export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });

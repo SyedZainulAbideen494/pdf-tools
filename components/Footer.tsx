@@ -2,7 +2,7 @@ import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import gatorLogo from '../gator.svg';
+import gatorLogo from '../src/PDF_Gator_New_Logo.svg';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -60,12 +60,9 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <div
               onClick={() => handleLinkClick(ToolType.VIEW)}
-              className="flex items-center gap-2 font-black text-sm text-slate-800 dark:text-white cursor-pointer hover:opacity-80 transition-opacity"
+              className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <div className="w-6 h-6 bg-indigo-600 dark:bg-indigo-50 rounded-md flex items-center justify-center text-white shadow-sm overflow-hidden group">
-                <img src={gatorLogo} alt="PDF Gator" className="w-4 h-4 object-contain" />
-              </div>
-              PDF GATOR
+              <img src={gatorLogo} alt="PDF Gator" className="h-20 w-auto object-contain" />
             </div>
             <div className="hidden sm:block w-px h-4 bg-slate-200 dark:border-slate-700" />
             <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight">

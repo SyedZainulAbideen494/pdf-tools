@@ -55,6 +55,7 @@ export enum ToolType {
   FORM_FILLER = 'FORM_FILLER',
   REPAIR = 'REPAIR',
   STEGANOGRAPHY = 'STEGANOGRAPHY',
+  OCR = 'OCR',
 }
 
 export interface EmailDraftRequest {

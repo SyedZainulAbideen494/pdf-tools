@@ -1,9 +1,10 @@
 import React from 'react';
-import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash, Layout, Brain } from 'lucide-react';
+import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash, Layout, Brain, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import gatorLogo from '../../src/PDF_Gator_New_Logo.svg';
 
 interface PrivacyGuidesProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -140,6 +141,38 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
             icon: Layout,
             color: "text-cyan-600",
             bgColor: "bg-cyan-50"
+        },
+        {
+            id: 'ocr-guide',
+            toolId: ToolType.OCR,
+            title: t('OCR Text Extraction'),
+            description: t('Extract text from scanned PDFs and images using advanced OCR technology. Supports multiple languages and formats.'),
+            steps: [
+                t('Upload scanned PDF or Image'),
+                t('Select language and output format (Text, Word, HTML)'),
+                t('Adjust engine settings for optimal accuracy'),
+                t('Process securely in your browser'),
+                t('Download extracted text')
+            ],
+            icon: FileText,
+            color: "text-orange-600",
+            bgColor: "bg-orange-50"
+        },
+        {
+            id: 'corrupt-guide',
+            toolId: ToolType.REPAIR,
+            title: t('PDF Corruption Testing'),
+            description: t('Intentionally damage PDFs to test repair tools and error handling capabilities. For development and QA purposes.'),
+            steps: [
+                t('Upload valid PDF files'),
+                t('Select specific corruption types (Header, EOF, XRef, Streams)'),
+                t('View predicted repairability and severity impact'),
+                t('Generate damaged files locally'),
+                t('Use to verify robustness of PDF viewers and repair tools')
+            ],
+            icon: AlertTriangle,
+            color: "text-rose-600",
+            bgColor: "bg-rose-50"
         }
     ];
 
@@ -170,6 +203,14 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         <div className="max-w-6xl mx-auto py-16 px-6 space-y-20">
             {/* Hero Section */}
             <div className="space-y-6">
+                {/* Gator Logo */}
+                <div className="flex justify-center mb-6">
+                    <img
+                        src={gatorLogo}
+                        alt="PDF Gator Logo"
+                        className="h-32 w-auto object-contain drop-shadow-xl"
+                    />
+                </div>
                 <ToolInitialHeader
                     title={t('privacy.title')}
                     subtitle={t('privacy.subtitle')}
