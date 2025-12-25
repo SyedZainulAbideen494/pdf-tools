@@ -764,7 +764,8 @@ export const rotateSpecificPages = async (file: File, rotations: number[]): Prom
 export interface PageModification {
   originalIndex: number;
   rotation: number;
-  mirrored?: boolean; // New option for mirroring
+  mirrored?: boolean; // New option for mirroring (horizontal)
+  mirroredV?: boolean; // New option for vertical mirroring
 }
 
 export const modifyPdfPages = async (file: File, modifications: PageModification[]): Promise<Uint8Array> => {
@@ -776,7 +777,7 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
   // Copying is preferred for non-mirrored pages as it preserves annotations/forms better
 
   for (const mod of modifications) {
-    if (mod.mirrored) {
+    if (mod.mirrored || mod.mirroredV) {
       // Mirroring requires embedding the page and drawing it flipped
       const [embeddedPage] = await newPdf.embedPdf(sourcePdf, [mod.originalIndex]);
       const sourcePage = sourcePdf.getPages()[mod.originalIndex];
@@ -785,23 +786,21 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
       // Add a page with the same dimensions
       const newPage = newPdf.addPage([width, height]);
 
-      // Draw the page flipped horizontally
-      // xScale -1 flips around the y-axis (x=0). We need to shift it back by width.
+      // Draw the page flipped
+      // xScale -1 flips around the x=0 axis. Shift x by width to bring it back.
+      // yScale -1 flips around the y=0 axis. Shift y by height to bring it back.
       newPage.drawPage(embeddedPage, {
-        x: width,
-        y: 0,
-        xScale: -1,
-        yScale: 1,
+        x: mod.mirrored ? width : 0,
+        y: mod.mirroredV ? height : 0,
+        xScale: mod.mirrored ? -1 : 1,
+        yScale: mod.mirroredV ? -1 : 1,
       });
 
       // Apply rotation on top of the mirrored content
+      const currentRot = normalizeRotation(sourcePage.getRotation().angle);
       if (mod.rotation !== 0) {
-        // We accumulate rotation on top of any existing rotation in the source
-        const currentRot = normalizeRotation(sourcePage.getRotation().angle);
         newPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
       } else {
-        // Keep original rotation if no change requested
-        const currentRot = normalizeRotation(sourcePage.getRotation().angle);
         newPage.setRotation(degrees(currentRot));
       }
     } else {

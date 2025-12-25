@@ -39,7 +39,8 @@ import {
   FlipHorizontal,
   Check,
   Eye,
-  Wand2
+  Wand2,
+  FlipVertical
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -54,8 +55,10 @@ interface PageItem {
   canvasUrl: string;
   rotation: number;
   mirrored: boolean;
+  mirroredV: boolean;
   noTransition?: boolean; // Flag to disable CSS transition temporarily
   autoCorrected?: boolean; // Flag to indicate page was auto-corrected by OCR
+  manuallyFixed?: boolean; // Flag to indicate page was manually corrected by user
   ocrConfidence?: number; // OCR confidence score (0-100)
 }
 
@@ -64,12 +67,13 @@ interface RotatePageProps {
   isSelected: boolean;
   onRotate: (id: string, degrees: number) => void;
   onMirror: (id: string) => void;
+  onMirrorV: (id: string) => void;
   onRemove: (id: string) => void;
   onToggleSelect: (id: string) => void;
   onPreview: (page: PageItem) => void;
 }
 
-const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onMirror, onRemove, onToggleSelect, onPreview }) => {
+const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onMirror, onMirrorV, onRemove, onToggleSelect, onPreview }) => {
   const { t } = useTranslation();
   const {
     attributes,
@@ -182,15 +186,19 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
         className="p-3 cursor-pointer"
         onClick={() => onToggleSelect(page.id)}
       >
-        <div className="aspect-[3/4] bg-slate-50 dark:bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center border border-slate-100 dark:border-slate-800 relative">
-          <img
-            src={page.canvasUrl}
-            alt={`Page ${page.originalIndex + 1}`}
-            className={`max-w-full max-h-full object-contain shadow-sm ${page.noTransition ? '' : 'transition-transform duration-300'}`}
-            style={{
-              transform: `rotate(${page.rotation}deg) ${page.mirrored ? (page.rotation % 180 === 0 ? 'scaleX(-1)' : 'scaleY(-1)') : ''}`
-            }}
-          />
+        <div className="aspect-[3/4] bg-slate-50 dark:bg-slate-900 rounded-lg flex items-center justify-center border border-slate-100 dark:border-slate-800 relative" style={{ overflow: 'visible' }}>
+          <div className="w-full h-full flex items-center justify-center" style={{ overflow: 'hidden' }}>
+            <img
+              src={page.canvasUrl}
+              alt={`Page ${page.originalIndex + 1}`}
+              className={`object-contain shadow-sm ${page.noTransition ? '' : 'transition-transform duration-300'}`}
+              style={{
+                transform: `rotate(${page.rotation}deg) scale(${page.mirrored ? -1 : 1}, ${page.mirroredV ? -1 : 1})`,
+                maxWidth: page.rotation % 180 === 0 ? '100%' : '141%',
+                maxHeight: page.rotation % 180 === 0 ? '100%' : '141%'
+              }}
+            />
+          </div>
           {isSelected && (
             <div className="absolute inset-0 bg-indigo-600/10 flex items-center justify-center pointer-events-none">
               <div className="bg-indigo-600 text-white rounded-full p-2 shadow-lg scale-110">
@@ -209,6 +217,14 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
               AUTO-FIXED
             </div>
           )}
+          {page.manuallyFixed && !page.autoCorrected && (
+            <div className="absolute top-2 left-2 bg-blue-500 text-white text-[9px] px-2 py-0.5 rounded-full font-bold shadow-lg flex items-center gap-1 z-20">
+              <svg className="w-2 h-2" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+              </svg>
+              MANUAL
+            </div>
+          )}
           {page.ocrConfidence !== undefined && (
             <div className={`absolute bottom-2 right-2 text-white text-[9px] px-2 py-0.5 rounded-full font-bold shadow-sm ${page.ocrConfidence >= 80 ? 'bg-emerald-600' :
               page.ocrConfidence >= 60 ? 'bg-amber-500' :
@@ -224,7 +240,7 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
       </div>
 
       {/* Bottom Quick Rotation Controls */}
-      <div className="absolute inset-x-0 bottom-0 px-2 py-1.5 bg-slate-50/90 dark:bg-slate-900/90 border-t border-slate-100 dark:border-slate-800 flex justify-between opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute inset-x-0 bottom-0 px-2 py-1.5 bg-slate-50/90 dark:bg-slate-900/90 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -235,16 +251,28 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
         >
           <RotateCcw size={14} />
         </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onMirror(page.id);
-          }}
-          className={`p-1 transition-colors ${page.mirrored ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 rounded' : 'text-slate-400 hover:text-indigo-600'}`}
-          title={t("rotate_tool.mirror_individual")}
-        >
-          <FlipHorizontal size={14} />
-        </button>
+        <div className="flex gap-1">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onMirror(page.id);
+            }}
+            className={`p-1 transition-colors ${page.mirrored ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 rounded' : 'text-slate-400 hover:text-indigo-600'}`}
+            title={t("rotate_tool.mirror_individual")}
+          >
+            <FlipHorizontal size={14} />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onMirrorV(page.id);
+            }}
+            className={`p-1 transition-colors ${page.mirroredV ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 rounded' : 'text-slate-400 hover:text-indigo-600'}`}
+            title="Mirror Vertically"
+          >
+            <FlipVertical size={14} />
+          </button>
+        </div>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -265,18 +293,96 @@ interface PreviewModalProps {
   pageIndex: number;
   initialRotation: number;
   initialMirrored: boolean;
+  initialMirroredV: boolean;
+  ocrSettings: { minConfidence: number; minImprovement: number };
   onClose: () => void;
-  onKeep: (rotation: number, mirrored: boolean) => void;
+  onKeep: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
+  onKeepAsOCR: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
 }
 
-const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, initialMirrored, onClose, onKeep }) => {
+const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, initialMirrored, initialMirroredV, ocrSettings, onClose, onKeep, onKeepAsOCR }) => {
   const { t } = useTranslation();
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(initialRotation);
   const [mirrored, setMirrored] = useState(initialMirrored);
+  const [mirroredV, setMirroredV] = useState(initialMirroredV);
   const [rendering, setRendering] = useState(false);
+  const [ocrRunning, setOcrRunning] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [pdfPage, setPdfPage] = useState<any>(null);
+
+  const handleAutoCorrectPage = async () => {
+    if (!pdfPage || !canvasRef.current) return;
+    setOcrRunning(true);
+
+    try {
+      const worker = await createWorker('eng');
+      const img = new Image();
+      // Use the high-res canvas if possible or render a temporary one
+      const tempCanvas = document.createElement('canvas');
+      const tempCtx = tempCanvas.getContext('2d');
+      const view = pdfPage.getViewport({ scale: 1.5 });
+      tempCanvas.width = view.width;
+      tempCanvas.height = view.height;
+      await pdfPage.render({ canvasContext: tempCtx, viewport: view }).promise;
+
+      const tests = [
+        { rotation: 0, mirrored: false, mirroredV: false },
+        { rotation: 90, mirrored: false, mirroredV: false },
+        { rotation: 180, mirrored: false, mirroredV: false },
+        { rotation: 270, mirrored: false, mirroredV: false },
+        { rotation: 0, mirrored: true, mirroredV: false },
+        { rotation: 90, mirrored: true, mirroredV: false },
+        { rotation: 180, mirrored: true, mirroredV: false },
+        { rotation: 270, mirrored: true, mirroredV: false },
+        { rotation: 0, mirrored: false, mirroredV: true },
+        { rotation: 0, mirrored: true, mirroredV: true },
+      ];
+
+      // Simplified test for individual page
+      let bestResult = { rotation, mirrored, mirroredV, confidence: 0 };
+
+      for (const test of tests) {
+        const testCanvas = document.createElement('canvas');
+        const testCtx = testCanvas.getContext('2d');
+        if (!testCtx) continue;
+
+        if (test.rotation === 90 || test.rotation === 270) {
+          testCanvas.width = tempCanvas.height;
+          testCanvas.height = tempCanvas.width;
+        } else {
+          testCanvas.width = tempCanvas.width;
+          testCanvas.height = tempCanvas.height;
+        }
+
+        testCtx.save();
+        testCtx.translate(testCanvas.width / 2, testCanvas.height / 2);
+        testCtx.rotate((test.rotation * Math.PI) / 180);
+        testCtx.scale(test.mirrored ? -1 : 1, test.mirroredV ? -1 : 1);
+        testCtx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
+        testCtx.restore();
+
+        const { data } = await worker.recognize(testCanvas);
+        if (data.confidence > bestResult.confidence) {
+          bestResult = { ...test, confidence: data.confidence };
+        }
+      }
+
+      await worker.terminate();
+
+      if (bestResult.confidence >= ocrSettings.minConfidence) {
+        setRotation(bestResult.rotation);
+        setMirrored(bestResult.mirrored);
+        setMirroredV(bestResult.mirroredV);
+      } else {
+        alert(t("rotate_tool.no_corrections_needed"));
+      }
+    } catch (err) {
+      console.error("OCR Page Error:", err);
+    } finally {
+      setOcrRunning(false);
+    }
+  };
 
   useEffect(() => {
     const loadPage = async () => {
@@ -298,10 +404,12 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
       if (!pdfPage || !canvasRef.current) return;
       setRendering(true);
       try {
-        const viewport = pdfPage.getViewport({ scale, rotation: (pdfPage.rotate + rotation) % 360 });
+        // Render at base orientation
+        const viewport = pdfPage.getViewport({ scale });
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
         if (context) {
+          // Set canvas to original dimensions
           canvas.height = viewport.height;
           canvas.width = viewport.width;
           await pdfPage.render({
@@ -316,7 +424,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
       }
     };
     renderPage();
-  }, [pdfPage, scale, rotation]);
+  }, [pdfPage, scale]);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
@@ -354,6 +462,13 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
               >
                 <FlipHorizontal size={18} />
               </button>
+              <button
+                onClick={() => setMirroredV(!mirroredV)}
+                className={`p-2 rounded-lg transition-colors ${mirroredV ? 'bg-white dark:bg-slate-700 text-indigo-600' : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'}`}
+                title="Mirror Vertically"
+              >
+                <FlipVertical size={18} />
+              </button>
               <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1 self-center"></div>
               <button
                 onClick={() => setRotation(r => (r - 90 + 360) % 360)}
@@ -369,6 +484,14 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
               >
                 <RotateCw size={18} />
               </button>
+              <button
+                onClick={handleAutoCorrectPage}
+                disabled={ocrRunning}
+                className="p-2 ml-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-purple-600 dark:text-purple-400"
+                title="Auto-Correct orientation"
+              >
+                {ocrRunning ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />}
+              </button>
             </div>
             <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
               <X size={20} />
@@ -376,38 +499,54 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto p-8 bg-slate-100 dark:bg-slate-950 flex justify-center items-start">
-          <div className="relative bg-white shadow-2xl rounded-sm overflow-hidden min-w-[200px] min-h-[200px] flex items-center justify-center">
+        <div className="flex-1 overflow-auto p-8 bg-slate-100 dark:bg-slate-950 flex justify-center items-center">
+          <div className="relative flex items-center justify-center">
             <canvas
               ref={canvasRef}
-              className="block shadow-md transition-transform duration-300"
-              style={{ transform: mirrored ? (rotation % 180 === 0 ? 'scaleX(-1)' : 'scaleY(-1)') : 'none' }}
+              className="block shadow-2xl rounded-sm"
+              style={{
+                transform: `rotate(${rotation}deg) scale(${mirrored ? -1 : 1}, ${mirroredV ? -1 : 1})`,
+                transition: 'transform 300ms ease-in-out',
+                backgroundColor: 'white'
+              }}
             />
             {rendering && (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-black/50 backdrop-blur-[1px]">
+              <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-black/50 backdrop-blur-[1px] rounded-sm">
                 <Loader2 className="animate-spin text-indigo-500" size={32} />
               </div>
             )}
             {!pdfPage && !rendering && (
-              <Loader2 className="animate-spin text-indigo-500" size={48} />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="animate-spin text-indigo-500" size={48} />
+              </div>
             )}
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-3 bg-slate-50/50 dark:bg-slate-800/50">
           <button
             onClick={onClose}
             className="px-6 py-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 font-bold transition-all"
           >
             {t("Cancel")}
           </button>
-          <button
-            onClick={() => onKeep(rotation, mirrored)}
-            className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
-          >
-            <Check size={18} />
-            {t("rotate_tool.keep_changes")}
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => onKeepAsOCR(rotation, mirrored, mirroredV)}
+              className="px-6 py-2 rounded-xl bg-emerald-600 text-white font-bold transition-all shadow-lg hover:bg-emerald-700 flex items-center gap-2"
+              title="Accept this orientation as OCR auto-correction"
+            >
+              <Wand2 size={18} />
+              Accept OCR
+            </button>
+            <button
+              onClick={() => onKeep(rotation, mirrored, mirroredV)}
+              className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
+            >
+              <Check size={18} />
+              {t("rotate_tool.keep_changes")}
+            </button>
+          </div>
         </div>
       </div>
     </div >
@@ -477,7 +616,8 @@ export const RotateTool = () => {
             originalIndex: i - 1,
             canvasUrl: canvas.toDataURL('image/jpeg', 0.8),
             rotation: 0,
-            mirrored: false
+            mirrored: false,
+            mirroredV: false
           });
         }
       }
@@ -530,6 +670,7 @@ export const RotateTool = () => {
     setPages(prevPages => prevPages.map(page => {
       if (page.id === id) {
         const newRotation = page.rotation + degrees;
+        const wasChanged = true; // Any rotation is a change
         // If we're going from 270 to 360 (which should be 0), 
         // temporarily set to 360 to animate forward, then normalize
         if (page.rotation === 270 && degrees === 90) {
@@ -537,16 +678,28 @@ export const RotateTool = () => {
             setPages(prev => prev.map(p =>
               p.id === id && p.rotation === 360 ? { ...p, rotation: 0, noTransition: true } : p
             ));
-            // Re-enable transitions after the instant change
             setTimeout(() => {
               setPages(prev => prev.map(p =>
                 p.id === id ? { ...p, noTransition: false } : p
               ));
             }, 50);
-          }, 300); // Match CSS transition duration
-          return { ...page, rotation: 360 };
+          }, 300);
+          return { ...page, rotation: 360, manuallyFixed: wasChanged };
         }
-        return { ...page, rotation: (newRotation + 360) % 360 };
+        if (page.rotation === 0 && degrees === -90) {
+          setTimeout(() => {
+            setPages(prev => prev.map(p =>
+              p.id === id && p.rotation === -90 ? { ...p, rotation: 270, noTransition: true } : p
+            ));
+            setTimeout(() => {
+              setPages(prev => prev.map(p =>
+                p.id === id ? { ...p, noTransition: false } : p
+              ));
+            }, 50);
+          }, 300);
+          return { ...page, rotation: -90, manuallyFixed: wasChanged };
+        }
+        return { ...page, rotation: (newRotation + 360) % 360, manuallyFixed: wasChanged };
       }
       return page;
     }));
@@ -555,7 +708,16 @@ export const RotateTool = () => {
   const handleMirror = (id: string) => {
     setPages(prevPages => prevPages.map(page => {
       if (page.id === id) {
-        return { ...page, mirrored: !page.mirrored };
+        return { ...page, mirrored: !page.mirrored, manuallyFixed: true };
+      }
+      return page;
+    }));
+  };
+
+  const handleMirrorVertical = (id: string) => {
+    setPages(prevPages => prevPages.map(page => {
+      if (page.id === id) {
+        return { ...page, mirroredV: !page.mirroredV, manuallyFixed: true };
       }
       return page;
     }));
@@ -579,6 +741,19 @@ export const RotateTool = () => {
           }, 300);
           return { ...page, rotation: 360 };
         }
+        if (page.rotation === 0 && degrees === -90) {
+          setTimeout(() => {
+            setPages(prev => prev.map(p =>
+              p.rotation === -90 ? { ...p, rotation: 270, noTransition: true } : p
+            ));
+            setTimeout(() => {
+              setPages(prev => prev.map(p =>
+                p.rotation === 270 ? { ...p, noTransition: false } : p
+              ));
+            }, 50);
+          }, 300);
+          return { ...page, rotation: -90 };
+        }
         return { ...page, rotation: (newRotation + 360) % 360 };
       }));
     } else {
@@ -599,6 +774,19 @@ export const RotateTool = () => {
             }, 300);
             return { ...page, rotation: 360 };
           }
+          if (page.rotation === 0 && degrees === -90) {
+            setTimeout(() => {
+              setPages(prev => prev.map(p =>
+                selectedIds.includes(p.id) && p.rotation === -90 ? { ...p, rotation: 270, noTransition: true } : p
+              ));
+              setTimeout(() => {
+                setPages(prev => prev.map(p =>
+                  selectedIds.includes(p.id) && p.rotation === 270 ? { ...p, noTransition: false } : p
+                ));
+              }, 50);
+            }, 300);
+            return { ...page, rotation: -90 };
+          }
           return { ...page, rotation: (newRotation + 360) % 360 };
         }
         return page;
@@ -616,6 +804,22 @@ export const RotateTool = () => {
       setPages(prevPages => prevPages.map(page => {
         if (selectedIds.includes(page.id)) {
           return { ...page, mirrored: !page.mirrored };
+        }
+        return page;
+      }));
+    }
+  };
+
+  const handleMirrorVerticalSelected = () => {
+    if (selectedIds.length === 0) {
+      setPages(prevPages => prevPages.map(page => ({
+        ...page,
+        mirroredV: !page.mirroredV
+      })));
+    } else {
+      setPages(prevPages => prevPages.map(page => {
+        if (selectedIds.includes(page.id)) {
+          return { ...page, mirroredV: !page.mirroredV };
         }
         return page;
       }));
@@ -645,7 +849,8 @@ export const RotateTool = () => {
     const modifications = items.map(p => ({
       originalIndex: p.originalIndex,
       rotation: p.rotation,
-      mirrored: p.mirrored
+      mirrored: p.mirrored,
+      mirroredV: p.mirroredV
     }));
     return await modifyPdfPages(file.file, modifications);
   };
@@ -749,16 +954,18 @@ export const RotateTool = () => {
           img.src = page.canvasUrl;
           await new Promise((resolve) => { img.onload = resolve; });
 
-          // Test all 4 rotations and mirror states
+          // Test all common orientations
           const tests = [
-            { rotation: 0, mirrored: false },
-            { rotation: 90, mirrored: false },
-            { rotation: 180, mirrored: false },
-            { rotation: 270, mirrored: false },
-            { rotation: 0, mirrored: true },
-            { rotation: 90, mirrored: true },
-            { rotation: 180, mirrored: true },
-            { rotation: 270, mirrored: true },
+            { rotation: 0, mirrored: false, mirroredV: false },
+            { rotation: 90, mirrored: false, mirroredV: false },
+            { rotation: 180, mirrored: false, mirroredV: false },
+            { rotation: 270, mirrored: false, mirroredV: false },
+            { rotation: 0, mirrored: true, mirroredV: false },
+            { rotation: 90, mirrored: true, mirroredV: false },
+            { rotation: 180, mirrored: true, mirroredV: false },
+            { rotation: 270, mirrored: true, mirroredV: false },
+            { rotation: 0, mirrored: false, mirroredV: true },
+            { rotation: 0, mirrored: true, mirroredV: true },
           ];
 
           // First check current orientation
@@ -774,11 +981,16 @@ export const RotateTool = () => {
             var currentConfidence = 0;
           }
 
-          let bestConfig = { rotation: page.rotation, mirrored: page.mirrored, confidence: currentConfidence };
+          let bestConfig = {
+            rotation: page.rotation,
+            mirrored: page.mirrored,
+            mirroredV: page.mirroredV,
+            confidence: currentConfidence
+          };
 
           for (const test of tests) {
             // Skip current configuration
-            if (test.rotation === page.rotation && test.mirrored === page.mirrored) continue;
+            if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) continue;
             // Create a temporary canvas with the test rotation/mirror
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
@@ -797,9 +1009,7 @@ export const RotateTool = () => {
             ctx.save();
             ctx.translate(canvas.width / 2, canvas.height / 2);
             ctx.rotate((test.rotation * Math.PI) / 180);
-            if (test.mirrored) {
-              ctx.scale(-1, 1);
-            }
+            ctx.scale(test.mirrored ? -1 : 1, test.mirroredV ? -1 : 1);
             ctx.drawImage(img, -img.width / 2, -img.height / 2);
             ctx.restore();
 
@@ -813,13 +1023,14 @@ export const RotateTool = () => {
               bestConfig = {
                 rotation: test.rotation,
                 mirrored: test.mirrored,
+                mirroredV: test.mirroredV,
                 confidence: data.confidence
               };
             }
           }
 
           // Track if change is needed
-          if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored) {
+          if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV) {
             changesNeeded++;
           }
 
@@ -827,6 +1038,7 @@ export const RotateTool = () => {
             id: page.id,
             rotation: bestConfig.rotation,
             mirrored: bestConfig.mirrored,
+            mirroredV: bestConfig.mirroredV,
             confidence: bestConfig.confidence,
             currentConfidence: currentConfidence
           });
@@ -838,6 +1050,7 @@ export const RotateTool = () => {
             id: page.id,
             rotation: page.rotation,
             mirrored: page.mirrored,
+            mirroredV: page.mirroredV,
             confidence: 0,
             currentConfidence: 0
           });
@@ -856,8 +1069,17 @@ export const RotateTool = () => {
       setPages(prevPages => prevPages.map(page => {
         const correction = corrections.find(c => c.id === page.id);
         if (correction) {
-          const wasChanged = correction.rotation !== page.rotation || correction.mirrored !== page.mirrored;
-          return { ...page, rotation: correction.rotation, mirrored: correction.mirrored, autoCorrected: wasChanged, ocrConfidence: correction.confidence };
+          const wasChanged = correction.rotation !== page.rotation ||
+            correction.mirrored !== page.mirrored ||
+            correction.mirroredV !== page.mirroredV;
+          return {
+            ...page,
+            rotation: correction.rotation,
+            mirrored: correction.mirrored,
+            mirroredV: correction.mirroredV,
+            autoCorrected: wasChanged,
+            ocrConfidence: correction.confidence
+          };
         }
         return page;
       }));
@@ -971,6 +1193,13 @@ export const RotateTool = () => {
               title={t("rotate_tool.mirror_selected")}
             >
               <FlipHorizontal size={18} />
+            </button>
+            <button
+              onClick={handleMirrorVerticalSelected}
+              className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
+              title="Mirror Vertically"
+            >
+              <FlipVertical size={18} />
             </button>
             <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1"></div>
             <button
@@ -1164,6 +1393,7 @@ Click the settings button to adjust thresholds.`}
                       isSelected={selectedIds.includes(page.id)}
                       onRotate={handleRotate}
                       onMirror={handleMirror}
+                      onMirrorV={handleMirrorVertical}
                       onRemove={handleRemove}
                       onToggleSelect={handleToggleSelect}
                       onPreview={(p) => setPreviewPage(p)}
@@ -1179,11 +1409,28 @@ Click the settings button to adjust thresholds.`}
                 pageIndex={previewPage.originalIndex}
                 initialRotation={previewPage.rotation}
                 initialMirrored={previewPage.mirrored}
+                initialMirroredV={previewPage.mirroredV}
+                ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement }}
                 onClose={() => setPreviewPage(null)}
-                onKeep={(rotation, mirrored) => {
+                onKeep={(rotation, mirrored, mirroredV) => {
                   setPages(prev => prev.map(p => {
                     if (p.id === previewPage.id) {
-                      return { ...p, rotation, mirrored };
+                      const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
+                      // If it was auto-corrected and user changes it, mark as manually fixed instead
+                      const manuallyFixed = wasChanged;
+                      const autoCorrected = p.autoCorrected && !wasChanged; // Keep auto-corrected only if unchanged
+                      return { ...p, rotation, mirrored, mirroredV, manuallyFixed, autoCorrected };
+                    }
+                    return p;
+                  }));
+                  setPreviewPage(null);
+                }}
+                onKeepAsOCR={(rotation, mirrored, mirroredV) => {
+                  setPages(prev => prev.map(p => {
+                    if (p.id === previewPage.id) {
+                      const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
+                      // Mark as auto-corrected (OCR accepted)
+                      return { ...p, rotation, mirrored, mirroredV, autoCorrected: true, manuallyFixed: false };
                     }
                     return p;
                   }));
