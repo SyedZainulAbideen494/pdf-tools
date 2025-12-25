@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
               <div className="flex items-center justify-center gap-3 px-1">
-                <img src={gatorLogo} alt="PDF Gator" className="h-30 w-auto object-contain hover:scale-105 transition-transform" />
+                <img src={gatorLogo} alt="PDF Gator" className="h-24 w-auto object-contain hover:scale-105 transition-transform" />
               </div>
 
               {/* Controls Row */}

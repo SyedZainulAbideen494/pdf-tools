@@ -21,9 +21,9 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'auto', // changed from 'inline' to 'auto' to let it handle registration script better
-        includeAssets: ['pdf-gator.png', 'gator.svg'],
+        includeAssets: ['PDF-Gator-Icon-v2.png', 'PDF-Gator-Fav.png', 'gator.svg'],
         manifest: {
-          name: 'PDF Gator',
+          name: 'PDF Gator Tools',
           short_name: 'PDFGator',
           description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
           theme_color: '#4f46e5',
@@ -34,21 +34,21 @@ export default defineConfig(({ mode }) => {
           scope: base,
           icons: [
             {
-              src: 'pdf-gator.png',
+              src: `${base}PDF-Gator-Icon-v2.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any'
             },
             {
-              src: 'pdf-gator.png',
+              src: `${base}PDF-Gator-Icon-v2.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any'
             },
             {
-              src: 'gator.svg',
+              src: `${base}PDF-Gator-Icon-v2.png`,
               sizes: 'any',
-              type: 'image/svg+xml',
+              type: 'image/png',
               purpose: 'maskable any'
             }
           ]
