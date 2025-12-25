@@ -294,7 +294,7 @@ interface PreviewModalProps {
   initialRotation: number;
   initialMirrored: boolean;
   initialMirroredV: boolean;
-  ocrSettings: { minConfidence: number; minImprovement: number };
+  ocrSettings: { minConfidence: number; minImprovement: number; quality: number };
   onClose: () => void;
   onKeep: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
   onKeepAsOCR: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
@@ -321,7 +321,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
       // Use the high-res canvas if possible or render a temporary one
       const tempCanvas = document.createElement('canvas');
       const tempCtx = tempCanvas.getContext('2d');
-      const view = pdfPage.getViewport({ scale: 1.5 });
+      const view = pdfPage.getViewport({ scale: ocrSettings.quality }); // Use quality setting
       tempCanvas.width = view.width;
       tempCanvas.height = view.height;
       await pdfPage.render({ canvasContext: tempCtx, viewport: view }).promise;
@@ -568,6 +568,7 @@ export const RotateTool = () => {
   const [ocrProgress, setOcrProgress] = useState({ current: 0, total: 0 });
   const [ocrMinConfidence, setOcrMinConfidence] = useState(60); // Minimum confidence to accept (0-100)
   const [ocrMinImprovement, setOcrMinImprovement] = useState(15); // Minimum improvement required (0-100)
+  const [ocrQuality, setOcrQuality] = useState(1.5); // OCR rendering quality: 0.5 (fast), 1.0 (balanced), 1.5 (high), 2.0 (best)
   const [ocrSettingsOpen, setOcrSettingsOpen] = useState(false); // OCR settings sidebar visibility
 
   const sensors = useSensors(
@@ -941,18 +942,27 @@ export const RotateTool = () => {
 
     try {
       const worker = await createWorker('eng');
-      const corrections: { id: string; rotation: number; mirrored: boolean; confidence: number; currentConfidence: number }[] = [];
+      const corrections: { id: string; rotation: number; mirrored: boolean; mirroredV: boolean; confidence: number; currentConfidence: number }[] = [];
       let changesNeeded = 0;
+
+      // Load PDF for high-res rendering
+      const arrayBuffer = await file.file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
 
       for (let i = 0; i < pages.length; i++) {
         const page = pages[i];
         setOcrProgress({ current: i + 1, total: pages.length });
 
         try {
-          // Convert canvas URL to image for OCR
-          const img = new Image();
-          img.src = page.canvasUrl;
-          await new Promise((resolve) => { img.onload = resolve; });
+          // Render page at high resolution (same as preview dialog)
+          const pdfPage = await pdf.getPage(page.originalIndex + 1);
+          const tempCanvas = document.createElement('canvas');
+          const tempCtx = tempCanvas.getContext('2d');
+          const view = pdfPage.getViewport({ scale: ocrQuality }); // Use quality setting
+          tempCanvas.width = view.width;
+          tempCanvas.height = view.height;
+          await pdfPage.render({ canvasContext: tempCtx, viewport: view }).promise;
 
           // Test all common orientations
           const tests = [
@@ -972,9 +982,9 @@ export const RotateTool = () => {
           const currentCanvas = document.createElement('canvas');
           const currentCtx = currentCanvas.getContext('2d');
           if (currentCtx) {
-            currentCanvas.width = img.width;
-            currentCanvas.height = img.height;
-            currentCtx.drawImage(img, 0, 0);
+            currentCanvas.width = tempCanvas.width;
+            currentCanvas.height = tempCanvas.height;
+            currentCtx.drawImage(tempCanvas, 0, 0);
             const currentResult = await worker.recognize(currentCanvas);
             var currentConfidence = currentResult.data.confidence;
           } else {
@@ -991,6 +1001,7 @@ export const RotateTool = () => {
           for (const test of tests) {
             // Skip current configuration
             if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) continue;
+
             // Create a temporary canvas with the test rotation/mirror
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
@@ -998,11 +1009,11 @@ export const RotateTool = () => {
 
             // Set canvas size based on rotation
             if (test.rotation === 90 || test.rotation === 270) {
-              canvas.width = img.height;
-              canvas.height = img.width;
+              canvas.width = tempCanvas.height;
+              canvas.height = tempCanvas.width;
             } else {
-              canvas.width = img.width;
-              canvas.height = img.height;
+              canvas.width = tempCanvas.width;
+              canvas.height = tempCanvas.height;
             }
 
             // Apply transformations
@@ -1010,7 +1021,7 @@ export const RotateTool = () => {
             ctx.translate(canvas.width / 2, canvas.height / 2);
             ctx.rotate((test.rotation * Math.PI) / 180);
             ctx.scale(test.mirrored ? -1 : 1, test.mirroredV ? -1 : 1);
-            ctx.drawImage(img, -img.width / 2, -img.height / 2);
+            ctx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
             ctx.restore();
 
             // Run OCR on this configuration
@@ -1410,7 +1421,7 @@ Click the settings button to adjust thresholds.`}
                 initialRotation={previewPage.rotation}
                 initialMirrored={previewPage.mirrored}
                 initialMirroredV={previewPage.mirroredV}
-                ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement }}
+                ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement, quality: ocrQuality }}
                 onClose={() => setPreviewPage(null)}
                 onKeep={(rotation, mirrored, mirroredV) => {
                   setPages(prev => prev.map(p => {
@@ -1483,6 +1494,79 @@ Click the settings button to adjust thresholds.`}
                     </p>
                   </div>
                 </div>
+              </div>
+
+              {/* OCR Quality Setting */}
+              <div className="mb-8">
+                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
+                  OCR Quality
+                </label>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                  Higher quality = better accuracy but slower processing. Adjust based on your needs.
+                </p>
+
+                <div className="flex items-center gap-3 mb-2">
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="2.0"
+                    step="0.5"
+                    value={ocrQuality}
+                    onChange={(e) => setOcrQuality(Number(e.target.value))}
+                    className="flex-1 h-2 bg-purple-200 dark:bg-purple-800 rounded-lg appearance-none cursor-pointer accent-purple-600"
+                  />
+                  <div className="w-20 text-center">
+                    <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                      {ocrQuality === 0.5 ? 'Fast' : ocrQuality === 1.0 ? 'Good' : ocrQuality === 1.5 ? 'High' : 'Best'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex justify-between text-xs text-slate-400 mb-3">
+                  <span>0.5x (Fastest)</span>
+                  <span>2.0x (Best Quality)</span>
+                </div>
+
+                {/* Quality Guide with Time Estimates */}
+                <div className="mt-3 space-y-2 bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-3 h-3 rounded-full ${ocrQuality === 0.5 ? 'bg-orange-500' : 'bg-slate-300'}`}></div>
+                      <span className="text-slate-600 dark:text-slate-400">Fast (0.5x)</span>
+                    </div>
+                    <span className="text-slate-500 dark:text-slate-500">~1-2 sec/page</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-3 h-3 rounded-full ${ocrQuality === 1.0 ? 'bg-blue-500' : 'bg-slate-300'}`}></div>
+                      <span className="text-slate-600 dark:text-slate-400">Good (1.0x)</span>
+                    </div>
+                    <span className="text-slate-500 dark:text-slate-500">~2-3 sec/page</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-3 h-3 rounded-full ${ocrQuality === 1.5 ? 'bg-emerald-500' : 'bg-slate-300'}`}></div>
+                      <span className="text-slate-600 dark:text-slate-400">High (1.5x) - Recommended</span>
+                    </div>
+                    <span className="text-slate-500 dark:text-slate-500">~3-5 sec/page</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-3 h-3 rounded-full ${ocrQuality === 2.0 ? 'bg-purple-500' : 'bg-slate-300'}`}></div>
+                      <span className="text-slate-600 dark:text-slate-400">Best (2.0x)</span>
+                    </div>
+                    <span className="text-slate-500 dark:text-slate-500">~5-8 sec/page</span>
+                  </div>
+                </div>
+
+                {/* Time Warning */}
+                {ocrQuality >= 1.5 && (
+                  <div className="mt-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                    <p className="text-xs text-blue-800 dark:text-blue-300">
+                      <strong>⏱️ Note:</strong> Higher quality settings provide better accuracy but take longer to process. For a 20-page document, expect {ocrQuality === 1.5 ? '1-2 minutes' : '2-3 minutes'}.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Min Confidence Setting */}
@@ -1575,15 +1659,17 @@ Click the settings button to adjust thresholds.`}
                     onClick={() => {
                       setOcrMinConfidence(50);
                       setOcrMinImprovement(10);
+                      setOcrQuality(0.5);
                     }}
                     className="px-3 py-2 text-xs font-medium bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 rounded-lg hover:bg-rose-200 dark:hover:bg-rose-900/50 transition-colors"
                   >
-                    Aggressive
+                    Fast
                   </button>
                   <button
                     onClick={() => {
                       setOcrMinConfidence(60);
                       setOcrMinImprovement(15);
+                      setOcrQuality(1.5);
                     }}
                     className="px-3 py-2 text-xs font-medium bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded-lg hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition-colors"
                   >
@@ -1593,10 +1679,11 @@ Click the settings button to adjust thresholds.`}
                     onClick={() => {
                       setOcrMinConfidence(80);
                       setOcrMinImprovement(20);
+                      setOcrQuality(2.0);
                     }}
                     className="px-3 py-2 text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-lg hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition-colors"
                   >
-                    Conservative
+                    Best Quality
                   </button>
                 </div>
               </div>
