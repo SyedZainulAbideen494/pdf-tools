@@ -570,6 +570,7 @@ export const RotateTool = () => {
   const [ocrMinImprovement, setOcrMinImprovement] = useState(15); // Minimum improvement required (0-100)
   const [ocrQuality, setOcrQuality] = useState(1.5); // OCR rendering quality: 0.5 (fast), 1.0 (balanced), 1.5 (high), 2.0 (best)
   const [ocrSettingsOpen, setOcrSettingsOpen] = useState(false); // OCR settings sidebar visibility
+  const ocrCancelRef = useRef(false); // Flag to cancel OCR processing
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -939,6 +940,7 @@ export const RotateTool = () => {
 
     setOcrProcessing(true);
     setOcrProgress({ current: 0, total: pages.length });
+    ocrCancelRef.current = false; // Reset cancel flag
 
     try {
       const worker = await createWorker('eng');
@@ -951,6 +953,12 @@ export const RotateTool = () => {
       const pdf = await loadingTask.promise;
 
       for (let i = 0; i < pages.length; i++) {
+        // Check if user cancelled
+        if (ocrCancelRef.current) {
+          console.log('OCR cancelled by user');
+          break;
+        }
+
         const page = pages[i];
         setOcrProgress({ current: i + 1, total: pages.length });
 
@@ -1043,6 +1051,21 @@ export const RotateTool = () => {
           // Track if change is needed
           if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV) {
             changesNeeded++;
+
+            // Apply change immediately (live update)
+            setPages(prevPages => prevPages.map(p => {
+              if (p.id === page.id) {
+                return {
+                  ...p,
+                  rotation: bestConfig.rotation,
+                  mirrored: bestConfig.mirrored,
+                  mirroredV: bestConfig.mirroredV,
+                  autoCorrected: true,
+                  ocrConfidence: bestConfig.confidence
+                };
+              }
+              return p;
+            }));
           }
 
           corrections.push({
@@ -1069,6 +1092,12 @@ export const RotateTool = () => {
       }
 
       await worker.terminate();
+
+      // Check if cancelled
+      if (ocrCancelRef.current) {
+        alert('OCR processing was cancelled.');
+        return;
+      }
 
       // Check if any changes are needed
       if (changesNeeded === 0) {
@@ -1108,6 +1137,10 @@ export const RotateTool = () => {
       setOcrProcessing(false);
       setOcrProgress({ current: 0, total: 0 });
     }
+  };
+
+  const handleStopOCR = () => {
+    ocrCancelRef.current = true;
   };
 
   const changeFile = () => {
@@ -1241,6 +1274,17 @@ export const RotateTool = () => {
             <span className="hidden sm:inline">OCR Settings</span>
           </button>
 
+          {/* Stop OCR Button (shown when OCR is running) */}
+          {ocrProcessing && (
+            <button
+              onClick={handleStopOCR}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-colors flex items-center gap-2 border border-rose-700"
+              title="Stop OCR processing"
+            >
+              <X size={18} />
+              <span className="hidden sm:inline">Stop OCR</span>
+            </button>
+          )}
 
           <button
             onClick={handleAutoCorrect}
@@ -1282,6 +1326,15 @@ Click the settings button to adjust thresholds.`}
             )}
           </button>
 
+          {/* Close File Button */}
+          <button
+            onClick={changeFile}
+            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors flex items-center gap-2 border border-slate-200 dark:border-slate-600"
+            title="Close file and select a new one"
+          >
+            <X size={18} />
+            <span className="hidden sm:inline">Close File</span>
+          </button>
 
           <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mx-2 hidden md:flex">
             <button
