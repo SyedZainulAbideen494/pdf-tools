@@ -53,6 +53,7 @@ interface PageItem {
   canvasUrl: string;
   rotation: number;
   mirrored: boolean;
+  noTransition?: boolean; // Flag to disable CSS transition temporarily
 }
 
 interface RotatePageProps {
@@ -168,7 +169,7 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
           <img
             src={page.canvasUrl}
             alt={`Page ${page.originalIndex + 1}`}
-            className="max-w-full max-h-full object-contain shadow-sm transition-transform duration-300"
+            className={`max-w-full max-h-full object-contain shadow-sm ${page.noTransition ? '' : 'transition-transform duration-300'}`}
             style={{ transform: `scaleX(${page.mirrored ? -1 : 1}) rotate(${page.rotation}deg)` }}
           />
           {isSelected && (
@@ -489,7 +490,24 @@ export const RotateTool = () => {
   const handleRotate = (id: string, degrees: number) => {
     setPages(prevPages => prevPages.map(page => {
       if (page.id === id) {
-        return { ...page, rotation: (page.rotation + degrees + 360) % 360 };
+        const newRotation = page.rotation + degrees;
+        // If we're going from 270 to 360 (which should be 0), 
+        // temporarily set to 360 to animate forward, then normalize
+        if (page.rotation === 270 && degrees === 90) {
+          setTimeout(() => {
+            setPages(prev => prev.map(p =>
+              p.id === id && p.rotation === 360 ? { ...p, rotation: 0, noTransition: true } : p
+            ));
+            // Re-enable transitions after the instant change
+            setTimeout(() => {
+              setPages(prev => prev.map(p =>
+                p.id === id ? { ...p, noTransition: false } : p
+              ));
+            }, 50);
+          }, 300); // Match CSS transition duration
+          return { ...page, rotation: 360 };
+        }
+        return { ...page, rotation: (newRotation + 360) % 360 };
       }
       return page;
     }));
@@ -506,14 +524,43 @@ export const RotateTool = () => {
 
   const handleRotateSelected = (degrees: number) => {
     if (selectedIds.length === 0) {
-      setPages(prevPages => prevPages.map(page => ({
-        ...page,
-        rotation: (page.rotation + degrees + 360) % 360
-      })));
+      // Rotate all pages
+      setPages(prevPages => prevPages.map(page => {
+        const newRotation = page.rotation + degrees;
+        if (page.rotation === 270 && degrees === 90) {
+          setTimeout(() => {
+            setPages(prev => prev.map(p =>
+              p.rotation === 360 ? { ...p, rotation: 0, noTransition: true } : p
+            ));
+            setTimeout(() => {
+              setPages(prev => prev.map(p =>
+                p.rotation === 0 ? { ...p, noTransition: false } : p
+              ));
+            }, 50);
+          }, 300);
+          return { ...page, rotation: 360 };
+        }
+        return { ...page, rotation: (newRotation + 360) % 360 };
+      }));
     } else {
+      // Rotate selected pages
       setPages(prevPages => prevPages.map(page => {
         if (selectedIds.includes(page.id)) {
-          return { ...page, rotation: (page.rotation + degrees + 360) % 360 };
+          const newRotation = page.rotation + degrees;
+          if (page.rotation === 270 && degrees === 90) {
+            setTimeout(() => {
+              setPages(prev => prev.map(p =>
+                selectedIds.includes(p.id) && p.rotation === 360 ? { ...p, rotation: 0, noTransition: true } : p
+              ));
+              setTimeout(() => {
+                setPages(prev => prev.map(p =>
+                  selectedIds.includes(p.id) && p.rotation === 0 ? { ...p, noTransition: false } : p
+                ));
+              }, 50);
+            }, 300);
+            return { ...page, rotation: 360 };
+          }
+          return { ...page, rotation: (newRotation + 360) % 360 };
         }
         return page;
       }));
