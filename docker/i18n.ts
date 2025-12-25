@@ -3,25 +3,38 @@ import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import resourcesToBackend from 'i18next-resources-to-backend';
 
-// Dynamically import translation files
-// Vite will bundle these and make them available offline
-const loadResources = (language: string, namespace: string) => {
-    // Use dynamic import with template literals
-    // Vite will analyze this and bundle the files
-    return import(`./locales/${language}/${namespace}.json`)
-        .then((module) => module.default)
-        .catch((error) => {
-            console.warn(`Failed to load ${language}/${namespace}:`, error);
-            // Fallback to English
-            if (language !== 'en') {
-                return import(`./locales/en/${namespace}.json`).then((module) => module.default);
-            }
-            return {};
-        });
-};
+// Use Vite's glob import feature to bundle all translation files
+// This ensures they work offline in PWA mode
+const loadResources = resourcesToBackend((language: string, namespace: string) => {
+    // Vite requires explicit import paths for proper bundling
+    // We use a switch statement to make the imports explicit
+    const translations: Record<string, () => Promise<any>> = {
+        'en': () => import('/src/locales/en/translation.json'),
+        'ar': () => import('/src/locales/ar/translation.json'),
+        'de': () => import('/src/locales/de/translation.json'),
+        'es': () => import('/src/locales/es/translation.json'),
+        'fr': () => import('/src/locales/fr/translation.json'),
+        'hi': () => import('/src/locales/hi/translation.json'),
+        'ja': () => import('/src/locales/ja/translation.json'),
+        'pt': () => import('/src/locales/pt/translation.json'),
+        'ru': () => import('/src/locales/ru/translation.json'),
+        'zh': () => import('/src/locales/zh/translation.json'),
+        'sa': () => import('/src/locales/sa/translation.json'),
+    };
+
+    const loader = translations[language];
+
+    if (loader) {
+        return loader();
+    }
+
+    // Fallback to English if language not found
+    console.warn(`Translation not found for ${language}/${namespace}, falling back to English`);
+    return translations['en']();
+});
 
 i18n
-    .use(resourcesToBackend(loadResources))
+    .use(loadResources)
     .use(LanguageDetector)
     .use(initReactI18next)
     .init({

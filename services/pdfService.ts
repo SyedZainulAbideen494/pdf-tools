@@ -2,8 +2,9 @@ import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFChe
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';
 
-// Set the worker source for PDF.js
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+// Set the worker source for PDF.js - use local worker for PWA support
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 // --- Merge Logic ---
 
@@ -1715,8 +1716,6 @@ export const unprotectPdf = async (
 
   // Method 2: Rasterization (for user passwords or when Method 1 fails)
   // This ensures all restrictions are completely removed
-  // Set the worker source for PDF.js
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
   const loadingTask = pdfjsLib.getDocument({
     data: arrayBuffer,
@@ -1767,9 +1766,6 @@ export const unprotectPdf = async (
 export const mirrorPdf = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
   if (arrayBuffer.byteLength === 0) throw new Error('File is empty');
-
-  // Set the worker source for PDF.js (redundant but safe)
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
   const pdfDoc = await loadingTask.promise;
@@ -1897,7 +1893,6 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
 
   // Use PDF.js to read metadata without modifying it
   // pdf-lib modifies Producer/Creator fields when loading, so we use PDF.js for accurate metadata reading
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
   const pdfDoc = await loadingTask.promise;

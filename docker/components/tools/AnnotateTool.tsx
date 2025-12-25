@@ -64,8 +64,9 @@ import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
-// Set up PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+// Set up PDF.js worker - use local worker for PWA support
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign' | 'color-picker';
 
@@ -476,6 +477,11 @@ export const AnnotateTool: React.FC = () => {
     const [isResizing, setIsResizing] = useState<string | null>(null);
     const [resizingHandle, setResizingHandle] = useState<'start' | 'end' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | null>(null); // Track which handle is being dragged
 
+    // Pan Mode (Ctrl + Drag)
+    const [isCtrlPressed, setIsCtrlPressed] = useState(false);
+    const [isPanning, setIsPanning] = useState(false);
+    const [panStart, setPanStart] = useState<{ x: number, y: number } | null>(null);
+
     const containerRef = useRef<HTMLDivElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -693,6 +699,86 @@ export const AnnotateTool: React.FC = () => {
             return () => container.removeEventListener('wheel', handleWheel);
         }
     }, [file]);
+
+    // Ctrl Key Detection for Pan Mode
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Control') {
+                setIsCtrlPressed(true);
+            }
+        };
+
+        const handleKeyUp = (e: KeyboardEvent) => {
+            if (e.key === 'Control') {
+                setIsCtrlPressed(false);
+                setIsPanning(false);
+                setPanStart(null);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('keyup', handleKeyUp);
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('keyup', handleKeyUp);
+        };
+    }, []);
+
+    // Pan Mode Mouse Handlers
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        const handleMouseDown = (e: MouseEvent) => {
+            if (isCtrlPressed && !isPanning && activeTool === 'select') {
+                // Check if there's actually scrollable content
+                const hasHorizontalScroll = container.scrollWidth > container.clientWidth;
+                const hasVerticalScroll = container.scrollHeight > container.clientHeight;
+
+                if (hasHorizontalScroll || hasVerticalScroll) {
+                    setIsPanning(true);
+                    setPanStart({ x: e.clientX, y: e.clientY });
+                    e.preventDefault();
+                }
+            }
+        };
+
+        const handleMouseMove = (e: MouseEvent) => {
+            if (isPanning && panStart && isCtrlPressed) {
+                const deltaX = e.clientX - panStart.x;
+                const deltaY = e.clientY - panStart.y;
+
+                // Smooth scrolling with requestAnimationFrame
+                requestAnimationFrame(() => {
+                    container.scrollLeft -= deltaX;
+                    container.scrollTop -= deltaY;
+                });
+
+                setPanStart({ x: e.clientX, y: e.clientY });
+                e.preventDefault();
+            }
+        };
+
+        const handleMouseUp = () => {
+            if (isPanning) {
+                setIsPanning(false);
+                setPanStart(null);
+            }
+        };
+
+        container.addEventListener('mousedown', handleMouseDown);
+        container.addEventListener('mousemove', handleMouseMove);
+        container.addEventListener('mouseup', handleMouseUp);
+        container.addEventListener('mouseleave', handleMouseUp);
+
+        return () => {
+            container.removeEventListener('mousedown', handleMouseDown);
+            container.removeEventListener('mousemove', handleMouseMove);
+            container.removeEventListener('mouseup', handleMouseUp);
+            container.removeEventListener('mouseleave', handleMouseUp);
+        };
+    }, [isCtrlPressed, isPanning, panStart, activeTool]);
 
     const undo = () => {
         if (undoStack.length === 0) return;
@@ -1847,7 +1933,11 @@ export const AnnotateTool: React.FC = () => {
                     </div>
 
                     {/* PDF Viewport */}
-                    <div className="flex-1 overflow-auto p-6 scroll-smooth" ref={containerRef}>
+                    <div
+                        className="flex-1 overflow-auto p-6 scroll-smooth"
+                        ref={containerRef}
+                        style={{ cursor: isPanning ? 'grabbing' : (isCtrlPressed && activeTool === 'select' ? 'grab' : undefined) }}
+                    >
                         <div className="flex flex-col items-center gap-8">
                             {pages.map((page, idx) => (
                                 <div

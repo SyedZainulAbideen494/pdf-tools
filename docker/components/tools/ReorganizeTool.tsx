@@ -24,8 +24,9 @@ import { Loader2, Download, Trash2, GripVertical, RotateCw, CheckCircle2, Circle
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
-// Set worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+// Set worker - use local worker for PWA support
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 interface PageItem {
     id: string; // original index as string

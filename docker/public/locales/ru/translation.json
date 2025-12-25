@@ -222,7 +222,7 @@
     "This file is {{size_desc}}.": "Этот файл {{size_desc}}.",
     "relatively large": "относительно большой",
     "compact_size": "компактный",
-    "Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this файл по электронной почте.",
+    "large_pdf_warning": "Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this файл по электронной почте.",
     "Documents under 1MB are ideal for web sharing and mobile viewing.": "Документы размером менее 1 МБ идеально подходят для публикации в Интернете и просмотра на мобильных устройствах.",
     "Could not read PDF metadata. The file might be corrupted.": "Не удалось прочитать метаданные PDF. Файл может быть поврежден.",
     "Failed to save metadata.": "Не удалось сохранить метаданные.",

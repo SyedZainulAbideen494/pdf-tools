@@ -1438,6 +1438,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [showControls, setShowControls] = useState(true);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Pan Mode (Ctrl + Drag)
+  const [isCtrlPressed, setIsCtrlPressed] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStart, setPanStart] = useState<{ x: number, y: number } | null>(null);
+
   const handleMouseMove = () => {
     setShowControls(true);
     if (controlsTimeoutRef.current) {
@@ -1554,6 +1559,86 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentPage, pages.length, readerMode]);
+
+  // Ctrl Key Detection for Pan Mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Control') {
+        setIsCtrlPressed(true);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Control') {
+        setIsCtrlPressed(false);
+        setIsPanning(false);
+        setPanStart(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  // Pan Mode Mouse Handlers
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (isCtrlPressed && !isPanning) {
+        // Check if there's actually scrollable content
+        const hasHorizontalScroll = container.scrollWidth > container.clientWidth;
+        const hasVerticalScroll = container.scrollHeight > container.clientHeight;
+
+        if (hasHorizontalScroll || hasVerticalScroll) {
+          setIsPanning(true);
+          setPanStart({ x: e.clientX, y: e.clientY });
+          e.preventDefault();
+        }
+      }
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isPanning && panStart && isCtrlPressed) {
+        const deltaX = e.clientX - panStart.x;
+        const deltaY = e.clientY - panStart.y;
+
+        // Smooth scrolling with requestAnimationFrame
+        requestAnimationFrame(() => {
+          container.scrollLeft -= deltaX;
+          container.scrollTop -= deltaY;
+        });
+
+        setPanStart({ x: e.clientX, y: e.clientY });
+        e.preventDefault();
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (isPanning) {
+        setIsPanning(false);
+        setPanStart(null);
+      }
+    };
+
+    container.addEventListener('mousedown', handleMouseDown);
+    container.addEventListener('mousemove', handleMouseMove);
+    container.addEventListener('mouseup', handleMouseUp);
+    container.addEventListener('mouseleave', handleMouseUp);
+
+    return () => {
+      container.removeEventListener('mousedown', handleMouseDown);
+      container.removeEventListener('mousemove', handleMouseMove);
+      container.removeEventListener('mouseup', handleMouseUp);
+      container.removeEventListener('mouseleave', handleMouseUp);
+    };
+  }, [isCtrlPressed, isPanning, panStart]);
 
   // Ctrl+Mouse Wheel Zoom
   useEffect(() => {
@@ -2632,6 +2717,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
         <div
           ref={scrollContainerRef}
           className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6`}
+          style={{ cursor: isPanning ? 'grabbing' : (isCtrlPressed ? 'grab' : 'default') }}
         >
           <div className="w-full min-w-fit pb-12 flex items-center justify-center min-h-full">
             {readerMode ? (

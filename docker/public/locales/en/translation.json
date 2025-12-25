@@ -1051,5 +1051,15 @@
     "Subject": "Subject",
     "Common subject description": "Common subject description",
     "WARNING: This will set the SAME title for all files": "WARNING: This will set the SAME title for all files",
-    "* Only use if you want identical titles for all": "* Only use if you want identical titles for all"
+    "* Only use if you want identical titles for all": "* Only use if you want identical titles for all",
+    "Detect Steganography": "Detect Steganography",
+    "Find hidden data": "Find hidden data",
+    "Detect Steganography in PDF Title": "Detect Steganography in PDF",
+    "Steganography Suite": "Steganography Suite",
+    "Embed & Detect hidden data": "Embed & Detect hidden data",
+    "Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents.": "Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents.",
+    "help.faqs.steganography.q": "How does Steganography work?",
+    "help.faqs.steganography.a": "The Steganography tool detects hidden data embedded in PDF files. It analyzes the document structure, metadata, and content to find concealed information using various steganographic techniques.",
+    "help.faqs.form_filler.q": "How does the AI Form Filler work?",
+    "help.faqs.form_filler.a": "The AI Form Filler uses OpenRouter API to intelligently analyze form fields across multiple PDFs. You enter your information once, and the AI automatically fills all matching fields in your documents. It works only with PDFs that have interactive form fields."
 }
