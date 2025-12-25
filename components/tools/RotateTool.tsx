@@ -595,6 +595,17 @@ export const RotateTool = () => {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  // Handle ESC key to close OCR settings sidebar
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && ocrSettingsOpen) {
+        setOcrSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [ocrSettingsOpen]);
+
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
       loadFile(files[0]);
