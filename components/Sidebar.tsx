@@ -63,6 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
         { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
         { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
         { id: ToolType.STEGANOGRAPHY, label: t('Detect Steganography'), icon: ScanEye, desc: t('Find hidden data'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
+        { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('To Text, Word & HTML'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
       ]
     },
     {

@@ -974,7 +974,17 @@ export const RotateTool = () => {
     setOcrEstimatedTime('Calculating...');
 
     try {
-      const worker = await createWorker('eng');
+      // Initialize worker with quiet logger and specific parameters
+      const worker = await createWorker('eng', 1, {
+        logger: () => { } // Quiet logger
+      });
+
+      // Set explicit DPI to stop "Estimating resolution" noise and improve consistency
+      await worker.setParameters({
+        user_defined_dpi: (72 * ocrQuality).toString(),
+        tessedit_pageseg_mode: '3' as any,
+      });
+
       const corrections: { id: string; rotation: number; mirrored: boolean; mirroredV: boolean; confidence: number; currentConfidence: number }[] = [];
       let changesNeeded = 0;
 
@@ -993,8 +1003,7 @@ export const RotateTool = () => {
         const page = pages[i];
         setOcrProgress({ current: i + 1, total: pages.length });
 
-        // Calculate and update estimated time
-        // Calculate and update estimated time
+        // Update estimated time
         if (i > 0 && ocrStartTimeRef.current) {
           const elapsed = Date.now() - ocrStartTimeRef.current;
           const avgTimePerPage = elapsed / i;
@@ -1005,16 +1014,27 @@ export const RotateTool = () => {
         }
 
         try {
-          // Render page at high resolution (same as preview dialog)
+          // Render page at high resolution
           const pdfPage = await pdf.getPage(page.originalIndex + 1);
           const tempCanvas = document.createElement('canvas');
           const tempCtx = tempCanvas.getContext('2d');
-          const view = pdfPage.getViewport({ scale: ocrQuality }); // Use quality setting
+          const view = pdfPage.getViewport({ scale: ocrQuality });
           tempCanvas.width = view.width;
           tempCanvas.height = view.height;
-          await pdfPage.render({ canvasContext: tempCtx, viewport: view }).promise;
 
-          // Test all common orientations
+          if (tempCtx) {
+            // CRITICAL: Fill white background to prevent OCR artifacts on transparent PDFs
+            tempCtx.fillStyle = 'white';
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+            await pdfPage.render({
+              canvasContext: tempCtx,
+              viewport: view,
+              background: 'transparent'
+            }).promise;
+          }
+
+          // Test orientations
           const tests = [
             { rotation: 0, mirrored: false, mirroredV: false },
             { rotation: 90, mirrored: false, mirroredV: false },
@@ -1028,17 +1048,19 @@ export const RotateTool = () => {
             { rotation: 0, mirrored: true, mirroredV: true },
           ];
 
-          // First check current orientation
+          // Check current orientation
           const currentCanvas = document.createElement('canvas');
           const currentCtx = currentCanvas.getContext('2d');
+          let currentConfidence = 0;
+
           if (currentCtx) {
             currentCanvas.width = tempCanvas.width;
             currentCanvas.height = tempCanvas.height;
+            currentCtx.fillStyle = 'white';
+            currentCtx.fillRect(0, 0, currentCanvas.width, currentCanvas.height);
             currentCtx.drawImage(tempCanvas, 0, 0);
             const currentResult = await worker.recognize(currentCanvas);
-            var currentConfidence = currentResult.data.confidence;
-          } else {
-            var currentConfidence = 0;
+            currentConfidence = currentResult.data.confidence;
           }
 
           let bestConfig = {
@@ -1049,15 +1071,12 @@ export const RotateTool = () => {
           };
 
           for (const test of tests) {
-            // Skip current configuration
             if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) continue;
 
-            // Create a temporary canvas with the test rotation/mirror
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             if (!ctx) continue;
 
-            // Set canvas size based on rotation
             if (test.rotation === 90 || test.rotation === 270) {
               canvas.width = tempCanvas.height;
               canvas.height = tempCanvas.width;
@@ -1066,7 +1085,8 @@ export const RotateTool = () => {
               canvas.height = tempCanvas.height;
             }
 
-            // Apply transformations
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.save();
             ctx.translate(canvas.width / 2, canvas.height / 2);
             ctx.rotate((test.rotation * Math.PI) / 180);
@@ -1074,12 +1094,10 @@ export const RotateTool = () => {
             ctx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
             ctx.restore();
 
-            // Run OCR on this configuration
             const { data } = await worker.recognize(canvas);
-
-            // Use user-configurable thresholds
             const confidenceImprovement = data.confidence - bestConfig.confidence;
             const minImprovement = bestConfig.confidence >= 70 ? ocrMinImprovement + 5 : ocrMinImprovement;
+
             if (data.confidence >= ocrMinConfidence && confidenceImprovement > minImprovement) {
               bestConfig = {
                 rotation: test.rotation,
@@ -1090,11 +1108,8 @@ export const RotateTool = () => {
             }
           }
 
-          // Track if change is needed
           if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV) {
             changesNeeded++;
-
-            // Apply change immediately (live update)
             setPages(prevPages => prevPages.map(p => {
               if (p.id === page.id) {
                 return {
@@ -1121,7 +1136,6 @@ export const RotateTool = () => {
 
         } catch (err) {
           console.error(`OCR failed for page ${page.originalIndex + 1}:`, err);
-          // Keep original orientation if OCR fails
           corrections.push({
             id: page.id,
             rotation: page.rotation,

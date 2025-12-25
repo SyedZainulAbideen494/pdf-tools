@@ -1071,5 +1071,19 @@
     "help.faqs.steganography.q": "How does Steganography work?",
     "help.faqs.steganography.a": "The Steganography tool detects hidden data embedded in PDF files. It analyzes the document structure, metadata, and content to find concealed information using various steganographic techniques.",
     "help.faqs.form_filler.q": "How does the AI Form Filler work?",
-    "help.faqs.form_filler.a": "The AI Form Filler uses OpenRouter API to intelligently analyze form fields across multiple PDFs. You enter your information once, and the AI automatically fills all matching fields in your documents. It works only with PDFs that have interactive form fields."
+    "help.faqs.form_filler.a": "The AI Form Filler uses OpenRouter API to intelligently analyze form fields across multiple PDFs. You enter your information once, and the AI automatically fills all matching fields in your documents. It works only with PDFs that have interactive form fields.",
+    "OCR PDF Tool": "OCR PDF Tool",
+    "Convert scanned PDFs to editable Text, Word, and HTML.": "Convert scanned PDFs to editable Text, Word, and HTML.",
+    "OCR PDF": "OCR PDF",
+    "Extract Text & Data": "Extract Text & Data",
+    "OCR Settings": "OCR Settings",
+    "Document Language": "Document Language",
+    "Scan Resolution": "Scan Resolution",
+    "Detect Tables": "Detect Tables",
+    "Extract Images": "Extract Images",
+    "Start OCR Extraction": "Start OCR Extraction",
+    "Processing...": "Processing...",
+    "Extraction Complete": "Extraction Complete",
+    "OCR PDF to Text, Word & HTML Title": "OCR PDF to Text, Word & HTML",
+    "Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy.": "Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."
 }

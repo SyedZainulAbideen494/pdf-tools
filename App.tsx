@@ -22,6 +22,7 @@ import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { DonateTool } from './components/tools/DonateTool';
 import { RepairTool } from './components/tools/RepairTool';
 import { SteganographyTool } from './components/tools/SteganographyTool';
+import { OCRTool } from './components/tools/OCRTool';
 import { Footer } from './components/Footer';
 
 
@@ -85,6 +86,7 @@ export default function App() {
       [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
       [ToolType.REPAIR]: t("Repair PDF Title"),
       [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
+      [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -109,6 +111,7 @@ export default function App() {
       [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
       [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
+      [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
@@ -185,6 +188,7 @@ export default function App() {
       case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
       case ToolType.REPAIR: return <RepairTool />;
       case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
+      case ToolType.OCR: return <OCRTool />;
       default: return <MergeTool />;
     }
   };
