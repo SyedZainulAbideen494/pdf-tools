@@ -1,0 +1,28 @@
+// Add this after line 189 in RotateTool.tsx (after the rotation badge)
+
+{page.autoCorrected && (
+  <div className="absolute top-2 left-2 bg-emerald-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold shadow-lg flex items-center gap-1 z-20">
+    <Wand2 size={10} />
+    AUTO-FIXED
+  </div>
+)}
+
+// Also update the border className on line 94-96 to:
+className={`relative group bg-white dark:bg-slate-800 rounded-xl border-2 transition-all duration-200 shadow-sm overflow-hidden hover:shadow-md 
+          ${page.autoCorrected ? 'border-emerald-500' : isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'}
+          ${isDragging ? 'ring-4 ring-indigo-500 shadow-2xl scale-105 z-50' : ''}`}
+
+// In the handleAutoCorrect function, update the setPages call around line 820 to:
+setPages(prevPages => prevPages.map(page => {
+  const correction = corrections.find(c => c.id === page.id);
+  if (correction) {
+    const wasChanged = correction.rotation !== page.rotation || correction.mirrored !== page.mirrored;
+    return { 
+      ...page, 
+      rotation: correction.rotation, 
+      mirrored: correction.mirrored,
+      autoCorrected: wasChanged // Mark as auto-corrected if changed
+    };
+  }
+  return page;
+}));

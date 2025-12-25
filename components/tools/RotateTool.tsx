@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import * as pdfjsLib from 'pdfjs-dist';
+import { createWorker } from 'tesseract.js';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { modifyPdfPages } from '../../services/pdfService';
@@ -37,7 +38,8 @@ import {
   GripVertical,
   FlipHorizontal,
   Check,
-  Eye
+  Eye,
+  Wand2
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -54,6 +56,8 @@ interface PageItem {
   rotation: number;
   mirrored: boolean;
   noTransition?: boolean; // Flag to disable CSS transition temporarily
+  autoCorrected?: boolean; // Flag to indicate page was auto-corrected by OCR
+  ocrConfidence?: number; // OCR confidence score (0-100)
 }
 
 interface RotatePageProps {
@@ -88,8 +92,8 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
     <div
       ref={setNodeRef}
       style={style}
-      className={`relative group bg-white dark:bg-slate-800 rounded-xl border transition-all duration-200 shadow-sm overflow-hidden hover:shadow-md 
-                ${isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'}
+      className={`relative group bg-white dark:bg-slate-800 rounded-xl border-2 transition-all duration-200 shadow-sm overflow-hidden hover:shadow-md 
+                ${page.autoCorrected ? 'border-emerald-500' : isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'}
                 ${isDragging ? 'ring-4 ring-indigo-500 shadow-2xl scale-105 z-50' : ''}`}
     >
       {/* Selection Overlay/Toggle */}
@@ -182,6 +186,20 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
           {page.rotation !== 0 && (
             <div className="absolute bottom-2 left-2 bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
               {page.rotation}°
+            </div>
+          )}
+          {page.autoCorrected && (
+            <div className="absolute top-2 left-2 bg-emerald-500 text-white text-[9px] px-2 py-0.5 rounded-full font-bold shadow-lg flex items-center gap-1 z-20">
+              <Wand2 size={9} />
+              AUTO-FIXED
+            </div>
+          )}
+          {page.ocrConfidence !== undefined && (
+            <div className={`absolute bottom-2 right-2 text-white text-[9px] px-2 py-0.5 rounded-full font-bold shadow-sm ${page.ocrConfidence >= 80 ? 'bg-emerald-600' :
+              page.ocrConfidence >= 60 ? 'bg-amber-500' :
+                'bg-rose-500'
+              }`}>
+              {page.ocrConfidence.toFixed(0)}%
             </div>
           )}
         </div>
@@ -391,6 +409,11 @@ export const RotateTool = () => {
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState(0); // 0: Small (Default), 1: Medium, 2: Large
+  const [ocrProcessing, setOcrProcessing] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState({ current: 0, total: 0 });
+  const [ocrMinConfidence, setOcrMinConfidence] = useState(60); // Minimum confidence to accept (0-100)
+  const [ocrMinImprovement, setOcrMinImprovement] = useState(15); // Minimum improvement required (0-100)
+  const [ocrSettingsOpen, setOcrSettingsOpen] = useState(false); // OCR settings sidebar visibility
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -689,6 +712,155 @@ export const RotateTool = () => {
     }
   };
 
+  const handleAutoCorrect = async () => {
+    if (!file || pages.length === 0) return;
+
+    setOcrProcessing(true);
+    setOcrProgress({ current: 0, total: pages.length });
+
+    try {
+      const worker = await createWorker('eng');
+      const corrections: { id: string; rotation: number; mirrored: boolean; confidence: number; currentConfidence: number }[] = [];
+      let changesNeeded = 0;
+
+      for (let i = 0; i < pages.length; i++) {
+        const page = pages[i];
+        setOcrProgress({ current: i + 1, total: pages.length });
+
+        try {
+          // Convert canvas URL to image for OCR
+          const img = new Image();
+          img.src = page.canvasUrl;
+          await new Promise((resolve) => { img.onload = resolve; });
+
+          // Test all 4 rotations and mirror states
+          const tests = [
+            { rotation: 0, mirrored: false },
+            { rotation: 90, mirrored: false },
+            { rotation: 180, mirrored: false },
+            { rotation: 270, mirrored: false },
+            { rotation: 0, mirrored: true },
+            { rotation: 90, mirrored: true },
+            { rotation: 180, mirrored: true },
+            { rotation: 270, mirrored: true },
+          ];
+
+          // First check current orientation
+          const currentCanvas = document.createElement('canvas');
+          const currentCtx = currentCanvas.getContext('2d');
+          if (currentCtx) {
+            currentCanvas.width = img.width;
+            currentCanvas.height = img.height;
+            currentCtx.drawImage(img, 0, 0);
+            const currentResult = await worker.recognize(currentCanvas);
+            var currentConfidence = currentResult.data.confidence;
+          } else {
+            var currentConfidence = 0;
+          }
+
+          let bestConfig = { rotation: page.rotation, mirrored: page.mirrored, confidence: currentConfidence };
+
+          for (const test of tests) {
+            // Skip current configuration
+            if (test.rotation === page.rotation && test.mirrored === page.mirrored) continue;
+            // Create a temporary canvas with the test rotation/mirror
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) continue;
+
+            // Set canvas size based on rotation
+            if (test.rotation === 90 || test.rotation === 270) {
+              canvas.width = img.height;
+              canvas.height = img.width;
+            } else {
+              canvas.width = img.width;
+              canvas.height = img.height;
+            }
+
+            // Apply transformations
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate((test.rotation * Math.PI) / 180);
+            if (test.mirrored) {
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(img, -img.width / 2, -img.height / 2);
+            ctx.restore();
+
+            // Run OCR on this configuration
+            const { data } = await worker.recognize(canvas);
+
+            // Use user-configurable thresholds
+            const confidenceImprovement = data.confidence - bestConfig.confidence;
+            const minImprovement = bestConfig.confidence >= 70 ? ocrMinImprovement + 5 : ocrMinImprovement;
+            if (data.confidence >= ocrMinConfidence && confidenceImprovement > minImprovement) {
+              bestConfig = {
+                rotation: test.rotation,
+                mirrored: test.mirrored,
+                confidence: data.confidence
+              };
+            }
+          }
+
+          // Track if change is needed
+          if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored) {
+            changesNeeded++;
+          }
+
+          corrections.push({
+            id: page.id,
+            rotation: bestConfig.rotation,
+            mirrored: bestConfig.mirrored,
+            confidence: bestConfig.confidence,
+            currentConfidence: currentConfidence
+          });
+
+        } catch (err) {
+          console.error(`OCR failed for page ${page.originalIndex + 1}:`, err);
+          // Keep original orientation if OCR fails
+          corrections.push({
+            id: page.id,
+            rotation: page.rotation,
+            mirrored: page.mirrored,
+            confidence: 0,
+            currentConfidence: 0
+          });
+        }
+      }
+
+      await worker.terminate();
+
+      // Check if any changes are needed
+      if (changesNeeded === 0) {
+        alert(t('rotate_tool.no_corrections_needed'));
+        return;
+      }
+
+      // Apply all corrections
+      setPages(prevPages => prevPages.map(page => {
+        const correction = corrections.find(c => c.id === page.id);
+        if (correction) {
+          const wasChanged = correction.rotation !== page.rotation || correction.mirrored !== page.mirrored;
+          return { ...page, rotation: correction.rotation, mirrored: correction.mirrored, autoCorrected: wasChanged, ocrConfidence: correction.confidence };
+        }
+        return page;
+      }));
+
+      // Show summary with disclaimer
+      alert(
+        t('rotate_tool.corrections_applied', { count: changesNeeded, total: pages.length }) +
+        '\n\n⚠️ ' + t('rotate_tool.ocr_disclaimer')
+      );
+
+    } catch (error) {
+      console.error('Auto-correction failed:', error);
+      alert(t('rotate_tool.auto_correct_failed'));
+    } finally {
+      setOcrProcessing(false);
+      setOcrProgress({ current: 0, total: 0 });
+    }
+  };
+
   const changeFile = () => {
     setFile(null);
     setPages([]);
@@ -800,6 +972,72 @@ export const RotateTool = () => {
               <RotateCw size={18} />
             </button>
           </div>
+
+          {/* OCR Settings Panel */}
+          <div className="flex flex-wrap items-center gap-2 bg-purple-50 dark:bg-purple-900/20 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800">
+            <div className="text-xs font-bold text-purple-700 dark:text-purple-300 whitespace-nowrap">
+              OCR Settings:
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label className="text-[10px] text-purple-600 dark:text-purple-400 whitespace-nowrap">
+                Min Confidence:
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={ocrMinConfidence}
+                onChange={(e) => setOcrMinConfidence(Number(e.target.value))}
+                className="w-14 px-2 py-1 text-xs rounded border border-purple-300 dark:border-purple-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
+                title="Minimum OCR confidence required to accept a rotation (0-100%)"
+              />
+              <span className="text-[10px] text-purple-600 dark:text-purple-400">%</span>
+            </div>
+
+            <div className="w-px h-4 bg-purple-300 dark:bg-purple-600"></div>
+
+            <div className="flex items-center gap-2">
+              <label className="text-[10px] text-purple-600 dark:text-purple-400 whitespace-nowrap">
+                Min Improvement:
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={ocrMinImprovement}
+                onChange={(e) => setOcrMinImprovement(Number(e.target.value))}
+                className="w-14 px-2 py-1 text-xs rounded border border-purple-300 dark:border-purple-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
+                title="Minimum confidence improvement required to change orientation (0-100%)"
+              />
+              <span className="text-[10px] text-purple-600 dark:text-purple-400">%</span>
+            </div>
+          </div>
+
+
+          <button
+            onClick={handleAutoCorrect}
+            disabled={ocrProcessing || processing}
+            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition-colors flex items-center gap-2 border border-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            title={t("rotate_tool.auto_correct")}
+          >
+            {ocrProcessing ? (
+              <>
+                <Loader2 size={18} className="animate-spin" />
+                <span className="hidden sm:inline">
+                  {ocrProgress.current > 0
+                    ? `${t("rotate_tool.analyzing")} (${ocrProgress.current}/${ocrProgress.total})`
+                    : t("rotate_tool.analyzing")}
+                </span>
+              </>
+            ) : (
+              <>
+                <Wand2 size={18} />
+                <span className="hidden sm:inline">{t("rotate_tool.auto_correct")}</span>
+              </>
+            )}
+          </button>
+
 
           <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mx-2 hidden md:flex">
             <button
