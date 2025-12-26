@@ -1,17 +1,27 @@
 RewriteEngine On
 RewriteBase /pdf-tools/
 
-# 1. MIME Types
+# 1. MIME Types & Headers
 <IfModule mod_mime.c>
   AddType application/javascript .js .mjs
   AddType text/css .css
   AddType application/manifest+json .webmanifest
   AddType application/json .json
+  AddType image/png .png
+</IfModule>
+
+# Force fresh manifest and icons during fixes
+<IfModule mod_headers.c>
+  <FilesMatch "\.(webmanifest|js|png)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires 0
+  </FilesMatch>
 </IfModule>
 
 # 2. Static File Mapping (Explicit)
 # Map known root-level static files to the dist folder
-RewriteRule ^(favicon\.ico|manifest\.webmanifest|sw\.js|registerSW\.js|robots\.txt|sitemap\.xml|PDF-Gator-Fav\.png|PDF-Gator-Icon-v2.png|AdventHealth\.png|metadata\.json)$ dist/$1 [L]
+RewriteRule ^(favicon\.ico|manifest\.webmanifest|sw\.js|registerSW\.js|robots\.txt|sitemap\.xml|PDF-Gator-Fav\.png|PDF-Gator-Icon-v2\.png|pwa-192x192\.png|pwa-512x512\.png|metadata\.json)$ dist/$1 [L]
 RewriteRule ^locales/(.*)$ dist/locales/$1 [L]
 
 # 3. Assets Mapping

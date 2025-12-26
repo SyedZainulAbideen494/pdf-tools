@@ -20,10 +20,10 @@ export default defineConfig(({ mode }) => {
       env.VITE_USE_SSL === 'true' ? basicSsl() : [],
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'auto', // changed from 'inline' to 'auto' to let it handle registration script better
-        includeAssets: ['PDF-Gator-Icon-v2.png', 'PDF-Gator-Fav.png', 'gator.svg'],
+        injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
+        includeAssets: ['favicon.ico', 'PDF-Gator-Icon-v2.png', 'PDF-Gator-Fav.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
-          name: 'PDF Gator Tools',
+          name: 'PDF Gator - Free & Secure PDF Tools',
           short_name: 'PDFGator',
           description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
           theme_color: '#4f46e5',
@@ -34,28 +34,28 @@ export default defineConfig(({ mode }) => {
           scope: base,
           icons: [
             {
-              src: `${base}PDF-Gator-Icon-v2.png`,
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any'
             },
             {
-              src: `${base}PDF-Gator-Icon-v2.png`,
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any'
             },
             {
-              src: `${base}PDF-Gator-Icon-v2.png`,
-              sizes: 'any',
+              src: 'pwa-512x512.png',
+              sizes: '512x512',
               type: 'image/png',
-              purpose: 'maskable any'
+              purpose: 'maskable'
             }
           ]
         },
         workbox: {
-          globPatterns: isProd ? ['**/*.{js,css,html,ico,png,svg,jpeg,mjs}'] : [],
-          maximumFileSizeToCacheInBytes: 7 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpeg,mjs}'], // Always cache assets even in dev for easier debugging
+          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // increased to 10MB as some PDF workers are large
           cleanupOutdatedCaches: true,
           sourcemap: false
         },
