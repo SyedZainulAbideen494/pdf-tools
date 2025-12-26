@@ -1332,32 +1332,7 @@ export const RotateTool = () => {
         return;
       }
 
-      // Pages are already updated in real-time, no need to reapply
-      // Commenting out to avoid duplicate updates
-      // setPages(prevPages => prevPages.map(page => {
-      // Don't update pages that user has manually locked
-      if (page.userLocked) {
-        console.log(`🔒 Preserving user changes for page ${page.originalIndex + 1}`);
-        return page;
-      }
-
-      const correction = corrections.find(c => c.id === page.id);
-      if (correction) {
-        const wasChanged = correction.rotation !== page.rotation ||
-          correction.mirrored !== page.mirrored ||
-          correction.mirroredV !== page.mirroredV;
-        return {
-          ...page,
-          rotation: correction.rotation,
-          mirrored: correction.mirrored,
-          mirroredV: correction.mirroredV,
-          autoCorrected: wasChanged,
-          ocrConfidence: correction.confidence
-        };
-      }
-      return page;
-      // }));
-
+      // Pages are already updated in real-time (lines 1284-1296), no need to reapply
       // Show summary with disclaimer
       alert(
         t('rotate_tool.corrections_applied', { count: changesNeeded, total: pages.length }) +
