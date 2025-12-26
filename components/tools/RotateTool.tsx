@@ -41,7 +41,9 @@ import {
   Eye,
   Wand2,
   FlipVertical,
-  FileX
+  FileX,
+  Maximize,
+  Minimize
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -325,6 +327,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
   const [rendering, setRendering] = useState(false);
   const [ocrRunning, setOcrRunning] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [pdfPage, setPdfPage] = useState<any>(null);
 
   const handleAutoCorrectPage = async () => {
@@ -442,6 +445,40 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
     renderPage();
   }, [pdfPage, scale]);
 
+  // Fit to Page - calculates scale to fit entire page in container
+  const handleFitToPage = () => {
+    if (!canvasRef.current || !containerRef.current || !pdfPage) return;
+
+    const container = containerRef.current;
+    const containerWidth = container.clientWidth - 64; // Account for padding
+    const containerHeight = container.clientHeight - 64;
+
+    const viewport = pdfPage.getViewport({ scale: 1.0 });
+    const pageWidth = rotation % 180 === 0 ? viewport.width : viewport.height;
+    const pageHeight = rotation % 180 === 0 ? viewport.height : viewport.width;
+
+    const scaleX = containerWidth / pageWidth;
+    const scaleY = containerHeight / pageHeight;
+    const newScale = Math.min(scaleX, scaleY, 3.0); // Cap at 3.0x
+
+    setScale(Math.max(0.2, newScale)); // Minimum 0.2x
+  };
+
+  // Fit to Width - calculates scale to fit page width in container
+  const handleFitToWidth = () => {
+    if (!canvasRef.current || !containerRef.current || !pdfPage) return;
+
+    const container = containerRef.current;
+    const containerWidth = container.clientWidth - 64; // Account for padding
+
+    const viewport = pdfPage.getViewport({ scale: 1.0 });
+    const pageWidth = rotation % 180 === 0 ? viewport.width : viewport.height;
+
+    const newScale = containerWidth / pageWidth;
+
+    setScale(Math.max(0.2, Math.min(newScale, 3.0))); // Between 0.2x and 3.0x
+  };
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
@@ -451,23 +488,39 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
             <p className="text-xs text-slate-500 dark:text-slate-400">{t("Page")} {pageIndex + 1} • {rotation}° {t("Rotate")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-2">
-              <button
-                onClick={() => setScale(s => Math.max(0.2, s - 0.2))}
-                className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
-                title="Zoom Out"
-              >
-                <ZoomOut size={18} />
-              </button>
-              <span className="px-3 flex items-center text-xs font-bold text-slate-600 dark:text-slate-300 min-w-[60px] justify-center">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 mr-2 gap-3">
+              <ZoomOut size={16} className="text-slate-500 dark:text-slate-400" />
+              <input
+                type="range"
+                min="10"
+                max="300"
+                step="10"
+                value={Math.round(scale * 100)}
+                onChange={(e) => setScale(parseInt(e.target.value) / 100)}
+                className="w-32 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                style={{
+                  background: `linear-gradient(to right, rgb(79 70 229) 0%, rgb(79 70 229) ${((scale * 100 - 10) / 290) * 100}%, rgb(226 232 240) ${((scale * 100 - 10) / 290) * 100}%, rgb(226 232 240) 100%)`
+                }}
+                title="Zoom Level"
+              />
+              <ZoomIn size={16} className="text-slate-500 dark:text-slate-400" />
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300 min-w-[45px] text-center">
                 {Math.round(scale * 100)}%
               </span>
+              <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1"></div>
               <button
-                onClick={() => setScale(s => Math.min(3.0, s + 0.2))}
-                className="p-2 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
-                title="Zoom In"
+                onClick={handleFitToPage}
+                className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                title="Fit to Page"
               >
-                <ZoomIn size={18} />
+                <Maximize size={16} />
+              </button>
+              <button
+                onClick={handleFitToWidth}
+                className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                title="Fit to Width"
+              >
+                <Minimize size={16} />
               </button>
             </div>
             <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mr-4">
@@ -515,7 +568,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto p-8 bg-slate-100 dark:bg-slate-950 flex justify-center items-center">
+        <div ref={containerRef} className="flex-1 overflow-auto p-8 bg-slate-100 dark:bg-slate-950 flex justify-center items-center">
           <div className="relative flex items-center justify-center">
             <canvas
               ref={canvasRef}
