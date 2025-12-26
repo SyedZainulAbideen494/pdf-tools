@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
@@ -22,6 +22,45 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
   const { isInstallable, installApp } = usePWA();
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Font size control (small, medium, large)
+  const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>(() => {
+    const saved = localStorage.getItem('pdf-gator-sidebar-font-size');
+    return (saved as 'small' | 'medium' | 'large') || 'medium';
+  });
+
+  const handleFontSizeChange = (size: 'small' | 'medium' | 'large') => {
+    setFontSize(size);
+    localStorage.setItem('pdf-gator-sidebar-font-size', size);
+  };
+
+  // Font size classes
+  const fontSizeClasses = {
+    small: {
+      title: 'text-xs',
+      desc: 'text-[10px]',
+      category: 'text-[9px]',
+      search: 'text-xs',
+      icon: 16,
+      badge: 'text-[9px]'
+    },
+    medium: {
+      title: 'text-sm',
+      desc: 'text-[11px]',
+      category: 'text-[10px]',
+      search: 'text-sm',
+      icon: 18,
+      badge: 'text-[10px]'
+    },
+    large: {
+      title: 'text-base',
+      desc: 'text-xs',
+      category: 'text-[11px]',
+      search: 'text-base',
+      icon: 20,
+      badge: 'text-[11px]'
+    }
+  };
 
   const menuCategories = useMemo(() => [
     {
@@ -161,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                 placeholder={t('Search tools...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-slate-100 dark:bg-slate-700/50 border-2 border-transparent focus:border-indigo-500/50 rounded-xl text-sm focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className={`w-full pl-10 pr-4 py-2 bg-slate-100 dark:bg-slate-700/50 border-2 border-transparent focus:border-indigo-500/50 rounded-xl ${fontSizeClasses[fontSize].search} focus:ring-4 focus:ring-indigo-500/10 transition-all outline-none text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500`}
               />
               {searchQuery && (
                 <button
@@ -174,12 +213,70 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
             </div>
           </div>
 
+          {/* Font Size Slider - Sleek 3-Point Control */}
+          <div className="px-5 pb-3">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div className="flex-1 flex items-center gap-2">
+                <div className="relative flex-1">
+                  {/* Slider Track */}
+                  <div className="h-0.5 bg-slate-200 dark:bg-slate-700 rounded-full"></div>
+
+                  {/* Active Track */}
+                  <div
+                    className="absolute top-0 left-0 h-0.5 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-300"
+                    style={{
+                      width: fontSize === 'small' ? '0%' : fontSize === 'medium' ? '50%' : '100%'
+                    }}
+                  ></div>
+
+                  {/* Slider Points */}
+                  <div className="absolute top-1/2 -translate-y-1/2 w-full flex justify-between px-0">
+                    <button
+                      onClick={() => handleFontSizeChange('small')}
+                      className={`w-3 h-3 rounded-full transition-all duration-200 ${fontSize === 'small'
+                        ? 'bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md scale-125 ring-2 ring-indigo-200 dark:ring-indigo-900'
+                        : 'bg-slate-300 dark:bg-slate-600 hover:bg-slate-400 dark:hover:bg-slate-500 hover:scale-110'
+                        }`}
+                      aria-label="Small font"
+                      title="Small"
+                    ></button>
+                    <button
+                      onClick={() => handleFontSizeChange('medium')}
+                      className={`w-3 h-3 rounded-full transition-all duration-200 ${fontSize === 'medium'
+                        ? 'bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md scale-125 ring-2 ring-indigo-200 dark:ring-indigo-900'
+                        : 'bg-slate-300 dark:bg-slate-600 hover:bg-slate-400 dark:hover:bg-slate-500 hover:scale-110'
+                        }`}
+                      aria-label="Medium font"
+                      title="Medium"
+                    ></button>
+                    <button
+                      onClick={() => handleFontSizeChange('large')}
+                      className={`w-3 h-3 rounded-full transition-all duration-200 ${fontSize === 'large'
+                        ? 'bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md scale-125 ring-2 ring-indigo-200 dark:ring-indigo-900'
+                        : 'bg-slate-300 dark:bg-slate-600 hover:bg-slate-400 dark:hover:bg-slate-500 hover:scale-110'
+                        }`}
+                      aria-label="Large font"
+                      title="Large"
+                    ></button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Size Labels */}
+              <div className="flex items-center gap-1">
+                <span className={`text-[9px] font-medium transition-colors ${fontSize === 'small' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>A</span>
+                <span className={`text-[11px] font-medium transition-colors ${fontSize === 'medium' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>A</span>
+                <span className={`text-[13px] font-medium transition-colors ${fontSize === 'large' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>A</span>
+              </div>
+            </div>
+          </div>
+
           {/* Navigation */}
           <nav className="flex-1 px-4 pb-4 pt-2 space-y-6 overflow-y-auto custom-scrollbar">
             {filteredCategories.length > 0 ? (
               filteredCategories.map((category) => (
                 <div key={category.title} className="space-y-2">
-                  <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest px-3 mb-3 flex items-center gap-2">
+                  <div className={`${fontSizeClasses[fontSize].category} font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest px-3 mb-3 flex items-center gap-2`}>
                     <span className={`w-1 h-1 rounded-full ${category.headerColor || 'bg-indigo-500'}`} />
                     {category.title}
                   </div>
@@ -207,16 +304,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                               : `${item.color} group-hover:scale-110`
                             }
                           `}>
-                            <item.icon size={18} className={activeTool === item.id ? '' : 'transition-transform group-hover:rotate-12'} />
-                            <span className={`absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold border-2 border-white dark:border-slate-800 shadow-sm ${activeTool === item.id ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-300'}`}>
+                            <item.icon size={fontSizeClasses[fontSize].icon} className={activeTool === item.id ? '' : 'transition-transform group-hover:rotate-12'} />
+                            <span className={`absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center ${fontSizeClasses[fontSize].badge} font-bold border-2 border-white dark:border-slate-800 shadow-sm ${activeTool === item.id ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-300'}`}>
                               {globalIndex}
                             </span>
                           </div>
                           <div className="min-w-0">
-                            <div className="font-semibold text-sm truncate leading-snug">
+                            <div className={`font-semibold ${fontSizeClasses[fontSize].title} truncate leading-snug`}>
                               {item.label}
                             </div>
-                            <div className={`text-[11px] truncate ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
+                            <div className={`${fontSizeClasses[fontSize].desc} truncate ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
                               {item.desc}
                             </div>
                           </div>

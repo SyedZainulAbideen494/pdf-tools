@@ -7,6 +7,7 @@ import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as F
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
 
@@ -476,6 +477,8 @@ export const RepairTool = () => {
                         icon={activeTab === 'repair' ? Wrench : activeTab === 'analyze' ? Activity : AlertTriangle}
                     />
 
+                    <EthicalGuidelinesWarning toolId="repair" />
+
                     {/* Tab Switcher */}
                     <div className="flex justify-center">
                         <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700">
@@ -592,6 +595,8 @@ export const RepairTool = () => {
                         </button>
                     </div>
                 </div>
+
+                <EthicalGuidelinesWarning toolId="repair" />
 
                 <div className="flex flex-col lg:flex-row gap-8 items-start">
                     {/* File List - Shared between both modes now */}

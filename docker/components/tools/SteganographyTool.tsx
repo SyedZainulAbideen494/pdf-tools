@@ -5,6 +5,7 @@ import { UploadedFile } from '../../types';
 import { Eye, Download, AlertCircle, Loader2, FileCheck, Shield, CheckCircle, XCircle, AlertTriangle, Info, Trash2, FileUp, Lock } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, PDFName, PDFRef, PDFDict } from 'pdf-lib';
 
@@ -1182,6 +1183,8 @@ export const SteganographyTool = () => {
                 }
                 icon={mode === 'detect' ? Eye : mode === 'create' ? Lock : Download}
             />
+
+            <EthicalGuidelinesWarning toolId="steganography" />
 
             {/* Mode Tabs */}
             <div className="flex justify-center -mt-6 mb-12">

@@ -27,7 +27,7 @@ import { Footer } from './components/Footer';
 
 
 
-
+import { EULADialog } from './components/EULADialog';
 import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
@@ -59,6 +59,16 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const { theme, toggleTheme } = useTheme();
   const { isInstallable } = usePWA();
+
+  // Check if user has accepted EULA
+  const [eulaAccepted, setEulaAccepted] = useState(() => {
+    return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
+  });
+
+  // Control EULA dialog visibility (can be shown again from footer)
+  const [showEulaDialog, setShowEulaDialog] = useState(() => {
+    return localStorage.getItem('pdf-gator-eula-accepted') !== 'true';
+  });
 
   const { t, i18n } = useTranslation();
 
@@ -270,8 +280,22 @@ export default function App() {
           </div>
         </main>
 
-        <Footer onSelectTool={handleToolChange} />
+        <Footer
+          onSelectTool={handleToolChange}
+          onShowEula={() => setShowEulaDialog(true)}
+        />
       </div>
+
+      {/* EULA Dialog - Shows on first use or when triggered from footer */}
+      {showEulaDialog && (
+        <EULADialog
+          onAccept={() => {
+            setEulaAccepted(true);
+            setShowEulaDialog(false);
+          }}
+          onClose={() => setShowEulaDialog(false)}
+        />
+      )}
     </div>
   );
 }

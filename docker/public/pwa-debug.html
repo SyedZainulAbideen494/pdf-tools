@@ -1,9 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PWA Debug Helper</title>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/png" href="../PDF-Gator-Fav.png" />
+    <link rel="shortcut icon" type="image/png" href="../PDF-Gator-Fav.png" />
+    <link rel="apple-touch-icon" href="../PDF-Gator-Fav.png" />
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
@@ -12,13 +18,15 @@
             padding: 20px;
             background: #f5f5f5;
         }
+
         .card {
             background: white;
             padding: 30px;
             border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
             margin-bottom: 20px;
         }
+
         button {
             background: #4f46e5;
             color: white;
@@ -30,9 +38,11 @@
             font-weight: 600;
             margin: 5px;
         }
+
         button:hover {
             background: #4338ca;
         }
+
         .status {
             padding: 10px;
             border-radius: 6px;
@@ -40,14 +50,41 @@
             font-family: monospace;
             font-size: 12px;
         }
-        .success { background: #d1fae5; color: #065f46; }
-        .error { background: #fee2e2; color: #991b1b; }
-        .info { background: #dbeafe; color: #1e40af; }
-        h1 { color: #1f2937; margin-top: 0; }
-        h2 { color: #4b5563; font-size: 18px; margin-top: 20px; }
-        code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        h1 {
+            color: #1f2937;
+            margin-top: 0;
+        }
+
+        h2 {
+            color: #4b5563;
+            font-size: 18px;
+            margin-top: 20px;
+        }
+
+        code {
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
     </style>
 </head>
+
 <body>
     <div class="card">
         <h1>🔧 PWA Debug Helper</h1>
@@ -77,7 +114,8 @@
             <li>Wait 3-5 seconds for the page to load</li>
             <li>Check if the install badge appears in the sidebar</li>
         </ol>
-        <p><strong>Note:</strong> The <code>beforeinstallprompt</code> event may not fire in all browsers or situations. Chrome/Edge on desktop typically require HTTPS, but localhost is exempt.</p>
+        <p><strong>Note:</strong> The <code>beforeinstallprompt</code> event may not fire in all browsers or situations.
+            Chrome/Edge on desktop typically require HTTPS, but localhost is exempt.</p>
     </div>
 
     <script>
@@ -103,10 +141,10 @@
             try {
                 // Clear localStorage
                 localStorage.clear();
-                
+
                 // Clear sessionStorage
                 sessionStorage.clear();
-                
+
                 // Unregister service workers
                 if ('serviceWorker' in navigator) {
                     const registrations = await navigator.serviceWorker.getRegistrations();
@@ -114,7 +152,7 @@
                         await registration.unregister();
                     }
                 }
-                
+
                 // Clear caches
                 if ('caches' in window) {
                     const cacheNames = await caches.keys();
@@ -122,7 +160,7 @@
                         await caches.delete(name);
                     }
                 }
-                
+
                 showStatus('✅ All site data cleared! Close this tab and reopen the app.', 'success');
             } catch (error) {
                 showStatus('❌ Error: ' + error.message, 'error');
@@ -179,4 +217,5 @@
         });
     </script>
 </body>
+
 </html>

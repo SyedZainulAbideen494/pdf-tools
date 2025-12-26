@@ -6,15 +6,27 @@ import gatorLogo from '../src/PDF_Gator_New_Logo.svg';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
+  onShowEula?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
+export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
   const [isVisible, setIsVisible] = React.useState(() => {
     const saved = localStorage.getItem('pdf-gator-footer-visible');
     return saved !== 'false';
   });
+
+  // Get EULA acceptance date
+  const eulaAcceptedDate = React.useMemo(() => {
+    const dateStr = localStorage.getItem('pdf-gator-eula-accepted-date');
+    if (!dateStr) return null;
+    try {
+      return new Date(dateStr);
+    } catch {
+      return null;
+    }
+  }, []);
 
   const toggleFooter = () => {
     const newState = !isVisible;
@@ -86,6 +98,41 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool }) => {
               <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.help')}</button>
               <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.about')}</button>
               <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.privacy')}</button>
+
+              {/* EULA Link with Acceptance Date */}
+              {onShowEula && (
+                <div className="relative group/eula">
+                  <button
+                    onClick={onShowEula}
+                    className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1"
+                  >
+                    <Shield size={10} />
+                    {t('footer.eula')}
+                  </button>
+
+                  {/* EULA Acceptance Date Tooltip */}
+                  {eulaAcceptedDate && (
+                    <div className="absolute left-0 bottom-full mb-2 w-48 p-2 bg-slate-900 dark:bg-slate-800 text-slate-50 dark:text-slate-200 text-[9px] font-medium leading-relaxed rounded-lg opacity-0 invisible group-hover/eula:opacity-100 group-hover/eula:visible transition-all duration-200 transform translate-y-1 group-hover/eula:translate-y-0 shadow-xl border border-slate-700/50 z-50">
+                      <div className="font-semibold text-emerald-400 mb-1">{t('footer.eula_accepted')}</div>
+                      <div className="text-slate-300">
+                        {eulaAcceptedDate.toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}
+                      </div>
+                      <div className="text-slate-400 text-[8px] mt-0.5">
+                        {eulaAcceptedDate.toLocaleTimeString(undefined, {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit'
+                        })}
+                      </div>
+                      <div className="absolute -bottom-1 left-4 w-2 h-2 bg-slate-900 dark:bg-slate-800 rotate-45 border-r border-b border-slate-700/50"></div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
