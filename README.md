@@ -1,304 +1,147 @@
-
 # 🐊 PDF Gator - Complete PDF Toolkit
 
 **Your privacy-first, all-in-one PDF solution** - Process PDFs entirely in your browser with zero server uploads. Fast, secure, and feature-rich.
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](https://github.com/zafrullakhan001/pdf-tools)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Docker](https://img.shields.io/badge/docker-ready-brightgreen.svg)](DOCKER_DEPLOYMENT.md)
-[![PWA](https://img.shields.io/badge/PWA-enabled-purple.svg)](https://web.dev/progressive-web-apps/)
+[![Version](https://img.shields.io/badge/version-1.6.0-6366f1.svg?style=for-the-badge)](https://github.com/zafrullakhan001/pdf-tools)
+[![License](https://img.shields.io/badge/license-MIT-10b981.svg?style=for-the-badge)](LICENSE)
+[![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg?style=for-the-badge)](docs/DOCKER_DEPLOYMENT.md)
+[![PWA](https://img.shields.io/badge/PWA-enabled-9333ea.svg?style=for-the-badge)](https://web.dev/progressive-web-apps/)
+[![React 19](https://img.shields.io/badge/React-19-61dafb.svg?style=for-the-badge)](https://react.dev/)
 
 ---
 
 ## ✨ Why PDF Gator?
 
-- 🔒 **100% Privacy** - All processing happens in your browser. Your files never leave your device.
-- 🚀 **Lightning Fast** - No uploads, no waiting. Instant processing with modern web technologies.
-- 🎨 **Beautiful UI** - Modern, responsive design with dark mode support.
-- 🤖 **AI-Powered** - Intelligent form filling and document analysis using Google Gemini.
-- 📱 **Progressive Web App** - Install on any device and use offline.
-- 🌍 **Multi-language** - Full internationalization support (i18next).
-- 🆓 **Completely Free** - No subscriptions, no hidden fees, no limits.
+*   🔒 **100% Privacy** - All processing happens in your browser. Your files never leave your device.
+*   🚀 **Lightning Fast** - No uploads, no waiting. Instant processing with modern web technologies.
+*   🎨 **Premium UI** - Sleek, responsive design with dark mode, glassmorphism, and smooth animations.
+*   🤖 **AI-Powered** - Intelligent form filling and document analysis using Google Gemini.
+*   📱 **Offline Ready** - Progressive Web App support allows use without an internet connection.
+*   🌍 **Global Support** - Full internationalization for English, Arabic, and Hindi.
+*   🆓 **Open Source** - Completely free, no subscriptions, no limits.
 
 ---
 
-## 🛠️ Complete Feature Set
+## 🛠️ Feature-Rich Toolkit
 
-### 📄 Document Management
-- **📖 PDF Viewer & Reader** - Advanced viewer with zoom, rotation, and text selection
-- **✍️ Annotate & Edit** - Add text, drawings, highlights, shapes, and comments
-- **✒️ Digital Signatures** - Sign documents with handwritten or typed signatures
-- **🔏 Certificate Signing** - Create and verify digitally signed PDFs with certificates
-- **🔀 Merge PDFs** - Combine multiple files with drag-and-drop reordering
-- **✂️ Split PDFs** - Extract pages by range or split into individual files
-- **🔄 Reorganize Pages** - Reorder, delete, duplicate, and rotate pages visually
-- **🔃 Rotate PDFs** - Rotate pages individually or in bulk (90°, 180°, 270°)
+### 📄 Advanced Document Management
+*   **📖 Pro Viewer** - Advanced PDF reader with book-mode, full-screen, and smooth pan controls.
+*   **✍️ Annotate & Edit** - Add text, highlights, stamps, and shapes directly to your PDFs.
+*   **🔀 Visual Reorganize** - Drag-and-drop page reordering with real-time preview and bulk actions.
+*   **✂️ Precision Split** - Extract specific ranges or split by page with ease.
+*   **🔃 Batch Rotate** - Rotate pages individually or in bulk with instant visual feedback.
 
-### 🎨 Customization & Enhancement
-- **🔢 Page Numbers** - Add customizable page numbers with batch processing support
-- **💧 Watermarks** - Add text or image watermarks with position control
-- **📝 Metadata Editor** - Edit title, author, subject, keywords with SEO checklist
-- **🔄 Format Conversion** - Convert PDFs to/from images, Word, Excel, and more
+### 🔍 Intelligence & Forensics
+*   **🧠 Advanced OCR** - Extract text from scans with user-tunable contrast, sharpness, and quality filters.
+*   **🕵️ Steganography** - Detect and extract hidden data (EOF Injection, Zero-Width, SNOW) with ethical guidelines.
+*   **🛠️ Smart Repair** - Recover data from corrupted PDFs by fixing headers and cross-reference tables.
+*   **🤖 AI Form Filler** - Automatically map and fill form fields across multiple documents using AI.
 
-### 🔐 Security & Privacy
-- **🔒 Encrypt & Protect** - Password protection with AES-256 encryption
-- **🔓 Decrypt PDFs** - Remove passwords while preserving quality
-- **#️⃣ Hash Generator** - Generate SHA-256 hashes for integrity verification
-- **🕵️ Steganography Detection** - Detect hidden data, EOF injection, zero-width characters, and SNOW
+### 🔐 Security & Trust
+*   **✒️ Digital Signatures** - Sign documents using handwritten signatures or digital certificates (P12).
+*   **🔒 High-Grade Encryption** - Secure your files with AES-256 password protection.
+*   **🔓 Password Removal** - Decrypt PDFs and remove restrictions while maintaining quality.
+*   **#️⃣ Integrity Check** - Generate SHA-256 hashes to verify document authenticity.
 
-### 🔧 Advanced Tools
-- **📋 Automated Form Filler** - AI-powered batch form filling across multiple documents
-- **🛠️ PDF Repair** - Recover corrupted PDFs by fixing headers and cross-references
-- **🗜️ Compress & Optimize** - Reduce file size with quality presets (Lossless, 150 DPI, 72 DPI, Custom)
-
-### 📚 Resources
-- **❓ Help & Support** - Comprehensive FAQ and usage guides
-- **🔐 Privacy Guides** - Learn about secure PDF handling and best practices
-- **ℹ️ About** - Application information and version details
+### 🎨 Personalization
+*   **🔢 Dynamic Numbering** - Add customizable page numbers with batch processing support.
+*   **💧 Pro Watermarks** - Overlay text or image watermarks with precise opacity and position control.
+*   **📝 Metadata Master** - Edit document properties with an integrated SEO checklist.
+*   **🔄 Universal Converter** - Convert between PDF and various formats (Images, Word, etc.).
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Deployment Options
 
-### Option 1: Docker Deployment (Recommended) 🐳
+### 🐳 Option 1: Docker (Recommended for Production)
 
-The fastest way to get PDF Gator running in production:
-
-```bash
-# Clone the repository
-git clone https://github.com/zafrullakhan001/pdf-tools.git
-cd pdf-tools/docker
-
-# Windows
-deploy.bat
-
-# Linux/Mac
-chmod +x deploy.sh
-./deploy.sh
-
-# Or use Docker Compose
-docker compose up -d --build
-```
-
-**Access at:** `http://localhost:8080`
-
-**Docker Features:**
-- ✅ One-command deployment
-- ✅ Production-ready Nginx configuration
-- ✅ Optimized multi-stage build (~100-150 MB)
-- ✅ Health checks and auto-restart
-- ✅ Gzip compression enabled
-- ✅ Security headers configured
-- ✅ Perfect for self-hosting
-
-**📖 Full Docker Documentation:**
-- [Docker Deployment Guide](DOCKER_DEPLOYMENT.md) - Complete deployment instructions
-- [Quick Start Guide](docker/QUICK_START.md) - Get running in 5 minutes
-- [Docker README](docker/README.md) - Advanced configuration
-
-### Option 2: Local Development
-
-**Prerequisites:** Node.js 18+ and npm
+The fastest and most isolated way to deploy PDF Gator. Optimized for performance and security.
 
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://github.com/zafrullakhan001/pdf-tools.git
 cd pdf-tools
 
+# 2. Automated deployment (Choose your OS)
+# Windows:
+cd docker && .\deploy.bat
+# Linux/Mac:
+cd docker && chmod +x deploy.sh && ./deploy.sh
+
+# OR use Docker Compose directly
+docker compose up -d --build
+```
+*   **Access at:** `http://localhost:8080`
+*   **Detailed Guide:** [Docker Deployment Guide](docs/DOCKER_DEPLOYMENT.md)
+
+### 🐘 Option 2: XAMPP / Apache
+
+Ideal for local Windows environments or shared hosting that supports Apache.
+
+```bash
+# 1. Build the project
+npm run build
+
+# 2. Configure Apache
+# Ensure .htaccess is in your root folder and mod_rewrite is enabled.
+# Access your app at http://localhost/pdf-tools/
+```
+*   **Detailed Guide:** [Apache Setup Guide](docs/APACHE-SETUP.md)
+
+### ☁️ Option 3: Static Hosting (Vercel, Netlify, GitHub Pages)
+
+PDF Gator is a purely client-side SPA and can be hosted on any static provider.
+
+1.  **Vercel/Netlify**: Just point to the repository and set the build command to `npm run build` and output directory to `dist/`.
+2.  **GitHub Pages**: Use the `gh-pages` branch or a GitHub Action to deploy the `dist/` folder.
+
+### 💻 Option 4: Local Development
+
+For developers who want to contribute or customize the app.
+
+```bash
 # Install dependencies
 npm install
-
-# Set up environment (optional - for AI features)
-echo "GEMINI_API_KEY=your_api_key_here" > .env.local
 
 # Start development server
 npm run dev
 ```
-
-**Access at:** `http://localhost:5173`
-
-### Option 3: Production Build
-
-```bash
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-```
-
-The built files will be in the `dist/` folder ready for deployment to any static hosting service.
-
-#### Deploy to Subdirectory
-
-If deploying to a subdirectory (e.g., `example.com/pdf-tools/`):
-
-1. Set the base path in `.env.local`:
-   ```bash
-   VITE_BASE_PATH=/pdf-tools/
-   ```
-2. Build: `npm run build`
-3. Deploy the `dist/` contents to your subdirectory
+*   **Note:** For AI features, create a `.env.local` file with `GEMINI_API_KEY=your_key`.
 
 ---
 
 ## 🏗️ Technology Stack
 
-- **Frontend:** React 19 + TypeScript
-- **Build Tool:** Vite 6
-- **PDF Processing:** PDF-lib, PDF.js
-- **UI Framework:** TailwindCSS
-- **Icons:** Lucide React
-- **Internationalization:** i18next
-- **AI Integration:** Google Gemini API
-- **Encryption:** node-forge, AES-256
-- **PWA:** vite-plugin-pwa
-- **Deployment:** Docker + Nginx
+| Category | Technologies |
+| :--- | :--- |
+| **Core** | React 19, TypeScript, Vite 6 |
+| **PDF Logic** | PDF-lib, PDF.js, Tesseract.js |
+| **Styling** | TailwindCSS, Lucide Icons |
+| **I18n** | i18next (EN, AR, HI) |
+| **AI** | Google Gemini API (via Open Router) |
+| **Infrastructure** | Docker, Nginx, Apache (.htaccess), PWA |
 
 ---
 
-## 🌟 Key Highlights
+## 📱 Progressive Web App
 
-### Privacy-First Architecture
-All PDF processing happens **100% client-side** in your browser using WebAssembly and modern JavaScript APIs. Your files never touch our servers.
-
-### AI-Powered Intelligence
-- **Smart Form Filling:** Automatically detect and fill form fields across multiple documents
-- **Intelligent Field Mapping:** AI understands context and maps data correctly
-- **Document Analysis:** Advanced PDF structure analysis and repair
-
-### Professional Features
-- **Batch Processing:** Process multiple files simultaneously
-- **Export Options:** JSON, text, and binary export formats
-- **Quality Preservation:** Lossless compression and encryption options
-- **Advanced Security:** AES-256 encryption, digital signatures, steganography detection
-
-### Developer Friendly
-- **Open Source:** MIT licensed
-- **Well Documented:** Comprehensive guides and inline documentation
-- **Easy to Deploy:** Docker, static hosting, or CDN
-- **Extensible:** Modular architecture for easy feature additions
+Install PDF Gator on your desktop or mobile device for a native experience:
+1. Open the app in a modern browser.
+2. Click the **Install** icon in the address bar.
+3. Access all tools (except AI) even when offline!
 
 ---
 
-## 📦 Installation Methods
+## 🤝 Contributing & Support
 
-### Docker Compose (Production)
-```yaml
-version: '3.8'
-services:
-  pdf-gator:
-    build: .
-    ports:
-      - "8080:80"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-```
+We love contributions! Whether it's a bug report, feature request, or a pull request, your help is appreciated.
 
-### Static Hosting
-Deploy the `dist/` folder to:
-- **Netlify:** Drag and drop the `dist` folder
-- **Vercel:** `vercel --prod`
-- **GitHub Pages:** Push to `gh-pages` branch
-- **AWS S3:** `aws s3 sync dist/ s3://your-bucket/`
-- **Any Web Server:** Copy `dist/` contents to web root
-
-### Apache/Nginx
-See [APACHE-SETUP.md](APACHE-SETUP.md) for detailed Apache configuration.
-
----
-
-## 🔧 Configuration
-
-### Environment Variables
-
-Create a `.env.local` file:
-
-```bash
-# Optional: Base path for subdirectory deployment
-VITE_BASE_PATH=/pdf-tools/
-```
-
-### Docker Configuration
-
-Edit `docker/.env.docker`:
-
-```bash
-# Port configuration
-HOST_PORT=8080
-NGINX_PORT=80
-
-```
-
----
-
-## 📱 Progressive Web App (PWA)
-
-PDF Gator can be installed as a standalone app on any device:
-
-1. Visit the web app in your browser
-2. Click the install prompt or use browser menu
-3. Use offline with full functionality (except AI features)
-
-**PWA Features:**
-- 📴 Offline support
-- 🏠 Add to home screen
-- ⚡ Fast loading with service worker caching
-- 📱 Native app experience
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- Built with [React](https://react.dev/) and [Vite](https://vitejs.dev/)
-- PDF processing powered by [PDF-lib](https://pdf-lib.js.org/) and [PDF.js](https://mozilla.github.io/pdf.js/)
-- AI capabilities via [Google Gemini](https://ai.google.dev/)
-- Icons by [Lucide](https://lucide.dev/)
-
----
-
-## 📞 Support
-
-- **Documentation:** Check the [Help](components/tools/HelpTool.tsx) section in the app
-- **Privacy Guides:** Learn about [secure PDF handling](components/tools/PrivacyGuides.tsx)
-- **Issues:** [GitHub Issues](https://github.com/zafrullakhan001/pdf-tools/issues)
-- **Discussions:** [GitHub Discussions](https://github.com/zafrullakhan001/pdf-tools/discussions)
-
----
-
-## 🌐 Links
-
-- **Repository:** [GitHub](https://github.com/zafrullakhan001/pdf-tools)
-- **Docker Hub:** *(Coming soon)*
-
----
+*   **Issues:** [Report a Bug](https://github.com/zafrullakhan001/pdf-tools/issues)
+*   **Discussions:** [Share Ideas](https://github.com/zafrullakhan001/pdf-tools/discussions)
+*   **License:** MIT
 
 <div align="center">
-
-**Made with ❤️ for privacy-conscious PDF users everywhere**
-
-[⭐ Star this repo](https://github.com/zafrullakhan001/pdf-tools) | [🐛 Report Bug](https://github.com/zafrullakhan001/pdf-tools/issues) | [💡 Request Feature](https://github.com/zafrullakhan001/pdf-tools/issues)
-
+  <br />
+  <p><b>Made with ❤️ for the privacy-conscious community.</b></p>
+  <sub>Built by <a href="https://github.com/zafrullakhan001">Zafrulla Khan</a> and contributors.</sub>
 </div>
