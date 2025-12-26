@@ -175,7 +175,6 @@ export const OCRTool = () => {
                         // Generate multiple formats including PDF if enabled
                         const { data } = await worker.recognize(canvas, {
                             pdfTitle: file.name,
-                            pdfSourceName: file.name,
                         });
 
                         newResults.push({
