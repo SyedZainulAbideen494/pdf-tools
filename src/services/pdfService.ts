@@ -769,6 +769,7 @@ export interface PageModification {
 }
 
 export const modifyPdfPages = async (file: File, modifications: PageModification[]): Promise<Uint8Array> => {
+  console.log('🔨 modifyPdfPages called with modifications:', modifications);
   const arrayBuffer = await file.arrayBuffer();
   const sourcePdf = await PDFDocument.load(arrayBuffer);
   const newPdf = await PDFDocument.create();
@@ -780,7 +781,6 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
     if (mod.mirrored || mod.mirroredV) {
       // Mirroring requires embedding the page and drawing it flipped
       const [embeddedPage] = await newPdf.embedPdf(sourcePdf, [mod.originalIndex]);
-      const sourcePage = sourcePdf.getPages()[mod.originalIndex];
       const { width, height } = embeddedPage;
 
       // Add a page with the same dimensions
@@ -797,19 +797,15 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
       });
 
       // Apply rotation on top of the mirrored content
-      const currentRot = normalizeRotation(sourcePage.getRotation().angle);
-      if (mod.rotation !== 0) {
-        newPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
-      } else {
-        newPage.setRotation(degrees(currentRot));
-      }
+      // mod.rotation is ABSOLUTE (0, 90, 180, 270), not additive
+      console.log(`🔨 Setting rotation for page ${mod.originalIndex}: ${mod.rotation}° (mirrored: ${mod.mirrored}, mirroredV: ${mod.mirroredV})`);
+      newPage.setRotation(degrees(mod.rotation));
     } else {
       // Standard copy for non-mirrored pages
       const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
-      if (mod.rotation !== 0) {
-        const currentRot = normalizeRotation(copiedPage.getRotation().angle);
-        copiedPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
-      }
+      // mod.rotation is ABSOLUTE (0, 90, 180, 270), not additive
+      console.log(`🔨 Setting rotation for page ${mod.originalIndex}: ${mod.rotation}°`);
+      copiedPage.setRotation(degrees(mod.rotation));
       newPdf.addPage(copiedPage);
     }
   }

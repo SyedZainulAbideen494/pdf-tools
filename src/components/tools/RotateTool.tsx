@@ -69,6 +69,7 @@ interface PageItem {
   autoCorrected?: boolean; // Flag to indicate page was auto-corrected by OCR
   manuallyFixed?: boolean; // Flag to indicate page was manually corrected by user
   ocrConfidence?: number; // OCR confidence score (0-100)
+  userLocked?: boolean; // Flag to prevent OCR from overwriting user's manual changes
 }
 
 interface RotatePageProps {
@@ -205,8 +206,10 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
               className={`object-contain shadow-sm ${page.noTransition ? '' : 'transition-transform duration-300'}`}
               style={{
                 transform: `rotate(${page.rotation}deg) scale(${page.mirrored ? -1 : 1}, ${page.mirroredV ? -1 : 1})`,
-                maxWidth: page.rotation % 180 === 0 ? '100%' : '141%',
-                maxHeight: page.rotation % 180 === 0 ? '100%' : '141%'
+                width: page.rotation % 180 === 0 ? '100%' : 'auto',
+                height: page.rotation % 180 === 0 ? '100%' : 'auto',
+                maxWidth: page.rotation % 180 === 0 ? '100%' : '200%',
+                maxHeight: page.rotation % 180 === 0 ? '100%' : '200%'
               }}
             />
           </div>
@@ -228,7 +231,15 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
               AUTO-FIXED
             </div>
           )}
-          {page.manuallyFixed && !page.autoCorrected && (
+          {page.userLocked && (
+            <div className="absolute top-2 left-2 bg-indigo-600 text-white text-[9px] px-2 py-0.5 rounded-full font-bold shadow-lg flex items-center gap-1 z-20">
+              <svg className="w-2 h-2" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+              </svg>
+              LOCKED
+            </div>
+          )}
+          {page.manuallyFixed && !page.autoCorrected && !page.userLocked && (
             <div className="absolute top-2 left-2 bg-blue-500 text-white text-[9px] px-2 py-0.5 rounded-full font-bold shadow-lg flex items-center gap-1 z-20">
               <svg className="w-2 h-2" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
@@ -335,21 +346,49 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [pdfPage, setPdfPage] = useState<any>(null);
+  const renderTaskRef = useRef<any>(null); // Track ongoing render task
+
+  // Sync local state with props when they change (e.g., when reopening the modal)
+  useEffect(() => {
+    setRotation(initialRotation);
+    setMirrored(initialMirrored);
+    setMirroredV(initialMirroredV);
+  }, [initialRotation, initialMirrored, initialMirroredV]);
 
   const handleAutoCorrectPage = async () => {
     if (!pdfPage || !canvasRef.current) return;
     setOcrRunning(true);
 
     try {
-      const worker = await createWorker('eng');
-      const img = new Image();
+      // Initialize worker with quiet logger and specific parameters
+      const worker = await createWorker('eng', 1, {
+        logger: () => { } // Quiet logger
+      });
+
+      // Set explicit DPI to stop "Estimating resolution" noise and improve consistency
+      await worker.setParameters({
+        user_defined_dpi: (72 * ocrSettings.quality).toString(),
+        tessedit_pageseg_mode: '3' as any,
+      });
+
       // Use the high-res canvas if possible or render a temporary one
       const tempCanvas = document.createElement('canvas');
       const tempCtx = tempCanvas.getContext('2d');
       const view = pdfPage.getViewport({ scale: ocrSettings.quality }); // Use quality setting
       tempCanvas.width = view.width;
       tempCanvas.height = view.height;
-      await pdfPage.render({ canvasContext: tempCtx, viewport: view }).promise;
+
+      if (tempCtx) {
+        // CRITICAL: Fill white background to prevent OCR artifacts on transparent PDFs
+        tempCtx.fillStyle = 'white';
+        tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+        await pdfPage.render({
+          canvasContext: tempCtx,
+          viewport: view,
+          background: 'transparent'
+        }).promise;
+      }
 
       const tests = [
         { rotation: 0, mirrored: false, mirroredV: false },
@@ -364,10 +403,27 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
         { rotation: 0, mirrored: true, mirroredV: true },
       ];
 
-      // Simplified test for individual page
-      let bestResult = { rotation, mirrored, mirroredV, confidence: 0 };
+      // Check current orientation first
+      const currentCanvas = document.createElement('canvas');
+      const currentCtx = currentCanvas.getContext('2d');
+      let currentConfidence = 0;
+
+      if (currentCtx) {
+        currentCanvas.width = tempCanvas.width;
+        currentCanvas.height = tempCanvas.height;
+        currentCtx.fillStyle = 'white';
+        currentCtx.fillRect(0, 0, currentCanvas.width, currentCanvas.height);
+        currentCtx.drawImage(tempCanvas, 0, 0);
+        const currentResult = await worker.recognize(currentCanvas);
+        currentConfidence = currentResult.data.confidence;
+      }
+
+      let bestResult = { rotation, mirrored, mirroredV, confidence: currentConfidence };
 
       for (const test of tests) {
+        // Skip current orientation as we already tested it
+        if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) continue;
+
         const testCanvas = document.createElement('canvas');
         const testCtx = testCanvas.getContext('2d');
         if (!testCtx) continue;
@@ -380,6 +436,8 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
           testCanvas.height = tempCanvas.height;
         }
 
+        testCtx.fillStyle = 'white';
+        testCtx.fillRect(0, 0, testCanvas.width, testCanvas.height);
         testCtx.save();
         testCtx.translate(testCanvas.width / 2, testCanvas.height / 2);
         testCtx.rotate((test.rotation * Math.PI) / 180);
@@ -388,14 +446,17 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
         testCtx.restore();
 
         const { data } = await worker.recognize(testCanvas);
-        if (data.confidence > bestResult.confidence) {
+        const confidenceImprovement = data.confidence - bestResult.confidence;
+        const minImprovement = bestResult.confidence >= 70 ? ocrSettings.minImprovement + 5 : ocrSettings.minImprovement;
+
+        if (data.confidence >= ocrSettings.minConfidence && confidenceImprovement > minImprovement) {
           bestResult = { ...test, confidence: data.confidence };
         }
       }
 
       await worker.terminate();
 
-      if (bestResult.confidence >= ocrSettings.minConfidence) {
+      if (bestResult.rotation !== rotation || bestResult.mirrored !== mirrored || bestResult.mirroredV !== mirroredV) {
         setRotation(bestResult.rotation);
         setMirrored(bestResult.mirrored);
         setMirroredV(bestResult.mirroredV);
@@ -427,6 +488,13 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
   useEffect(() => {
     const renderPage = async () => {
       if (!pdfPage || !canvasRef.current) return;
+
+      // Cancel any ongoing render task
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+
       setRendering(true);
       try {
         // Render at base orientation
@@ -437,18 +505,34 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
           // Set canvas to original dimensions
           canvas.height = viewport.height;
           canvas.width = viewport.width;
-          await pdfPage.render({
+
+          // Start render and track the task
+          renderTaskRef.current = pdfPage.render({
             canvasContext: context,
             viewport: viewport
-          }).promise;
+          });
+
+          await renderTaskRef.current.promise;
+          renderTaskRef.current = null; // Clear after successful render
         }
-      } catch (error) {
-        console.error("Error rendering preview:", error);
+      } catch (error: any) {
+        // Ignore cancellation errors
+        if (error?.name !== 'RenderingCancelledException') {
+          console.error("Error rendering preview:", error);
+        }
       } finally {
         setRendering(false);
       }
     };
     renderPage();
+
+    // Cleanup: cancel render on unmount
+    return () => {
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+    };
   }, [pdfPage, scale]);
 
   // Fit to Page - calculates scale to fit entire page in container
@@ -640,6 +724,7 @@ export const RotateTool = () => {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState(0); // 0: Small (Default), 1: Medium, 2: Large
   const [ocrProcessing, setOcrProcessing] = useState(false);
+  const [ocrStopping, setOcrStopping] = useState(false); // Track if OCR is being stopped
   const [ocrProgress, setOcrProgress] = useState({ current: 0, total: 0 });
   const [ocrMinConfidence, setOcrMinConfidence] = useState(60); // Minimum confidence to accept (0-100)
   const [ocrMinImprovement, setOcrMinImprovement] = useState(15); // Minimum improvement required (0-100)
@@ -667,6 +752,20 @@ export const RotateTool = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ocrSettingsOpen]);
+
+  // Reset download status when pages are modified after successful download
+  // This ensures the "Save" button reappears and regenerates the PDF with new changes
+  useEffect(() => {
+    if (status === MergeStatus.SUCCESS && pages.length > 0) {
+      // Reset to IDLE so user can save again with new changes
+      setStatus(MergeStatus.IDLE);
+      // Clean up old download URL
+      if (downloadUrl) {
+        URL.revokeObjectURL(downloadUrl);
+        setDownloadUrl(null);
+      }
+    }
+  }, [pages]); // Watch for any changes to pages array
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -945,6 +1044,7 @@ export const RotateTool = () => {
       mirrored: p.mirrored,
       mirroredV: p.mirroredV
     }));
+    console.log('🔧 generatePdfBytes - modifications:', modifications);
     return await modifyPdfPages(file.file, modifications);
   };
 
@@ -997,26 +1097,22 @@ export const RotateTool = () => {
   };
 
   const handleExportSelected = async () => {
-    if (!file || selectedIds.length === 0) return;
+    if (selectedIds.length === 0) return;
 
+    const selectedPages = pages.filter(p => selectedIds.includes(p.id));
     setProcessing(true);
-
     try {
-      const selectedPages = pages.filter(p => selectedIds.includes(p.id));
       const resultBytes = await generatePdfBytes(selectedPages);
-
       if (resultBytes) {
         const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
-
-        // Trigger download immediately
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `selected_pages_${file.name}`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `selected_pages_${file?.name || 'document.pdf'}`;
+        a.click();
         URL.revokeObjectURL(url);
+      } else {
+        throw new Error("Failed to generate PDF");
       }
     } catch (e) {
       console.error(e);
@@ -1024,6 +1120,11 @@ export const RotateTool = () => {
     } finally {
       setProcessing(false);
     }
+  };
+
+  const handleStopOCR = () => {
+    setOcrStopping(true);
+    ocrCancelRef.current = true;
   };
 
   const handleAutoCorrect = async () => {
@@ -1063,6 +1164,13 @@ export const RotateTool = () => {
         }
 
         const page = pages[i];
+
+        // Skip pages that user has manually locked
+        if (page.userLocked) {
+          console.log(`⏭️ Skipping page ${page.originalIndex + 1} - user has manually edited it`);
+          continue;
+        }
+
         setOcrProgress({ current: i + 1, total: pages.length });
 
         // Update estimated time
@@ -1173,7 +1281,7 @@ export const RotateTool = () => {
           if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV) {
             changesNeeded++;
             setPages(prevPages => prevPages.map(p => {
-              if (p.id === page.id) {
+              if (p.id === page.id && !p.userLocked) { // Don't update if user has locked this page
                 return {
                   ...p,
                   rotation: bestConfig.rotation,
@@ -1223,24 +1331,30 @@ export const RotateTool = () => {
         return;
       }
 
-      // Apply all corrections
-      setPages(prevPages => prevPages.map(page => {
-        const correction = corrections.find(c => c.id === page.id);
-        if (correction) {
-          const wasChanged = correction.rotation !== page.rotation ||
-            correction.mirrored !== page.mirrored ||
-            correction.mirroredV !== page.mirroredV;
-          return {
-            ...page,
-            rotation: correction.rotation,
-            mirrored: correction.mirrored,
-            mirroredV: correction.mirroredV,
-            autoCorrected: wasChanged,
-            ocrConfidence: correction.confidence
-          };
-        }
+      // Pages are already updated in real-time (line 1245), no need to reapply
+      // setPages(prevPages => prevPages.map(page => {
+      // Don't update pages that user has manually locked
+      if (page.userLocked) {
+        console.log(`🔒 Preserving user changes for page ${page.originalIndex + 1}`);
         return page;
-      }));
+      }
+
+      const correction = corrections.find(c => c.id === page.id);
+      if (correction) {
+        const wasChanged = correction.rotation !== page.rotation ||
+          correction.mirrored !== page.mirrored ||
+          correction.mirroredV !== page.mirroredV;
+        return {
+          ...page,
+          rotation: correction.rotation,
+          mirrored: correction.mirrored,
+          mirroredV: correction.mirroredV,
+          autoCorrected: wasChanged,
+          ocrConfidence: correction.confidence
+        };
+      }
+      return page;
+      // }));
 
       // Show summary with disclaimer
       alert(
@@ -1253,6 +1367,7 @@ export const RotateTool = () => {
       alert(t('rotate_tool.auto_correct_failed'));
     } finally {
       setOcrProcessing(false);
+      setOcrStopping(false);
       setOcrProgress({ current: 0, total: 0 });
       ocrStartTimeRef.current = null;
       setOcrEstimatedTime('');
@@ -1600,11 +1715,6 @@ export const RotateTool = () => {
       setOcrEstimatedTime('');
     }
   };
-  ;
-
-  const handleStopOCR = () => {
-    ocrCancelRef.current = true;
-  };
 
   const changeFile = () => {
     setFile(null);
@@ -1846,11 +1956,12 @@ export const RotateTool = () => {
           {ocrProcessing && (
             <button
               onClick={handleStopOCR}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-colors flex items-center gap-2 border border-rose-700"
+              disabled={ocrStopping}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-colors flex items-center gap-2 border border-rose-700 disabled:opacity-70 disabled:cursor-not-allowed"
               title="Stop OCR processing"
             >
-              <X size={18} />
-              <span className="hidden sm:inline">Stop OCR</span>
+              {ocrStopping ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />}
+              <span className="hidden sm:inline">{ocrStopping ? 'Stopping...' : 'Stop OCR'}</span>
             </button>
           )}
 
@@ -2040,41 +2151,51 @@ Click the settings button to adjust thresholds.`}
               </SortableContext>
             </DndContext>
 
-            {previewPage && file && (
-              <PreviewModal
-                file={file.file}
-                pageIndex={previewPage.originalIndex}
-                initialRotation={previewPage.rotation}
-                initialMirrored={previewPage.mirrored}
-                initialMirroredV={previewPage.mirroredV}
-                ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement, quality: ocrQuality }}
-                onClose={() => setPreviewPage(null)}
-                onKeep={(rotation, mirrored, mirroredV) => {
-                  setPages(prev => prev.map(p => {
-                    if (p.id === previewPage.id) {
-                      const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
-                      // If it was auto-corrected and user changes it, mark as manually fixed instead
-                      const manuallyFixed = wasChanged;
-                      const autoCorrected = p.autoCorrected && !wasChanged; // Keep auto-corrected only if unchanged
-                      return { ...p, rotation, mirrored, mirroredV, manuallyFixed, autoCorrected };
-                    }
-                    return p;
-                  }));
-                  setPreviewPage(null);
-                }}
-                onKeepAsOCR={(rotation, mirrored, mirroredV) => {
-                  setPages(prev => prev.map(p => {
-                    if (p.id === previewPage.id) {
-                      const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
-                      // Mark as auto-corrected (OCR accepted)
-                      return { ...p, rotation, mirrored, mirroredV, autoCorrected: true, manuallyFixed: false };
-                    }
-                    return p;
-                  }));
-                  setPreviewPage(null);
-                }}
-              />
-            )}
+            {previewPage && file && (() => {
+              // Always get the current page state from the pages array to avoid stale state
+              const currentPage = pages.find(p => p.id === previewPage.id);
+              if (!currentPage) return null;
+
+              return (
+                <PreviewModal
+                  file={file.file}
+                  pageIndex={currentPage.originalIndex}
+                  initialRotation={currentPage.rotation}
+                  initialMirrored={currentPage.mirrored}
+                  initialMirroredV={currentPage.mirroredV}
+                  ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement, quality: ocrQuality }}
+                  onClose={() => setPreviewPage(null)}
+                  onKeep={(rotation, mirrored, mirroredV) => {
+                    console.log('📝 Preview onKeep called:', { rotation, mirrored, mirroredV, pageId: currentPage.id });
+                    setPages(prev => prev.map(p => {
+                      if (p.id === currentPage.id) {
+                        const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
+                        // If user makes changes, lock this page from OCR updates
+                        const manuallyFixed = wasChanged;
+                        const userLocked = wasChanged; // Lock page if user made changes
+                        const autoCorrected = p.autoCorrected && !wasChanged; // Keep auto-corrected only if unchanged
+                        const updated = { ...p, rotation, mirrored, mirroredV, manuallyFixed, autoCorrected, userLocked };
+                        console.log('📝 Updating page (userLocked:', userLocked, '):', updated);
+                        return updated;
+                      }
+                      return p;
+                    }));
+                    setPreviewPage(null);
+                  }}
+                  onKeepAsOCR={(rotation, mirrored, mirroredV) => {
+                    setPages(prev => prev.map(p => {
+                      if (p.id === currentPage.id) {
+                        const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
+                        // Mark as auto-corrected (OCR accepted)
+                        return { ...p, rotation, mirrored, mirroredV, autoCorrected: true, manuallyFixed: false };
+                      }
+                      return p;
+                    }));
+                    setPreviewPage(null);
+                  }}
+                />
+              );
+            })()}
           </div>
         )}
       </div>
