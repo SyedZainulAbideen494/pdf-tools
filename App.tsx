@@ -65,6 +65,11 @@ export default function App() {
     return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
   });
 
+  // Control EULA dialog visibility (can be shown again from footer)
+  const [showEulaDialog, setShowEulaDialog] = useState(() => {
+    return localStorage.getItem('pdf-gator-eula-accepted') !== 'true';
+  });
+
   const { t, i18n } = useTranslation();
 
   // Update document title and meta tags based on active tool for SEO and UX
@@ -275,12 +280,21 @@ export default function App() {
           </div>
         </main>
 
-        <Footer onSelectTool={handleToolChange} />
+        <Footer
+          onSelectTool={handleToolChange}
+          onShowEula={() => setShowEulaDialog(true)}
+        />
       </div>
 
-      {/* EULA Dialog - Shows on first use */}
-      {!eulaAccepted && (
-        <EULADialog onAccept={() => setEulaAccepted(true)} />
+      {/* EULA Dialog - Shows on first use or when triggered from footer */}
+      {showEulaDialog && (
+        <EULADialog
+          onAccept={() => {
+            setEulaAccepted(true);
+            setShowEulaDialog(false);
+          }}
+          onClose={() => setShowEulaDialog(false)}
+        />
       )}
     </div>
   );
