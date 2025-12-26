@@ -352,6 +352,12 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
   const [pdfPage, setPdfPage] = useState<any>(null);
   const renderTaskRef = useRef<any>(null); // Track ongoing render task
 
+  // Dragging state
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   // Sync local state with props when they change (e.g., when reopening the modal or navigating)
   useEffect(() => {
     setRotation(initialRotation);
@@ -373,6 +379,43 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [pageIndex, totalPages, onNavigate]);
+
+  // Handle dragging
+  const handleMouseDown = (e: React.MouseEvent) => {
+    // Only start dragging if clicking on the header
+    if ((e.target as HTMLElement).closest('.dialog-header')) {
+      setIsDragging(true);
+      setDragStart({
+        x: e.clientX - position.x,
+        y: e.clientY - position.y
+      });
+    }
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        setPosition({
+          x: e.clientX - dragStart.x,
+          y: e.clientY - dragStart.y
+        });
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, dragStart]);
 
   const handleAutoCorrectPage = async () => {
     if (!pdfPage || !canvasRef.current) return;
@@ -589,32 +632,24 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-3">
-            <div>
-              <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t("Preview")}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t("Page")} {pageIndex + 1} of {totalPages} • {rotation}° {t("Rotate")}</p>
-            </div>
-            <div className="flex items-center gap-1 ml-4">
-              <button
-                onClick={() => onNavigate(pageIndex - 1)}
-                disabled={pageIndex === 0}
-                className="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                title="Previous Page (←)"
-              >
-                <ChevronLeft size={20} />
-              </button>
-              <button
-                onClick={() => onNavigate(pageIndex + 1)}
-                disabled={pageIndex >= totalPages - 1}
-                className="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                title="Next Page (→)"
-              >
-                <ChevronRight size={20} />
-              </button>
-            </div>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-4 animate-in fade-in duration-300">
+      <div
+        ref={dialogRef}
+        onMouseDown={handleMouseDown}
+        className={`bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 ${isDragging ? '' : 'transition-all scale-in duration-300'}`}
+        style={{
+          transform: `translate(${position.x}px, ${position.y}px)`,
+          cursor: isDragging ? 'grabbing' : 'default',
+          willChange: isDragging ? 'transform' : 'auto'
+        }}
+      >
+        <div className="dialog-header p-4 border-b border-indigo-200 dark:border-indigo-900 flex justify-between items-center bg-gradient-to-r from-indigo-500 to-indigo-600 dark:from-indigo-700 dark:to-indigo-800 cursor-move select-none">
+          <div>
+            <h3 className="font-bold text-lg text-white flex items-center gap-2">
+              <GripVertical size={18} className="opacity-60" />
+              {t("Preview")}
+            </h3>
+            <p className="text-xs text-indigo-100 dark:text-indigo-200">{t("Page")} {pageIndex + 1} of {totalPages} • {rotation}° {t("Rotate")}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 mr-2 gap-3">
@@ -691,7 +726,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
                 {ocrRunning ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />}
               </button>
             </div>
-            <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+            <button onClick={onClose} className="p-2 rounded-full hover:bg-white/20 dark:hover:bg-white/10 text-white transition-colors">
               <X size={20} />
             </button>
           </div>
@@ -722,6 +757,26 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
         </div>
 
         <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onNavigate(pageIndex - 1)}
+              disabled={pageIndex === 0}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-2"
+              title="Previous Page (←)"
+            >
+              <ChevronLeft size={18} />
+              Previous
+            </button>
+            <button
+              onClick={() => onNavigate(pageIndex + 1)}
+              disabled={pageIndex >= totalPages - 1}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-2"
+              title="Next Page (→)"
+            >
+              Next
+              <ChevronRight size={18} />
+            </button>
+          </div>
           <div className="flex gap-3">
             <button
               onClick={() => onKeep(rotation, mirrored, mirroredV)}
