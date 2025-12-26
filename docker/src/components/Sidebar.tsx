@@ -234,8 +234,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                     }}
                   ></div>
 
-                  {/* Slider Points */}
-                  <div className="absolute top-1/2 -translate-y-1/2 w-full flex justify-between px-0">
+                  {/* Slider Points with Fade Effect */}
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 w-full flex justify-between px-0 transition-opacity duration-300"
+                    style={{ opacity: isFontControlHovered ? 1 : 0 }}
+                  >
                     <button
                       onClick={() => handleFontSizeChange('small')}
                       className={`w-3 h-3 rounded-full transition-all duration-200 ${fontSize === 'small'
@@ -267,11 +270,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                 </div>
               </div>
 
-              {/* Size Labels with Fade Effect */}
-              <div
-                className="flex items-center gap-1 transition-opacity duration-300"
-                style={{ opacity: isFontControlHovered ? 1 : 0 }}
-              >
+              {/* Size Labels - Always Visible */}
+              <div className="flex items-center gap-1">
                 <span className={`text-[9px] font-medium transition-colors ${fontSize === 'small' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>A</span>
                 <span className={`text-[11px] font-medium transition-colors ${fontSize === 'medium' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>A</span>
                 <span className={`text-[13px] font-medium transition-colors ${fontSize === 'large' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>A</span>
