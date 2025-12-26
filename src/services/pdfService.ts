@@ -1594,7 +1594,6 @@ export const watermarkPdf = async (
       .map(b => b.toString(16).padStart(2, '0')).join('');
 
     pdfDoc.encrypt({
-      startEncrypted: true, // v2.0 feature?
       userPassword: '',
       ownerPassword: ownerPassword,
       permissions: {
@@ -1613,7 +1612,8 @@ export const watermarkPdf = async (
 
   // If flattening is requested
   if (flatten) {
-    const blob = new Blob([savedBytes], { type: 'application/pdf' });
+    // Create a new Uint8Array to ensure proper ArrayBuffer type for Blob constructor
+    const blob = new Blob([new Uint8Array(savedBytes)], { type: 'application/pdf' });
     const flattenedFile = new File([blob], "temp_flatten.pdf", { type: 'application/pdf' });
     return flattenPdf(flattenedFile);
   }
@@ -1894,7 +1894,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   const metadata = await pdfDoc.getMetadata();
 
   // Extract metadata info - PDF.js provides this in the 'info' object
-  const info = metadata.info;
+  const info = metadata.info as any;
 
   // Parse dates - PDF dates are in format: D:YYYYMMDDHHmmSSOHH'mm'
   const parseDate = (dateStr: string | undefined): Date | undefined => {
@@ -1951,9 +1951,9 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
       if (typeof metadata.metadata.getRaw === 'function') {
         // @ts-ignore
         xmpString = metadata.metadata.getRaw();
-      } else if (typeof metadata.metadata.getString === 'function') {
-        // @ts-ignore
-        xmpString = metadata.metadata.getString();
+      } else if (typeof (metadata.metadata as any).getString === 'function') {
+        // @ts-ignore - Handle potential API differences in PDF.js versions
+        xmpString = (metadata.metadata as any).getString();
       } else {
         // Fallback or generic string conversion
         xmpString = String(metadata.metadata);
@@ -2012,7 +2012,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     }
 
     // Get fonts used on this page
-    const fonts = await page.commonObjs.fontCache;
+    const fonts = await (page.commonObjs as any).fontCache;
     if (fonts) {
       Object.keys(fonts).forEach(font => fontSet.add(font));
     }

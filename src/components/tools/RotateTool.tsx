@@ -1280,6 +1280,7 @@ export const RotateTool = () => {
 
           if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV) {
             changesNeeded++;
+            // Update page in real-time as soon as OCR completes for that page
             setPages(prevPages => prevPages.map(p => {
               if (p.id === page.id && !p.userLocked) { // Don't update if user has locked this page
                 return {
@@ -1331,7 +1332,8 @@ export const RotateTool = () => {
         return;
       }
 
-      // Pages are already updated in real-time (line 1245), no need to reapply
+      // Pages are already updated in real-time, no need to reapply
+      // Commenting out to avoid duplicate updates
       // setPages(prevPages => prevPages.map(page => {
       // Don't update pages that user has manually locked
       if (page.userLocked) {

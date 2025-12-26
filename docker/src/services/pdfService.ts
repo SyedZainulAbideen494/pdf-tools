@@ -769,6 +769,7 @@ export interface PageModification {
 }
 
 export const modifyPdfPages = async (file: File, modifications: PageModification[]): Promise<Uint8Array> => {
+  console.log('🔨 modifyPdfPages called with modifications:', modifications);
   const arrayBuffer = await file.arrayBuffer();
   const sourcePdf = await PDFDocument.load(arrayBuffer);
   const newPdf = await PDFDocument.create();
@@ -780,7 +781,6 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
     if (mod.mirrored || mod.mirroredV) {
       // Mirroring requires embedding the page and drawing it flipped
       const [embeddedPage] = await newPdf.embedPdf(sourcePdf, [mod.originalIndex]);
-      const sourcePage = sourcePdf.getPages()[mod.originalIndex];
       const { width, height } = embeddedPage;
 
       // Add a page with the same dimensions
@@ -797,19 +797,15 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
       });
 
       // Apply rotation on top of the mirrored content
-      const currentRot = normalizeRotation(sourcePage.getRotation().angle);
-      if (mod.rotation !== 0) {
-        newPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
-      } else {
-        newPage.setRotation(degrees(currentRot));
-      }
+      // mod.rotation is ABSOLUTE (0, 90, 180, 270), not additive
+      console.log(`🔨 Setting rotation for page ${mod.originalIndex}: ${mod.rotation}° (mirrored: ${mod.mirrored}, mirroredV: ${mod.mirroredV})`);
+      newPage.setRotation(degrees(mod.rotation));
     } else {
       // Standard copy for non-mirrored pages
       const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
-      if (mod.rotation !== 0) {
-        const currentRot = normalizeRotation(copiedPage.getRotation().angle);
-        copiedPage.setRotation(degrees(normalizeRotation(currentRot + mod.rotation)));
-      }
+      // mod.rotation is ABSOLUTE (0, 90, 180, 270), not additive
+      console.log(`🔨 Setting rotation for page ${mod.originalIndex}: ${mod.rotation}°`);
+      copiedPage.setRotation(degrees(mod.rotation));
       newPdf.addPage(copiedPage);
     }
   }
@@ -1598,7 +1594,6 @@ export const watermarkPdf = async (
       .map(b => b.toString(16).padStart(2, '0')).join('');
 
     pdfDoc.encrypt({
-      startEncrypted: true, // v2.0 feature?
       userPassword: '',
       ownerPassword: ownerPassword,
       permissions: {
@@ -1617,7 +1612,8 @@ export const watermarkPdf = async (
 
   // If flattening is requested
   if (flatten) {
-    const blob = new Blob([savedBytes], { type: 'application/pdf' });
+    // Create a new Uint8Array to ensure proper ArrayBuffer type for Blob constructor
+    const blob = new Blob([new Uint8Array(savedBytes)], { type: 'application/pdf' });
     const flattenedFile = new File([blob], "temp_flatten.pdf", { type: 'application/pdf' });
     return flattenPdf(flattenedFile);
   }
@@ -1898,7 +1894,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   const metadata = await pdfDoc.getMetadata();
 
   // Extract metadata info - PDF.js provides this in the 'info' object
-  const info = metadata.info;
+  const info = metadata.info as any;
 
   // Parse dates - PDF dates are in format: D:YYYYMMDDHHmmSSOHH'mm'
   const parseDate = (dateStr: string | undefined): Date | undefined => {
@@ -1955,9 +1951,9 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
       if (typeof metadata.metadata.getRaw === 'function') {
         // @ts-ignore
         xmpString = metadata.metadata.getRaw();
-      } else if (typeof metadata.metadata.getString === 'function') {
-        // @ts-ignore
-        xmpString = metadata.metadata.getString();
+      } else if (typeof (metadata.metadata as any).getString === 'function') {
+        // @ts-ignore - Handle potential API differences in PDF.js versions
+        xmpString = (metadata.metadata as any).getString();
       } else {
         // Fallback or generic string conversion
         xmpString = String(metadata.metadata);
@@ -2016,7 +2012,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     }
 
     // Get fonts used on this page
-    const fonts = await page.commonObjs.fontCache;
+    const fonts = await (page.commonObjs as any).fontCache;
     if (fonts) {
       Object.keys(fonts).forEach(font => fontSet.add(font));
     }
