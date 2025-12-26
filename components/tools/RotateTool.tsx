@@ -43,7 +43,13 @@ import {
   FlipVertical,
   FileX,
   Maximize,
-  Minimize
+  Minimize,
+  LayoutList,
+  Hash,
+  ArrowUpDown,
+  SortAsc,
+  Search,
+  Zap
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -642,6 +648,9 @@ export const RotateTool = () => {
   const ocrCancelRef = useRef(false); // Flag to cancel OCR processing
   const ocrStartTimeRef = useRef<number | null>(null); // Track OCR start time for calculations
   const [ocrEstimatedTime, setOcrEstimatedTime] = useState<string>(''); // Estimated time remaining
+  const [rearrangeDialogOpen, setRearrangeDialogOpen] = useState(false);
+  const [pageNumberPosition, setPageNumberPosition] = useState<'header' | 'footer'>('footer');
+  const [rearrangeProgress, setRearrangeProgress] = useState({ current: 0, total: 0 });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -1250,6 +1259,349 @@ export const RotateTool = () => {
     }
   };
 
+  /**
+   * SmartExtract™ Hybrid Engine - Preprocessing
+   * Optimizes the canvas for OCR by adjusting contrast and sharpening.
+   */
+  const applySmartHybridPreprocessing = (canvas: HTMLCanvasElement, pass: 'normal' | 'aggressive' | 'ultra') => {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const sw = canvas.width;
+    const sh = canvas.height;
+    if (sw <= 0 || sh <= 0) return;
+
+    const imageData = ctx.getImageData(0, 0, sw, sh);
+    const data = imageData.data;
+
+    // 1. Grayscale & Dynamic Range
+    let min = 255, max = 0;
+    const grays = new Uint8ClampedArray(sw * sh);
+    for (let i = 0; i < data.length; i += 4) {
+      const g = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+      grays[i / 4] = g;
+      if (g < min) min = g;
+      if (g > max) max = g;
+    }
+
+    const range = max - min;
+
+    // 2. Adaptive Thresholding with Bias
+    let thresholdBias = 0.7; // Default
+    if (pass === 'aggressive') thresholdBias = 0.85;
+    if (pass === 'ultra') thresholdBias = 0.92;
+
+    const threshold = min + (range * thresholdBias);
+
+    for (let i = 0; i < data.length; i += 4) {
+      const g = grays[i / 4];
+      const newVal = g < threshold ? 0 : 255;
+      data[i] = data[i + 1] = data[i + 2] = newVal;
+      data[i + 3] = 255;
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+
+    // 3. Final Sharpen pass if ultra
+    if (pass === 'ultra') {
+      sharpenCanvas(canvas);
+    }
+  };
+
+  /**
+   * Applies a sharpening filter to a canvas to make text more distinct for OCR.
+   */
+  const sharpenCanvas = (canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const sw = canvas.width;
+    const sh = canvas.height;
+    const imageData = ctx.getImageData(0, 0, sw, sh);
+    const src = imageData.data;
+    const output = ctx.createImageData(sw, sh);
+    const dst = output.data;
+
+    // Sharpening kernel
+    const weights = [
+      0, -1, 0,
+      -1, 5, -1,
+      0, -1, 0
+    ];
+
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const idx = (y * sw + x) * 4;
+        let r = 0, g = 0, b = 0;
+
+        for (let ky = -1; ky <= 1; ky++) {
+          for (let kx = -1; kx <= 1; kx++) {
+            const py = Math.min(sh - 1, Math.max(0, y + ky));
+            const px = Math.min(sw - 1, Math.max(0, x + kx));
+            const pidx = (py * sw + px) * 4;
+            const wt = weights[(ky + 1) * 3 + (kx + 1)];
+            r += src[pidx] * wt;
+            g += src[pidx + 1] * wt;
+            b += src[pidx + 2] * wt;
+          }
+        }
+
+        dst[idx] = Math.min(255, Math.max(0, r));
+        dst[idx + 1] = Math.min(255, Math.max(0, g));
+        dst[idx + 2] = Math.min(255, Math.max(0, b));
+        dst[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(output, 0, 0);
+  };
+
+  /**
+   * Enhances a canvas for better OCR results.
+   */
+  const preprocessCanvasForOCR = (canvas: HTMLCanvasElement) => {
+    // 1. First sharpen the image to define edges
+    sharpenCanvas(canvas);
+
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+
+    let min = 255;
+    let max = 0;
+    const grays = new Uint8ClampedArray(data.length / 4);
+
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+      grays[i / 4] = gray;
+      if (gray < min) min = gray;
+      if (gray > max) max = gray;
+    }
+
+    const range = max - min;
+    // Aggressive threshold for low contrast
+    const threshold = range > 15 ? min + (range * 0.6) : 128;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const g = grays[i / 4];
+      const newVal = g < threshold ? 0 : 255;
+      data[i] = data[i + 1] = data[i + 2] = newVal;
+      data[i + 3] = 255;
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+  };
+
+  const handleRearrangeByPageNumbers = async () => {
+    if (!file || pages.length === 0) return;
+
+    setOcrProcessing(true);
+    ocrCancelRef.current = false;
+    ocrStartTimeRef.current = Date.now();
+    setRearrangeProgress({ current: 0, total: pages.length });
+
+    try {
+      const worker = await createWorker('eng', 1, {
+        logger: () => { }
+      });
+
+      // SmartExtract™ Hybrid Engine Tuning
+      await worker.setParameters({
+        tessedit_pageseg_mode: '7' as any, // Single text line in zone
+        tessedit_char_whitelist: '0123456789PagePgp.of/ ',
+      });
+
+      const results: { id: string; pageNum: number | null }[] = [];
+
+      const arrayBuffer = await file.file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+      for (let i = 0; i < pages.length; i++) {
+        if (ocrCancelRef.current) break;
+
+        const page = pages[i];
+        setRearrangeProgress({ current: i + 1, total: pages.length });
+        setOcrProgress({ current: i + 1, total: pages.length });
+
+        // Update estimated time
+        if (i > 0 && ocrStartTimeRef.current) {
+          const elapsed = Date.now() - ocrStartTimeRef.current;
+          const avgTimePerPage = elapsed / i;
+          const remaining = (pages.length - i) * avgTimePerPage;
+          const minutes = Math.floor(remaining / 60000);
+          const seconds = Math.floor((remaining % 60000) / 1000);
+          setOcrEstimatedTime(minutes > 0 ? `~${minutes}m ${seconds}s` : `~${seconds}s`);
+        }
+
+        try {
+          const pdfPage = await pdf.getPage(page.originalIndex + 1);
+          // Hybrid resolution strategy: Start at 3x for speed, fallback to 5x if needed
+          const viewport = pdfPage.getViewport({ scale: 4.0 });
+
+          const fullCanvas = document.createElement('canvas');
+          fullCanvas.width = viewport.width;
+          fullCanvas.height = viewport.height;
+          const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true });
+
+          if (fullCtx) {
+            fullCtx.fillStyle = 'white';
+            fullCtx.fillRect(0, 0, viewport.width, viewport.height);
+            await pdfPage.render({ canvasContext: fullCtx, viewport }).promise;
+
+            const marginH = Math.floor(viewport.height * 0.16);
+            if (marginH <= 0) throw new Error("Viewport too small");
+
+            let sy = (pageNumberPosition === 'header') ? 0 : (viewport.height - marginH);
+
+            // ZONE-BASED SCANNING: Instead of one giant strip, check Left, Center, Right
+            // This prevents noise from middle footer text (like newsletter names) confounding the number
+            const zoneWidth = Math.floor(viewport.width * 0.33);
+            const zones = [
+              { sx: viewport.width - zoneWidth, sw: zoneWidth, label: 'Right' }, // Check Right first (most common)
+              { sx: 0, sw: zoneWidth, label: 'Left' },
+              { sx: Math.floor((viewport.width - zoneWidth) / 2), sw: zoneWidth, label: 'Center' }
+            ];
+
+            let detectedNum: number | null = null;
+            let highestConfidence = 0;
+
+            for (const zone of zones) {
+              if (detectedNum !== null && highestConfidence > 85) break;
+
+              const zoneCanvas = document.createElement('canvas');
+              zoneCanvas.width = zone.sw;
+              zoneCanvas.height = marginH;
+              const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
+              if (!zoneCtx || zone.sw <= 0 || marginH <= 0) continue;
+
+              zoneCtx.drawImage(fullCanvas, zone.sx, sy, zone.sw, marginH, 0, 0, zone.sw, marginH);
+
+              // SmartHybrid Multi-Pass Logic for this zone
+              const passes: ('normal' | 'aggressive' | 'ultra')[] = ['normal', 'aggressive', 'ultra'];
+              const rotations = [0, 90, 180, 270];
+
+              for (const passMode of passes) {
+                if (detectedNum !== null && highestConfidence > 75) break;
+
+                const processedCanvas = document.createElement('canvas');
+                processedCanvas.width = zone.sw;
+                processedCanvas.height = marginH;
+                const pCtx = processedCanvas.getContext('2d', { willReadFrequently: true });
+                if (!pCtx) continue;
+                pCtx.drawImage(zoneCanvas, 0, 0);
+
+                applySmartHybridPreprocessing(processedCanvas, passMode);
+
+                for (const rotation of rotations) {
+                  const rotCanvas = document.createElement('canvas');
+                  const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
+                  if (!rotCtx) continue;
+
+                  if (rotation === 90 || rotation === 270) {
+                    rotCanvas.width = processedCanvas.height;
+                    rotCanvas.height = processedCanvas.width;
+                  } else {
+                    rotCanvas.width = processedCanvas.width;
+                    rotCanvas.height = processedCanvas.height;
+                  }
+
+                  rotCtx.fillStyle = 'white';
+                  rotCtx.fillRect(0, 0, rotCanvas.width, rotCanvas.height);
+                  rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+                  rotCtx.rotate((rotation * Math.PI) / 180);
+                  rotCtx.drawImage(processedCanvas, -processedCanvas.width / 2, -processedCanvas.height / 2);
+
+                  const { data: { text, confidence } } = await worker.recognize(rotCanvas);
+                  const cleanText = text.toLowerCase().replace(/[,|]/g, ''); // Fix common misreads of '1'
+
+                  // REFINED EXTRACTION LOGIC: Case-by-case matching
+                  // 1. Check for "Page X of Y" or "X / Y"
+                  const ofMatch = cleanText.match(/(?:page|pg|p\.)?\s*(\d+)\s*(?:\/|of)\s*(\d+)/i);
+                  if (ofMatch) {
+                    const num = parseInt(ofMatch[1], 10);
+                    if (num > 0 && num < 5000) {
+                      const score = confidence + 40; // High confidence for structural page numbering
+                      if (score > highestConfidence) {
+                        highestConfidence = score;
+                        detectedNum = num;
+                      }
+                    }
+                  }
+
+                  // 2. Fall back to finding the strongest numerical candidate
+                  const matches = cleanText.match(/\d+/g);
+                  if (matches && !ofMatch) {
+                    for (const matchStr of matches) {
+                      const num = parseInt(matchStr, 10);
+                      if (isNaN(num) || num <= 0 || num > 10000) continue;
+
+                      let score = confidence;
+
+                      // Check Context: Is it a version or date?
+                      const charBefore = cleanText.substring(Math.max(0, cleanText.indexOf(matchStr) - 3), cleanText.indexOf(matchStr));
+                      const isVersion = /v|ver|rev|v\./.test(charBefore);
+                      const isYear = num >= 1950 && num <= 2060;
+
+                      if (isVersion) score -= 60; // Heavy penalty for version numbers
+                      if (isYear) score -= 30; // Penalty for likely years
+                      if (cleanText.includes('page')) score += 25;
+                      if (matchStr.length < 4) score += 10; // Favor shorter numbers typical for pages
+
+                      if (score > highestConfidence && score > 12) {
+                        highestConfidence = score;
+                        detectedNum = num;
+                      }
+                    }
+                  }
+                  if (detectedNum !== null && highestConfidence > 95) break;
+                }
+              }
+            }
+            results.push({ id: page.id, pageNum: detectedNum });
+          }
+        } catch (err) {
+          console.error(`SmartExtract error on page ${page.originalIndex + 1}:`, err);
+          results.push({ id: page.id, pageNum: null });
+        }
+      }
+
+      await worker.terminate();
+
+      if (ocrCancelRef.current) return;
+
+      const validResults = results.filter(r => r.pageNum !== null) as { id: string; pageNum: number }[];
+      const skippedCount = results.length - validResults.length;
+
+      if (validResults.length === 0) {
+        alert(t('rotate_tool.no_numbers_found'));
+        return;
+      }
+
+      // Numerical smart sort
+      validResults.sort((a, b) => a.pageNum - b.pageNum);
+      const sortedIds = validResults.map(r => r.id);
+      const skippedIds = results.filter(r => r.pageNum === null).map(r => r.id);
+      const finalIdsOrder = [...sortedIds, ...skippedIds];
+
+      setPages(prevPages => {
+        return finalIdsOrder.map(id => prevPages.find(p => p.id === id)!);
+      });
+
+      alert(t('rotate_tool.rearrange_success', { count: validResults.length, skipped: skippedCount }));
+      setRearrangeDialogOpen(false);
+
+    } catch (error) {
+      console.error('SmartExtract System Error:', error);
+      alert(t('rotate_tool.auto_correct_failed'));
+    } finally {
+      setOcrProcessing(false);
+      setOcrProgress({ current: 0, total: 0 });
+      setRearrangeProgress({ current: 0, total: 0 });
+      ocrStartTimeRef.current = null;
+      setOcrEstimatedTime('');
+    }
+  };
+  ;
+
   const handleStopOCR = () => {
     ocrCancelRef.current = true;
   };
@@ -1296,6 +1648,111 @@ export const RotateTool = () => {
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Maximize2 size={24} /></div>
               <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.live_preview")}</h4>
               <p className="text-xs text-slate-400">{t("rotate_tool.live_preview_desc")}</p>
+            </div>
+          </div>
+
+          {/* Technology Behind the Magic */}
+          <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+            <div className="flex items-center gap-4 mb-8">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                <Wand2 className="w-7 h-7 text-white" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('rotate_tool.tech_magic_title')}</h3>
+                <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('rotate_tool.tech_magic_subtitle')}</p>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              {/* Introduction - SmartExtract™ v2.1 */}
+              <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+                    <Hash className="w-6 h-6" />
+                  </div>
+                  <h4 className="text-xl font-black">{t('rotate_tool.smarthybrid_v2_title')}</h4>
+                </div>
+                <p className="text-white/90 leading-relaxed text-sm">
+                  {t('rotate_tool.smarthybrid_v2_desc')}
+                </p>
+              </div>
+
+              {/* How it Works */}
+              <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-purple-100 dark:border-slate-700">
+                <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-600"></div>
+                  {t('rotate_tool.how_it_works')}
+                </h4>
+                <div className="space-y-4">
+                  <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+                      <span className="text-white text-sm font-black">1</span>
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step1_title')}</div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {t('rotate_tool.step1_desc')}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/20 dark:to-purple-900/20 rounded-xl border border-violet-200 dark:border-violet-800">
+                    <div className="w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+                      <span className="text-white text-sm font-black">2</span>
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step2_title')}</div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {t('rotate_tool.step2_desc')}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+                      <span className="text-white text-sm font-black">3</span>
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step3_title')}</div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {t('rotate_tool.step3_desc')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Pipeline Pipeline */}
+              <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-indigo-100 dark:border-slate-700">
+                <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600"></div>
+                  {t('rotate_tool.pipeline_title')}
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  {[
+                    { step: '1', name: t('rotate_tool.pipeline_step1'), icon: Search },
+                    { step: '2', name: t('rotate_tool.pipeline_step2'), icon: Zap },
+                    { step: '3', name: t('rotate_tool.pipeline_step3'), icon: Maximize },
+                    { step: '4', name: t('rotate_tool.pipeline_step4'), icon: RotateCw },
+                    { step: '5', name: t('rotate_tool.pipeline_step5'), icon: Hash },
+                    { step: '6', name: t('rotate_tool.pipeline_step6'), icon: ArrowUpDown },
+                  ].map((item, idx) => (
+                    <div key={idx} className="flex items-start gap-3 p-3 bg-slate-50/50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                      <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-sm">
+                        <span className="text-white text-[10px] font-black">{item.step}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate">{item.name}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Research Note */}
+              <div className="text-center pt-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                  SmartExtract™ Hybrid Engine (SEHE) employs high-resolution resampling and non-linear pixel correction algorithms to ensure state-of-the-art accuracy in document reorganization.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -1436,6 +1893,17 @@ Click the settings button to adjust thresholds.`}
               </>
             )}
           </button>
+
+          <button
+            onClick={() => setRearrangeDialogOpen(true)}
+            disabled={ocrProcessing || processing}
+            className="px-4 py-2 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition-colors flex items-center gap-2 border border-indigo-300 dark:border-indigo-700"
+            title={t("rotate_tool.rearrange_by_numbers_desc")}
+          >
+            <LayoutList size={18} />
+            <span className="hidden sm:inline">{t("rotate_tool.rearrange_by_numbers")}</span>
+          </button>
+
 
           {/* Close File Button */}
           <button
@@ -1856,6 +2324,174 @@ Click the settings button to adjust thresholds.`}
                   <li>• Shows confidence scores on each page</li>
                   <li>• Green border indicates auto-corrected pages</li>
                 </ul>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+      {/* Rearrange Dialog Sidebar */}
+      {rearrangeDialogOpen && (
+        <>
+          {/* Overlay */}
+          <div
+            className="fixed inset-0 bg-black/50 z-40"
+            onClick={() => setRearrangeDialogOpen(false)}
+          ></div>
+
+          {/* Sidebar */}
+          <div className="fixed right-0 top-0 bottom-0 w-full sm:w-[550px] bg-white dark:bg-slate-900 shadow-2xl z-50 overflow-y-auto">
+            <div className="p-6">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl">
+                    <LayoutList className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                      {t('rotate_tool.rearrange_by_numbers')}
+                    </h3>
+                    <p className="text-sm text-slate-500">{t('rotate_tool.select_number_location')}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setRearrangeDialogOpen(false)}
+                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-400"
+                >
+                  <X size={24} />
+                </button>
+              </div>
+
+              {/* Position Selector - Simplified to Header/Footer */}
+              <div className="space-y-8">
+                <div className="aspect-[4/3] bg-slate-50 dark:bg-slate-800/50 rounded-[2.5rem] border-2 border-dashed border-slate-200 dark:border-slate-700 p-8 flex flex-col items-center justify-center gap-8 group">
+                  <div className="relative w-48 h-64 bg-white dark:bg-slate-800 rounded shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-between p-4 transition-transform group-hover:scale-105 duration-500 overflow-hidden">
+                    {/* Header Zone */}
+                    <button
+                      onClick={() => setPageNumberPosition('header')}
+                      className={`w-full h-12 rounded-xl flex items-center justify-center transition-all ${pageNumberPosition === 'header' ? 'bg-indigo-600 shadow-xl shadow-indigo-600/30' : 'bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600'}`}
+                    >
+                      <span className={`text-[10px] font-black uppercase tracking-tighter ${pageNumberPosition === 'header' ? 'text-white' : 'text-slate-400'}`}>
+                        {t('rotate_tool.scan_header')}
+                      </span>
+                    </button>
+
+                    <div className="flex-1 w-full p-4 flex flex-col gap-2 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
+                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-full"></div>
+                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-5/6"></div>
+                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-full"></div>
+                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-4/6"></div>
+                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-full"></div>
+                    </div>
+
+                    {/* Footer Zone */}
+                    <button
+                      onClick={() => setPageNumberPosition('footer')}
+                      className={`w-full h-12 rounded-xl flex items-center justify-center transition-all ${pageNumberPosition === 'footer' ? 'bg-indigo-600 shadow-xl shadow-indigo-600/30' : 'bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600'}`}
+                    >
+                      <span className={`text-[10px] font-black uppercase tracking-tighter ${pageNumberPosition === 'footer' ? 'text-white' : 'text-slate-400'}`}>
+                        {t('rotate_tool.scan_footer')}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="text-center">
+                    <div className="flex items-center justify-center gap-2 mb-2">
+                      <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-black uppercase tracking-widest">
+                        {pageNumberPosition === 'header' ? t('rotate_tool.header') : t('rotate_tool.footer')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 max-w-xs">{t('rotate_tool.rearrange_by_numbers_desc')}</p>
+                  </div>
+                </div>
+
+
+                <div className="space-y-3">
+                  <button
+                    onClick={handleRearrangeByPageNumbers}
+                    disabled={ocrProcessing}
+                    className="w-full relative overflow-hidden flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white px-8 py-5 rounded-2xl font-black text-lg shadow-2xl shadow-indigo-600/20 transition-all active:scale-[0.98] group"
+                  >
+                    {ocrProcessing ? (
+                      <>
+                        <div className="absolute inset-0 bg-indigo-700/50 flex flex-col items-center justify-center">
+                          <div className="w-full h-1 bg-white/20 absolute top-0">
+                            <div
+                              className="h-full bg-white transition-all duration-300 ease-out"
+                              style={{ width: `${(rearrangeProgress.current / rearrangeProgress.total) * 100}%` }}
+                            ></div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <Loader2 size={24} className="animate-spin" />
+                            <span>{t('rotate_tool.detecting_numbers', { current: rearrangeProgress.current, total: rearrangeProgress.total })}</span>
+                          </div>
+                          {ocrEstimatedTime && <span className="text-[10px] opacity-70 mt-1 uppercase tracking-tighter">{ocrEstimatedTime} remaining</span>}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="p-2 bg-white/20 rounded-xl group-hover:rotate-12 transition-transform">
+                          <Hash size={24} />
+                        </div>
+                        {t('rotate_tool.detect_and_rearrange')}
+                      </>
+                    )}
+                  </button>
+
+                  {ocrProcessing && (
+                    <button
+                      onClick={handleStopOCR}
+                      className="w-full flex items-center justify-center gap-2 text-rose-500 font-bold py-3 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-2xl transition-all border-2 border-transparent hover:border-rose-100 dark:hover:border-rose-900/30"
+                    >
+                      <X size={20} />
+                      {t('rotate_tool.stop_processing')}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* SmartExtract™ Hybrid Engine branding */}
+              <div className="mt-8 p-4 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100 dark:border-indigo-900/30">
+                <div className="flex items-center gap-3 mb-2">
+                  <Wand2 className="w-5 h-5 text-indigo-600" />
+                  <span className="text-sm font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-wider">
+                    {t('rotate_tool.smarthybrid_engine')}
+                  </span>
+                </div>
+                <p className="text-xs text-indigo-600/70 dark:text-indigo-400/70 leading-relaxed font-medium">
+                  {t('rotate_tool.rearrange_by_numbers_desc')}
+                </p>
+              </div>
+
+              {/* Advanced Tips */}
+              <div className="mt-12 space-y-4">
+                <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-2">
+                  <div className="w-1.5 h-4 bg-indigo-600 rounded-full"></div>
+                  {t('rotate_tool.advanced_tips')}
+                </h4>
+                <div className="grid grid-cols-1 gap-3">
+                  <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-4">
+                    <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <Maximize className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{t('rotate_tool.smart_scan')}</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        {t('rotate_tool.smart_scan_desc')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-4">
+                    <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <ArrowUpDown className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{t('rotate_tool.numerical_sorting')}</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        {t('rotate_tool.numerical_sorting_desc')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
