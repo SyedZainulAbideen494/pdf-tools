@@ -27,7 +27,7 @@ import { Footer } from './components/Footer';
 
 
 
-
+import { EULADialog } from './components/EULADialog';
 import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
@@ -59,6 +59,11 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const { theme, toggleTheme } = useTheme();
   const { isInstallable } = usePWA();
+
+  // Check if user has accepted EULA
+  const [eulaAccepted, setEulaAccepted] = useState(() => {
+    return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
+  });
 
   const { t, i18n } = useTranslation();
 
@@ -272,6 +277,11 @@ export default function App() {
 
         <Footer onSelectTool={handleToolChange} />
       </div>
+
+      {/* EULA Dialog - Shows on first use */}
+      {!eulaAccepted && (
+        <EULADialog onAccept={() => setEulaAccepted(true)} />
+      )}
     </div>
   );
 }
