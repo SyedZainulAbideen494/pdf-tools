@@ -1,0 +1,174 @@
+import React from 'react';
+import { ToolType } from '../types';
+import { Shield, Github, HelpCircle, Info, Lock, ChevronDown, ChevronUp } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import gatorLogo from '../assets/PDF_Gator_New_Logo.svg';
+
+interface FooterProps {
+  onSelectTool?: (tool: ToolType) => void;
+  onShowEula?: () => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
+  const { t } = useTranslation();
+  const currentYear = new Date().getFullYear();
+  const [isVisible, setIsVisible] = React.useState(() => {
+    const saved = localStorage.getItem('pdf-gator-footer-visible');
+    return saved !== 'false';
+  });
+
+  // Get EULA acceptance date
+  const eulaAcceptedDate = React.useMemo(() => {
+    const dateStr = localStorage.getItem('pdf-gator-eula-accepted-date');
+    if (!dateStr) return null;
+    try {
+      return new Date(dateStr);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const toggleFooter = () => {
+    const newState = !isVisible;
+    setIsVisible(newState);
+    localStorage.setItem('pdf-gator-footer-visible', String(newState));
+  };
+
+  const handleLinkClick = (tool: ToolType) => {
+    onSelectTool?.(tool);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (!isVisible) {
+    return (
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 z-40">
+        <button
+          onClick={toggleFooter}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-b-0 rounded-t-xl px-6 py-1 shadow-[0_-4px_10px_-1px_rgba(0,0,0,0.05)] text-slate-400 hover:text-indigo-600 transition-all hover:pb-2 group animate-in slide-in-from-bottom-2"
+          title={t('Show Footer')}
+        >
+          <div className="w-8 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto group-hover:bg-indigo-200 dark:group-hover:bg-indigo-900 transition-colors mb-1"></div>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors relative group/footer">
+      {/* Collapse Handle */}
+      <div className="absolute -top-3 left-1/2 -translate-x-1/2 opacity-0 group-hover/footer:opacity-100 transition-all duration-300 z-10">
+        <button
+          onClick={toggleFooter}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1.5 shadow-sm text-slate-400 hover:text-rose-500 hover:scale-110 transition-all"
+          title={t('Hide Footer')}
+        >
+          <ChevronDown size={14} />
+        </button>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Brand & Tagline */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <div
+              onClick={() => handleLinkClick(ToolType.VIEW)}
+              className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
+            >
+              <img src={gatorLogo} alt="PDF Gator" className="h-20 w-auto object-contain" />
+            </div>
+            <div className="hidden sm:block w-px h-4 bg-slate-200 dark:border-slate-700" />
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight">
+              {t('footer.privacy_tagline')}
+            </p>
+          </div>
+
+          {/* Quick Links Group */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="flex items-center gap-4">
+              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{t('footer.tools')}</span>
+              <button onClick={() => handleLinkClick(ToolType.MERGE)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.merge')}</button>
+              <button onClick={() => handleLinkClick(ToolType.COMPRESS)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.compress')}</button>
+              <button onClick={() => handleLinkClick(ToolType.ENCRYPT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.protect')}</button>
+            </div>
+
+            <div className="hidden md:block w-px h-3 bg-slate-200 dark:border-slate-700" />
+
+            <div className="flex items-center gap-4">
+              <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{t('footer.support')}</span>
+              <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.help')}</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.about')}</button>
+              <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.privacy')}</button>
+
+              {/* EULA Link with Acceptance Date */}
+              {onShowEula && (
+                <div className="relative group/eula">
+                  <button
+                    onClick={onShowEula}
+                    className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1"
+                  >
+                    <Shield size={10} />
+                    {t('footer.eula')}
+                  </button>
+
+                  {/* EULA Acceptance Date Tooltip */}
+                  {eulaAcceptedDate && (
+                    <div className="absolute left-0 bottom-full mb-2 w-48 p-2 bg-slate-900 dark:bg-slate-800 text-slate-50 dark:text-slate-200 text-[9px] font-medium leading-relaxed rounded-lg opacity-0 invisible group-hover/eula:opacity-100 group-hover/eula:visible transition-all duration-200 transform translate-y-1 group-hover/eula:translate-y-0 shadow-xl border border-slate-700/50 z-50">
+                      <div className="font-semibold text-emerald-400 mb-1">{t('footer.eula_accepted')}</div>
+                      <div className="text-slate-300">
+                        {eulaAcceptedDate.toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}
+                      </div>
+                      <div className="text-slate-400 text-[8px] mt-0.5">
+                        {eulaAcceptedDate.toLocaleTimeString(undefined, {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit'
+                        })}
+                      </div>
+                      <div className="absolute -bottom-1 left-4 w-2 h-2 bg-slate-900 dark:bg-slate-800 rotate-45 border-r border-b border-slate-700/50"></div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Project & Meta */}
+          <div className="flex items-center gap-4">
+            <a
+              href="https://github.com/zafrullakhan001/pdf-tools"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 group"
+            >
+              <Github size={14} className="text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors" />
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors">pdf-tools</span>
+            </a>
+            <div className="text-[9px] font-bold text-slate-400 uppercase bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+              v1.6.0
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+            {t('footer.copyright', { year: currentYear })}
+          </p>
+          <div className="group relative flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest cursor-help">
+            <Lock size={10} />
+            {t('footer.sandbox_verified')}
+
+            {/* Tooltip */}
+            <div className="absolute right-0 bottom-full mb-2 w-60 p-3 bg-slate-900 dark:bg-slate-800 text-slate-50 dark:text-slate-200 text-[10px] font-medium normal-case leading-relaxed rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 transform translate-y-1 group-hover:translate-y-0 shadow-xl border border-slate-700/50 z-50 text-center">
+              {t('footer.sandbox_tooltip')}
+              <div className="absolute -bottom-1 right-8 w-2 h-2 bg-slate-900 dark:bg-slate-800 rotate-45 border-r border-b border-slate-700/50"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+};

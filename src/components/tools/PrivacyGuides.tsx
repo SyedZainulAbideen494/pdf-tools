@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import gatorLogo from '../../src/PDF_Gator_New_Logo.svg';
+import gatorLogo from '../../assets/PDF_Gator_New_Logo.svg';
 
 interface PrivacyGuidesProps {
     onSelectTool?: (tool: ToolType) => void;

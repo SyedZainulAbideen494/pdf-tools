@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import gatorLogo from '../../src/PDF_Gator_New_Logo.svg';
+import gatorLogo from '../../assets/PDF_Gator_New_Logo.svg';
 
 interface AboutToolProps {
     onSelectTool?: (tool: ToolType) => void;

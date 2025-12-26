@@ -1,0 +1,329 @@
+import React, { useState, useMemo } from 'react';
+import { FileUploader } from '../FileUploader';
+import { FileList } from '../FileList';
+import { EmailGenerator } from '../EmailGenerator';
+import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
+import { mergePdfs, formatFileSize } from '../../services/pdfService';
+import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files } from 'lucide-react';
+import { ShareButtons } from '../ShareButtons';
+import { GoogleAd } from '../GoogleAd';
+import { ToolInitialHeader } from '../ToolInitialHeader';
+import { useTranslation } from 'react-i18next';
+
+
+export const MergeTool = () => {
+  const { t } = useTranslation();
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [压缩, setCompression] = useState<CompressionLevel>(CompressionLevel.NONE);
+  const [finalSize, setFinalSize] = useState<string | null>(null);
+
+  const totalInputSize = useMemo(() => files.reduce((acc, f) => acc + f.file.size, 0), [files]);
+
+  const handleFilesSelected = (newFiles: UploadedFile[]) => {
+    setFiles((prev) => [...prev, ...newFiles]);
+    if (status === MergeStatus.SUCCESS) {
+      resetMergeState();
+    }
+  };
+
+  const resetMergeState = () => {
+    setStatus(MergeStatus.IDLE);
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      setDownloadUrl(null);
+    }
+    setErrorMessage(null);
+    setFinalSize(null);
+  };
+
+  const handleRemoveFile = (id: string) => {
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+    if (status === MergeStatus.SUCCESS) resetMergeState();
+  };
+
+  const handleMoveUp = (index: number) => {
+    if (index === 0) return;
+    setFiles((prev) => {
+      const newFiles = [...prev];
+      [newFiles[index - 1], newFiles[index]] = [newFiles[index], newFiles[index - 1]];
+      return newFiles;
+    });
+    if (status === MergeStatus.SUCCESS) resetMergeState();
+  };
+
+  const handleMoveDown = (index: number) => {
+    if (index === files.length - 1) return;
+    setFiles((prev) => {
+      const newFiles = [...prev];
+      [newFiles[index + 1], newFiles[index]] = [newFiles[index], newFiles[index + 1]];
+      return newFiles;
+    });
+    if (status === MergeStatus.SUCCESS) resetMergeState();
+  };
+
+  const handleMerge = async () => {
+    if (files.length < 2) return;
+
+    setStatus(MergeStatus.PROCESSING);
+    setErrorMessage(null);
+    setFinalSize(null);
+
+    try {
+      const rawFiles = files.map((f) => f.file);
+      const mergedPdfBytes = await mergePdfs(rawFiles, 压缩);
+
+      const blob = new Blob([mergedPdfBytes as any], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+
+      setDownloadUrl(url);
+      setFinalSize(formatFileSize(mergedPdfBytes.byteLength));
+      setStatus(MergeStatus.SUCCESS);
+    } catch (error) {
+      console.error("Merge error:", error);
+      setErrorMessage(t("An error occurred while merging."));
+      setStatus(MergeStatus.ERROR);
+    }
+  };
+
+  const handleReset = () => {
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    setFiles([]);
+    setStatus(MergeStatus.IDLE);
+    setDownloadUrl(null);
+    setErrorMessage(null);
+    setFinalSize(null);
+    setCompression(CompressionLevel.NONE);
+  };
+
+  const getEstimatedSize = (level: CompressionLevel) => {
+    let multiplier = 1;
+    switch (level) {
+      case CompressionLevel.LOSSLESS: multiplier = 0.9; break;
+      case CompressionLevel.MEDIUM: multiplier = 0.5; break;
+      case CompressionLevel.HIGH: multiplier = 0.25; break;
+      default: multiplier = 1;
+    }
+    return formatFileSize(totalInputSize * multiplier);
+  };
+
+  if (files.length === 0) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
+        <div className="w-full max-w-4xl space-y-12">
+          <ToolInitialHeader
+            title={t("Merge PDF")}
+            subtitle={t("Combine multiple PDF files into a single document in your preferred order with optional compression.")}
+            icon={Files}
+          />
+
+          <div className="flex justify-center -mt-6">
+            <ShareButtons title={t("Merge PDF Files - Secure & Private")} />
+          </div>
+
+
+
+          <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
+            <FileUploader
+              onFilesSelected={handleFilesSelected}
+              title={t("Upload your PDFs")}
+              subtitle={t("Select the documents you want to combine")}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Download size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Easy Download")}</h4>
+              <p className="text-xs text-slate-400">{t("Save your merged PDF instantly.")}</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><Settings size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Smart Order")}</h4>
+              <p className="text-xs text-slate-400">{t("Rearrange pages before merging.")}</p>
+            </div>
+            <div className="flex flex-col items-center text-center p-4">
+              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Gauge size={24} /></div>
+              <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Compression")}</h4>
+              <p className="text-xs text-slate-400">{t("Reduce size while combining.")}</p>
+            </div>
+          </div>
+
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
+          <div>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t("Merge Files")}</h1>
+            <p className="text-slate-500 text-sm font-medium">{t("Arrange your documents in the exact order you need.")}</p>
+          </div>
+          <div className="flex items-center gap-6">
+            <ShareButtons title={t("Merging PDFs with PDF Gator")} />
+            <div className="flex gap-3">
+              <button
+                onClick={() => document.getElementById('add-more-input-merge')?.click()}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all active:scale-95"
+              >
+                {t("Add More")}
+              </button>
+              <input
+                type="file"
+                id="add-more-input-merge"
+                className="hidden"
+                multiple
+                accept="application/pdf"
+                onChange={(e) => {
+                  if (e.target.files) {
+                    const newFiles: UploadedFile[] = Array.from(e.target.files).map((file: File) => ({
+                      id: Math.random().toString(36).substring(7),
+                      file,
+                      name: file.name,
+                      size: formatFileSize(file.size)
+                    }));
+                    handleFilesSelected(newFiles);
+                    e.target.value = '';
+                  }
+                }}
+              />
+              <button
+                onClick={handleReset}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm"
+              >
+                {t("Reset")}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 space-y-8 overflow-hidden">
+          <FileList
+            files={files}
+            title={t("Merge Sequence")}
+            subtitle={t("Files will be merged in this exact order")}
+            onRemove={handleRemoveFile}
+            onMoveUp={handleMoveUp}
+            onMoveDown={handleMoveDown}
+          />
+
+          {files.length === 1 && (
+            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-900/20 p-4 rounded-2xl text-sm border border-amber-100">
+              <AlertCircle size={18} />
+              <span className="font-medium">{t("Please add at least one more file to enable merging.")}</span>
+            </div>
+          )}
+
+          <div className="pt-8 border-t border-slate-100 dark:border-slate-700 space-y-8">
+            {status !== MergeStatus.SUCCESS && (
+              <div className="bg-slate-50 dark:bg-slate-900/50 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("Compression Settings")}</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{t("Optimize file size while merging.")}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1.5 rounded-full text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-100 dark:border-indigo-800">
+                      <Gauge size={14} />
+                      <span>{t("Est. Output")}: ~{getEstimatedSize(压缩)}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[
+                      { level: CompressionLevel.NONE, label: t('None'), desc: t('Max Quality') },
+                      { level: CompressionLevel.LOSSLESS, label: t('Lossless'), desc: t('Optimized') },
+                      { level: CompressionLevel.MEDIUM, label: t('Medium'), desc: t('Balanced') },
+                      { level: CompressionLevel.HIGH, label: t('High'), desc: t('Compact') }
+                    ].map((opt) => (
+                      <button
+                        key={opt.level}
+                        onClick={() => setCompression(opt.level)}
+                        className={`
+                        flex flex-col items-center p-4 rounded-2xl border-2 transition-all text-center gap-1
+                        ${压缩 === opt.level
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-600/20'
+                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700 hover:border-indigo-300'
+                          }`}
+                      >
+                        <span className="text-sm font-black tracking-tight">{opt.label}</span>
+                        <span className={`text-[10px] font-medium ${压缩 === opt.level ? 'opacity-80' : 'text-slate-400'}`}>
+                          {opt.desc}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col items-center gap-4">
+              {status === MergeStatus.SUCCESS ? (
+                <div className="w-full space-y-4 animate-in fade-in slide-in-from-bottom-2">
+                  <div className="p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 rounded-2xl text-sm font-bold text-center flex items-center justify-center gap-3">
+                    <div className="bg-emerald-100 dark:bg-emerald-800 p-1.5 rounded-full"><Gauge size={16} /></div>
+                    <span>{t("Merged Success • Output Size: {{size}}", { size: finalSize })}</span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-4 w-full">
+                    <a
+                      href={downloadUrl!}
+                      download="merged_document.pdf"
+                      className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95"
+                    >
+                      <Download size={22} />
+                      {t("Download PDF")}
+                    </a>
+                    <button
+                      onClick={handleReset}
+                      className="flex-initial flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-8 py-4 rounded-2xl font-bold transition-all hover:bg-slate-200"
+                    >
+                      <RefreshCw size={20} />
+                      {t("Start Over")}
+                    </button>
+                  </div>
+                  <EmailGenerator files={files} />
+                </div>
+              ) : (
+                <button
+                  onClick={handleMerge}
+                  disabled={files.length < 2 || status === MergeStatus.PROCESSING}
+                  className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-lg shadow-2xl shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-95 group"
+                >
+                  {status === MergeStatus.PROCESSING ? (
+                    <>
+                      <Loader2 size={24} className="animate-spin" />
+                      {t("Merging Documents...")}
+                    </>
+                  ) : (
+                    <>
+                      {t("Merge {{count}} Files", { count: files.length })}
+                      <Download size={22} className="group-hover:translate-y-0.5 transition-transform" />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {errorMessage && (
+              <div className="p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center gap-3 border border-rose-100 font-bold text-sm">
+                <AlertCircle size={20} />
+                {errorMessage}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

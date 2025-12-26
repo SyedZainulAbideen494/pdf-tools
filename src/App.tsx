@@ -35,7 +35,7 @@ import { ToolType } from './types';
 import { Menu, Files, Moon, Sun } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
-import gatorLogo from './gator.svg';
+import gatorLogo from './assets/gator.svg';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW

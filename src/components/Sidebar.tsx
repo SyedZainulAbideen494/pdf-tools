@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
-import gatorLogo from '../src/PDF_Gator_New_Logo.svg';
+import gatorLogo from '../assets/PDF_Gator_New_Logo.svg';
 
 
 interface SidebarProps {

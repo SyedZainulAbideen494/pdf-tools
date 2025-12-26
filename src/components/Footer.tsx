@@ -2,7 +2,7 @@ import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import gatorLogo from '../src/PDF_Gator_New_Logo.svg';
+import gatorLogo from '../assets/PDF_Gator_New_Logo.svg';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
