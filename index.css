@@ -30,35 +30,35 @@
   background: #64748b;
 }
 
-/* Custom Sub-scrollbar for sidebars - Orange and Always Visible */
+/* Custom Sub-scrollbar for sidebars - Purple and Always Visible */
 .custom-scrollbar::-webkit-scrollbar {
   width: 8px !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(251, 146, 60, 0.2) !important;
+  background: rgba(168, 85, 247, 0.2) !important;
   border-radius: 4px !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #f97316 !important;
+  background: #a855f7 !important;
   border-radius: 4px !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #ea580c !important;
+  background: #9333ea !important;
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(251, 146, 60, 0.25) !important;
+  background: rgba(168, 85, 247, 0.25) !important;
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #fb923c !important;
+  background: #c084fc !important;
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #f97316 !important;
+  background: #a855f7 !important;
 }
 
 /* Indigo-themed scrollbar for form fields */

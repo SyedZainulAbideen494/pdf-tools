@@ -23,6 +23,7 @@ import { reorderPdfPages } from '../../services/pdfService';
 import { Loader2, Download, Trash2, GripVertical, RotateCw, CheckCircle2, Circle, MousePointer2, Maximize2, ZoomIn, ZoomOut, X, Layout, Grip } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 
 // Set worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -426,6 +427,8 @@ export const ReorganizeTool = () => {
                         subtitle={t('reorganize_tool.subtitle')}
                         icon={Layout}
                     />
+
+                    <EthicalGuidelinesWarning toolId="scramble" />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
