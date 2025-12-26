@@ -49,7 +49,9 @@ import {
   ArrowUpDown,
   SortAsc,
   Search,
-  Zap
+  Zap,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -326,6 +328,7 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
 interface PreviewModalProps {
   file: File;
   pageIndex: number;
+  totalPages: number;
   initialRotation: number;
   initialMirrored: boolean;
   initialMirroredV: boolean;
@@ -333,9 +336,10 @@ interface PreviewModalProps {
   onClose: () => void;
   onKeep: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
   onKeepAsOCR: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
+  onNavigate: (newPageIndex: number) => void;
 }
 
-const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, initialMirrored, initialMirroredV, ocrSettings, onClose, onKeep, onKeepAsOCR }) => {
+const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages, initialRotation, initialMirrored, initialMirroredV, ocrSettings, onClose, onKeep, onKeepAsOCR, onNavigate }) => {
   const { t } = useTranslation();
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(initialRotation);
@@ -348,12 +352,27 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
   const [pdfPage, setPdfPage] = useState<any>(null);
   const renderTaskRef = useRef<any>(null); // Track ongoing render task
 
-  // Sync local state with props when they change (e.g., when reopening the modal)
+  // Sync local state with props when they change (e.g., when reopening the modal or navigating)
   useEffect(() => {
     setRotation(initialRotation);
     setMirrored(initialMirrored);
     setMirroredV(initialMirroredV);
-  }, [initialRotation, initialMirrored, initialMirroredV]);
+  }, [pageIndex, initialRotation, initialMirrored, initialMirroredV]);
+
+  // Handle keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && pageIndex > 0) {
+        e.preventDefault();
+        onNavigate(pageIndex - 1);
+      } else if (e.key === 'ArrowRight' && pageIndex < totalPages - 1) {
+        e.preventDefault();
+        onNavigate(pageIndex + 1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pageIndex, totalPages, onNavigate]);
 
   const handleAutoCorrectPage = async () => {
     if (!pdfPage || !canvasRef.current) return;
@@ -461,7 +480,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
         setMirrored(bestResult.mirrored);
         setMirroredV(bestResult.mirroredV);
       } else {
-        alert(t("rotate_tool.no_corrections_needed"));
+        alert(t("rotate_tool.page_already_correct"));
       }
     } catch (err) {
       console.error("OCR Page Error:", err);
@@ -573,9 +592,29 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
         <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-          <div>
-            <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t("Preview")}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t("Page")} {pageIndex + 1} • {rotation}° {t("Rotate")}</p>
+          <div className="flex items-center gap-3">
+            <div>
+              <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t("Preview")}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t("Page")} {pageIndex + 1} of {totalPages} • {rotation}° {t("Rotate")}</p>
+            </div>
+            <div className="flex items-center gap-1 ml-4">
+              <button
+                onClick={() => onNavigate(pageIndex - 1)}
+                disabled={pageIndex === 0}
+                className="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                title="Previous Page (←)"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <button
+                onClick={() => onNavigate(pageIndex + 1)}
+                disabled={pageIndex >= totalPages - 1}
+                className="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                title="Next Page (→)"
+              >
+                <ChevronRight size={20} />
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 mr-2 gap-3">
@@ -683,13 +722,15 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
         </div>
 
         <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-3 bg-slate-50/50 dark:bg-slate-800/50">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 font-bold transition-all"
-          >
-            {t("Cancel")}
-          </button>
           <div className="flex gap-3">
+            <button
+              onClick={() => onKeep(rotation, mirrored, mirroredV)}
+              className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
+              title="Apply changes to this page"
+            >
+              <Check size={18} />
+              {t("rotate_tool.keep_changes")}
+            </button>
             <button
               onClick={() => onKeepAsOCR(rotation, mirrored, mirroredV)}
               className="px-6 py-2 rounded-xl bg-emerald-600 text-white font-bold transition-all shadow-lg hover:bg-emerald-700 flex items-center gap-2"
@@ -698,14 +739,14 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
               <Wand2 size={18} />
               Accept OCR
             </button>
-            <button
-              onClick={() => onKeep(rotation, mirrored, mirroredV)}
-              className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
-            >
-              <Check size={18} />
-              {t("rotate_tool.keep_changes")}
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            className="px-6 py-2 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-bold transition-all shadow-lg flex items-center gap-2"
+          >
+            <X size={18} />
+            Close
+          </button>
         </div>
       </div>
     </div >
@@ -2137,11 +2178,19 @@ Click the settings button to adjust thresholds.`}
                 <PreviewModal
                   file={file.file}
                   pageIndex={currentPage.originalIndex}
+                  totalPages={pages.length}
                   initialRotation={currentPage.rotation}
                   initialMirrored={currentPage.mirrored}
                   initialMirroredV={currentPage.mirroredV}
                   ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement, quality: ocrQuality }}
                   onClose={() => setPreviewPage(null)}
+                  onNavigate={(newPageIndex) => {
+                    // Find the page with the new originalIndex
+                    const newPage = pages.find(p => p.originalIndex === newPageIndex);
+                    if (newPage) {
+                      setPreviewPage(newPage);
+                    }
+                  }}
                   onKeep={(rotation, mirrored, mirroredV) => {
                     console.log('📝 Preview onKeep called:', { rotation, mirrored, mirroredV, pageId: currentPage.id });
                     setPages(prev => prev.map(p => {
@@ -2157,7 +2206,7 @@ Click the settings button to adjust thresholds.`}
                       }
                       return p;
                     }));
-                    setPreviewPage(null);
+                    // Don't close the dialog - let user navigate to other pages or close manually
                   }}
                   onKeepAsOCR={(rotation, mirrored, mirroredV) => {
                     setPages(prev => prev.map(p => {
@@ -2168,7 +2217,7 @@ Click the settings button to adjust thresholds.`}
                       }
                       return p;
                     }));
-                    setPreviewPage(null);
+                    // Don't close the dialog - let user navigate to other pages or close manually
                   }}
                 />
               );
