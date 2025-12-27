@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
 
-type SecurityMode = 'protect' | 'unlock';
+type SecurityMode = 'protect' | 'unlock' | 'remove';
 
 export const EncryptTool = () => {
   const { t } = useTranslation();
@@ -17,6 +17,7 @@ export const EncryptTool = () => {
   const [downloadUrls, setDownloadUrls] = useState<{ name: string; url: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<SecurityMode>('protect');
+  const [showRecoveryInfo, setShowRecoveryInfo] = useState(false);
 
   // Form State
   const [userPassword, setUserPassword] = useState('');
@@ -29,13 +30,40 @@ export const EncryptTool = () => {
   const [allowPrinting, setAllowPrinting] = useState(true);
   const [allowCopying, setAllowCopying] = useState(true);
   const [allowModifying, setAllowModifying] = useState(true);
+  const [allowAnnotating, setAllowAnnotating] = useState(true);
+  const [allowFilling, setAllowFilling] = useState(true);
+  const [allowAccessibility, setAllowAccessibility] = useState(true);
+
+  // Metadata Settings
+  const [sanitizeMetadata, setSanitizeMetadata] = useState(false);
+  const [showMetadata, setShowMetadata] = useState(false);
+  const [metaTitle, setMetaTitle] = useState('');
+  const [metaAuthor, setMetaAuthor] = useState('');
+  const [metaSubject, setMetaSubject] = useState('');
+  const [metaKeywords, setMetaKeywords] = useState('');
+  const [metaCreator, setMetaCreator] = useState('');
+  const [metaProducer, setMetaProducer] = useState('');
+
+  // Password Generator Settings
+  const [showGenSettings, setShowGenSettings] = useState(false);
+  const [genLength, setGenLength] = useState(16);
+  const [genUpper, setGenUpper] = useState(true);
+  const [genNumbers, setGenNumbers] = useState(true);
+  const [genSpecial, setGenSpecial] = useState(false);
 
   // Password type for unlocking
   const [passwordType, setPasswordType] = useState<'owner' | 'user'>('owner');
 
+  // Encryption Strength for valid options
+  const [encryptionStrength, setEncryptionStrength] = useState<'aes-256' | 'rc4-128'>('aes-256');
+
   // Track individual file processing status
   const [fileStatuses, setFileStatuses] = useState<{ [key: string]: 'pending' | 'processing' | 'success' | 'error' }>({});
   const [fileErrors, setFileErrors] = useState<{ [key: string]: string }>({});
+
+  // Copy success feedback state
+  const [userCopySuccess, setUserCopySuccess] = useState(false);
+  const [ownerCopySuccess, setOwnerCopySuccess] = useState(false);
 
   const handleFileSelected = (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
@@ -48,6 +76,85 @@ export const EncryptTool = () => {
       selectedFiles.forEach(f => statuses[f.name] = 'pending');
       setFileStatuses(statuses);
       setFileErrors({});
+    }
+  };
+
+  const generatePassword = () => {
+    const lower = 'abcdefghijklmnopqrstuvwxyz';
+    const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const numbers = '0123456789';
+    const special = '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+    let chars = lower;
+    if (genUpper) chars += upper;
+    if (genNumbers) chars += numbers;
+    if (genSpecial) chars += special;
+
+    let password = ''; // Explicitly type as string
+    const array = new Uint32Array(genLength);
+    crypto.getRandomValues(array);
+
+    for (let i = 0; i < genLength; i++) {
+      password += chars[array[i] % chars.length];
+    }
+    return password;
+  };
+
+  const copyToClipboard = async (text: string): Promise<boolean> => {
+    if (!text) return false;
+
+    // Try modern API first
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (err) {
+        console.warn('Clipboard API failed, trying fallback:', err);
+        return fallbackCopyOnly(text);
+      }
+    } else {
+      return fallbackCopyOnly(text);
+    }
+  };
+
+  const fallbackCopyOnly = (text: string): boolean => {
+    try {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+
+      // Ensure it's not visible but part of DOM
+      textArea.style.position = "fixed";
+      textArea.style.left = "-9999px";
+      textArea.style.top = "0";
+      document.body.appendChild(textArea);
+
+      textArea.focus();
+      textArea.select();
+
+      const successful = document.execCommand('copy');
+      document.body.removeChild(textArea);
+
+      if (!successful) console.error('Fallback copy failed.');
+      return successful;
+    } catch (err) {
+      console.error('Fallback copy error:', err);
+      return false;
+    }
+  };
+
+  const handleCopyUser = async () => {
+    const success = await copyToClipboard(userPassword);
+    if (success) {
+      setUserCopySuccess(true);
+      setTimeout(() => setUserCopySuccess(false), 2000);
+    }
+  };
+
+  const handleCopyOwner = async () => {
+    const success = await copyToClipboard(ownerPassword);
+    if (success) {
+      setOwnerCopySuccess(true);
+      setTimeout(() => setOwnerCopySuccess(false), 2000);
     }
   };
 
@@ -75,8 +182,21 @@ export const EncryptTool = () => {
           permissions: {
             printing: allowPrinting,
             copying: allowCopying,
-            modifying: allowModifying
-          }
+            modifying: allowModifying,
+            annotating: allowAnnotating,
+            fillingForms: allowFilling,
+            contentAccessibility: allowAccessibility
+          },
+          encryptionStrength,
+          sanitizeMetadata,
+          metadata: !sanitizeMetadata ? {
+            title: metaTitle || undefined,
+            author: metaAuthor || undefined,
+            subject: metaSubject || undefined,
+            keywords: metaKeywords ? metaKeywords.split(',').map(k => k.trim()) : undefined,
+            creator: metaCreator || undefined,
+            producer: metaProducer || undefined
+          } : undefined
         });
 
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
@@ -116,12 +236,17 @@ export const EncryptTool = () => {
     const newFileStatuses = { ...fileStatuses };
     const newFileErrors = { ...fileErrors };
 
+    // Determine strategy based on mode
+    // Unlock Mode: Defaults to 'owner' (clean decrypt), but user can toggle.
+    // Remove Mode: Defaults to 'user' (rasterize/force), which is safer for stripping restrictions.
+    const effectiveType = mode === 'remove' ? 'user' : passwordType;
+
     for (const file of files) {
       try {
         newFileStatuses[file.name] = 'processing';
         setFileStatuses({ ...newFileStatuses });
 
-        const pdfBytes = await unprotectPdf(file.file, unlockPassword, passwordType);
+        const pdfBytes = await unprotectPdf(file.file, unlockPassword, effectiveType);
 
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
@@ -173,7 +298,9 @@ export const EncryptTool = () => {
   const getDownloadFilename = (originalName: string) => {
     // Remove .pdf extension if it exists
     const nameWithoutExt = originalName.replace(/\.pdf$/i, '');
-    const prefix = mode === 'protect' ? 'protected' : 'unlocked';
+    let prefix = 'protected';
+    if (mode === 'unlock') prefix = 'unlocked';
+    if (mode === 'remove') prefix = 'unsecured';
     return `${prefix}_${nameWithoutExt}.pdf`;
   };
 
@@ -201,7 +328,10 @@ export const EncryptTool = () => {
       const url = URL.createObjectURL(zipBlob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${mode === 'protect' ? 'protected' : 'unlocked'}_pdfs_${Date.now()}.zip`;
+      let title = 'protected';
+      if (mode === 'unlock') title = 'unlocked';
+      if (mode === 'remove') title = 'unsecured';
+      link.download = `${title}_pdfs_${Date.now()}.zip`;
       link.click();
 
       // Cleanup
@@ -210,6 +340,18 @@ export const EncryptTool = () => {
       console.error('Error creating ZIP:', error);
       setError('Failed to create ZIP file. Please try downloading files individually.');
     }
+  };
+
+  const getUploadTitle = () => {
+    if (mode === 'protect') return t('encrypt_tool.upload_protect');
+    if (mode === 'unlock') return t('encrypt_tool.upload_unlock');
+    return t('encrypt_tool.upload_remove');
+  };
+
+  const getUploadSubtitle = () => {
+    if (mode === 'protect') return t('encrypt_tool.select_protect');
+    if (mode === 'unlock') return t('encrypt_tool.select_unlock');
+    return t('encrypt_tool.select_remove');
   };
 
   if (files.length === 0) {
@@ -226,19 +368,19 @@ export const EncryptTool = () => {
           </div>
 
           <div className="flex justify-center">
-            <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl inline-flex gap-1 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl inline-flex gap-1 border border-slate-200 dark:border-slate-700 shadow-sm flex-wrap justify-center">
               <button
                 onClick={() => setMode('protect')}
-                className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'protect' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
+                className={`px-6 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'protect' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
               >
                 <Lock size={18} />
                 {t('encrypt_tool.protect_pdf')}
               </button>
               <button
                 onClick={() => setMode('unlock')}
-                className={`px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'unlock' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
+                className={`px-6 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'unlock' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
               >
-                <Unlock size={18} />
+                <Key size={18} />
                 {t('encrypt_tool.unlock_pdf')}
               </button>
             </div>
@@ -247,8 +389,8 @@ export const EncryptTool = () => {
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
-              title={mode === 'protect' ? t('encrypt_tool.upload_protect') : t('encrypt_tool.upload_unlock')}
-              subtitle={mode === 'protect' ? t('encrypt_tool.select_protect') : t('encrypt_tool.select_unlock')}
+              title={getUploadTitle()}
+              subtitle={getUploadSubtitle()}
               allowMultiple={true}
             />
           </div>
@@ -349,21 +491,45 @@ export const EncryptTool = () => {
             </div>
           </div>
         </div>
-      </div>
+      </div >
     );
   }
+
+  const getDocTitle = () => {
+    if (mode === 'protect') return t('encrypt_tool.protect_doc');
+    if (mode === 'unlock') return t('encrypt_tool.unlock_doc');
+    return t('encrypt_tool.remove_doc');
+  };
+
+  const getDocDesc = () => {
+    if (mode === 'protect') return 'Set passwords and permissions';
+    if (mode === 'unlock') return 'Enter password to remove protection';
+    return 'Force remove security (Rasterize)';
+  };
+
+  const getIconColor = () => {
+    if (mode === 'protect') return 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600';
+    if (mode === 'unlock') return 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600';
+    return 'bg-amber-50 dark:bg-amber-900/20 text-amber-600';
+  };
+
+  const getMainIcon = () => {
+    if (mode === 'protect') return <Lock size={28} />;
+    if (mode === 'unlock') return <Key size={28} />;
+    return <ShieldX size={28} />;
+  };
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-4">
-            <div className={`p - 3 rounded - 2xl ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'} `}>
-              {mode === 'protect' ? <Lock size={28} /> : <Unlock size={28} />}
+            <div className={`p-3 rounded-2xl ${getIconColor()} `}>
+              {getMainIcon()}
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{mode === 'protect' ? t('encrypt_tool.protect_doc') : t('encrypt_tool.unlock_doc')}</h1>
-              <p className="text-slate-500 text-sm font-medium">{mode === 'protect' ? 'Set passwords and permissions' : 'Enter password to remove protection'}</p>
+              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{getDocTitle()}</h1>
+              <p className="text-slate-500 text-sm font-medium">{getDocDesc()}</p>
             </div>
           </div>
           <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
@@ -374,7 +540,7 @@ export const EncryptTool = () => {
         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
           <div className="p-6 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-4 mb-4">
-              <div className={`w - 12 h - 12 rounded - 2xl flex items - center justify - center shadow - inner ${mode === 'protect' ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600'} `}>
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner ${getIconColor()} `}>
                 <ShieldAlert size={24} />
               </div>
               <div>
@@ -434,14 +600,35 @@ export const EncryptTool = () => {
                               value={userPassword}
                               onChange={(e) => setUserPassword(e.target.value)}
                               placeholder="••••••••"
-                              className="w-full p-4 pr-12 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
+                              className="w-full p-4 pr-24 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
                             />
-                            <button
-                              onClick={() => setShowUserPass(!showUserPass)}
-                              className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                            >
-                              {showUserPass ? <EyeOff size={20} /> : <Eye size={20} />}
-                            </button>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                              <button
+                                onClick={() => {
+                                  setUserPassword(generatePassword());
+                                  setShowUserPass(true);
+                                }}
+                                className="text-slate-400 hover:text-indigo-500 transition-colors"
+                                title={t('encrypt_tool.generate_password')}
+                              >
+                                <Sparkles size={18} />
+                              </button>
+                              <div className="w-px h-4 bg-slate-300 dark:bg-slate-600"></div>
+                              <button
+                                onClick={handleCopyUser}
+                                className={`transition-colors ${userCopySuccess ? 'text-emerald-500' : 'text-slate-400 hover:text-indigo-500'}`}
+                                title={t('encrypt_tool.copy_password')}
+                              >
+                                {userCopySuccess ? <Check size={18} /> : <Copy size={18} />}
+                              </button>
+                              <div className="w-px h-4 bg-slate-300 dark:bg-slate-600"></div>
+                              <button
+                                onClick={() => setShowUserPass(!showUserPass)}
+                                className="text-slate-400 hover:text-slate-600"
+                              >
+                                {showUserPass ? <EyeOff size={20} /> : <Eye size={20} />}
+                              </button>
+                            </div>
                           </div>
                           <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
                             <Key size={12} className="mt-0.5 shrink-0" />
@@ -457,19 +644,117 @@ export const EncryptTool = () => {
                               value={ownerPassword}
                               onChange={(e) => setOwnerPassword(e.target.value)}
                               placeholder="••••••••"
-                              className="w-full p-4 pr-12 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
+                              className="w-full p-4 pr-24 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
                             />
-                            <button
-                              onClick={() => setShowOwnerPass(!showOwnerPass)}
-                              className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                            >
-                              {showOwnerPass ? <EyeOff size={20} /> : <Eye size={20} />}
-                            </button>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                              <button
+                                onClick={() => {
+                                  setOwnerPassword(generatePassword());
+                                  setShowOwnerPass(true);
+                                }}
+                                className="text-slate-400 hover:text-indigo-500 transition-colors"
+                                title={t('encrypt_tool.generate_password')}
+                              >
+                                <Sparkles size={18} />
+                              </button>
+                              <div className="w-px h-4 bg-slate-300 dark:bg-slate-600"></div>
+                              <button
+                                onClick={handleCopyOwner}
+                                className={`transition-colors ${ownerCopySuccess ? 'text-emerald-500' : 'text-slate-400 hover:text-indigo-500'}`}
+                                title={t('encrypt_tool.copy_password')}
+                              >
+                                {ownerCopySuccess ? <Check size={18} /> : <Copy size={18} />}
+                              </button>
+                              <div className="w-px h-4 bg-slate-300 dark:bg-slate-600"></div>
+                              <button
+                                onClick={() => setShowOwnerPass(!showOwnerPass)}
+                                className="text-slate-400 hover:text-slate-600"
+                              >
+                                {showOwnerPass ? <EyeOff size={20} /> : <Eye size={20} />}
+                              </button>
+                            </div>
                           </div>
                           <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
                             <ShieldCheck size={12} className="mt-0.5 shrink-0" />
                             <span>Full administrative access. When unlocking, this password <strong>preserves original PDF quality</strong> (no rasterization).</span>
                           </p>
+                        </div>
+
+                        {/* Password Generator Settings Toggle */}
+                        <div>
+                          <button
+                            onClick={() => setShowGenSettings(!showGenSettings)}
+                            className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-indigo-600 transition-colors"
+                          >
+                            <Settings size={14} />
+                            {t('encrypt_tool.pass_gen_settings')}
+                          </button>
+
+                          {showGenSettings && (
+                            <div className="mt-3 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in fade-in slide-in-from-top-2">
+                              <div className="flex items-center justify-between">
+                                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('encrypt_tool.pass_gen_length')}: {genLength}</label>
+                                <input
+                                  type="range" min="8" max="32" value={genLength}
+                                  onChange={(e) => setGenLength(parseInt(e.target.value))}
+                                  className="w-1/2 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                                />
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  onClick={() => setGenUpper(!genUpper)}
+                                  className={`px-3 py-2 rounded-lg text-xs font-bold border transition-all ${genUpper ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 text-indigo-700 dark:text-indigo-400' : 'bg-white dark:bg-slate-800 border-slate-200 text-slate-500'}`}
+                                >
+                                  {t('encrypt_tool.pass_gen_upper')}
+                                </button>
+                                <button
+                                  onClick={() => setGenNumbers(!genNumbers)}
+                                  className={`px-3 py-2 rounded-lg text-xs font-bold border transition-all ${genNumbers ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 text-indigo-700 dark:text-indigo-400' : 'bg-white dark:bg-slate-800 border-slate-200 text-slate-500'}`}
+                                >
+                                  {t('encrypt_tool.pass_gen_numbers')}
+                                </button>
+                                <button
+                                  onClick={() => setGenSpecial(!genSpecial)}
+                                  className={`col-span-2 px-3 py-2 rounded-lg text-xs font-bold border transition-all ${genSpecial ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 text-indigo-700 dark:text-indigo-400' : 'bg-white dark:bg-slate-800 border-slate-200 text-slate-500'}`}
+                                >
+                                  {t('encrypt_tool.pass_gen_special')}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Encryption Strength Selection */}
+                    <div>
+                      <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('encrypt_tool.encryption_strength')}</label>
+                      <div className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-6 space-y-4 border border-slate-100 dark:border-slate-800">
+                        <div className="flex flex-col gap-3">
+                          <button
+                            onClick={() => setEncryptionStrength('aes-256')}
+                            className={`w-full flex items-center p-3 rounded-xl border transition-all ${encryptionStrength === 'aes-256' ? 'bg-white dark:bg-slate-800 border-indigo-500 shadow-md ring-1 ring-indigo-500' : 'bg-transparent border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800'}`}
+                          >
+                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mr-3 ${encryptionStrength === 'aes-256' ? 'border-indigo-500' : 'border-slate-300 dark:border-slate-500'}`}>
+                              {encryptionStrength === 'aes-256' && <div className="w-2.5 h-2.5 rounded-full bg-indigo-500" />}
+                            </div>
+                            <div className="text-left">
+                              <div className="font-bold text-slate-800 dark:text-slate-200 text-sm">{t('encrypt_tool.strength_aes256')}</div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('encrypt_tool.strength_aes256_desc')}</div>
+                            </div>
+                          </button>
+                          <button
+                            onClick={() => setEncryptionStrength('rc4-128')}
+                            className={`w-full flex items-center p-3 rounded-xl border transition-all ${encryptionStrength === 'rc4-128' ? 'bg-white dark:bg-slate-800 border-indigo-500 shadow-md ring-1 ring-indigo-500' : 'bg-transparent border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800'}`}
+                          >
+                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mr-3 ${encryptionStrength === 'rc4-128' ? 'border-indigo-500' : 'border-slate-300 dark:border-slate-500'}`}>
+                              {encryptionStrength === 'rc4-128' && <div className="w-2.5 h-2.5 rounded-full bg-indigo-500" />}
+                            </div>
+                            <div className="text-left">
+                              <div className="font-bold text-slate-800 dark:text-slate-200 text-sm">{t('encrypt_tool.strength_rc4_128')}</div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('encrypt_tool.strength_rc4_128_desc')}</div>
+                            </div>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -482,7 +767,10 @@ export const EncryptTool = () => {
                         {[
                           { state: allowPrinting, setter: setAllowPrinting, label: t('encrypt_tool.perm_print') },
                           { state: allowCopying, setter: setAllowCopying, label: t('encrypt_tool.perm_copy') },
-                          { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify') }
+                          { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify') },
+                          { state: allowAnnotating, setter: setAllowAnnotating, label: t('encrypt_tool.perm_annotating') },
+                          { state: allowFilling, setter: setAllowFilling, label: t('encrypt_tool.perm_filling') },
+                          { state: allowAccessibility, setter: setAllowAccessibility, label: t('encrypt_tool.perm_accessibility') }
                         ].map((perm, i) => (
                           <button
                             key={i}
@@ -497,17 +785,114 @@ export const EncryptTool = () => {
                         ))}
                       </div>
                     </div>
+
+                    {/* Metadata Sanitization */}
+                    <div className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-4 border border-slate-100 dark:border-slate-800">
+                      {/* Sanitization Toggle */}
+                      <div className="flex items-center justify-between mb-4">
+                        <div>
+                          <div className="font-bold text-slate-700 dark:text-slate-200 text-sm">{t('encrypt_tool.sanitize_metadata')}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('encrypt_tool.sanitize_metadata_desc')}</div>
+                        </div>
+                        <button
+                          onClick={() => setSanitizeMetadata(!sanitizeMetadata)}
+                          className={`w-12 h-6 rounded-full p-1 transition-colors relative ${sanitizeMetadata ? 'bg-indigo-600' : 'bg-slate-200 dark:bg-slate-700'}`}
+                        >
+                          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${sanitizeMetadata ? 'translate-x-6' : 'translate-x-0'}`}></div>
+                        </button>
+                      </div>
+
+                      {/* Custom Metadata Edit (Only if not sanitizing) */}
+                      <div className={`transition-all duration-300 ${sanitizeMetadata ? 'opacity-30 pointer-events-none grayscale' : 'opacity-100'}`}>
+                        <button
+                          onClick={() => setShowMetadata(!showMetadata)}
+                          className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-indigo-600 transition-colors w-full p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
+                          disabled={sanitizeMetadata}
+                        >
+                          <FileArchive size={14} />
+                          {t('encrypt_tool.update_metadata')}
+                          <div className={`ml-auto transition-transform ${showMetadata ? 'rotate-180' : ''}`}>
+                            <ShieldCheck size={12} className="opacity-0" /> {/* Spacer */}
+                          </div>
+                        </button>
+
+                        {showMetadata && (
+                          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 animate-in fade-in slide-in-from-top-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+                            <div className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-500">{t('encrypt_tool.meta_title')}</label>
+                              <input type="text" value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs focus:border-indigo-500 outline-none" placeholder="Title" />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-500">{t('encrypt_tool.meta_author')}</label>
+                              <input type="text" value={metaAuthor} onChange={(e) => setMetaAuthor(e.target.value)} className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs focus:border-indigo-500 outline-none" placeholder="Author" />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-500">{t('encrypt_tool.meta_subject')}</label>
+                              <input type="text" value={metaSubject} onChange={(e) => setMetaSubject(e.target.value)} className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs focus:border-indigo-500 outline-none" placeholder="Subject" />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-500">{t('encrypt_tool.meta_keywords')}</label>
+                              <input type="text" value={metaKeywords} onChange={(e) => setMetaKeywords(e.target.value)} className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs focus:border-indigo-500 outline-none" placeholder="Keywords (comma separated)" />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-500">{t('encrypt_tool.meta_creator')}</label>
+                              <input type="text" value={metaCreator} onChange={(e) => setMetaCreator(e.target.value)} className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs focus:border-indigo-500 outline-none" placeholder="Creator Tool" />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="block text-[10px] font-bold text-slate-500">{t('encrypt_tool.meta_producer')}</label>
+                              <input type="text" value={metaProducer} onChange={(e) => setMetaProducer(e.target.value)} className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-xs focus:border-indigo-500 outline-none" placeholder="PDF Producer" />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              ) : (
-                <div className="max-w-xl mx-auto space-y-8 py-8">
+              ) : mode === 'unlock' ? (
+                <div className="max-w-xl mx-auto space-y-8 py-8 relative">
+                  {/* Recovery Info Overlay */}
+                  {showRecoveryInfo && (
+                    <div className="absolute inset-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm rounded-3xl p-8 flex flex-col items-center justify-center text-center animate-in fade-in zoom-in-95 duration-200 border-2 border-indigo-100 dark:border-slate-700">
+                      <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mb-6 text-indigo-600">
+                        <HelpCircle size={32} />
+                      </div>
+                      <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 mb-2">{t('encrypt_tool.recovery_title')}</h3>
+                      <div className="space-y-6 max-w-sm">
+                        <div>
+                          <h4 className="font-bold text-rose-500 text-sm mb-1">{t('encrypt_tool.recovery_open_title')}</h4>
+                          <p className="text-xs text-slate-500 font-medium leading-relaxed">{t('encrypt_tool.recovery_open_desc')}</p>
+                        </div>
+                        <div className="w-full h-px bg-slate-200 dark:bg-slate-700"></div>
+                        <div>
+                          <h4 className="font-bold text-emerald-600 text-sm mb-1">{t('encrypt_tool.recovery_owner_title')}</h4>
+                          <p className="text-xs text-slate-500 font-medium leading-relaxed">{t('encrypt_tool.recovery_owner_desc')}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setShowRecoveryInfo(false)}
+                        className="mt-8 px-6 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full font-bold text-sm transition-colors flex items-center gap-2"
+                      >
+                        <X size={16} /> Close
+                      </button>
+                    </div>
+                  )}
+
                   <div className="text-center space-y-2">
                     <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('encrypt_tool.unlock_pdf')}</h3>
                     <p className="text-sm text-slate-500 font-medium">Remove password protection and restrictions from your PDF.</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2">{t('encrypt_tool.unlock_pass')}</label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs font-bold text-slate-500">{t('encrypt_tool.unlock_pass')}</label>
+                      <button
+                        onClick={() => setShowRecoveryInfo(true)}
+                        className="text-[10px] font-bold text-indigo-500 hover:text-indigo-600 flex items-center gap-1"
+                      >
+                        <HelpCircle size={12} />
+                        {t('encrypt_tool.forgot_password')}
+                      </button>
+                    </div>
                     <div className="relative">
                       <input
                         type={showUnlockPass ? "text" : "password"}
@@ -560,7 +945,7 @@ export const EncryptTool = () => {
                     <p className="text-[10px] font-black uppercase tracking-widest leading-relaxed">{t('encrypt_tool.unlock_tip')}</p>
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
 
@@ -574,7 +959,7 @@ export const EncryptTool = () => {
                       {downloadUrls.length} {downloadUrls.length === 1 ? 'File' : 'Files'} {mode === 'protect' ? 'Protected' : 'Unlocked'}
                     </h3>
                     <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest">
-                      {mode === 'protect' ? t('encrypt_tool.success_protect_desc') : t('encrypt_tool.success_unlock_desc')}
+                      {mode === 'protect' ? t('encrypt_tool.success_protect_desc') : t('encrypt_tool.success_remove_desc')}
                     </p>
                   </div>
                 </div>
@@ -663,6 +1048,6 @@ export const EncryptTool = () => {
           </div>
         </div>
       </div>
-    </div>
+    </div >
   );
 };

@@ -1630,6 +1630,19 @@ export interface EncryptionConfig {
     printing: boolean;
     modifying: boolean;
     copying: boolean;
+    annotating?: boolean;
+    fillingForms?: boolean;
+    contentAccessibility?: boolean;
+  };
+  encryptionStrength?: 'aes-256' | 'aes-128' | 'rc4-128';
+  sanitizeMetadata?: boolean;
+  metadata?: {
+    title?: string;
+    author?: string;
+    subject?: string;
+    keywords?: string[];
+    creator?: string;
+    producer?: string;
   };
 }
 
@@ -1638,8 +1651,27 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
 
   // Load the PDF using pdf-lib
   const pdfDoc = await PDFDocument.load(arrayBuffer, {
-    ignoreEncryption: true
+    ignoreEncryption: true,
+    updateMetadata: true
   });
+
+  // Sanitize Metadata if requested
+  if (config.sanitizeMetadata) {
+    pdfDoc.setTitle('');
+    pdfDoc.setAuthor('');
+    pdfDoc.setSubject('');
+    pdfDoc.setKeywords([]);
+    pdfDoc.setCreator('PDF Gator Privacy Tool');
+    pdfDoc.setProducer('PDF Gator Privacy Tool');
+  } else if (config.metadata) {
+    // Apply custom metadata if provided and not sanitizing
+    if (config.metadata.title !== undefined) pdfDoc.setTitle(config.metadata.title);
+    if (config.metadata.author !== undefined) pdfDoc.setAuthor(config.metadata.author);
+    if (config.metadata.subject !== undefined) pdfDoc.setSubject(config.metadata.subject);
+    if (config.metadata.keywords !== undefined) pdfDoc.setKeywords(config.metadata.keywords);
+    if (config.metadata.creator !== undefined) pdfDoc.setCreator(config.metadata.creator);
+    if (config.metadata.producer !== undefined) pdfDoc.setProducer(config.metadata.producer);
+  }
 
   // Ensure we have both passwords - pdf-lib requires both for encryption to work
   const userPwd = config.userPassword || '';
@@ -1650,18 +1682,31 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
   const finalUserPwd = userPwd || '';
   const finalOwnerPwd = ownerPwd || '';
 
+  // Determine key length logic
+  // PDF-Lib allows simple 'keyLength' override.
+  // 256 = AES-256 (R6)
+  // 128 = RC4-128 (R3) usually, unless R4 is forced for AES-128 (less common in simple api)
+  // We will support 256 (Best) and 128 (Legacy Compatible)
+  let keyLength = 256;
+  if (config.encryptionStrength === 'rc4-128') keyLength = 128;
+  if (config.encryptionStrength === 'aes-128') keyLength = 128; // fallback to 128 but pdf-lib might treat as RC4 without explicit R setting.
+  // Note: Standard pdf-lib encrypt interface is simple.
+  // For true AES-128 vs RC4-128 distinction, explicit R/V flags might be needed, but pdf-lib abstracts this.
+  // We will default to 256 as 'Best'.
+
   // Apply encryption using pdf-lib's encrypt method
   // This must be called BEFORE save()
   pdfDoc.encrypt({
     userPassword: finalUserPwd,
     ownerPassword: finalOwnerPwd,
+    keyLength: keyLength as any, // 256 or 128
     permissions: {
       printing: config.permissions.printing ? 'highResolution' : false,
       modifying: config.permissions.modifying,
       copying: config.permissions.copying,
-      annotating: config.permissions.modifying,
-      fillingForms: config.permissions.modifying,
-      contentAccessibility: config.permissions.copying,
+      annotating: config.permissions.annotating ?? config.permissions.modifying, // use provided or fallback to modifying
+      fillingForms: config.permissions.fillingForms ?? config.permissions.modifying,
+      contentAccessibility: config.permissions.contentAccessibility ?? true, // Default to true for accessibility unless explicitly disabled
       documentAssembly: config.permissions.modifying,
     }
   });
