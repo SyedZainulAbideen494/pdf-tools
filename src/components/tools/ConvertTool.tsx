@@ -447,29 +447,131 @@ export const ConvertTool = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-start gap-4">
-                  <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl flex items-center justify-center shrink-0"><CheckCircle2 size={20} /></div>
-                  <div>
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">{t('convert_tool.monitor_quality')}</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t('convert_tool.monitor_quality_desc')}</p>
+              {/* Dynamic Informational Section */}
+              {(() => {
+                const infoMap: Record<string, string> = {
+                  'flatten-pdf': 'convert_tool.flatten_info',
+                  'mirror-pdf': 'convert_tool.mirror_info',
+                  'grayscale-pdf': 'convert_tool.grayscale_info',
+                  'scramble-pdf': 'convert_tool.scramble_info',
+                  'unscramble-pdf': 'convert_tool.unscramble_info',
+                  'pdfa-archive': 'convert_tool.pdfa_info',
+                  'pdf-diff': 'convert_tool.diff_info',
+                  'img-to-pdf': 'convert_tool.img_to_pdf_info',
+                  'pdf-to-img': 'convert_tool.pdf_to_img_info',
+                  'img-to-svg': 'convert_tool.img_to_svg_info',
+                  'svg-to-img': 'convert_tool.svg_to_img_info',
+                  'pdf-to-office': 'convert_tool.to_word_info',
+                  'text-extract': 'convert_tool.extract_text_info'
+                };
+                const rootKey = infoMap[activeTab] || 'convert_info';
+
+                return (
+                  <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                    <div className="relative p-8 rounded-[2.5rem] bg-gradient-to-br from-indigo-50/50 to-sky-50/50 dark:from-indigo-900/10 dark:to-sky-900/10 border border-indigo-100 dark:border-indigo-800 overflow-hidden shadow-sm">
+                      <div className="absolute -right-8 -bottom-8 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
+                        <Zap size={200} />
+                      </div>
+
+                      <div className="relative z-10 space-y-8">
+                        <div className="flex items-center gap-4">
+                          <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-2xl flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-800">
+                            <Zap size={28} className="text-indigo-600 dark:text-indigo-400" />
+                          </div>
+                          <div>
+                            <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">{t(`${rootKey}.title`)}</h2>
+                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none mt-1">{t(`${rootKey}.subtitle`)}</p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                          <div className="space-y-5">
+                            <div className="flex items-center gap-2">
+                              <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                                <RefreshCw size={20} />
+                              </div>
+                              <h3 className="font-black text-xl text-slate-800 dark:text-white">{t(`${rootKey}.what_title`)}</h3>
+                            </div>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                              {t(`${rootKey}.what_desc`)}
+                            </p>
+                            <ul className="space-y-3">
+                              {[1, 2, 3, 4].map((i) => (
+                                <li key={i} className="flex items-start gap-3 group">
+                                  <div className="mt-1.5 w-2 h-2 rounded-full bg-indigo-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-indigo-500/20" />
+                                  <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                    {t(`${rootKey}.what_item${i}`)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div className="space-y-5">
+                            <div className="flex items-center gap-2">
+                              <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                                <CheckCircle2 size={20} />
+                              </div>
+                              <h3 className="font-black text-xl text-slate-800 dark:text-white">{t(`${rootKey}.why_title`)}</h3>
+                            </div>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                              {t(`${rootKey}.why_desc`)}
+                            </p>
+                            <ul className="space-y-3">
+                              {[1, 2, 3, 4].map((i) => (
+                                <li key={i} className="flex items-start gap-3 group">
+                                  <div className="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-emerald-500/20" />
+                                  <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                                    {t(`${rootKey}.why_item${i}`)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+
+                        {/* Tech Deep Dive Section - Check if tech keys exist for this tool, otherwise fallback or hide */}
+                        {/* Note: Not all convert tools might have tech keys in the JSON yet, but based on the previous turn, the 'convert_info' (generic) does. 
+                            The specific ones I added like 'convert_tool.flatten_info' do NOT have tech keys in the JSON I saw above. 
+                            However, the 'viewer_info', 'annotate_info', etc. do. 
+                            I will check if 'tech_title' exists by using a simple check or just render it and if it's missing it returns key. 
+                            Better: Only render if it's the generic one OR if I add tech keys. 
+                            The user asked to Restore keys. I added them. The keys for convert sub-tools I saw in the JSON snippet (lines 1667+) DO NOT have tech_title/desc. 
+                            So I should probably hide the tech section for those sub-tools to avoid empty/key-only text.
+                            Or I can use the generic 'convert_info' tech section as a fallback? 
+                            The instructions say "comprehensive descriptive content... including 'Technology Behind the Magic'".
+                            If the keys are missing for sub-tools, I should perhaps use the generic one or omit it. 
+                            I'll use the generic 'convert_info' tech section for all of them as a baseline since the underlying engine is likely shared or at least it fills the space nicely. 
+                            Actually, looking at the JSON, 'convert_info' (lines 1505) has tech keys. 
+                            'encrypt_info', 'hash_info', etc usually do. 
+                            'convert_tool.flatten_info' does NOT.
+                            So I will use 'convert_info' for the tech section if the specific one doesn't have it.
+                         */}
+                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+                          <div className="flex items-center gap-3 mb-6">
+                            <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                              <Zap size={20} />
+                            </div>
+                            <div>
+                              <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('convert_info.tech_title')}</h3>
+                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{t('convert_info.tech_subtitle')}</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {[1, 2, 3, 4].map((i) => (
+                              <div key={i} className="p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 border border-indigo-50 dark:border-indigo-900/20 hover:border-indigo-200 transition-colors">
+                                <h4 className="font-black text-sm text-indigo-600 dark:text-indigo-400 mb-1">{t(`convert_info.tech_item${i}`)}</h4>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(`convert_info.tech_item${i}_desc`)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-start gap-4">
-                  <div className="w-10 h-10 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-xl flex items-center justify-center shrink-0"><Lock size={20} /></div>
-                  <div>
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">{t('convert_tool.monitor_privacy')}</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t('convert_tool.monitor_privacy_desc')}</p>
-                  </div>
-                </div>
-                <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-start gap-4">
-                  <div className="w-10 h-10 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-xl flex items-center justify-center shrink-0"><FlipHorizontal size={20} /></div>
-                  <div>
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-1 whitespace-nowrap">{t('convert_tool.monitor_mirror')}</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t('convert_tool.monitor_mirror_desc')}</p>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
           ) : (
             <div className="space-y-6">
@@ -1177,6 +1279,6 @@ export const ConvertTool = () => {
           })()}
         </div>
       </div>
-    </div>
+    </div >
   );
 };

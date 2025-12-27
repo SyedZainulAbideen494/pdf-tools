@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { DigitalCertSignTool } from './DigitalCertSignTool';
+import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import {
@@ -13,7 +14,10 @@ import {
     Calendar,
     MapPin,
     Lock,
-    Loader2
+    Loader2,
+    Sparkles,
+    RefreshCw,
+    Zap
 } from 'lucide-react';
 import { PDFDocument, PDFDict, PDFName, PDFString, PDFHexString } from '@cantoo/pdf-lib';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -23,6 +27,7 @@ import { GoogleAd } from '../GoogleAd';
 type SignTab = 'digital' | 'verify';
 
 export const SignTool = () => {
+    const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<SignTab>('digital');
     const [verificationFile, setVerificationFile] = useState<UploadedFile | null>(null);
     const [verificationResults, setVerificationResults] = useState<any[]>([]);
@@ -268,13 +273,101 @@ export const SignTool = () => {
                                         </div>
                                     </div>
                                 ) : (
-                                    <FileUploader
-                                        onFilesSelected={handleVerify}
-                                        title="Select PDF to Verify"
-                                        subtitle="Audit the document signatures"
-                                        allowMultiple={false}
-                                    />
-                                )}
+                                    <div className="flex-1 flex flex-col items-center justify-start py-4">
+                                        <div className="w-full max-w-4xl space-y-12">
+                                            <div className="bg-white dark:bg-slate-800 rounded-[3rem] shadow-2xl shadow-indigo-100/50 dark:shadow-none border border-slate-100 dark:border-slate-700/50 p-8 sm:p-12 transform hover:scale-[1.005] transition-transform">
+                                                <FileUploader
+                                                    onFilesSelected={handleVerify}
+                                                    title={t("sign_verify.select_pdf") || "Select PDF to Verify"}
+                                                    subtitle={t("sign_verify.select_pdf_desc") || "Audit the document signatures"}
+                                                    allowMultiple={false}
+                                                />
+                                            </div>
+
+                                            {/* Feature Highlights */}
+                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                                {[
+                                                    { icon: ShieldCheck, title: t('sign_verify_info.what_item1'), desc: t('sign_verify_info.why_item1') },
+                                                    { icon: CheckCircle2, title: t('sign_verify_info.what_item2'), desc: t('sign_verify_info.why_item3') },
+                                                    { icon: Lock, title: t('sign_verify_info.what_item4'), desc: t('sign_verify_info.why_item2') }
+                                                ].map((f, i) => (
+                                                    <div key={i} className="p-6 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm rounded-3xl border border-slate-100 dark:border-slate-700/50 hover:shadow-lg transition-all">
+                                                        <f.icon className="w-8 h-8 text-indigo-500 mb-4" />
+                                                        <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1">{f.title}</h4>
+                                                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{f.desc}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            {/* Detailed Informational Section */}
+                                            <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+                                                <div className="flex items-center gap-4 mb-6">
+                                                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                                                        <Sparkles className="w-7 h-7 text-white" />
+                                                    </div>
+                                                    <div>
+                                                        <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('sign_verify_info.title')}</h3>
+                                                        <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('sign_verify_info.subtitle')}</p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="space-y-8">
+                                                    <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-white/50 dark:border-slate-700">
+                                                        <h4 className="font-black text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-2">
+                                                            <Info size={16} className="text-indigo-500" />
+                                                            {t('sign_verify_info.what_title')}
+                                                        </h4>
+                                                        <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-4">
+                                                            {t('sign_verify_info.what_desc')}
+                                                        </p>
+                                                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                            {[1, 2, 3, 4].map((i) => (
+                                                                <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                                                    <CheckCircle2 size={14} className="text-indigo-500 mt-0.5 shrink-0" />
+                                                                    <span>{t(`sign_verify_info.what_item${i}`)}</span>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                                        <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-white/50 dark:border-slate-700">
+                                                            <h4 className="font-black text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-2">
+                                                                <RefreshCw size={16} className="text-indigo-500" />
+                                                                {t('sign_verify_info.why_title')}
+                                                            </h4>
+                                                            <p className="text-slate-600 dark:text-slate-400 text-xs mb-4">{t('sign_verify_info.why_desc')}</p>
+                                                            <ul className="space-y-2">
+                                                                {[1, 2, 3, 4].map((i) => (
+                                                                    <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                                                        <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></div>
+                                                                        <span>{t(`sign_verify_info.why_item${i}`)}</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </div>
+
+                                                        <div className="bg-indigo-600 rounded-2xl p-6 text-white shadow-lg shadow-indigo-500/20">
+                                                            <h4 className="font-black text-white mb-2 flex items-center gap-2">
+                                                                <Zap size={16} className="text-yellow-300" />
+                                                                {t('sign_verify_info.tech_title')}
+                                                            </h4>
+                                                            <p className="text-indigo-100 text-xs mb-4">{t('sign_verify_info.tech_desc')}</p>
+                                                            <div className="space-y-3">
+                                                                {[1, 2, 3, 4].map((i) => (
+                                                                    <div key={i} className="relative pl-4 border-l-2 border-indigo-400/30">
+                                                                        <div className="font-bold text-[10px] uppercase tracking-wider text-indigo-200">{t(`sign_verify_info.tech_item${i}`)}</div>
+                                                                        <div className="text-[10px] text-white/90">{t(`sign_verify_info.tech_item${i}_desc`)}</div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}{/* End of replacement */}
 
                                 {verifying && (
                                     <div className="flex flex-col items-center justify-center p-12 space-y-4">

@@ -50,11 +50,13 @@ import {
     Maximize,
     Minimize,
     Wand2,
-    LayoutList
+    LayoutList,
+    Settings,
+    Sparkles
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
+
 
 // Set worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -299,6 +301,8 @@ export const ReorganizeTool = () => {
     const [loading, setLoading] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [previewPage, setPreviewPage] = useState<PageItem | null>(null);
+    const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+    const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
 
     // SmartExtract™ State
     const [ocrProcessing, setOcrProcessing] = useState(false);
@@ -309,6 +313,54 @@ export const ReorganizeTool = () => {
     const [ocrEstimatedTime, setOcrEstimatedTime] = useState('');
     const ocrCancelRef = useRef(false);
     const ocrStartTimeRef = useRef<number | null>(null);
+    const [rearrangeDialogPosition, setRearrangeDialogPosition] = useState({ x: 0, y: 0 });
+    const [isRearrangeDragging, setIsRearrangeDragging] = useState(false);
+    const [rearrangeDragStart, setRearrangeDragStart] = useState({ x: 0, y: 0 });
+    const rearrangeDialogRef = useRef<HTMLDivElement>(null);
+    // Advanced Rearrange Configuration
+    const [numberFormat, setNumberFormat] = useState<'arabic' | 'roman' | 'letter' | 'progressive' | 'page-label' | 'roman-lower'>('arabic');
+    const [fontStyleHint, setFontStyleHint] = useState<string>('any');
+    const [colorFilter, setColorFilter] = useState<string>('any');
+    const [startFromPage, setStartFromPage] = useState(1);
+    const [horizontalAlignment, setHorizontalAlignment] = useState<'left' | 'center' | 'right'>('center');
+    const [ocrDPI, setOcrDPI] = useState<number>(2.0);
+    const [ocrPreprocessing, setOcrPreprocessing] = useState<'normal' | 'aggressive'>('normal');
+    const [useCharacterWhitelist, setUseCharacterWhitelist] = useState(true);
+
+    // Rearrange Dialog Drag Handlers
+    const handleRearrangeMouseDown = (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('.rearrange-dialog-header')) {
+            setIsRearrangeDragging(true);
+            setRearrangeDragStart({
+                x: e.clientX - rearrangeDialogPosition.x,
+                y: e.clientY - rearrangeDialogPosition.y
+            });
+        }
+    };
+
+    const handleRearrangeMouseMove = (e: MouseEvent) => {
+        if (isRearrangeDragging) {
+            setRearrangeDialogPosition({
+                x: e.clientX - rearrangeDragStart.x,
+                y: e.clientY - rearrangeDragStart.y
+            });
+        }
+    };
+
+    const handleRearrangeMouseUp = () => {
+        setIsRearrangeDragging(false);
+    };
+
+    useEffect(() => {
+        if (isRearrangeDragging) {
+            window.addEventListener('mousemove', handleRearrangeMouseMove);
+            window.addEventListener('mouseup', handleRearrangeMouseUp);
+            return () => {
+                window.removeEventListener('mousemove', handleRearrangeMouseMove);
+                window.removeEventListener('mouseup', handleRearrangeMouseUp);
+            };
+        }
+    }, [isRearrangeDragging, rearrangeDragStart]);
 
     /**
      * SmartExtract™ Hybrid Engine - Preprocessing
@@ -417,13 +469,20 @@ export const ReorganizeTool = () => {
                 logger: () => { }
             });
 
-            // SmartExtract™ Hybrid Engine Tuning
+            // SmartExtract™ Hybrid Engine Tuning - Whitelist based on format
+            let whitelist = '0123456789PagePgp.of/ ';
+            if (numberFormat === 'roman' || numberFormat === 'roman-lower') {
+                whitelist += 'IVXLCDMivxlcdm';
+            } else if (numberFormat === 'letter') {
+                whitelist += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+            }
+
             await worker.setParameters({
                 tessedit_pageseg_mode: '7' as any, // Single text line in zone
-                tessedit_char_whitelist: '0123456789PagePgp.of/ ',
+                ...(useCharacterWhitelist ? { tessedit_char_whitelist: whitelist } : {}),
             });
 
-            const results: { id: string; pageNum: number | null }[] = [];
+            const results: { id: string; pageNum: number | string | null; sortVal: number }[] = [];
 
             const arrayBuffer = await file.file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -447,7 +506,8 @@ export const ReorganizeTool = () => {
 
                 try {
                     const pdfPage = await pdf.getPage(page.originalIndex + 1);
-                    const viewport = pdfPage.getViewport({ scale: 4.0 });
+                    // Scale based on user-selected DPI (normalized to base 2.0x)
+                    const viewport = pdfPage.getViewport({ scale: ocrDPI * 2.0 });
 
                     const fullCanvas = document.createElement('canvas');
                     fullCanvas.width = viewport.width;
@@ -464,123 +524,149 @@ export const ReorganizeTool = () => {
 
                         let sy = (pageNumberPosition === 'header') ? 0 : (viewport.height - marginH);
 
-                        const zoneWidth = Math.floor(viewport.width * 0.33);
-                        const zones = [
-                            { sx: viewport.width - zoneWidth, sw: zoneWidth, label: 'Right' },
-                            { sx: 0, sw: zoneWidth, label: 'Left' },
-                            { sx: Math.floor((viewport.width - zoneWidth) / 2), sw: zoneWidth, label: 'Center' }
-                        ];
+                        // ZONE-BASED SCANNING: Target specific user-selected zone
+                        const zoneWidth = Math.floor(viewport.width * 0.4);
+                        let sx = Math.floor((viewport.width - zoneWidth) / 2); // Center default
+                        if (horizontalAlignment === 'left') sx = 0;
+                        if (horizontalAlignment === 'right') sx = viewport.width - zoneWidth;
 
-                        let detectedNum: number | null = null;
+                        let detectedVal: number | string | null = null;
+                        let sortVal: number = 0;
                         let highestConfidence = 0;
 
-                        for (const zone of zones) {
-                            if (detectedNum !== null && highestConfidence > 85) break;
+                        const zoneCanvas = document.createElement('canvas');
+                        zoneCanvas.width = zoneWidth;
+                        zoneCanvas.height = marginH;
+                        const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
+                        if (!zoneCtx) throw new Error("Could not create zone context");
 
-                            const zoneCanvas = document.createElement('canvas');
-                            zoneCanvas.width = zone.sw;
-                            zoneCanvas.height = marginH;
-                            const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
-                            if (!zoneCtx || zone.sw <= 0 || marginH <= 0) continue;
+                        zoneCtx.drawImage(fullCanvas, sx, sy, zoneWidth, marginH, 0, 0, zoneWidth, marginH);
 
-                            zoneCtx.drawImage(fullCanvas, zone.sx, sy, zone.sw, marginH, 0, 0, zone.sw, marginH);
+                        // Image Enhancement Passes
+                        const passes: ('normal' | 'aggressive' | 'ultra')[] = ocrPreprocessing === 'aggressive' ? ['aggressive', 'ultra'] : ['normal', 'aggressive'];
+                        const rotations = [0, 5, -5]; // Minor deskewing
 
-                            const passes: ('normal' | 'aggressive' | 'ultra')[] = ['normal', 'aggressive', 'ultra'];
-                            const rotations = [0, 90, 180, 270];
+                        for (const passMode of passes) {
+                            if (detectedVal !== null && highestConfidence > 85) break;
 
-                            for (const passMode of passes) {
-                                if (detectedNum !== null && highestConfidence > 75) break;
+                            const processedCanvas = document.createElement('canvas');
+                            processedCanvas.width = zoneWidth;
+                            processedCanvas.height = marginH;
+                            const pCtx = processedCanvas.getContext('2d', { willReadFrequently: true });
+                            if (!pCtx) continue;
+                            pCtx.drawImage(zoneCanvas, 0, 0);
 
-                                const processedCanvas = document.createElement('canvas');
-                                processedCanvas.width = zone.sw;
-                                processedCanvas.height = marginH;
-                                const pCtx = processedCanvas.getContext('2d', { willReadFrequently: true });
-                                if (!pCtx) continue;
-                                pCtx.drawImage(zoneCanvas, 0, 0);
+                            applySmartHybridPreprocessing(processedCanvas, passMode);
 
-                                applySmartHybridPreprocessing(processedCanvas, passMode);
+                            for (const rotation of rotations) {
+                                const rotCanvas = document.createElement('canvas');
+                                rotCanvas.width = processedCanvas.width;
+                                rotCanvas.height = processedCanvas.height;
+                                const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
+                                if (!rotCtx) continue;
 
-                                for (const rotation of rotations) {
-                                    const rotCanvas = document.createElement('canvas');
-                                    const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
-                                    if (!rotCtx) continue;
+                                rotCtx.fillStyle = 'white';
+                                rotCtx.fillRect(0, 0, rotCanvas.width, rotCanvas.height);
+                                rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+                                rotCtx.rotate((rotation * Math.PI) / 180);
+                                rotCtx.drawImage(processedCanvas, -processedCanvas.width / 2, -processedCanvas.height / 2);
 
-                                    if (rotation === 90 || rotation === 270) {
-                                        rotCanvas.width = processedCanvas.height;
-                                        rotCanvas.height = processedCanvas.width;
-                                    } else {
-                                        rotCanvas.width = processedCanvas.width;
-                                        rotCanvas.height = processedCanvas.height;
+                                const { data: { text, confidence } } = await worker.recognize(rotCanvas);
+                                const cleanText = text.toLowerCase().trim();
+
+                                // EXTRACTION LOGIC
+                                let currentVal: number | string | null = null;
+                                let currentSortVal = 0;
+                                let currentBonus = 0;
+
+                                if (numberFormat === 'progressive' || cleanText.includes('of') || cleanText.includes('/')) {
+                                    const m = cleanText.match(/(?:page|pg|p\.)?\s*(\d+)\s*(?:\/|of)\s*(\d+)/i);
+                                    if (m) {
+                                        currentVal = parseInt(m[1], 10);
+                                        currentSortVal = currentVal;
+                                        currentBonus = 40;
                                     }
-
-                                    rotCtx.fillStyle = 'white';
-                                    rotCtx.fillRect(0, 0, rotCanvas.width, rotCanvas.height);
-                                    rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
-                                    rotCtx.rotate((rotation * Math.PI) / 180);
-                                    rotCtx.drawImage(processedCanvas, -processedCanvas.width / 2, -processedCanvas.height / 2);
-
-                                    const { data: { text, confidence } } = await worker.recognize(rotCanvas);
-                                    const cleanText = text.toLowerCase().replace(/[,|]/g, '');
-
-                                    const ofMatch = cleanText.match(/(?:page|pg|p\.)?\s*(\d+)\s*(?:\/|of)\s*(\d+)/i);
-                                    if (ofMatch) {
-                                        const num = parseInt(ofMatch[1], 10);
-                                        if (num > 0 && num < 5000) {
-                                            const score = confidence + 40;
-                                            if (score > highestConfidence) {
-                                                highestConfidence = score;
-                                                detectedNum = num;
-                                            }
+                                } else if (numberFormat === 'page-label' || cleanText.includes('page')) {
+                                    const m = cleanText.match(/page\s*(\d+)/i);
+                                    if (m) {
+                                        currentVal = parseInt(m[1], 10);
+                                        currentSortVal = currentVal;
+                                        currentBonus = 30;
+                                    }
+                                } else if (numberFormat === 'roman' || numberFormat === 'roman-lower') {
+                                    const m = cleanText.match(/\b([ivxlcdm]+)\b/i);
+                                    if (m) {
+                                        currentVal = m[1].toUpperCase();
+                                        // Basic roman to int converter for sorting
+                                        const roman: any = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+                                        let val = 0;
+                                        for (let j = 0; j < currentVal.length; j++) {
+                                            const curr = roman[currentVal[j]];
+                                            const next = roman[currentVal[j + 1]];
+                                            if (next && curr < next) val -= curr;
+                                            else val += curr;
                                         }
+                                        currentSortVal = val;
+                                        currentBonus = 20;
                                     }
-
-                                    const matches = cleanText.match(/\d+/g);
-                                    if (matches && !ofMatch) {
-                                        for (const matchStr of matches) {
-                                            const num = parseInt(matchStr, 10);
-                                            if (isNaN(num) || num <= 0 || num > 10000) continue;
-
-                                            let score = confidence;
-                                            const charBefore = cleanText.substring(Math.max(0, cleanText.indexOf(matchStr) - 3), cleanText.indexOf(matchStr));
-                                            const isVersion = /v|ver|rev|v\./.test(charBefore);
-                                            const isYear = num >= 1950 && num <= 2060;
-
-                                            if (isVersion) score -= 60;
-                                            if (isYear) score -= 30;
-                                            if (cleanText.includes('page')) score += 25;
-                                            if (matchStr.length < 4) score += 10;
-
-                                            if (score > highestConfidence && score > 12) {
-                                                highestConfidence = score;
-                                                detectedNum = num;
-                                            }
-                                        }
+                                } else if (numberFormat === 'letter') {
+                                    const m = cleanText.match(/\b([a-z])\b/i);
+                                    if (m) {
+                                        currentVal = m[1].toUpperCase();
+                                        currentSortVal = currentVal.charCodeAt(0);
+                                        currentBonus = 15;
                                     }
-                                    if (detectedNum !== null && highestConfidence > 95) break;
                                 }
+
+                                // Fallback to plain numbers if nothing specific found
+                                if (currentVal === null) {
+                                    const m = cleanText.match(/\d+/);
+                                    if (m) {
+                                        const n = parseInt(m[0], 10);
+                                        if (n > 0 && n < 10000) {
+                                            currentVal = n;
+                                            currentSortVal = n;
+                                            currentBonus = 0;
+                                        }
+                                    }
+                                }
+
+                                if (currentVal !== null) {
+                                    const score = confidence + currentBonus;
+                                    if (score > highestConfidence) {
+                                        highestConfidence = score;
+                                        detectedVal = currentVal;
+                                        sortVal = currentSortVal;
+                                    }
+                                }
+
+                                if (detectedVal !== null && highestConfidence > 95) break;
                             }
+                            if (detectedVal !== null && highestConfidence > 95) break;
                         }
-                        results.push({ id: page.id, pageNum: detectedNum });
+                        results.push({ id: page.id, pageNum: detectedVal, sortVal });
                     }
                 } catch (err) {
                     console.error(`SmartExtract error on page ${page.originalIndex + 1}:`, err);
-                    results.push({ id: page.id, pageNum: null });
+                    results.push({ id: page.id, pageNum: null, sortVal: 999999 });
                 }
             }
 
             await worker.terminate();
-
             if (ocrCancelRef.current) return;
 
-            const validResults = results.filter(r => r.pageNum !== null) as { id: string; pageNum: number }[];
-            const skippedCount = results.length - validResults.length;
-
+            const validResults = results.filter(r => r.pageNum !== null);
             if (validResults.length === 0) {
                 alert(t('rotate_tool.no_numbers_found'));
                 return;
             }
 
-            validResults.sort((a, b) => a.pageNum - b.pageNum);
+            // Sort by the calculated sort value
+            validResults.sort((a, b) => {
+                if (a.sortVal === b.sortVal) return 0;
+                return a.sortVal - b.sortVal;
+            });
+
             const sortedIds = validResults.map(r => r.id);
             const skippedIds = results.filter(r => r.pageNum === null).map(r => r.id);
             const finalIdsOrder = [...sortedIds, ...skippedIds];
@@ -589,7 +675,7 @@ export const ReorganizeTool = () => {
                 return finalIdsOrder.map(id => prevPages.find(p => p.id === id)!);
             });
 
-            alert(t('rotate_tool.rearrange_success', { count: validResults.length, skipped: skippedCount }));
+            alert(t('rotate_tool.rearrange_success', { count: validResults.length, skipped: results.length - validResults.length }));
             setRearrangeDialogOpen(false);
 
         } catch (error) {
@@ -630,6 +716,9 @@ export const ReorganizeTool = () => {
         setFile(uploadedFile);
         setPages([]);
         setSelectedIds([]);
+        setPreviewPage(null);
+        setDownloadUrl(null);
+        setStatus(MergeStatus.IDLE);
 
         try {
             const arrayBuffer = await uploadedFile.file.arrayBuffer();
@@ -654,7 +743,7 @@ export const ReorganizeTool = () => {
                     }).promise;
 
                     pageItems.push({
-                        id: i.toString(),
+                        id: Math.random().toString(36).substr(2, 9),
                         originalIndex: i - 1,
                         canvasUrl: canvas.toDataURL('image/jpeg', 0.8)
                     });
@@ -729,23 +818,43 @@ export const ReorganizeTool = () => {
         if (!file || pages.length === 0) return;
 
         setProcessing(true);
+        setStatus(MergeStatus.PROCESSING);
         try {
             const newOrder = pages.map(p => p.originalIndex);
             const resultBytes = await reorderPdfPages(file.file, newOrder);
 
-            const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `reorganized_${file.name}`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-
-            alert("PDF reorganized successfully!");
+            if (resultBytes) {
+                const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                setDownloadUrl(url);
+                setStatus(MergeStatus.SUCCESS);
+            } else {
+                throw new Error("Failed to generate PDF");
+            }
         } catch (e) {
             console.error(e);
+            setStatus(MergeStatus.ERROR);
             alert("Failed to reorganize PDF.");
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    const handlePreviewBrowser = async () => {
+        if (!file || pages.length === 0) return;
+
+        setProcessing(true);
+        try {
+            const newOrder = pages.map(p => p.originalIndex);
+            const resultBytes = await reorderPdfPages(file.file, newOrder);
+            if (resultBytes) {
+                const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                window.open(url, '_blank');
+            }
+        } catch (e) {
+            console.error(e);
+            alert("Failed to preview PDF.");
         } finally {
             setProcessing(false);
         }
@@ -766,8 +875,6 @@ export const ReorganizeTool = () => {
                         subtitle={t('reorganize_tool.subtitle')}
                         icon={Layout}
                     />
-
-                    <EthicalGuidelinesWarning toolId="scramble" />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
@@ -793,6 +900,84 @@ export const ReorganizeTool = () => {
                             <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Trash2 size={24} /></div>
                             <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('reorganize_tool.fast_delete')}</h4>
                             <p className="text-xs text-slate-400">{t('reorganize_tool.fast_delete_desc')}</p>
+                        </div>
+                    </div>
+
+                    {/* TECHNOLOGY BEHIND THE MAGIC SECTION */}
+                    <div className="max-w-4xl mx-auto mt-12 mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
+                        <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+                            <div className="flex items-center gap-4 mb-8">
+                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                                    <Layout className="w-7 h-7 text-white" />
+                                </div>
+                                <div>
+                                    <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('reorganize_info.title')}</h3>
+                                    <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('reorganize_info.subtitle')}</p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+                                {/* What is it? */}
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-2">
+                                        <RefreshCw className="w-5 h-5 text-indigo-500" />
+                                        <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('reorganize_info.what_title')}</h4>
+                                    </div>
+                                    <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                        {t('reorganize_info.what_desc')}
+                                    </p>
+                                    <ul className="space-y-2">
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                                <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                                                {t(`reorganize_info.what_item${i}`)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+
+                                {/* Why use it? */}
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-2">
+                                        <Sparkles className="w-5 h-5 text-purple-500" />
+                                        <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('reorganize_info.why_title')}</h4>
+                                    </div>
+                                    <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                        {t('reorganize_info.why_desc')}
+                                    </p>
+                                    <ul className="space-y-2">
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                                <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                                                {t(`reorganize_info.why_item${i}`)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            {/* Technical breakdown */}
+                            <div className="mt-12 pt-12 border-t border-indigo-100 dark:border-slate-700/50">
+                                <div className="text-center space-y-2 mb-8">
+                                    <h4 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('reorganize_info.tech_title')}</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('reorganize_info.tech_subtitle')}</p>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    {[1, 2, 3, 4].map((i) => (
+                                        <div key={i} className="bg-white/50 dark:bg-slate-900/50 p-4 rounded-2xl border border-indigo-50 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors shadow-sm group">
+                                            <div className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                                {t(`reorganize_info.tech_item${i}`)}
+                                            </div>
+                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                                                {t(`reorganize_info.tech_item${i}_desc`)}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="mt-8 text-[11px] text-slate-400 dark:text-slate-500 text-center italic">
+                                    {t('reorganize_info.tech_desc')}
+                                </p>
+                            </div>
                         </div>
                     </div>
 
@@ -841,9 +1026,10 @@ export const ReorganizeTool = () => {
                     {/* Preview in Browser Button */}
                     {file && (
                         <button
-                            onClick={() => window.open(URL.createObjectURL(file.file))}
+                            onClick={handlePreviewBrowser}
+                            disabled={processing}
                             className="px-4 py-2 rounded-xl bg-sky-50 dark:bg-sky-900/20 text-sky-600 dark:text-sky-400 hover:bg-sky-100 transition-colors flex items-center gap-2 border border-sky-100 dark:border-sky-800"
-                            title="Open PDF in browser"
+                            title="Open current PDF state in browser"
                         >
                             <Eye size={18} />
                             <span className="hidden sm:inline">Preview PDF</span>
@@ -858,20 +1044,33 @@ export const ReorganizeTool = () => {
                         <RotateCw size={18} className={loading ? 'animate-spin' : ''} />
                         <span className="hidden sm:inline">{t('reorganize_tool.reset_order')}</span>
                     </button>
-                    <button
-                        onClick={handleSave}
-                        disabled={processing || pages.length === 0}
-                        className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all flex items-center gap-2 disabled:bg-indigo-400 active:scale-95"
-                    >
-                        {processing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
-                        {t('reorganize_tool.download_pdf')}
-                    </button>
+
+                    {status === MergeStatus.SUCCESS ? (
+                        <a
+                            href={downloadUrl!}
+                            download={`reorganized_${file.name}`}
+                            className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2 active:scale-95"
+                        >
+                            <Download size={18} />
+                            {t('Download PDF')}
+                        </a>
+                    ) : (
+                        <button
+                            onClick={handleSave}
+                            disabled={processing || pages.length === 0}
+                            className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all flex items-center gap-2 disabled:bg-indigo-400 active:scale-95"
+                        >
+                            {processing ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
+                            {t('reorganize_tool.download_pdf')}
+                        </button>
+                    )}
                     <button
                         onClick={() => setFile(null)}
-                        className="p-2 text-slate-400 hover:text-rose-500 transition-colors"
+                        className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors flex items-center gap-2 border border-rose-100 dark:border-rose-800 font-bold"
                         title="Close File"
                     >
-                        <X size={20} />
+                        <X size={18} />
+                        <span className="hidden sm:inline">Close</span>
                     </button>
                 </div>
             </div>
@@ -952,96 +1151,36 @@ export const ReorganizeTool = () => {
                     </div>
                 )}
 
-                {/* TECHNOLOGY BEHIND THE MAGIC SECTION */}
-                <div className="max-w-4xl mx-auto mt-20 mb-20 animate-in fade-in slide-in-from-bottom-5 duration-700">
-                    <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
-                        <div className="flex items-center gap-4 mb-8">
-                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                                <Wand2 className="w-7 h-7 text-white" />
-                            </div>
-                            <div>
-                                <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('rotate_tool.tech_magic_title')}</h3>
-                                <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('rotate_tool.tech_magic_subtitle')}</p>
-                            </div>
-                        </div>
-
-                        <div className="space-y-6 text-left">
-                            {/* Introduction - SmartExtract™ v2.1 */}
-                            <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
-                                <div className="flex items-center gap-3 mb-3">
-                                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                                        <Hash className="w-6 h-6" />
-                                    </div>
-                                    <h4 className="text-xl font-black">{t('rotate_tool.smarthybrid_v2_title')}</h4>
-                                </div>
-                                <p className="text-white/90 leading-relaxed text-sm">
-                                    {t('rotate_tool.smarthybrid_v2_desc')}
-                                </p>
-                            </div>
-
-                            {/* How it Works */}
-                            <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-purple-100 dark:border-slate-700">
-                                <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-600"></div>
-                                    {t('rotate_tool.how_it_works')}
-                                </h4>
-                                <div className="space-y-4">
-                                    <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800">
-                                        <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                            <span className="text-white text-sm font-black">1</span>
-                                        </div>
-                                        <div>
-                                            <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step1_title')}</div>
-                                            <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                                {t('rotate_tool.step1_desc')}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/20 dark:to-purple-900/20 rounded-xl border border-violet-200 dark:border-violet-800">
-                                        <div className="w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                            <span className="text-white text-sm font-black">2</span>
-                                        </div>
-                                        <div>
-                                            <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step2_title')}</div>
-                                            <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                                {t('rotate_tool.step2_desc')}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
-                                        <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                            <span className="text-white text-sm font-black">3</span>
-                                        </div>
-                                        <div>
-                                            <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step3_title')}</div>
-                                            <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                                {t('rotate_tool.step3_desc')}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             {/* SmartExtract™ Rearrange Dialog */}
             {rearrangeDialogOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
-                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/20 p-4 animate-in fade-in duration-300">
+                    <div
+                        ref={rearrangeDialogRef}
+                        onMouseDown={handleRearrangeMouseDown}
+                        className={`bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 ${isRearrangeDragging ? '' : 'transition-all scale-in duration-300'}`}
+                        style={{
+                            transform: `translate(${rearrangeDialogPosition.x}px, ${rearrangeDialogPosition.y}px)`,
+                            cursor: isRearrangeDragging ? 'grabbing' : 'default',
+                            willChange: isRearrangeDragging ? 'transform' : 'auto'
+                        }}
+                    >
+                        <div className="rearrange-dialog-header p-8 border-b border-indigo-200 dark:border-indigo-900 flex justify-between items-center bg-gradient-to-r from-indigo-500 to-indigo-600 dark:from-indigo-700 dark:to-indigo-800 cursor-move select-none">
                             <div className="flex items-center gap-4">
-                                <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                                <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center shadow-lg">
                                     <Hash size={24} className="text-white" />
                                 </div>
                                 <div>
-                                    <h3 className="font-black text-xl text-slate-800 dark:text-white leading-tight">{t('rotate_tool.rearrange_by_numbers')}</h3>
-                                    <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold tracking-tight uppercase">{t('rotate_tool.smarthybrid_engine')}</p>
+                                    <h3 className="font-black text-xl text-white leading-tight flex items-center gap-2">
+                                        <GripVertical size={18} className="opacity-60" />
+                                        {t('rotate_tool.rearrange_by_numbers')}
+                                    </h3>
+                                    <p className="text-sm text-indigo-100 dark:text-indigo-200 font-bold tracking-tight uppercase">{t('rotate_tool.smarthybrid_engine')}</p>
                                 </div>
                             </div>
                             {!ocrProcessing && (
-                                <button onClick={() => setRearrangeDialogOpen(false)} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+                                <button onClick={() => setRearrangeDialogOpen(false)} className="p-2 rounded-full hover:bg-white/20 dark:hover:bg-white/10 text-white transition-colors">
                                     <X size={20} />
                                 </button>
                             )}
@@ -1083,6 +1222,249 @@ export const ReorganizeTool = () => {
                                                 </div>
                                                 <span className={`font-bold text-sm ${pageNumberPosition === 'footer' ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-500'}`}>{t('rotate_tool.scan_footer')}</span>
                                             </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Horizontal Alignment */}
+                                    <div className="space-y-4">
+                                        <label className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1">Horizontal Position</label>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            <button
+                                                onClick={() => setHorizontalAlignment('left')}
+                                                className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${horizontalAlignment === 'left'
+                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                    : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                    }`}
+                                            >
+                                                <div className={`text-xs font-bold ${horizontalAlignment === 'left' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>◄ Left</div>
+                                            </button>
+                                            <button
+                                                onClick={() => setHorizontalAlignment('center')}
+                                                className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${horizontalAlignment === 'center'
+                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                    : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                    }`}
+                                            >
+                                                <div className={`text-xs font-bold ${horizontalAlignment === 'center' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>● Center</div>
+                                            </button>
+                                            <button
+                                                onClick={() => setHorizontalAlignment('right')}
+                                                className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${horizontalAlignment === 'right'
+                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                    : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                    }`}
+                                            >
+                                                <div className={`text-xs font-bold ${horizontalAlignment === 'right' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Right ►</div>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* OCR Settings for Better Detection */}
+                                    <div className="space-y-6 p-6 bg-amber-50/50 dark:bg-amber-900/10 rounded-3xl border border-amber-200 dark:border-amber-900/30">
+                                        <h4 className="text-xs font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                                            <Zap size={14} className="fill-current" />
+                                            OCR Detection Settings
+                                        </h4>
+
+                                        {/* DPI Quality */}
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between items-center">
+                                                <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Scan Quality (DPI)</label>
+                                                <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">{ocrDPI}x</span>
+                                            </div>
+                                            <input
+                                                type="range"
+                                                min="1"
+                                                max="3"
+                                                step="0.5"
+                                                value={ocrDPI}
+                                                onChange={(e) => setOcrDPI(parseFloat(e.target.value))}
+                                                className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                                            />
+                                            <div className="flex justify-between text-[10px] text-slate-500">
+                                                <span>Fast</span>
+                                                <span>Balanced</span>
+                                                <span>Ultra</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Preprocessing Level */}
+                                        <div className="space-y-3">
+                                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Image Enhancement</label>
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <button
+                                                    onClick={() => setOcrPreprocessing('normal')}
+                                                    className={`p-3 rounded-lg border-2 transition-all ${ocrPreprocessing === 'normal'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-xs font-bold ${ocrPreprocessing === 'normal' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Normal</div>
+                                                </button>
+                                                <button
+                                                    onClick={() => setOcrPreprocessing('aggressive')}
+                                                    className={`p-3 rounded-lg border-2 transition-all ${ocrPreprocessing === 'aggressive'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-xs font-bold ${ocrPreprocessing === 'aggressive' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Aggressive</div>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Character Whitelist */}
+                                        <div className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                                            <div>
+                                                <div className="text-xs font-bold text-slate-700 dark:text-slate-300">Character Whitelist</div>
+                                                <div className="text-[10px] text-slate-500">Only detect numbers & letters</div>
+                                            </div>
+                                            <button
+                                                onClick={() => setUseCharacterWhitelist(!useCharacterWhitelist)}
+                                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${useCharacterWhitelist ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                            >
+                                                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${useCharacterWhitelist ? 'translate-x-6' : 'translate-x-1'}`} />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Advanced Configuration */}
+                                    <div className="space-y-6 p-6 bg-slate-50 dark:bg-slate-800/30 rounded-3xl border border-slate-200 dark:border-slate-700">
+                                        <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                                            <Settings size={14} className="text-indigo-500" />
+                                            Advanced Configuration
+                                        </h4>
+
+                                        {/* Number Format */}
+                                        <div className="space-y-3">
+                                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Number Format</label>
+                                            <div className="grid grid-cols-3 gap-3">
+                                                <button
+                                                    onClick={() => setNumberFormat('arabic')}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'arabic'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-lg font-black mb-1 ${numberFormat === 'arabic' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>1, 2, 3</div>
+                                                    <div className="text-[10px] font-bold text-slate-500">Numbers</div>
+                                                </button>
+                                                <button
+                                                    onClick={() => setNumberFormat('progressive')}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'progressive'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-lg font-black mb-1 ${numberFormat === 'progressive' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>1 of N</div>
+                                                    <div className="text-[10px] font-bold text-slate-500">Progressive</div>
+                                                </button>
+                                                <button
+                                                    onClick={() => setNumberFormat('page-label')}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'page-label'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-sm font-black mb-1 ${numberFormat === 'page-label' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Page 1</div>
+                                                    <div className="text-[10px] font-bold text-slate-500">Page Label</div>
+                                                </button>
+                                                <button
+                                                    onClick={() => setNumberFormat('roman')}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'roman'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-lg font-black mb-1 ${numberFormat === 'roman' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>I, II, III</div>
+                                                    <div className="text-[10px] font-bold text-slate-500">Roman Upper</div>
+                                                </button>
+                                                <button
+                                                    onClick={() => setNumberFormat('roman-lower')}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'roman-lower'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-lg font-black mb-1 ${numberFormat === 'roman-lower' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>i, ii, iii</div>
+                                                    <div className="text-[10px] font-bold text-slate-500">Roman Lower</div>
+                                                </button>
+                                                <button
+                                                    onClick={() => setNumberFormat('letter')}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'letter'
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                        }`}
+                                                >
+                                                    <div className={`text-lg font-black mb-1 ${numberFormat === 'letter' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>A, B, C</div>
+                                                    <div className="text-[10px] font-bold text-slate-500">Letters</div>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Font Style Hint */}
+                                        <div className="space-y-3">
+                                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Font Style Hint</label>
+                                            <div className="grid grid-cols-4 gap-2">
+                                                {['any', 'serif', 'sans', 'mono'].map((font) => (
+                                                    <button
+                                                        key={font}
+                                                        onClick={() => setFontStyleHint(font)}
+                                                        className={`p-3 rounded-lg border-2 transition-all ${fontStyleHint === font
+                                                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                            : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                            }`}
+                                                    >
+                                                        <div className={`text-xs font-bold capitalize ${fontStyleHint === font ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                                                            {font === 'any' ? 'Any' : font === 'serif' ? 'Serif' : font === 'sans' ? 'Sans' : 'Mono'}
+                                                        </div>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Color Filter */}
+                                        <div className="space-y-3">
+                                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Number Color</label>
+                                            <div className="flex flex-wrap gap-2">
+                                                {[
+                                                    { value: 'any', label: 'Any', color: 'bg-gradient-to-r from-slate-400 to-slate-500' },
+                                                    { value: 'black', label: 'Black', color: 'bg-slate-900 dark:bg-slate-100' },
+                                                    { value: 'red', label: 'Red', color: 'bg-red-500' },
+                                                    { value: 'blue', label: 'Blue', color: 'bg-blue-500' },
+                                                    { value: 'green', label: 'Green', color: 'bg-green-500' },
+                                                    { value: 'purple', label: 'Purple', color: 'bg-purple-500' },
+                                                    { value: 'orange', label: 'Orange', color: 'bg-orange-500' },
+                                                ].map((colorOption) => (
+                                                    <button
+                                                        key={colorOption.value}
+                                                        onClick={() => setColorFilter(colorOption.value)}
+                                                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 transition-all ${colorFilter === colorOption.value
+                                                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                                            : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                                            }`}
+                                                    >
+                                                        <div className={`w-4 h-4 rounded-full ${colorOption.color} border border-slate-300 dark:border-slate-600`}></div>
+                                                        <span className={`text-xs font-bold ${colorFilter === colorOption.value ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                                                            {colorOption.label}
+                                                        </span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Start From Page */}
+                                        <div className="space-y-3">
+                                            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Start From Page</label>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                value={startFromPage}
+                                                onChange={(e) => setStartFromPage(Math.max(1, parseInt(e.target.value) || 1))}
+                                                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold focus:border-indigo-500 focus:outline-none transition-colors"
+                                                placeholder="1"
+                                            />
+                                            <p className="text-[10px] text-slate-500 dark:text-slate-400">Useful for multi-part documents</p>
                                         </div>
                                     </div>
 

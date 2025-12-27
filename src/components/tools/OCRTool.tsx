@@ -21,7 +21,10 @@ import {
     Search,
     StopCircle,
     RotateCw,
-    Zap
+    RotateCw,
+    Zap,
+    Sparkles,
+    RefreshCw
 } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { preprocessCanvasAdvanced } from './OCRPreprocessing';
@@ -655,16 +658,11 @@ export const OCRTool = () => {
             {!file ? (
                 <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto">
                     <div className="w-full max-w-4xl space-y-12">
-                        <ToolInitialHeader
-                            title={t("OCR PDF Tool")}
-                            subtitle={t("Convert scanned PDFs to editable Text, Word, and HTML.")}
-                            icon={Wand2}
-                        />
                         <div className="bg-white dark:bg-slate-800 rounded-[3rem] shadow-2xl shadow-indigo-100/50 dark:shadow-none border border-slate-100 dark:border-slate-700/50 p-8 sm:p-12 transform hover:scale-[1.005] transition-transform">
                             <FileUploader
                                 onFilesSelected={handleFilesSelected}
-                                title={t("Upload your PDF")}
-                                subtitle={t("Select the document you want to perform OCR on")}
+                                title={t("ocr_info.title") || t("OCR PDF Tool")}
+                                subtitle={t("ocr_info.subtitle") || t("Convert scanned PDFs to editable Text, Word, and HTML.")}
                                 allowMultiple={false}
                                 accept="application/pdf"
                             />
@@ -673,9 +671,9 @@ export const OCRTool = () => {
                         {/* Feature Highlights */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             {[
-                                { icon: Zap, title: 'SmartExtract™ Engine', desc: '10-20x faster for digital PDFs with intelligent auto-detection.' },
-                                { icon: Languages, title: '11+ Languages', desc: 'English, Spanish, French, Chinese, Arabic, Hindi, and more.' },
-                                { icon: TableIcon, title: 'Format Preservation', desc: 'Maintains paragraphs, spacing, and layout in exports.' }
+                                { icon: Zap, title: t('ocr_info.what_item1'), desc: t('ocr_info.why_item1') },
+                                { icon: Languages, title: t('ocr_info.what_item2'), desc: t('ocr_info.why_item2') },
+                                { icon: TableIcon, title: t('ocr_info.what_item4'), desc: t('ocr_info.why_item3') }
                             ].map((f, i) => (
                                 <div key={i} className="p-6 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm rounded-3xl border border-slate-100 dark:border-slate-700/50 hover:shadow-lg transition-all">
                                     <f.icon className="w-8 h-8 text-indigo-500 mb-4" />
@@ -685,200 +683,69 @@ export const OCRTool = () => {
                             ))}
                         </div>
 
-                        {/* Technology Behind the Magic */}
+                        {/* Detailed Informational Section */}
                         <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
                             <div className="flex items-center gap-4 mb-6">
                                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                                    <Wand2 className="w-7 h-7 text-white" />
+                                    <Sparkles className="w-7 h-7 text-white" />
                                 </div>
                                 <div>
-                                    <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">Technology Behind the Magic</h3>
-                                    <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">Research-Backed OCR Excellence</p>
+                                    <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('ocr_info.title')}</h3>
+                                    <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('ocr_info.subtitle')}</p>
                                 </div>
                             </div>
 
-                            <div className="space-y-6">
-                                {/* Introduction - SmartExtract™ */}
-                                <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
-                                    <div className="flex items-center gap-3 mb-3">
-                                        <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                                            <Zap className="w-6 h-6" />
-                                        </div>
-                                        <h4 className="text-xl font-black">SmartExtract™ Hybrid Engine v2.1</h4>
-                                    </div>
-                                    <p className="text-white/90 leading-relaxed text-sm">
-                                        Our revolutionary <strong>dual-mode extraction system</strong> automatically detects whether your PDF contains embedded text or scanned images, then intelligently chooses the optimal extraction method. This breakthrough technology delivers <strong>10-20x faster processing</strong> for digital PDFs while maintaining exceptional accuracy for scanned documents.
+                            <div className="space-y-8">
+                                <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-white/50 dark:border-slate-700">
+                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-2">
+                                        <Wand2 size={16} className="text-indigo-500" />
+                                        {t('ocr_info.what_title')}
+                                    </h4>
+                                    <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-4">
+                                        {t('ocr_info.what_desc')}
                                     </p>
-                                </div>
-
-                                {/* How SmartExtract™ Works */}
-                                <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-purple-100 dark:border-slate-700">
-                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-600"></div>
-                                        How SmartExtract™ Works
-                                    </h4>
-                                    <div className="space-y-4">
-                                        <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800">
-                                            <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                                <span className="text-white text-sm font-black">1</span>
-                                            </div>
-                                            <div>
-                                                <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">⚡ Instant Text Extraction (Digital PDFs)</div>
-                                                <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                                    For PDFs with embedded text, SmartExtract™ uses <strong>Position-Based Reconstruction</strong> to extract text at lightning speed (1-3 seconds). Our algorithm analyzes X/Y coordinates to preserve paragraphs, line breaks, spacing, and indentation with <strong>100% accuracy</strong>.
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/20 dark:to-purple-900/20 rounded-xl border border-violet-200 dark:border-violet-800">
-                                            <div className="w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                                <span className="text-white text-sm font-black">2</span>
-                                            </div>
-                                            <div>
-                                                <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">🔬 Advanced OCR (Scanned PDFs)</div>
-                                                <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                                    For scanned documents, SmartExtract™ automatically activates our <strong>9-Step Preprocessing Pipeline</strong> with Tesseract AI. This includes bilateral filtering, deskewing, adaptive thresholding, and 15+ optimization parameters for maximum accuracy.
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
-                                            <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                                <span className="text-white text-sm font-black">3</span>
-                                            </div>
-                                            <div>
-                                                <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">🎯 Intelligent Auto-Detection</div>
-                                                <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                                    Each page is analyzed independently. Mixed PDFs (some digital, some scanned) are handled perfectly—digital pages process instantly while scanned pages get full OCR treatment. <strong>No configuration needed!</strong>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Traditional Introduction */}
-                                <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                                    Beyond SmartExtract™, our OCR tool incorporates <strong className="text-indigo-600 dark:text-indigo-400">15+ advanced algorithms</strong> built on extensive research from academic papers, professional OCR services (DocParser, Sparkco.ai), and cutting-edge open-source projects to deliver exceptional accuracy for even the most challenging documents.
-                                </p>
-
-                                {/* Advanced Preprocessing Pipeline */}
-                                <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-indigo-100 dark:border-slate-700">
-                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600"></div>
-                                        9-Step Advanced Preprocessing Pipeline
-                                    </h4>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                                        {[
-                                            { step: '1', name: 'Grayscale Conversion', tech: 'ITU-R BT.601 Standard' },
-                                            { step: '2', name: 'Bilateral Filtering', tech: 'Edge-Preserving Noise Reduction (+5-10%)' },
-                                            { step: '3', name: 'Unsharp Masking', tech: 'Professional Sharpening (+3-5%)' },
-                                            { step: '4', name: 'Adaptive Contrast', tech: 'User-Controlled Enhancement' },
-                                            { step: '5', name: 'Morphological Operations', tech: 'Opening for Noise Removal (+5-8%)' },
-                                            { step: '6', name: 'Auto-Deskewing', tech: 'Rotation Correction (+15-25%)' },
-                                            { step: '7', name: 'Multi-Scale Processing', tech: 'Mixed Font Sizes (+5-10%)' },
-                                            { step: '8', name: 'Local Adaptive Thresholding', tech: 'Bradley Method (+10-15%)' },
-                                            { step: '9', name: 'Final Cleanup', tech: 'Isolated Pixel Removal' },
-                                        ].map((item, idx) => (
-                                            <div key={idx} className="flex items-start gap-3 p-3 bg-slate-50/50 dark:bg-slate-800/50 rounded-xl">
-                                                <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-sm">
-                                                    <span className="text-white text-xs font-black">{item.step}</span>
-                                                </div>
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="font-bold text-slate-800 dark:text-slate-100 text-xs">{item.name}</div>
-                                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.tech}</div>
-                                                </div>
-                                            </div>
+                                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                                <CheckCircle2 size={14} className="text-indigo-500 mt-0.5 shrink-0" />
+                                                <span>{t(`ocr_info.what_item${i}`)}</span>
+                                            </li>
                                         ))}
-                                    </div>
+                                    </ul>
                                 </div>
 
-                                {/* Research-Backed Optimizations */}
-                                <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-purple-100 dark:border-slate-700">
-                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-600"></div>
-                                        Research-Backed Optimizations
-                                    </h4>
-                                    <div className="space-y-3 text-sm">
-                                        <div className="flex items-start gap-3">
-                                            <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" />
-                                            <div>
-                                                <strong className="text-slate-800 dark:text-slate-100">300% DPI Quality:</strong>
-                                                <span className="text-slate-600 dark:text-slate-400"> Research shows 30% accuracy improvement over standard 72 DPI. Optimal for Tesseract's 30-33px capital letter height requirement.</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-start gap-3">
-                                            <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" />
-                                            <div>
-                                                <strong className="text-slate-800 dark:text-slate-100">2.0x Contrast Enhancement:</strong>
-                                                <span className="text-slate-600 dark:text-slate-400"> Low contrast is the #1 cause of OCR failures. Our adaptive contrast algorithm is essential for faded scans and low-contrast documents.</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-start gap-3">
-                                            <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" />
-                                            <div>
-                                                <strong className="text-slate-800 dark:text-slate-100">15+ Tesseract Parameters:</strong>
-                                                <span className="text-slate-600 dark:text-slate-400"> Including dictionary correction, frequency analysis, automatic page segmentation with OSD, enhanced edge detection, and Otsu thresholding.</span>
-                                            </div>
-                                        </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                    <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-white/50 dark:border-slate-700">
+                                        <h4 className="font-black text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-2">
+                                            <RefreshCw size={16} className="text-indigo-500" />
+                                            {t('ocr_info.why_title')}
+                                        </h4>
+                                        <p className="text-slate-600 dark:text-slate-400 text-xs mb-4">{t('ocr_info.why_desc')}</p>
+                                        <ul className="space-y-2">
+                                            {[1, 2, 3, 4].map((i) => (
+                                                <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                                    <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></div>
+                                                    <span>{t(`ocr_info.why_item${i}`)}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     </div>
-                                </div>
 
-                                {/* Performance Metrics */}
-                                <div className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-slate-900/40 dark:to-slate-900/40 rounded-2xl p-6 border border-emerald-200 dark:border-slate-700">
-                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600"></div>
-                                        Expected Performance
-                                    </h4>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                                        {[
-                                            { type: 'High-Quality Scans', accuracy: '96-99%', improvement: '+15-20%' },
-                                            { type: 'Medium-Quality Scans', accuracy: '92-97%', improvement: '+35-45%' },
-                                            { type: 'Low-Quality Scans', accuracy: '80-90%', improvement: '+45-60%' },
-                                            { type: 'Faded Documents', accuracy: '85-95%', improvement: '+50-70%' },
-                                            { type: 'Rotated Documents', accuracy: '90-96%', improvement: '+15-25%' },
-                                            { type: 'Uneven Lighting', accuracy: '88-94%', improvement: '+10-15%' },
-                                        ].map((metric, idx) => (
-                                            <div key={idx} className="p-3 bg-white/60 dark:bg-slate-800/50 rounded-xl">
-                                                <div className="font-bold text-slate-800 dark:text-slate-100 text-xs mb-1">{metric.type}</div>
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-emerald-600 dark:text-emerald-400 font-black text-lg">{metric.accuracy}</span>
-                                                    <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{metric.improvement} improvement</span>
+                                    <div className="bg-indigo-600 rounded-2xl p-6 text-white shadow-lg shadow-indigo-500/20">
+                                        <h4 className="font-black text-white mb-2 flex items-center gap-2">
+                                            <Zap size={16} className="text-yellow-300" />
+                                            {t('ocr_info.tech_title')}
+                                        </h4>
+                                        <p className="text-indigo-100 text-xs mb-4">{t('ocr_info.tech_desc')}</p>
+                                        <div className="space-y-3">
+                                            {[1, 2, 3, 4].map((i) => (
+                                                <div key={i} className="relative pl-4 border-l-2 border-indigo-400/30">
+                                                    <div className="font-bold text-[10px] uppercase tracking-wider text-indigo-200">{t(`ocr_info.tech_item${i}`)}</div>
+                                                    <div className="text-[10px] text-white/90">{t(`ocr_info.tech_item${i}_desc`)}</div>
                                                 </div>
-                                            </div>
-                                        ))}
+                                            ))}
+                                        </div>
                                     </div>
-                                    <div className="mt-4 p-4 bg-emerald-100 dark:bg-emerald-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800">
-                                        <p className="text-sm text-emerald-800 dark:text-emerald-300 font-bold text-center">
-                                            <span className="text-2xl">🎯</span> Total Expected Improvement: <span className="text-lg">+50-70%</span> accuracy for challenging documents
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Best Practices */}
-                                <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-indigo-100 dark:border-slate-700">
-                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                                        <div className="w-2 h-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600"></div>
-                                        Industry Best Practices
-                                    </h4>
-                                    <div className="space-y-2 text-sm">
-                                        {[
-                                            { icon: '📄', text: 'For scanned documents: Use 300% quality with 2.0x+ contrast' },
-                                            { icon: '🔍', text: 'For low-quality scans: Enable "Deep Clean" preprocessing (REQUIRED)' },
-                                            { icon: '🔄', text: 'For rotated pages: Auto-deskewing is automatic when Deep Clean is enabled' },
-                                            { icon: '📊', text: 'For tables/structured data: Enable "Smart Grids"' },
-                                            { icon: '🎨', text: 'For mixed fonts: Multi-scale processing handles this automatically' },
-                                        ].map((practice, idx) => (
-                                            <div key={idx} className="flex items-start gap-3 p-3 bg-slate-50/50 dark:bg-slate-800/50 rounded-xl">
-                                                <span className="text-lg flex-shrink-0">{practice.icon}</span>
-                                                <span className="text-slate-700 dark:text-slate-300">{practice.text}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* Footer Note */}
-                                <div className="text-center pt-4">
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                                        Built with insights from Tesseract documentation, top GitHub OCR projects (2024), professional OCR services (DocParser, Sparkco.ai), and academic research on image preprocessing for OCR.
-                                    </p>
                                 </div>
                             </div>
                         </div>

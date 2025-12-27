@@ -3,7 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
-import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -518,19 +518,97 @@ export const RepairTool = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                         <div className="flex flex-col items-center text-center p-4">
-                            <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mb-4"><Wrench size={24} /></div>
+                            <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 rounded-2xl flex items-center justify-center mb-4"><Wrench size={24} /></div>
                             <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Structure Repair")}</h4>
-                            <p className="text-xs text-slate-400">{t("Fixes broken headers and XREF tables.")}</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500">{t("Fixes broken headers and XREF tables.")}</p>
                         </div>
                         <div className="flex flex-col items-center text-center p-4">
-                            <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><Activity size={24} /></div>
+                            <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mb-4"><Activity size={24} /></div>
                             <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Health Check")}</h4>
-                            <p className="text-xs text-slate-400">{t("Detailed corruption analysis report.")}</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500">{t("Detailed corruption analysis report.")}</p>
                         </div>
                         <div className="flex flex-col items-center text-center p-4">
-                            <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><FileCode size={24} /></div>
+                            <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-4"><FileCode size={24} /></div>
                             <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("Standardization")}</h4>
-                            <p className="text-xs text-slate-400">{t("Rebuilds file to PDF specification.")}</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500">{t("Rebuilds file to PDF specification.")}</p>
+                        </div>
+                    </div>
+
+                    {/* TECHNOLOGY BEHIND THE MAGIC SECTION */}
+                    <div className="max-w-4xl mx-auto mt-12 mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
+                        <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+                            <div className="flex items-center gap-4 mb-8">
+                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                                    <Wrench className="w-7 h-7 text-white" />
+                                </div>
+                                <div>
+                                    <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('repair_info.title')}</h3>
+                                    <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('repair_info.subtitle')}</p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+                                {/* What is it? */}
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-2">
+                                        <RefreshCw className="w-5 h-5 text-indigo-500" />
+                                        <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('repair_info.what_title')}</h4>
+                                    </div>
+                                    <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                        {t('repair_info.what_desc')}
+                                    </p>
+                                    <ul className="space-y-2">
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                                <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                                                {t(`repair_info.what_item${i}`)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+
+                                {/* Why use it? */}
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-2">
+                                        <Sparkles className="w-5 h-5 text-purple-500" />
+                                        <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('repair_info.why_title')}</h4>
+                                    </div>
+                                    <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                        {t('repair_info.why_desc')}
+                                    </p>
+                                    <ul className="space-y-2">
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                                <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                                                {t(`repair_info.why_item${i}`)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            {/* Technical breakdown */}
+                            <div className="mt-12 pt-12 border-t border-indigo-100 dark:border-slate-700/50">
+                                <div className="text-center space-y-2 mb-8">
+                                    <h4 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('repair_info.tech_title')}</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('repair_info.tech_subtitle')}</p>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    {[1, 2, 3, 4].map((i) => (
+                                        <div key={i} className="bg-white/50 dark:bg-slate-900/50 p-4 rounded-2xl border border-indigo-50 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors shadow-sm group">
+                                            <div className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                                {t(`repair_info.tech_item${i}`)}
+                                            </div>
+                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                                                {t(`repair_info.tech_item${i}_desc`)}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="mt-8 text-[11px] text-slate-400 dark:text-slate-500 text-center italic">
+                                    {t('repair_info.tech_desc')}
+                                </p>
+                            </div>
                         </div>
                     </div>
 

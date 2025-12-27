@@ -49,7 +49,11 @@ import {
   ArrowUpDown,
   SortAsc,
   Search,
-  Zap
+  Zap,
+  ChevronLeft,
+  ChevronRight,
+  Settings,
+  Sparkles
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -326,6 +330,7 @@ const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onM
 interface PreviewModalProps {
   file: File;
   pageIndex: number;
+  totalPages: number;
   initialRotation: number;
   initialMirrored: boolean;
   initialMirroredV: boolean;
@@ -333,9 +338,10 @@ interface PreviewModalProps {
   onClose: () => void;
   onKeep: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
   onKeepAsOCR: (rotation: number, mirrored: boolean, mirroredV: boolean) => void;
+  onNavigate: (newPageIndex: number) => void;
 }
 
-const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRotation, initialMirrored, initialMirroredV, ocrSettings, onClose, onKeep, onKeepAsOCR }) => {
+const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages, initialRotation, initialMirrored, initialMirroredV, ocrSettings, onClose, onKeep, onKeepAsOCR, onNavigate }) => {
   const { t } = useTranslation();
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(initialRotation);
@@ -348,12 +354,70 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
   const [pdfPage, setPdfPage] = useState<any>(null);
   const renderTaskRef = useRef<any>(null); // Track ongoing render task
 
-  // Sync local state with props when they change (e.g., when reopening the modal)
+  // Dragging state
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Sync local state with props when they change (e.g., when reopening the modal or navigating)
   useEffect(() => {
     setRotation(initialRotation);
     setMirrored(initialMirrored);
     setMirroredV(initialMirroredV);
-  }, [initialRotation, initialMirrored, initialMirroredV]);
+  }, [pageIndex, initialRotation, initialMirrored, initialMirroredV]);
+
+  // Handle keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && pageIndex > 0) {
+        e.preventDefault();
+        onNavigate(pageIndex - 1);
+      } else if (e.key === 'ArrowRight' && pageIndex < totalPages - 1) {
+        e.preventDefault();
+        onNavigate(pageIndex + 1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pageIndex, totalPages, onNavigate]);
+
+  // Handle dragging
+  const handleMouseDown = (e: React.MouseEvent) => {
+    // Only start dragging if clicking on the header
+    if ((e.target as HTMLElement).closest('.dialog-header')) {
+      setIsDragging(true);
+      setDragStart({
+        x: e.clientX - position.x,
+        y: e.clientY - position.y
+      });
+    }
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        setPosition({
+          x: e.clientX - dragStart.x,
+          y: e.clientY - dragStart.y
+        });
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, dragStart]);
 
   const handleAutoCorrectPage = async () => {
     if (!pdfPage || !canvasRef.current) return;
@@ -461,7 +525,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
         setMirrored(bestResult.mirrored);
         setMirroredV(bestResult.mirroredV);
       } else {
-        alert(t("rotate_tool.no_corrections_needed"));
+        alert(t("rotate_tool.page_already_correct"));
       }
     } catch (err) {
       console.error("OCR Page Error:", err);
@@ -570,12 +634,24 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 transition-all scale-in duration-300">
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-4 animate-in fade-in duration-300">
+      <div
+        ref={dialogRef}
+        onMouseDown={handleMouseDown}
+        className={`bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 ${isDragging ? '' : 'transition-all scale-in duration-300'}`}
+        style={{
+          transform: `translate(${position.x}px, ${position.y}px)`,
+          cursor: isDragging ? 'grabbing' : 'default',
+          willChange: isDragging ? 'transform' : 'auto'
+        }}
+      >
+        <div className="dialog-header p-4 border-b border-indigo-200 dark:border-indigo-900 flex justify-between items-center bg-gradient-to-r from-indigo-500 to-indigo-600 dark:from-indigo-700 dark:to-indigo-800 cursor-move select-none">
           <div>
-            <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t("Preview")}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t("Page")} {pageIndex + 1} • {rotation}° {t("Rotate")}</p>
+            <h3 className="font-bold text-lg text-white flex items-center gap-2">
+              <GripVertical size={18} className="opacity-60" />
+              {t("Preview")}
+            </h3>
+            <p className="text-xs text-indigo-100 dark:text-indigo-200">{t("Page")} {pageIndex + 1} of {totalPages} • {rotation}° {t("Rotate")}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 mr-2 gap-3">
@@ -652,7 +728,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
                 {ocrRunning ? <Loader2 size={18} className="animate-spin" /> : <Wand2 size={18} />}
               </button>
             </div>
-            <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+            <button onClick={onClose} className="p-2 rounded-full hover:bg-white/20 dark:hover:bg-white/10 text-white transition-colors">
               <X size={20} />
             </button>
           </div>
@@ -683,13 +759,35 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
         </div>
 
         <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-3 bg-slate-50/50 dark:bg-slate-800/50">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 font-bold transition-all"
-          >
-            {t("Cancel")}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onNavigate(pageIndex - 1)}
+              disabled={pageIndex === 0}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-2"
+              title="Previous Page (←)"
+            >
+              <ChevronLeft size={18} />
+              Previous
+            </button>
+            <button
+              onClick={() => onNavigate(pageIndex + 1)}
+              disabled={pageIndex >= totalPages - 1}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold transition-all disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-2"
+              title="Next Page (→)"
+            >
+              Next
+              <ChevronRight size={18} />
+            </button>
+          </div>
           <div className="flex gap-3">
+            <button
+              onClick={() => onKeep(rotation, mirrored, mirroredV)}
+              className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
+              title="Apply changes to this page"
+            >
+              <Check size={18} />
+              {t("rotate_tool.keep_changes")}
+            </button>
             <button
               onClick={() => onKeepAsOCR(rotation, mirrored, mirroredV)}
               className="px-6 py-2 rounded-xl bg-emerald-600 text-white font-bold transition-all shadow-lg hover:bg-emerald-700 flex items-center gap-2"
@@ -698,14 +796,14 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, initialRot
               <Wand2 size={18} />
               Accept OCR
             </button>
-            <button
-              onClick={() => onKeep(rotation, mirrored, mirroredV)}
-              className="px-6 py-2 rounded-xl bg-indigo-600 text-white font-bold transition-all shadow-lg hover:bg-indigo-700 flex items-center gap-2"
-            >
-              <Check size={18} />
-              {t("rotate_tool.keep_changes")}
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            className="px-6 py-2 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-bold transition-all shadow-lg flex items-center gap-2"
+          >
+            <X size={18} />
+            Close
+          </button>
         </div>
       </div>
     </div >
@@ -736,6 +834,19 @@ export const RotateTool = () => {
   const [rearrangeDialogOpen, setRearrangeDialogOpen] = useState(false);
   const [pageNumberPosition, setPageNumberPosition] = useState<'header' | 'footer'>('footer');
   const [rearrangeProgress, setRearrangeProgress] = useState({ current: 0, total: 0 });
+  const [rearrangeDialogPosition, setRearrangeDialogPosition] = useState({ x: 0, y: 0 });
+  const [isRearrangeDragging, setIsRearrangeDragging] = useState(false);
+  const [rearrangeDragStart, setRearrangeDragStart] = useState({ x: 0, y: 0 });
+  const rearrangeDialogRef = useRef<HTMLDivElement>(null);
+  // Advanced Rearrange Configuration
+  const [numberFormat, setNumberFormat] = useState<'arabic' | 'roman' | 'letter' | 'progressive' | 'page-label' | 'roman-lower'>('arabic');
+  const [fontStyleHint, setFontStyleHint] = useState<string>('any');
+  const [colorFilter, setColorFilter] = useState<string>('any');
+  const [startFromPage, setStartFromPage] = useState(1);
+  const [horizontalAlignment, setHorizontalAlignment] = useState<'left' | 'center' | 'right'>('center');
+  const [ocrDPI, setOcrDPI] = useState<number>(2.0); // 1.0 = normal, 2.0 = high, 3.0 = ultra
+  const [ocrPreprocessing, setOcrPreprocessing] = useState<'normal' | 'aggressive'>('normal');
+  const [useCharacterWhitelist, setUseCharacterWhitelist] = useState(true);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -752,6 +863,41 @@ export const RotateTool = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ocrSettingsOpen]);
+
+  // Rearrange Dialog Drag Handlers
+  const handleRearrangeMouseDown = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('.rearrange-dialog-header')) {
+      setIsRearrangeDragging(true);
+      setRearrangeDragStart({
+        x: e.clientX - rearrangeDialogPosition.x,
+        y: e.clientY - rearrangeDialogPosition.y
+      });
+    }
+  };
+
+  const handleRearrangeMouseMove = (e: MouseEvent) => {
+    if (isRearrangeDragging) {
+      setRearrangeDialogPosition({
+        x: e.clientX - rearrangeDragStart.x,
+        y: e.clientY - rearrangeDragStart.y
+      });
+    }
+  };
+
+  const handleRearrangeMouseUp = () => {
+    setIsRearrangeDragging(false);
+  };
+
+  useEffect(() => {
+    if (isRearrangeDragging) {
+      window.addEventListener('mousemove', handleRearrangeMouseMove);
+      window.addEventListener('mouseup', handleRearrangeMouseUp);
+      return () => {
+        window.removeEventListener('mousemove', handleRearrangeMouseMove);
+        window.removeEventListener('mouseup', handleRearrangeMouseUp);
+      };
+    }
+  }, [isRearrangeDragging, rearrangeDragStart]);
 
   // Reset download status when pages are modified after successful download
   // This ensures the "Save" button reappears and regenerates the PDF with new changes
@@ -778,6 +924,7 @@ export const RotateTool = () => {
     setFile(uploadedFile);
     setPages([]);
     setSelectedIds([]);
+    setPreviewPage(null);
     setStatus(MergeStatus.IDLE);
     setDownloadUrl(null);
 
@@ -1496,13 +1643,20 @@ export const RotateTool = () => {
         logger: () => { }
       });
 
-      // SmartExtract™ Hybrid Engine Tuning
+      // SmartExtract™ Hybrid Engine Tuning - Whitelist based on format
+      let whitelist = '0123456789PagePgp.of/ ';
+      if (numberFormat === 'roman' || numberFormat === 'roman-lower') {
+        whitelist += 'IVXLCDMivxlcdm';
+      } else if (numberFormat === 'letter') {
+        whitelist += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+      }
+
       await worker.setParameters({
         tessedit_pageseg_mode: '7' as any, // Single text line in zone
-        tessedit_char_whitelist: '0123456789PagePgp.of/ ',
+        ...(useCharacterWhitelist ? { tessedit_char_whitelist: whitelist } : {}),
       });
 
-      const results: { id: string; pageNum: number | null }[] = [];
+      const results: { id: string; pageNum: number | string | null; sortVal: number }[] = [];
 
       const arrayBuffer = await file.file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -1526,8 +1680,8 @@ export const RotateTool = () => {
 
         try {
           const pdfPage = await pdf.getPage(page.originalIndex + 1);
-          // Hybrid resolution strategy: Start at 3x for speed, fallback to 5x if needed
-          const viewport = pdfPage.getViewport({ scale: 4.0 });
+          // Scale based on user-selected DPI (normalized to base 2.0x)
+          const viewport = pdfPage.getViewport({ scale: ocrDPI * 2.0 });
 
           const fullCanvas = document.createElement('canvas');
           fullCanvas.width = viewport.width;
@@ -1544,132 +1698,149 @@ export const RotateTool = () => {
 
             let sy = (pageNumberPosition === 'header') ? 0 : (viewport.height - marginH);
 
-            // ZONE-BASED SCANNING: Instead of one giant strip, check Left, Center, Right
-            // This prevents noise from middle footer text (like newsletter names) confounding the number
-            const zoneWidth = Math.floor(viewport.width * 0.33);
-            const zones = [
-              { sx: viewport.width - zoneWidth, sw: zoneWidth, label: 'Right' }, // Check Right first (most common)
-              { sx: 0, sw: zoneWidth, label: 'Left' },
-              { sx: Math.floor((viewport.width - zoneWidth) / 2), sw: zoneWidth, label: 'Center' }
-            ];
+            // ZONE-BASED SCANNING: Target specific user-selected zone
+            const zoneWidth = Math.floor(viewport.width * 0.4);
+            let sx = Math.floor((viewport.width - zoneWidth) / 2); // Center default
+            if (horizontalAlignment === 'left') sx = 0;
+            if (horizontalAlignment === 'right') sx = viewport.width - zoneWidth;
 
-            let detectedNum: number | null = null;
+            let detectedVal: number | string | null = null;
+            let sortVal: number = 0;
             let highestConfidence = 0;
 
-            for (const zone of zones) {
-              if (detectedNum !== null && highestConfidence > 85) break;
+            const zoneCanvas = document.createElement('canvas');
+            zoneCanvas.width = zoneWidth;
+            zoneCanvas.height = marginH;
+            const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
+            if (!zoneCtx) throw new Error("Could not create zone context");
 
-              const zoneCanvas = document.createElement('canvas');
-              zoneCanvas.width = zone.sw;
-              zoneCanvas.height = marginH;
-              const zoneCtx = zoneCanvas.getContext('2d', { willReadFrequently: true });
-              if (!zoneCtx || zone.sw <= 0 || marginH <= 0) continue;
+            zoneCtx.drawImage(fullCanvas, sx, sy, zoneWidth, marginH, 0, 0, zoneWidth, marginH);
 
-              zoneCtx.drawImage(fullCanvas, zone.sx, sy, zone.sw, marginH, 0, 0, zone.sw, marginH);
+            // Image Enhancement Passes
+            const passes: ('normal' | 'aggressive' | 'ultra')[] = ocrPreprocessing === 'aggressive' ? ['aggressive', 'ultra'] : ['normal', 'aggressive'];
+            const rotations = [0, 5, -5]; // Minor deskewing
 
-              // SmartHybrid Multi-Pass Logic for this zone
-              const passes: ('normal' | 'aggressive' | 'ultra')[] = ['normal', 'aggressive', 'ultra'];
-              const rotations = [0, 90, 180, 270];
+            for (const passMode of passes) {
+              if (detectedVal !== null && highestConfidence > 85) break;
 
-              for (const passMode of passes) {
-                if (detectedNum !== null && highestConfidence > 75) break;
+              const processedCanvas = document.createElement('canvas');
+              processedCanvas.width = zoneWidth;
+              processedCanvas.height = marginH;
+              const pCtx = processedCanvas.getContext('2d', { willReadFrequently: true });
+              if (!pCtx) continue;
+              pCtx.drawImage(zoneCanvas, 0, 0);
 
-                const processedCanvas = document.createElement('canvas');
-                processedCanvas.width = zone.sw;
-                processedCanvas.height = marginH;
-                const pCtx = processedCanvas.getContext('2d', { willReadFrequently: true });
-                if (!pCtx) continue;
-                pCtx.drawImage(zoneCanvas, 0, 0);
+              applySmartHybridPreprocessing(processedCanvas, passMode);
 
-                applySmartHybridPreprocessing(processedCanvas, passMode);
+              for (const rotation of rotations) {
+                const rotCanvas = document.createElement('canvas');
+                rotCanvas.width = processedCanvas.width;
+                rotCanvas.height = processedCanvas.height;
+                const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
+                if (!rotCtx) continue;
 
-                for (const rotation of rotations) {
-                  const rotCanvas = document.createElement('canvas');
-                  const rotCtx = rotCanvas.getContext('2d', { willReadFrequently: true });
-                  if (!rotCtx) continue;
+                rotCtx.fillStyle = 'white';
+                rotCtx.fillRect(0, 0, rotCanvas.width, rotCanvas.height);
+                rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+                rotCtx.rotate((rotation * Math.PI) / 180);
+                rotCtx.drawImage(processedCanvas, -processedCanvas.width / 2, -processedCanvas.height / 2);
 
-                  if (rotation === 90 || rotation === 270) {
-                    rotCanvas.width = processedCanvas.height;
-                    rotCanvas.height = processedCanvas.width;
-                  } else {
-                    rotCanvas.width = processedCanvas.width;
-                    rotCanvas.height = processedCanvas.height;
+                const { data: { text, confidence } } = await worker.recognize(rotCanvas);
+                const cleanText = text.toLowerCase().trim();
+
+                // EXTRACTION LOGIC
+                let currentVal: number | string | null = null;
+                let currentSortVal = 0;
+                let currentBonus = 0;
+
+                if (numberFormat === 'progressive' || cleanText.includes('of') || cleanText.includes('/')) {
+                  const m = cleanText.match(/(?:page|pg|p\.)?\s*(\d+)\s*(?:\/|of)\s*(\d+)/i);
+                  if (m) {
+                    currentVal = parseInt(m[1], 10);
+                    currentSortVal = currentVal;
+                    currentBonus = 40;
                   }
-
-                  rotCtx.fillStyle = 'white';
-                  rotCtx.fillRect(0, 0, rotCanvas.width, rotCanvas.height);
-                  rotCtx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
-                  rotCtx.rotate((rotation * Math.PI) / 180);
-                  rotCtx.drawImage(processedCanvas, -processedCanvas.width / 2, -processedCanvas.height / 2);
-
-                  const { data: { text, confidence } } = await worker.recognize(rotCanvas);
-                  const cleanText = text.toLowerCase().replace(/[,|]/g, ''); // Fix common misreads of '1'
-
-                  // REFINED EXTRACTION LOGIC: Case-by-case matching
-                  // 1. Check for "Page X of Y" or "X / Y"
-                  const ofMatch = cleanText.match(/(?:page|pg|p\.)?\s*(\d+)\s*(?:\/|of)\s*(\d+)/i);
-                  if (ofMatch) {
-                    const num = parseInt(ofMatch[1], 10);
-                    if (num > 0 && num < 5000) {
-                      const score = confidence + 40; // High confidence for structural page numbering
-                      if (score > highestConfidence) {
-                        highestConfidence = score;
-                        detectedNum = num;
-                      }
+                } else if (numberFormat === 'page-label' || cleanText.includes('page')) {
+                  const m = cleanText.match(/page\s*(\d+)/i);
+                  if (m) {
+                    currentVal = parseInt(m[1], 10);
+                    currentSortVal = currentVal;
+                    currentBonus = 30;
+                  }
+                } else if (numberFormat === 'roman' || numberFormat === 'roman-lower') {
+                  const m = cleanText.match(/\b([ivxlcdm]+)\b/i);
+                  if (m) {
+                    currentVal = m[1].toUpperCase();
+                    // Basic roman to int converter for sorting
+                    const roman: any = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+                    let val = 0;
+                    for (let j = 0; j < currentVal.length; j++) {
+                      const curr = roman[currentVal[j]];
+                      const next = roman[currentVal[j + 1]];
+                      if (next && curr < next) val -= curr;
+                      else val += curr;
                     }
+                    currentSortVal = val;
+                    currentBonus = 20;
                   }
-
-                  // 2. Fall back to finding the strongest numerical candidate
-                  const matches = cleanText.match(/\d+/g);
-                  if (matches && !ofMatch) {
-                    for (const matchStr of matches) {
-                      const num = parseInt(matchStr, 10);
-                      if (isNaN(num) || num <= 0 || num > 10000) continue;
-
-                      let score = confidence;
-
-                      // Check Context: Is it a version or date?
-                      const charBefore = cleanText.substring(Math.max(0, cleanText.indexOf(matchStr) - 3), cleanText.indexOf(matchStr));
-                      const isVersion = /v|ver|rev|v\./.test(charBefore);
-                      const isYear = num >= 1950 && num <= 2060;
-
-                      if (isVersion) score -= 60; // Heavy penalty for version numbers
-                      if (isYear) score -= 30; // Penalty for likely years
-                      if (cleanText.includes('page')) score += 25;
-                      if (matchStr.length < 4) score += 10; // Favor shorter numbers typical for pages
-
-                      if (score > highestConfidence && score > 12) {
-                        highestConfidence = score;
-                        detectedNum = num;
-                      }
-                    }
+                } else if (numberFormat === 'letter') {
+                  const m = cleanText.match(/\b([a-z])\b/i);
+                  if (m) {
+                    currentVal = m[1].toUpperCase();
+                    currentSortVal = currentVal.charCodeAt(0);
+                    currentBonus = 15;
                   }
-                  if (detectedNum !== null && highestConfidence > 95) break;
                 }
+
+                // Fallback to plain numbers if nothing specific found
+                if (currentVal === null) {
+                  const m = cleanText.match(/\d+/);
+                  if (m) {
+                    const n = parseInt(m[0], 10);
+                    if (n > 0 && n < 10000) {
+                      currentVal = n;
+                      currentSortVal = n;
+                      currentBonus = 0;
+                    }
+                  }
+                }
+
+                if (currentVal !== null) {
+                  const score = confidence + currentBonus;
+                  if (score > highestConfidence) {
+                    highestConfidence = score;
+                    detectedVal = currentVal;
+                    sortVal = currentSortVal;
+                  }
+                }
+
+                if (detectedVal !== null && highestConfidence > 95) break;
               }
+              if (detectedVal !== null && highestConfidence > 95) break;
             }
-            results.push({ id: page.id, pageNum: detectedNum });
+            results.push({ id: page.id, pageNum: detectedVal, sortVal });
           }
         } catch (err) {
           console.error(`SmartExtract error on page ${page.originalIndex + 1}:`, err);
-          results.push({ id: page.id, pageNum: null });
+          results.push({ id: page.id, pageNum: null, sortVal: 999999 });
         }
       }
 
       await worker.terminate();
-
       if (ocrCancelRef.current) return;
 
-      const validResults = results.filter(r => r.pageNum !== null) as { id: string; pageNum: number }[];
-      const skippedCount = results.length - validResults.length;
-
+      const validResults = results.filter(r => r.pageNum !== null);
       if (validResults.length === 0) {
         alert(t('rotate_tool.no_numbers_found'));
         return;
       }
 
-      // Numerical smart sort
-      validResults.sort((a, b) => a.pageNum - b.pageNum);
+      // Sort by the calculated sort value
+      validResults.sort((a, b) => {
+        if (a.sortVal === b.sortVal) return 0;
+        return a.sortVal - b.sortVal;
+      });
+
       const sortedIds = validResults.map(r => r.id);
       const skippedIds = results.filter(r => r.pageNum === null).map(r => r.id);
       const finalIdsOrder = [...sortedIds, ...skippedIds];
@@ -1678,7 +1849,7 @@ export const RotateTool = () => {
         return finalIdsOrder.map(id => prevPages.find(p => p.id === id)!);
       });
 
-      alert(t('rotate_tool.rearrange_success', { count: validResults.length, skipped: skippedCount }));
+      alert(t('rotate_tool.rearrange_success', { count: validResults.length, skipped: results.length - validResults.length }));
       setRearrangeDialogOpen(false);
 
     } catch (error) {
@@ -1722,126 +1893,101 @@ export const RotateTool = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="flex flex-col items-center text-center p-4">
-              <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw size={24} /></div>
+              <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mb-4"><RotateCw size={24} /></div>
               <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.rotate_individual")}</h4>
-              <p className="text-xs text-slate-400">{t("rotate_tool.rotate_individual_desc")}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{t("rotate_tool.rotate_individual_desc")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
-              <div className="w-12 h-12 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mb-4"><RotateCw className="rotate-180" size={24} /></div>
+              <div className="w-12 h-12 bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 rounded-2xl flex items-center justify-center mb-4"><RotateCw className="rotate-180" size={24} /></div>
               <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.bulk_action")}</h4>
-              <p className="text-xs text-slate-400">{t("rotate_tool.bulk_action_desc")}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{t("rotate_tool.bulk_action_desc")}</p>
             </div>
             <div className="flex flex-col items-center text-center p-4">
-              <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Maximize2 size={24} /></div>
+              <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-4"><Maximize2 size={24} /></div>
               <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t("rotate_tool.live_preview")}</h4>
-              <p className="text-xs text-slate-400">{t("rotate_tool.live_preview_desc")}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{t("rotate_tool.live_preview_desc")}</p>
             </div>
           </div>
 
-          {/* Technology Behind the Magic */}
-          <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
-            <div className="flex items-center gap-4 mb-8">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                <Wand2 className="w-7 h-7 text-white" />
-              </div>
-              <div>
-                <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('rotate_tool.tech_magic_title')}</h3>
-                <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('rotate_tool.tech_magic_subtitle')}</p>
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              {/* Introduction - SmartExtract™ v2.1 */}
-              <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                    <Hash className="w-6 h-6" />
-                  </div>
-                  <h4 className="text-xl font-black">{t('rotate_tool.smarthybrid_v2_title')}</h4>
+          {/* TECHNOLOGY BEHIND THE MAGIC SECTION */}
+          <div className="max-w-4xl mx-auto mt-12 mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
+            <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+              <div className="flex items-center gap-4 mb-8">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                  <RefreshCw className="w-7 h-7 text-white" />
                 </div>
-                <p className="text-white/90 leading-relaxed text-sm">
-                  {t('rotate_tool.smarthybrid_v2_desc')}
-                </p>
+                <div>
+                  <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('rotate_info.title')}</h3>
+                  <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('rotate_info.subtitle')}</p>
+                </div>
               </div>
 
-              {/* How it Works */}
-              <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-purple-100 dark:border-slate-700">
-                <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-600"></div>
-                  {t('rotate_tool.how_it_works')}
-                </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+                {/* What is it? */}
                 <div className="space-y-4">
-                  <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-xl border border-emerald-200 dark:border-emerald-800">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                      <span className="text-white text-sm font-black">1</span>
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step1_title')}</div>
-                      <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {t('rotate_tool.step1_desc')}
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <RefreshCw className="w-5 h-5 text-indigo-500" />
+                    <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('rotate_info.what_title')}</h4>
                   </div>
-                  <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/20 dark:to-purple-900/20 rounded-xl border border-violet-200 dark:border-violet-800">
-                    <div className="w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                      <span className="text-white text-sm font-black">2</span>
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step2_title')}</div>
-                      <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {t('rotate_tool.step2_desc')}
-                      </div>
-                    </div>
+                  <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                    {t('rotate_info.what_desc')}
+                  </p>
+                  <ul className="space-y-2">
+                    {[1, 2, 3, 4].map((i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                        {t(`rotate_info.what_item${i}`)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Why use it? */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-purple-500" />
+                    <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('rotate_info.why_title')}</h4>
                   </div>
-                  <div className="flex items-start gap-4 p-4 bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                      <span className="text-white text-sm font-black">3</span>
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-sm mb-1">{t('rotate_tool.step3_title')}</div>
-                      <div className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {t('rotate_tool.step3_desc')}
-                      </div>
-                    </div>
-                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                    {t('rotate_info.why_desc')}
+                  </p>
+                  <ul className="space-y-2">
+                    {[1, 2, 3, 4].map((i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                        {t(`rotate_info.why_item${i}`)}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
 
-              {/* Pipeline Pipeline */}
-              <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-indigo-100 dark:border-slate-700">
-                <h4 className="font-black text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600"></div>
-                  {t('rotate_tool.pipeline_title')}
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  {[
-                    { step: '1', name: t('rotate_tool.pipeline_step1'), icon: Search },
-                    { step: '2', name: t('rotate_tool.pipeline_step2'), icon: Zap },
-                    { step: '3', name: t('rotate_tool.pipeline_step3'), icon: Maximize },
-                    { step: '4', name: t('rotate_tool.pipeline_step4'), icon: RotateCw },
-                    { step: '5', name: t('rotate_tool.pipeline_step5'), icon: Hash },
-                    { step: '6', name: t('rotate_tool.pipeline_step6'), icon: ArrowUpDown },
-                  ].map((item, idx) => (
-                    <div key={idx} className="flex items-start gap-3 p-3 bg-slate-50/50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700/50">
-                      <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-sm">
-                        <span className="text-white text-[10px] font-black">{item.step}</span>
+              {/* Technical breakdown */}
+              <div className="mt-12 pt-12 border-t border-indigo-100 dark:border-slate-700/50">
+                <div className="text-center space-y-2 mb-8">
+                  <h4 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('rotate_info.tech_title')}</h4>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('rotate_info.tech_subtitle')}</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="bg-white/50 dark:bg-slate-900/50 p-4 rounded-2xl border border-indigo-50 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors shadow-sm group">
+                      <div className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                        {t(`rotate_info.tech_item${i}`)}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate">{item.name}</div>
-                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                        {t(`rotate_info.tech_item${i}_desc`)}
+                      </p>
                     </div>
                   ))}
                 </div>
-              </div>
-
-              {/* Research Note */}
-              <div className="text-center pt-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                  SmartExtract™ Hybrid Engine (SEHE) employs high-resolution resampling and non-linear pixel correction algorithms to ensure state-of-the-art accuracy in document reorganization.
+                <p className="mt-8 text-[11px] text-slate-400 dark:text-slate-500 text-center italic">
+                  {t('rotate_info.tech_desc')}
                 </p>
               </div>
             </div>
           </div>
+
+          {/* Technology Behind the Magic (Legacy) - Removing this in favor of the new section above */}
 
           {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
             <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
@@ -2137,11 +2283,19 @@ Click the settings button to adjust thresholds.`}
                 <PreviewModal
                   file={file.file}
                   pageIndex={currentPage.originalIndex}
+                  totalPages={pages.length}
                   initialRotation={currentPage.rotation}
                   initialMirrored={currentPage.mirrored}
                   initialMirroredV={currentPage.mirroredV}
                   ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement, quality: ocrQuality }}
                   onClose={() => setPreviewPage(null)}
+                  onNavigate={(newPageIndex) => {
+                    // Find the page with the new originalIndex
+                    const newPage = pages.find(p => p.originalIndex === newPageIndex);
+                    if (newPage) {
+                      setPreviewPage(newPage);
+                    }
+                  }}
                   onKeep={(rotation, mirrored, mirroredV) => {
                     console.log('📝 Preview onKeep called:', { rotation, mirrored, mirroredV, pageId: currentPage.id });
                     setPages(prev => prev.map(p => {
@@ -2157,7 +2311,7 @@ Click the settings button to adjust thresholds.`}
                       }
                       return p;
                     }));
-                    setPreviewPage(null);
+                    // Don't close the dialog - let user navigate to other pages or close manually
                   }}
                   onKeepAsOCR={(rotation, mirrored, mirroredV) => {
                     setPages(prev => prev.map(p => {
@@ -2168,7 +2322,7 @@ Click the settings button to adjust thresholds.`}
                       }
                       return p;
                     }));
-                    setPreviewPage(null);
+                    // Don't close the dialog - let user navigate to other pages or close manually
                   }}
                 />
               );
@@ -2427,169 +2581,416 @@ Click the settings button to adjust thresholds.`}
           </div>
         </>
       )}
-      {/* Rearrange Dialog Sidebar */}
+      {/* Professional Centered Dialog - Matching Reorganize PDF */}
       {rearrangeDialogOpen && (
         <>
-          {/* Overlay */}
-          <div
-            className="fixed inset-0 bg-black/50 z-40"
-            onClick={() => setRearrangeDialogOpen(false)}
-          ></div>
-
-          {/* Sidebar */}
-          <div className="fixed right-0 top-0 bottom-0 w-full sm:w-[550px] bg-white dark:bg-slate-900 shadow-2xl z-50 overflow-y-auto">
-            <div className="p-6">
-              {/* Header */}
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl">
-                    <LayoutList className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+          {/* Professional Centered Dialog - Matching Reorganize PDF */}
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/20 p-4 animate-in fade-in duration-300">
+            <div
+              ref={rearrangeDialogRef}
+              onMouseDown={handleRearrangeMouseDown}
+              className={`bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800 ${isRearrangeDragging ? '' : 'transition-all scale-in duration-300'}`}
+              style={{
+                transform: `translate(${rearrangeDialogPosition.x}px, ${rearrangeDialogPosition.y}px)`,
+                cursor: isRearrangeDragging ? 'grabbing' : 'default',
+                willChange: isRearrangeDragging ? 'transform' : 'auto'
+              }}
+            >
+              <div className="rearrange-dialog-header p-8 border-b border-indigo-200 dark:border-indigo-900 flex justify-between items-center bg-gradient-to-r from-indigo-500 to-indigo-600 dark:from-indigo-700 dark:to-indigo-800 cursor-move select-none">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center shadow-lg">
+                    <Hash size={24} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                    <h3 className="font-black text-xl text-white leading-tight flex items-center gap-2">
+                      <GripVertical size={18} className="opacity-60" />
                       {t('rotate_tool.rearrange_by_numbers')}
                     </h3>
-                    <p className="text-sm text-slate-500">{t('rotate_tool.select_number_location')}</p>
+                    <p className="text-sm text-indigo-100 dark:text-indigo-200 font-bold tracking-tight uppercase">{t('rotate_tool.smarthybrid_engine')}</p>
                   </div>
                 </div>
-                <button
-                  onClick={() => setRearrangeDialogOpen(false)}
-                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-400"
-                >
-                  <X size={24} />
-                </button>
-              </div>
-
-              {/* Position Selector - Simplified to Header/Footer */}
-              <div className="space-y-8">
-                <div className="aspect-[4/3] bg-slate-50 dark:bg-slate-800/50 rounded-[2.5rem] border-2 border-dashed border-slate-200 dark:border-slate-700 p-8 flex flex-col items-center justify-center gap-8 group">
-                  <div className="relative w-48 h-64 bg-white dark:bg-slate-800 rounded shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-between p-4 transition-transform group-hover:scale-105 duration-500 overflow-hidden">
-                    {/* Header Zone */}
-                    <button
-                      onClick={() => setPageNumberPosition('header')}
-                      className={`w-full h-12 rounded-xl flex items-center justify-center transition-all ${pageNumberPosition === 'header' ? 'bg-indigo-600 shadow-xl shadow-indigo-600/30' : 'bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600'}`}
-                    >
-                      <span className={`text-[10px] font-black uppercase tracking-tighter ${pageNumberPosition === 'header' ? 'text-white' : 'text-slate-400'}`}>
-                        {t('rotate_tool.scan_header')}
-                      </span>
-                    </button>
-
-                    <div className="flex-1 w-full p-4 flex flex-col gap-2 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
-                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-full"></div>
-                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-5/6"></div>
-                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-full"></div>
-                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-4/6"></div>
-                      <div className="h-2 bg-slate-900 dark:bg-white rounded w-full"></div>
-                    </div>
-
-                    {/* Footer Zone */}
-                    <button
-                      onClick={() => setPageNumberPosition('footer')}
-                      className={`w-full h-12 rounded-xl flex items-center justify-center transition-all ${pageNumberPosition === 'footer' ? 'bg-indigo-600 shadow-xl shadow-indigo-600/30' : 'bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600'}`}
-                    >
-                      <span className={`text-[10px] font-black uppercase tracking-tighter ${pageNumberPosition === 'footer' ? 'text-white' : 'text-slate-400'}`}>
-                        {t('rotate_tool.scan_footer')}
-                      </span>
-                    </button>
-                  </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-2 mb-2">
-                      <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-black uppercase tracking-widest">
-                        {pageNumberPosition === 'header' ? t('rotate_tool.header') : t('rotate_tool.footer')}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 max-w-xs">{t('rotate_tool.rearrange_by_numbers_desc')}</p>
-                  </div>
-                </div>
-
-
-                <div className="space-y-3">
-                  <button
-                    onClick={handleRearrangeByPageNumbers}
-                    disabled={ocrProcessing}
-                    className="w-full relative overflow-hidden flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400 text-white px-8 py-5 rounded-2xl font-black text-lg shadow-2xl shadow-indigo-600/20 transition-all active:scale-[0.98] group"
-                  >
-                    {ocrProcessing ? (
-                      <>
-                        <div className="absolute inset-0 bg-indigo-700/50 flex flex-col items-center justify-center">
-                          <div className="w-full h-1 bg-white/20 absolute top-0">
-                            <div
-                              className="h-full bg-white transition-all duration-300 ease-out"
-                              style={{ width: `${(rearrangeProgress.current / rearrangeProgress.total) * 100}%` }}
-                            ></div>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <Loader2 size={24} className="animate-spin" />
-                            <span>{t('rotate_tool.detecting_numbers', { current: rearrangeProgress.current, total: rearrangeProgress.total })}</span>
-                          </div>
-                          {ocrEstimatedTime && <span className="text-[10px] opacity-70 mt-1 uppercase tracking-tighter">{ocrEstimatedTime} remaining</span>}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="p-2 bg-white/20 rounded-xl group-hover:rotate-12 transition-transform">
-                          <Hash size={24} />
-                        </div>
-                        {t('rotate_tool.detect_and_rearrange')}
-                      </>
-                    )}
+                {!ocrProcessing && (
+                  <button onClick={() => setRearrangeDialogOpen(false)} className="p-2 rounded-full hover:bg-white/20 dark:hover:bg-white/10 text-white transition-colors">
+                    <X size={20} />
                   </button>
+                )}
+              </div>
 
-                  {ocrProcessing && (
+              <div className="p-8 overflow-y-auto max-h-[60vh]">
+                {!ocrProcessing ? (
+                  <div className="space-y-8">
+                    <div className="bg-indigo-50/50 dark:bg-indigo-900/10 p-6 rounded-3xl border border-indigo-100 dark:border-indigo-900/30">
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {t('rotate_tool.rearrange_by_numbers_desc')}
+                      </p>
+                    </div>
+
+                    <div className="space-y-4">
+                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1">{t('rotate_tool.select_number_location')}</label>
+                      <div className="grid grid-cols-2 gap-4">
+                        <button
+                          onClick={() => setPageNumberPosition('header')}
+                          className={`p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3 group ${pageNumberPosition === 'header'
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                            : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200'
+                            }`}
+                        >
+                          <div className={`p-3 rounded-2xl transition-all ${pageNumberPosition === 'header' ? 'bg-indigo-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:text-indigo-500'}`}>
+                            <LayoutList size={24} />
+                          </div>
+                          <span className={`font-bold text-sm ${pageNumberPosition === 'header' ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-500'}`}>{t('rotate_tool.scan_header')}</span>
+                        </button>
+                        <button
+                          onClick={() => setPageNumberPosition('footer')}
+                          className={`p-6 rounded-[2rem] border-2 transition-all flex flex-col items-center gap-3 group ${pageNumberPosition === 'footer'
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                            : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200'
+                            }`}
+                        >
+                          <div className={`p-3 rounded-2xl transition-all ${pageNumberPosition === 'footer' ? 'bg-indigo-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:text-indigo-500'}`}>
+                            <LayoutList size={24} className="rotate-180" />
+                          </div>
+                          <span className={`font-bold text-sm ${pageNumberPosition === 'footer' ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-500'}`}>{t('rotate_tool.scan_footer')}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Horizontal Alignment */}
+                    <div className="space-y-4">
+                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 ml-1">Horizontal Position</label>
+                      <div className="grid grid-cols-3 gap-3">
+                        <button
+                          onClick={() => setHorizontalAlignment('left')}
+                          className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${horizontalAlignment === 'left'
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                            }`}
+                        >
+                          <div className={`text-xs font-bold ${horizontalAlignment === 'left' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>◄ Left</div>
+                        </button>
+                        <button
+                          onClick={() => setHorizontalAlignment('center')}
+                          className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${horizontalAlignment === 'center'
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                            }`}
+                        >
+                          <div className={`text-xs font-bold ${horizontalAlignment === 'center' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>● Center</div>
+                        </button>
+                        <button
+                          onClick={() => setHorizontalAlignment('right')}
+                          className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${horizontalAlignment === 'right'
+                            ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                            }`}
+                        >
+                          <div className={`text-xs font-bold ${horizontalAlignment === 'right' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Right ►</div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* OCR Settings for Better Detection */}
+                    <div className="space-y-6 p-6 bg-amber-50/50 dark:bg-amber-900/10 rounded-3xl border border-amber-200 dark:border-amber-900/30">
+                      <h4 className="text-xs font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                        <Zap size={14} className="fill-current" />
+                        OCR Detection Settings
+                      </h4>
+
+                      {/* DPI Quality */}
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-center">
+                          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Scan Quality (DPI)</label>
+                          <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">{ocrDPI}x</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="1"
+                          max="3"
+                          step="0.5"
+                          value={ocrDPI}
+                          onChange={(e) => setOcrDPI(parseFloat(e.target.value))}
+                          className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                        />
+                        <div className="flex justify-between text-[10px] text-slate-500">
+                          <span>Fast</span>
+                          <span>Balanced</span>
+                          <span>Ultra</span>
+                        </div>
+                      </div>
+
+                      {/* Preprocessing Level */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Image Enhancement</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <button
+                            onClick={() => setOcrPreprocessing('normal')}
+                            className={`p-3 rounded-lg border-2 transition-all ${ocrPreprocessing === 'normal'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-xs font-bold ${ocrPreprocessing === 'normal' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Normal</div>
+                          </button>
+                          <button
+                            onClick={() => setOcrPreprocessing('aggressive')}
+                            className={`p-3 rounded-lg border-2 transition-all ${ocrPreprocessing === 'aggressive'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-xs font-bold ${ocrPreprocessing === 'aggressive' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Aggressive</div>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Character Whitelist */}
+                      <div className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                        <div>
+                          <div className="text-xs font-bold text-slate-700 dark:text-slate-300">Character Whitelist</div>
+                          <div className="text-[10px] text-slate-500">Only detect numbers & letters</div>
+                        </div>
+                        <button
+                          onClick={() => setUseCharacterWhitelist(!useCharacterWhitelist)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${useCharacterWhitelist ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}
+                        >
+                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${useCharacterWhitelist ? 'translate-x-6' : 'translate-x-1'}`} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Advanced Configuration */}
+                    <div className="space-y-6 p-6 bg-slate-50 dark:bg-slate-800/30 rounded-3xl border border-slate-200 dark:border-slate-700">
+                      <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                        <Settings size={14} className="text-indigo-500" />
+                        Advanced Configuration
+                      </h4>
+
+                      {/* Number Format */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Number Format</label>
+                        <div className="grid grid-cols-3 gap-3">
+                          <button
+                            onClick={() => setNumberFormat('arabic')}
+                            className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'arabic'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-lg font-black mb-1 ${numberFormat === 'arabic' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>1, 2, 3</div>
+                            <div className="text-[10px] font-bold text-slate-500">Numbers</div>
+                          </button>
+                          <button
+                            onClick={() => setNumberFormat('progressive')}
+                            className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'progressive'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-lg font-black mb-1 ${numberFormat === 'progressive' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>1 of N</div>
+                            <div className="text-[10px] font-bold text-slate-500">Progressive</div>
+                          </button>
+                          <button
+                            onClick={() => setNumberFormat('page-label')}
+                            className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'page-label'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-sm font-black mb-1 ${numberFormat === 'page-label' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>Page 1</div>
+                            <div className="text-[10px] font-bold text-slate-500">Page Label</div>
+                          </button>
+                          <button
+                            onClick={() => setNumberFormat('roman')}
+                            className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'roman'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-lg font-black mb-1 ${numberFormat === 'roman' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>I, II, III</div>
+                            <div className="text-[10px] font-bold text-slate-500">Roman Upper</div>
+                          </button>
+                          <button
+                            onClick={() => setNumberFormat('roman-lower')}
+                            className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'roman-lower'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-lg font-black mb-1 ${numberFormat === 'roman-lower' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>i, ii, iii</div>
+                            <div className="text-[10px] font-bold text-slate-500">Roman Lower</div>
+                          </button>
+                          <button
+                            onClick={() => setNumberFormat('letter')}
+                            className={`p-4 rounded-xl border-2 transition-all ${numberFormat === 'letter'
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                              }`}
+                          >
+                            <div className={`text-lg font-black mb-1 ${numberFormat === 'letter' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>A, B, C</div>
+                            <div className="text-[10px] font-bold text-slate-500">Letters</div>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Font Style Hint */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Font Style Hint</label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {['any', 'serif', 'sans', 'mono'].map((font) => (
+                            <button
+                              key={font}
+                              onClick={() => setFontStyleHint(font)}
+                              className={`p-3 rounded-lg border-2 transition-all ${fontStyleHint === font
+                                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                }`}
+                            >
+                              <div className={`text-xs font-bold capitalize ${fontStyleHint === font ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                                {font === 'any' ? 'Any' : font === 'serif' ? 'Serif' : font === 'sans' ? 'Sans' : 'Mono'}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Color Filter */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Number Color</label>
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { value: 'any', label: 'Any', color: 'bg-gradient-to-r from-slate-400 to-slate-500' },
+                            { value: 'black', label: 'Black', color: 'bg-slate-900 dark:bg-slate-100' },
+                            { value: 'red', label: 'Red', color: 'bg-red-500' },
+                            { value: 'blue', label: 'Blue', color: 'bg-blue-500' },
+                            { value: 'green', label: 'Green', color: 'bg-green-500' },
+                            { value: 'purple', label: 'Purple', color: 'bg-purple-500' },
+                            { value: 'orange', label: 'Orange', color: 'bg-orange-500' },
+                          ].map((colorOption) => (
+                            <button
+                              key={colorOption.value}
+                              onClick={() => setColorFilter(colorOption.value)}
+                              className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 transition-all ${colorFilter === colorOption.value
+                                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
+                                : 'border-slate-200 dark:border-slate-700 hover:border-indigo-200'
+                                }`}
+                            >
+                              <div className={`w-4 h-4 rounded-full ${colorOption.color} border border-slate-300 dark:border-slate-600`}></div>
+                              <span className={`text-xs font-bold ${colorFilter === colorOption.value ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                                {colorOption.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Start From Page */}
+                      <div className="space-y-3">
+                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Start From Page</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={startFromPage}
+                          onChange={(e) => setStartFromPage(Math.max(1, parseInt(e.target.value) || 1))}
+                          className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold focus:border-indigo-500 focus:outline-none transition-colors"
+                          placeholder="1"
+                        />
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">Useful for multi-part documents</p>
+                      </div>
+                    </div>
+
+                    {/* Advanced Tips Toggle */}
+                    <div className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-3xl border border-slate-100 dark:border-slate-700">
+                      <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                        <Wand2 size={14} className="text-indigo-500" />
+                        {t('rotate_tool.advanced_tips')}
+                      </h4>
+                      <div className="space-y-4">
+                        <div className="flex items-start gap-4">
+                          <div className="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center flex-shrink-0">
+                            <Search size={16} className="text-sky-600" />
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-800 dark:text-slate-200 text-xs mb-1">{t('rotate_tool.smart_scan')}</div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">{t('rotate_tool.smart_scan_desc')}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0">
+                            <SortAsc size={16} className="text-emerald-600" />
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-800 dark:text-slate-200 text-xs mb-1">{t('rotate_tool.numerical_sorting')}</div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">{t('rotate_tool.numerical_sorting_desc')}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-12 flex flex-col items-center text-center">
+                    <div className="relative mb-10">
+                      <div className="w-24 h-24 bg-indigo-100 dark:bg-indigo-900/30 rounded-3xl flex items-center justify-center border-4 border-indigo-500 animate-pulse shadow-2xl shadow-indigo-500/20">
+                        <Hash size={48} className="text-indigo-600 dark:text-indigo-400" />
+                      </div>
+                      <div className="absolute -bottom-2 -right-2 bg-white dark:bg-slate-800 p-2 rounded-xl border border-slate-200 dark:border-slate-600 shadow-xl">
+                        <Loader2 className="animate-spin text-indigo-500" size={24} />
+                      </div>
+                    </div>
+                    <h4 className="text-2xl font-black text-slate-800 dark:text-white mb-2">{t('rotate_tool.detecting_numbers', { current: rearrangeProgress.current, total: rearrangeProgress.total })}</h4>
+                    <p className="text-sm font-bold text-indigo-600 animate-pulse uppercase tracking-[0.2em]">{t('rotate_tool.smarthybrid_engine')}</p>
+
+                    {/* Fancy Progress Bar */}
+                    <div className="w-full max-w-md mt-10 space-y-3">
+                      <div className="flex justify-between items-end">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">System Processing</span>
+                        <span className="text-sm font-black text-indigo-600">{Math.round((rearrangeProgress.current / rearrangeProgress.total) * 100)}%</span>
+                      </div>
+                      <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden p-1 border border-slate-200 dark:border-slate-700 shadow-inner">
+                        <div
+                          className="h-full bg-gradient-to-r from-indigo-500 via-purple-600 to-indigo-500 bg-[length:200%_100%] animate-scan rounded-full transition-all duration-300 shadow-lg shadow-indigo-500/30"
+                          style={{ width: `${(rearrangeProgress.current / rearrangeProgress.total) * 100}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between items-center px-1">
+                        <div className="flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">Live Detection Active</span>
+                        </div>
+                        {ocrEstimatedTime && (
+                          <span className="text-[10px] font-black text-violet-500 uppercase">Time Remaining: {ocrEstimatedTime}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-8 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-4 bg-slate-50/50 dark:bg-slate-800/50 px-8 py-6">
+                {!ocrProcessing ? (
+                  <>
                     <button
-                      onClick={handleStopOCR}
-                      className="w-full flex items-center justify-center gap-2 text-rose-500 font-bold py-3 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-2xl transition-all border-2 border-transparent hover:border-rose-100 dark:hover:border-rose-900/30"
+                      onClick={() => setRearrangeDialogOpen(false)}
+                      className="flex-1 px-8 py-4 rounded-2xl bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black uppercase text-xs tracking-widest border-2 border-slate-200 dark:border-slate-700 hover:bg-slate-50 transition-all"
                     >
-                      <X size={20} />
-                      {t('rotate_tool.stop_processing')}
+                      Cancel
                     </button>
-                  )}
-                </div>
-              </div>
-
-              {/* SmartExtract™ Hybrid Engine branding */}
-              <div className="mt-8 p-4 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100 dark:border-indigo-900/30">
-                <div className="flex items-center gap-3 mb-2">
-                  <Wand2 className="w-5 h-5 text-indigo-600" />
-                  <span className="text-sm font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-wider">
-                    {t('rotate_tool.smarthybrid_engine')}
-                  </span>
-                </div>
-                <p className="text-xs text-indigo-600/70 dark:text-indigo-400/70 leading-relaxed font-medium">
-                  {t('rotate_tool.rearrange_by_numbers_desc')}
-                </p>
-              </div>
-
-              {/* Advanced Tips */}
-              <div className="mt-12 space-y-4">
-                <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm flex items-center gap-2">
-                  <div className="w-1.5 h-4 bg-indigo-600 rounded-full"></div>
-                  {t('rotate_tool.advanced_tips')}
-                </h4>
-                <div className="grid grid-cols-1 gap-3">
-                  <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                    <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <Maximize className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{t('rotate_tool.smart_scan')}</p>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        {t('rotate_tool.smart_scan_desc')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 flex items-start gap-4">
-                    <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <ArrowUpDown className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{t('rotate_tool.numerical_sorting')}</p>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        {t('rotate_tool.numerical_sorting_desc')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                    <button
+                      onClick={handleRearrangeByPageNumbers}
+                      className="flex-[2] px-8 py-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-white font-black uppercase text-xs tracking-widest shadow-xl shadow-indigo-600/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3"
+                    >
+                      <Zap size={16} className="fill-current" />
+                      {t('rotate_tool.detect_and_rearrange')}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={handleStopOCR}
+                    className="w-full px-8 py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black uppercase text-xs tracking-widest shadow-xl shadow-rose-600/20 transition-all flex items-center justify-center gap-3"
+                  >
+                    <X size={16} />
+                    {t('rotate_tool.stop_processing')}
+                  </button>
+                )}
               </div>
             </div>
           </div>

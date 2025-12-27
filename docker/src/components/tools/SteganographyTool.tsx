@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { Eye, Download, AlertCircle, Loader2, FileCheck, Shield, CheckCircle, XCircle, AlertTriangle, Info, Trash2, FileUp, Lock } from 'lucide-react';
+import { Eye, Download, AlertCircle, Loader2, FileCheck, Shield, CheckCircle, XCircle, AlertTriangle, Info, Trash2, FileUp, Lock, Sparkles, RefreshCw, CheckCircle2, Zap } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
@@ -1227,14 +1227,103 @@ export const SteganographyTool = () => {
                 mode === 'detect' && (
                     <>
                         {/* File Upload */}
+                        {/* File Upload & Premium Info - Only shown when no files selected */}
                         {files.length === 0 && (
-                            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-8">
-                                <FileUploader
-                                    onFilesSelected={handleFileSelected}
-                                    accept=".pdf"
-                                    multiple={true}
-                                    maxFiles={10}
-                                />
+                            <div className="flex-1 flex flex-col items-center justify-start py-8">
+                                <div className="w-full max-w-4xl space-y-12">
+                                    <div className="bg-white dark:bg-slate-800 rounded-[3rem] shadow-2xl shadow-indigo-100/50 dark:shadow-none border border-slate-100 dark:border-slate-700/50 p-8 sm:p-12 transform hover:scale-[1.005] transition-transform">
+                                        <FileUploader
+                                            onFilesSelected={handleFileSelected}
+                                            accept=".pdf"
+                                            multiple={true}
+                                            maxFiles={10}
+                                            title={t("steg_tool.upload_for_analysis") || "Upload PDF for Analysis"}
+                                            subtitle={t("steg_tool.upload_subtitle") || "Deep scan your files for hidden data and anomalies"}
+                                        />
+                                    </div>
+
+                                    {/* Feature Highlights */}
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        {[
+                                            { icon: Eye, title: t('steganography_info.what_item1'), desc: t('steganography_info.why_item1') },
+                                            { icon: Shield, title: t('steganography_info.what_item2'), desc: t('steganography_info.why_item3') },
+                                            { icon: Lock, title: t('steganography_info.what_item4'), desc: t('steganography_info.why_item2') }
+                                        ].map((f, i) => (
+                                            <div key={i} className="p-6 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm rounded-3xl border border-slate-100 dark:border-slate-700/50 hover:shadow-lg transition-all">
+                                                <f.icon className="w-8 h-8 text-indigo-500 mb-4" />
+                                                <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1">{f.title}</h4>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{f.desc}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Detailed Informational Section */}
+                                    <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+                                        <div className="flex items-center gap-4 mb-6">
+                                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                                                <Sparkles className="w-7 h-7 text-white" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('steganography_info.title')}</h3>
+                                                <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('steganography_info.subtitle')}</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-8">
+                                            <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-white/50 dark:border-slate-700">
+                                                <h4 className="font-black text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-2">
+                                                    <Info size={16} className="text-indigo-500" />
+                                                    {t('steganography_info.what_title')}
+                                                </h4>
+                                                <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-4">
+                                                    {t('steganography_info.what_desc')}
+                                                </p>
+                                                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                    {[1, 2, 3, 4].map((i) => (
+                                                        <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                                            <CheckCircle2 size={14} className="text-indigo-500 mt-0.5 shrink-0" />
+                                                            <span>{t(`steganography_info.what_item${i}`)}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                                <div className="bg-white/60 dark:bg-slate-900/40 rounded-2xl p-6 border border-white/50 dark:border-slate-700">
+                                                    <h4 className="font-black text-slate-800 dark:text-slate-100 mb-2 flex items-center gap-2">
+                                                        <RefreshCw size={16} className="text-indigo-500" />
+                                                        {t('steganography_info.why_title')}
+                                                    </h4>
+                                                    <p className="text-slate-600 dark:text-slate-400 text-xs mb-4">{t('steganography_info.why_desc')}</p>
+                                                    <ul className="space-y-2">
+                                                        {[1, 2, 3, 4].map((i) => (
+                                                            <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                                                                <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></div>
+                                                                <span>{t(`steganography_info.why_item${i}`)}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+
+                                                <div className="bg-indigo-600 rounded-2xl p-6 text-white shadow-lg shadow-indigo-500/20">
+                                                    <h4 className="font-black text-white mb-2 flex items-center gap-2">
+                                                        <Zap size={16} className="text-yellow-300" />
+                                                        {t('steganography_info.tech_title')}
+                                                    </h4>
+                                                    <p className="text-indigo-100 text-xs mb-4">{t('steganography_info.tech_desc')}</p>
+                                                    <div className="space-y-3">
+                                                        {[1, 2, 3, 4].map((i) => (
+                                                            <div key={i} className="relative pl-4 border-l-2 border-indigo-400/30">
+                                                                <div className="font-bold text-[10px] uppercase tracking-wider text-indigo-200">{t(`steganography_info.tech_item${i}`)}</div>
+                                                                <div className="text-[10px] text-white/90">{t(`steganography_info.tech_item${i}_desc`)}</div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         )}
 
@@ -1452,87 +1541,7 @@ export const SteganographyTool = () => {
                             </div>
                         )}
 
-                        {/* Info Section */}
-                        <div className="mt-8 bg-slate-100 dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
-                            <h3 className="font-bold text-slate-800 dark:text-white mb-3">
-                                {t('steg_tool.about_detection') || 'About Steganography Detection'}
-                            </h3>
-                            <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
-                                <p>
-                                    <strong className="text-slate-800 dark:text-white">{t('steg_tool.what_is_steg') || 'What is Steganography?'}</strong>{' '}
-                                    {t('steg_tool.what_is_steg_desc') || 'Steganography is the practice of hiding data within other files. In PDFs, this can include hidden text, embedded files, or encoded data streams.'}
-                                </p>
-                                <p>
-                                    <strong className="text-slate-800 dark:text-white">{t('steg_tool.what_we_check') || 'What We Check:'}</strong>{' '}
-                                    {t('steg_tool.what_we_check_desc') || 'Our tool analyzes PDFs for embedded files, hidden text layers, metadata anomalies, unusual objects, and suspicious data streams.'}
-                                </p>
-                                <p>
-                                    <strong className="text-slate-800 dark:text-white">{t('steg_tool.privacy') || 'Privacy:'}</strong>{' '}
-                                    {t('steg_tool.privacy_desc') || 'All analysis is performed locally in your browser. Your files never leave your device.'}
-                                </p>
-                            </div>
 
-                            <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800">
-                                <h4 className="font-bold text-slate-800 dark:text-white mb-4">Supported Methods</h4>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-sm text-left text-slate-600 dark:text-slate-400">
-                                        <thead className="text-xs text-slate-700 uppercase bg-slate-50 dark:bg-slate-800 dark:text-slate-300">
-                                            <tr>
-                                                <th className="px-4 py-3 rounded-tl-lg">Method</th>
-                                                <th className="px-4 py-3">Creatable</th>
-                                                <th className="px-4 py-3">Detectable</th>
-                                                <th className="px-4 py-3">Extractable</th>
-                                                <th className="px-4 py-3 rounded-tr-lg">Complexity & Notes</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
-                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Metadata Hiding</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3">Low. Hides data in standard PDF metadata fields.</td>
-                                            </tr>
-                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
-                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">File Embedding</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3">Medium. Standard PDF attachment feature.</td>
-                                            </tr>
-                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
-                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Invisible Watermark</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3">Medium. Uses tiny or transparent text objects.</td>
-                                            </tr>
-                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
-                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">EOF Injection</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3">Low. Data appended after file end marker.</td>
-                                            </tr>
-                                            <tr className="bg-white border-b dark:bg-slate-900 dark:border-slate-800">
-                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Zero-Width Chars</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3">High. Invisible Unicode characters in text.</td>
-                                            </tr>
-                                            <tr className="bg-white dark:bg-slate-900">
-                                                <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">Whitespace (SNOW)</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3 text-green-600 font-bold">Yes</td>
-                                                <td className="px-4 py-3">Medium. Trailing spaces/tabs encode data.</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
 
                         {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
                             <div className="mt-12 pt-8 border-t border-slate-100 dark:border-slate-800">
@@ -1620,16 +1629,13 @@ export const SteganographyTool = () => {
                         {/* Carrier File Upload */}
                         {!carrierFile && (
                             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-8">
-                                <div className="text-center mb-4">
-                                    <FileUp className="mx-auto text-purple-600 dark:text-purple-400 mb-2" size={32} />
-                                    <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t('steg_tool.upload_carrier') || 'Upload Carrier PDF'}</h3>
-                                    <p className="text-sm text-slate-600 dark:text-slate-400">{t('steg_tool.carrier_desc') || 'This is the PDF file that will contain the hidden data'}</p>
-                                </div>
                                 <FileUploader
                                     onFilesSelected={handleCarrierFileSelected}
                                     accept=".pdf"
                                     multiple={false}
                                     maxFiles={1}
+                                    title={t("steg_tool.upload_carrier") || "Upload Carrier PDF"}
+                                    subtitle={t("steg_tool.carrier_desc") || "This is the PDF file that will contain the hidden data"}
                                 />
                             </div>
                         )}
@@ -1784,16 +1790,13 @@ export const SteganographyTool = () => {
                         {/* File Upload */}
                         {!extractFile && (
                             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 p-8">
-                                <div className="text-center mb-4">
-                                    <Download className="mx-auto text-green-600 dark:text-green-400 mb-2" size={32} />
-                                    <h3 className="font-bold text-lg text-slate-800 dark:text-white">{t('steg_tool.upload_extract') || 'Upload Steganography PDF'}</h3>
-                                    <p className="text-sm text-slate-600 dark:text-slate-400">{t('steg_tool.extract_desc') || 'Upload a PDF file to extract hidden data'}</p>
-                                </div>
                                 <FileUploader
                                     onFilesSelected={handleExtractFileSelected}
                                     accept=".pdf"
                                     multiple={false}
                                     maxFiles={1}
+                                    title={t("steg_tool.upload_extract") || "Upload Steganography PDF"}
+                                    subtitle={t("steg_tool.extract_desc") || "Upload a PDF file to extract hidden data"}
                                 />
                             </div>
                         )}
