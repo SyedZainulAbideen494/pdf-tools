@@ -57,7 +57,9 @@ import {
     Columns,
     PanelRight,
     Sparkles,
-    RefreshCw
+    RefreshCw,
+    EyeOff,
+    Layers
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -70,7 +72,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign' | 'color-picker';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign' | 'color-picker' | 'blur' | 'glossy';
 
 interface SearchHighlight {
     pageIndex: number;
@@ -173,7 +175,31 @@ interface AdvancedTextAnnotation extends BaseAnnotation {
     height: number;
 }
 
-type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | AdvancedTextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation;
+interface BlurAnnotation extends BaseAnnotation {
+    type: 'blur';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    blurAmount: number;
+    opacity: number;
+    style: 'smooth' | 'pixel' | 'frosted';
+    label?: string;
+}
+
+interface GlassAnnotation extends BaseAnnotation {
+    type: 'glossy';
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    opacity: number;
+    color: string;
+    intensity: number; // 0 to 1
+    distortion: number; // 0 to 1
+}
+
+type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | AdvancedTextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation | BlurAnnotation | GlassAnnotation;
 
 const EMOJI_CATEGORIES = [
     {
@@ -514,6 +540,8 @@ export const AnnotateTool: React.FC = () => {
             case 'numbering':
             case 'emoji':
             case 'sign':
+            case 'blur':
+            case 'glossy':
                 return 'cursor-crosshair';
             default:
                 return 'cursor-default';
@@ -816,23 +844,57 @@ export const AnnotateTool: React.FC = () => {
             saveToUndo();
             setIsDrawing(true);
             setCurrentPath([{ x, y }]);
-        } else if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled'].includes(activeTool)) {
+        } else if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled', 'blur', 'glossy'].includes(activeTool)) {
             saveToUndo();
             setDragStart({ x, y });
-            const newAnnotation: ShapeAnnotation = {
-                id: Math.random().toString(36).substr(2, 9),
-                type: activeTool as any,
-                pageIndex,
-                x,
-                y,
-                width: 0,
-                height: 0,
-                color: currentColor,
-                strokeWidth: brushWidth,
-                opacity: 1
-            };
-            setAnnotations(prev => [...prev, newAnnotation]);
-            setSelectedId(newAnnotation.id);
+            if (activeTool === 'blur') {
+                const newAnnotation: BlurAnnotation = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    type: 'blur',
+                    pageIndex,
+                    x,
+                    y,
+                    width: 0,
+                    height: 0,
+                    blurAmount: 30,
+                    opacity: 0.95,
+                    style: 'smooth',
+                    label: 'BLURRED'
+                };
+                setAnnotations(prev => [...prev, newAnnotation]);
+                setSelectedId(newAnnotation.id);
+            } else if (activeTool === 'glossy') {
+                const newAnnotation: GlassAnnotation = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    type: 'glossy',
+                    pageIndex,
+                    x,
+                    y,
+                    width: 0,
+                    height: 0,
+                    opacity: 0.7,
+                    color: '#ffffff',
+                    intensity: 0.6,
+                    distortion: 0.3
+                };
+                setAnnotations(prev => [...prev, newAnnotation]);
+                setSelectedId(newAnnotation.id);
+            } else {
+                const newAnnotation: ShapeAnnotation = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    type: activeTool as any,
+                    pageIndex,
+                    x,
+                    y,
+                    width: 0,
+                    height: 0,
+                    color: currentColor,
+                    strokeWidth: brushWidth,
+                    opacity: 1
+                };
+                setAnnotations(prev => [...prev, newAnnotation]);
+                setSelectedId(newAnnotation.id);
+            }
             // Tool will be deselected in handleMouseUp after drawing is complete
         } else if (activeTool === 'checkmark' || activeTool === 'cross') {
             saveToUndo();
@@ -1236,7 +1298,7 @@ export const AnnotateTool: React.FC = () => {
         }
 
         // Deselect shape tools after drawing is complete (on mouse up)
-        if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled'].includes(activeTool)) {
+        if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled', 'blur', 'glossy'].includes(activeTool)) {
             setActiveTool('select');
         }
 
@@ -1449,6 +1511,67 @@ export const AnnotateTool: React.FC = () => {
                 } else if (ann.type === 'image') {
                     const img = await pdfLibDoc.embedPng(ann.dataUrl);
                     page.drawImage(img, { x: ann.x, y: height - ann.y - ann.height, width: ann.width, height: ann.height });
+                } else if (ann.type === 'blur') {
+                    const blurAnn = ann as BlurAnnotation;
+                    // Draw a semi-transparent block to obscure content
+                    page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.height,
+                        width: ann.width,
+                        height: ann.height,
+                        color: blurAnn.style === 'pixel' ? rgb(0, 0, 0) : (blurAnn.style === 'frosted' ? rgb(1, 1, 1) : rgb(0.9, 0.92, 0.95)),
+                        opacity: blurAnn.opacity > 0.9 ? 0.98 : blurAnn.opacity // Force high opacity for better redaction
+                    });
+
+                    if (blurAnn.label) {
+                        try {
+                            const font = await pdfLibDoc.embedFont(StandardFonts.HelveticaBold);
+                            const textWidth = font.widthOfTextAtSize(blurAnn.label, 10);
+                            const textHeight = 10;
+                            page.drawText(blurAnn.label, {
+                                x: ann.x + (ann.width - textWidth) / 2,
+                                y: height - ann.y - (ann.height + textHeight) / 2,
+                                size: 10,
+                                font: font,
+                                color: blurAnn.style === 'pixel' ? rgb(1, 1, 1) : rgb(0, 0, 0),
+                                opacity: 0.8
+                            });
+                        } catch (e) { console.warn('Could not draw blur label', e); }
+                    }
+                } else if (ann.type === 'glossy') {
+                    const glassAnn = ann as GlassAnnotation;
+                    // Realistic layered glass in PDF
+                    page.drawRectangle({
+                        x: ann.x,
+                        y: height - ann.y - ann.height,
+                        width: ann.width,
+                        height: ann.height,
+                        color: rgb(1, 1, 1),
+                        opacity: glassAnn.opacity * 0.4,
+                        borderColor: rgb(1, 1, 1),
+                        borderWidth: 1.5
+                    });
+
+                    // Top highlight line
+                    page.drawLine({
+                        start: { x: ann.x + 5, y: height - ann.y - 5 },
+                        end: { x: ann.x + ann.width - 5, y: height - ann.y - 5 },
+                        color: rgb(1, 1, 1),
+                        thickness: 2,
+                        opacity: glassAnn.opacity * 0.5
+                    });
+
+                    // Subtle inner "convex" simulation using a smaller centered rectangle
+                    if (glassAnn.distortion > 0) {
+                        page.drawRectangle({
+                            x: ann.x + 5,
+                            y: height - ann.y - ann.height + 5,
+                            width: ann.width - 10,
+                            height: ann.height - 10,
+                            color: rgb(1, 1, 1),
+                            opacity: glassAnn.opacity * 0.1,
+                        });
+                    }
                 }
             }
 
@@ -1729,6 +1852,12 @@ export const AnnotateTool: React.FC = () => {
 
     return (
         <>
+            <style>{`
+                @keyframes shimmer {
+                    0% { background-position: -200% 0; }
+                    100% { background-position: 200% 0; }
+                }
+            `}</style>
             <FontLoader />
             <div ref={containerRef} className="flex flex-col h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
                 <input
@@ -1981,6 +2110,8 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'sign', icon: Stamp, label: 'Sign' },
                                 { id: 'color-picker', icon: Pipette, label: 'Color Picker' },
                                 { id: 'image', icon: ImageIcon, label: 'Add Image' },
+                                { id: 'blur', icon: EyeOff, label: 'Blur Tool' },
+                                { id: 'glossy', icon: Layers, label: 'Glass Overlay' },
                                 { id: 'eraser', icon: Eraser, label: 'Eraser' }
                             ].map(tool => (
                                 <button
@@ -2052,6 +2183,16 @@ export const AnnotateTool: React.FC = () => {
                                         className="absolute inset-0 w-full h-full pointer-events-none"
                                         viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
                                     >
+                                        <defs>
+                                            <filter id="ann-blur-filter">
+                                                <feGaussianBlur in="SourceGraphic" stdDeviation="5" />
+                                            </filter>
+                                            <linearGradient id="glass-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                                <stop offset="0%" style={{ stopColor: '#ffffff', stopOpacity: 0.5 }} />
+                                                <stop offset="50%" style={{ stopColor: '#ffffff', stopOpacity: 0.2 }} />
+                                                <stop offset="100%" style={{ stopColor: '#ffffff', stopOpacity: 0.5 }} />
+                                            </linearGradient>
+                                        </defs>
                                         {/* Search Highlights */}
                                         {searchHighlights.filter(h => h.pageIndex === idx).map((h, i) => (
                                             <rect
@@ -2244,6 +2385,74 @@ export const AnnotateTool: React.FC = () => {
 
                                     {/* --- INTERACTION LAYER --- */}
                                     <div className="absolute inset-0 pointer-events-none">
+                                        {/* HTML Overlay for Blur and Glass Filters */}
+                                        {annotations.filter(a => a.pageIndex === idx && (a.type === 'blur' || a.type === 'glossy')).map(ann => (
+                                            <div
+                                                key={ann.id}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setSelectedId(ann.id);
+                                                }}
+                                                className={`absolute pointer-events-auto transition-all duration-300 ${selectedId === ann.id ? 'ring-2 ring-indigo-500 shadow-2xl z-20' : 'hover:ring-1 hover:ring-indigo-300/50 z-10'}`}
+                                                style={{
+                                                    left: ann.x * scale,
+                                                    top: ann.y * scale,
+                                                    width: ann.width * scale,
+                                                    height: ann.height * scale,
+                                                    borderRadius: ann.type === 'glossy' ? '12px' : '2px',
+                                                    overflow: 'hidden',
+                                                    backdropFilter: ann.type === 'blur'
+                                                        ? `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`
+                                                        : `blur(${((ann as GlassAnnotation).intensity || 0.5) * 40}px) saturate(${(100 + ((ann as GlassAnnotation).intensity || 0.5) * 150)}%) brightness(${(1 + ((ann as GlassAnnotation).intensity || 0.5) * 0.3)})`,
+                                                    WebkitBackdropFilter: ann.type === 'blur'
+                                                        ? `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`
+                                                        : `blur(${((ann as GlassAnnotation).intensity || 0.5) * 40}px) saturate(${(100 + ((ann as GlassAnnotation).intensity || 0.5) * 150)}%) brightness(${(1 + ((ann as GlassAnnotation).intensity || 0.5) * 0.3)})`,
+                                                    background: ann.type === 'blur'
+                                                        ? ((ann as BlurAnnotation).style === 'pixel' ? 'rgba(0,0,0,0.1)' : ((ann as BlurAnnotation).style === 'frosted' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.2)'))
+                                                        : `linear-gradient(135deg, rgba(255,255,255,${0.4 * (ann.opacity || 0.6)}), rgba(255,255,255,${0.1 * (ann.opacity || 0.6)}))`,
+                                                    border: ann.type === 'blur' ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,255,255,0.3)',
+                                                    boxShadow: ann.type === 'glossy' ? `inset 0 0 0 1px rgba(255,255,255,0.4), 0 4px 15px rgba(0,0,0,0.1)` : 'none'
+                                                }}
+                                            >
+                                                {/* Convex Bulge Simulation Overlay */}
+                                                {ann.type === 'glossy' && (
+                                                    <div
+                                                        className="absolute inset-0 pointer-events-none"
+                                                        style={{
+                                                            background: `radial-gradient(circle at center, transparent 0%, rgba(255,255,255,${(ann as GlassAnnotation).distortion * 0.2}) 100%)`,
+                                                            transform: `scale(${1 + (ann as GlassAnnotation).distortion * 0.05})`,
+                                                            opacity: 0.6
+                                                        }}
+                                                    />
+                                                )}
+
+                                                {/* Glossy Reflection Effect */}
+                                                {ann.type === 'glossy' && (
+                                                    <div
+                                                        className="absolute inset-0 pointer-events-none opacity-30"
+                                                        style={{
+                                                            background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.8) 45%, rgba(255,255,255,0.8) 55%, transparent 60%)',
+                                                            backgroundSize: '200% 100%',
+                                                            animation: 'shimmer 5s infinite linear'
+                                                        }}
+                                                    />
+                                                )}
+
+                                                {/* Blur Content / Label */}
+                                                {ann.type === 'blur' && (ann as BlurAnnotation).style === 'pixel' && (
+                                                    <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(black 1px, transparent 0)', backgroundSize: '4px 4px' }} />
+                                                )}
+
+                                                {ann.type === 'blur' && (ann as BlurAnnotation).label && (
+                                                    <div className="absolute inset-0 flex items-center justify-center">
+                                                        <span className="bg-black/60 backdrop-blur-md text-white text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-full border border-white/20 whitespace-nowrap shadow-xl scale-75 lg:scale-100">
+                                                            {(ann as BlurAnnotation).label}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+
                                         {/* Basic Text Annotations Editing */}
                                         {
                                             annotations.filter(a => a.pageIndex === idx && a.type === 'text' && editingTextId === a.id).map(ann => {
@@ -2636,8 +2845,10 @@ export const AnnotateTool: React.FC = () => {
                                         {activeTool === 'select' && <Move size={20} />}
                                         {activeTool === 'sign' && <Stamp size={20} />}
                                         {activeTool === 'eraser' && <Eraser size={20} />}
+                                        {activeTool === 'blur' && <EyeOff size={20} />}
+                                        {activeTool === 'glossy' && <Layers size={20} />}
                                     </div>
-                                    <div className="font-bold capitalize">{activeTool === 'sign' ? 'Signature' : activeTool === 'advanced-text' ? 'Professional Text' : activeTool === 'text' ? 'Basic Text' : activeTool} Tool</div>
+                                    <div className="font-bold capitalize">{activeTool === 'sign' ? 'Signature' : activeTool === 'advanced-text' ? 'Professional Text' : activeTool === 'text' ? 'Basic Text' : activeTool.replace('-', ' ')} Tool</div>
                                 </div>
                                 {activeTool === 'sign' && signatureData && (
                                     <button
@@ -2651,7 +2862,7 @@ export const AnnotateTool: React.FC = () => {
 
                             <div className="space-y-6">
 
-                                {!(activeTool === 'text' || activeTool === 'advanced-text' || (selectedId && (annotations.find(a => a.id === selectedId)?.type === 'text' || annotations.find(a => a.id === selectedId)?.type === 'advanced-text'))) && (
+                                {!(activeTool === 'text' || activeTool === 'advanced-text' || (selectedId && (annotations.find(a => a.id === selectedId)?.type === 'text' || annotations.find(a => a.id === selectedId)?.type === 'advanced-text' || annotations.find(a => a.id === selectedId)?.type === 'blur' || annotations.find(a => a.id === selectedId)?.type === 'glossy'))) && (
                                     <div className="space-y-3">
                                         <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Brush Size</label>
                                         <input
@@ -2663,6 +2874,117 @@ export const AnnotateTool: React.FC = () => {
                                             <span>1px</span>
                                             <span>{brushWidth}px</span>
                                             <span>20px</span>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {(activeTool === 'blur' || (selectedId && annotations.find(a => a.id === selectedId)?.type === 'blur')) && (
+                                    <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                        <div className="space-y-3">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Blur Style</label>
+                                            <div className="grid grid-cols-3 gap-1">
+                                                {['smooth', 'pixel', 'frosted'].map(s => (
+                                                    <button
+                                                        key={s}
+                                                        onClick={() => {
+                                                            if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, style: s } : ann) as any);
+                                                        }}
+                                                        className={`py-1 text-[10px] font-bold rounded-lg border capitalize ${(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.style === s) ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500'}`}
+                                                    >
+                                                        {s}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between items-center">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Blur Amount</label>
+                                                <span className="text-[10px] font-bold text-slate-600">
+                                                    {(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.blurAmount || 15)}px
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="range" min="5" max="50" step="1"
+                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.blurAmount || 15)}
+                                                onChange={(e) => {
+                                                    const val = parseInt(e.target.value);
+                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, blurAmount: val } : ann) as any);
+                                                }}
+                                                className="w-full accent-indigo-600"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Overlay Text (Optional)</label>
+                                            <input
+                                                type="text"
+                                                placeholder="e.g. CENSORED"
+                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.label || '')}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, label: val } : ann) as any);
+                                                }}
+                                                className="w-full p-2 text-[10px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:ring-1 ring-indigo-500"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {(activeTool === 'glossy' || (selectedId && annotations.find(a => a.id === selectedId)?.type === 'glossy')) && (
+                                    <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between items-center">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Glass Intensity</label>
+                                                <span className="text-[10px] font-bold text-slate-600">
+                                                    {Math.round(((selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.intensity) || 0.5) * 100)}%
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="range" min="0" max="1" step="0.1"
+                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.intensity) || 0.5}
+                                                onChange={(e) => {
+                                                    const val = parseFloat(e.target.value);
+                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, intensity: val } : ann) as any);
+                                                }}
+                                                className="w-full accent-indigo-600"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between items-center">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Convex Bulge</label>
+                                                <span className="text-[10px] font-bold text-slate-600">
+                                                    {Math.round(((selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.distortion) || 0.3) * 100)}%
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="range" min="0" max="1" step="0.1"
+                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.distortion) || 0.3}
+                                                onChange={(e) => {
+                                                    const val = parseFloat(e.target.value);
+                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, distortion: val } : ann) as any);
+                                                }}
+                                                className="w-full accent-indigo-600"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <div className="flex justify-between items-center">
+                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Opacity</label>
+                                                <span className="text-[10px] font-bold text-slate-600">
+                                                    {Math.round(((selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.opacity) || 0.6) * 100)}%
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="range" min="0.1" max="1" step="0.1"
+                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.opacity) || 0.6}
+                                                onChange={(e) => {
+                                                    const val = parseFloat(e.target.value);
+                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, opacity: val } : ann) as any);
+                                                }}
+                                                className="w-full accent-indigo-600"
+                                            />
                                         </div>
                                     </div>
                                 )}

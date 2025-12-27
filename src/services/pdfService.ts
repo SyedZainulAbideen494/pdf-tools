@@ -1682,24 +1682,29 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
   const finalUserPwd = userPwd || '';
   const finalOwnerPwd = ownerPwd || '';
 
-  // Determine key length logic
-  // PDF-Lib allows simple 'keyLength' override.
-  // 256 = AES-256 (R6)
-  // 128 = RC4-128 (R3) usually, unless R4 is forced for AES-128 (less common in simple api)
-  // We will support 256 (Best) and 128 (Legacy Compatible)
-  let keyLength = 256;
-  if (config.encryptionStrength === 'rc4-128') keyLength = 128;
-  if (config.encryptionStrength === 'aes-128') keyLength = 128; // fallback to 128 but pdf-lib might treat as RC4 without explicit R setting.
-  // Note: Standard pdf-lib encrypt interface is simple.
-  // For true AES-128 vs RC4-128 distinction, explicit R/V flags might be needed, but pdf-lib abstracts this.
-  // We will default to 256 as 'Best'.
+  // Determine encryption version based on strength
+  // @cantoo/pdf-lib determines encryption revision from the PDF version string:
+  // 1.4 or 1.5 -> Revision 2/3 (RC4 128-bit)
+  // 1.6 or 1.7 -> Revision 4 (AES 128-bit)
+  // 1.7ext3    -> Revision 5 (AES 256-bit)
+  const header = pdfDoc.context.header as any;
+  if (config.encryptionStrength === 'rc4-128') {
+    header.major = '1';
+    header.minor = '4';
+  } else if (config.encryptionStrength === 'aes-128') {
+    header.major = '1';
+    header.minor = '6';
+  } else {
+    // Default to AES-256 (1.7 Extension Level 3)
+    header.major = '1';
+    header.minor = '7ext3';
+  }
 
   // Apply encryption using pdf-lib's encrypt method
   // This must be called BEFORE save()
   pdfDoc.encrypt({
     userPassword: finalUserPwd,
     ownerPassword: finalOwnerPwd,
-    keyLength: keyLength as any, // 256 or 128
     permissions: {
       printing: config.permissions.printing ? 'highResolution' : false,
       modifying: config.permissions.modifying,

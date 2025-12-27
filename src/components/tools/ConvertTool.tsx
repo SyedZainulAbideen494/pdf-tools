@@ -136,7 +136,7 @@ export const ConvertTool = () => {
       return pdfBytes;
     }
 
-    const pdfFile = new File([pdfBytes], 'temp.pdf', { type: 'application/pdf' });
+    const pdfFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
 
     let metadata: PdfMetadata = {};
 
@@ -190,7 +190,7 @@ export const ConvertTool = () => {
       else if (activeTab === 'img-to-pdf') {
         let pdfBytes = await imagesToPdf(files.map(f => f.file), mirror);
         pdfBytes = await applyMetadataChanges(pdfBytes);
-        const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         setDownloadName(files.length === 1 ? `${files[0].name.split('.')[0]}.pdf` : 'converted_images.pdf');
         setDownloadUrl(URL.createObjectURL(blob));
       }
@@ -222,7 +222,7 @@ export const ConvertTool = () => {
           setDownloadName(`${file.name.replace('.pdf', '')}_standard.pdf`);
         }
         bytes = await applyMetadataChanges(bytes);
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'text-extract') {
         const file = files[0];
@@ -236,7 +236,7 @@ export const ConvertTool = () => {
         let bytes = await mirrorPdf(file.file);
         bytes = await applyMetadataChanges(bytes);
         setDownloadName(`${file.name.replace('.pdf', '')}_mirrored.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'flatten-pdf') {
         if (files.length === 1) {
@@ -245,7 +245,7 @@ export const ConvertTool = () => {
           let bytes = await flattenPdf(file.file);
           bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_flattened.pdf`);
-          setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
         } else {
           // Batch mode - flatten multiple files and create ZIP
           const zip = new JSZip();
@@ -266,7 +266,7 @@ export const ConvertTool = () => {
           let bytes = await convertToGrayscale(file.file);
           bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_grayscale.pdf`);
-          setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
         } else {
           // Batch mode - convert multiple files and create ZIP
           const zip = new JSZip();
@@ -285,7 +285,7 @@ export const ConvertTool = () => {
         const result = await generatePdfDiff(files[0].file, files[1].file);
         setDiffStats(result.stats);
         setDownloadName(`comparison_${files[0].name.replace('.pdf', '')}_vs_${files[1].name.replace('.pdf', '')}.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'scramble-pdf') {
         if (files.length === 1) {
@@ -307,7 +307,7 @@ export const ConvertTool = () => {
           } else {
             // Just download the scrambled PDF without key
             setDownloadName(`${baseName}_scrambled.pdf`);
-            setDownloadUrl(URL.createObjectURL(new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+            setDownloadUrl(URL.createObjectURL(new Blob([pdfBytes as any], { type: 'application/pdf' })));
           }
         } else {
           // Batch mode - scramble multiple files and create ZIP
@@ -334,7 +334,7 @@ export const ConvertTool = () => {
         const bytes = await unscramblePdf(file.file, keyFile.file);
         const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
         setDownloadName(`${baseName}_unscrambled.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'img-to-svg') {
         const results = await imagesToSvg(files.map(f => f.file));
