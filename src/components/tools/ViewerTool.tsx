@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -10,7 +10,8 @@ import {
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
   AlignLeft, Move, StretchHorizontal, Scan,
-  RefreshCw, CheckCircle2
+  RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
+  ArrowUpDown, ArrowLeftRight
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +54,7 @@ interface PdfPageProps {
   pageIndex: number;
   isSigningMode: boolean;
   isNightMode: boolean;
+  isGrayscale: boolean;
   signatureData: string | null;
   pendingSignatures: PendingSignature[];
   onPageClick: (pageIndex: number, x: number, y: number) => void;
@@ -74,13 +76,14 @@ interface PdfPageProps {
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
-  page, scale, rotation, pageIndex, isSigningMode, isNightMode, signatureData, pendingSignatures = [],
+  page, scale, rotation, pageIndex, isSigningMode, isNightMode, isGrayscale, signatureData, pendingSignatures = [],
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
   isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
   pdfDoc
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const placeholderRef = useRef<HTMLCanvasElement>(null);
   const transformRef = useRef<HTMLDivElement>(null);
   const [isResizing, setIsResizing] = useState<string | false>(false);
   const [isMoving, setIsMoving] = useState<string | false>(false);
@@ -133,6 +136,19 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       // Handle HiDPI / Retina displays
       const outputScale = window.devicePixelRatio || 1;
 
+      // Double-Buffering: Copy current content to placeholder before resizing main canvas
+      if (canvas.width > 0 && canvas.height > 0 && placeholderRef.current) {
+        const ph = placeholderRef.current;
+        ph.width = canvas.width;
+        ph.height = canvas.height;
+        const phCtx = ph.getContext('2d');
+        if (phCtx) {
+          phCtx.drawImage(canvas, 0, 0);
+          ph.style.opacity = '1'; // Show placeholder
+          canvas.style.opacity = '0'; // Hide main canvas momentarily
+        }
+      }
+
       // Set canvas dimensions (this clears the canvas)
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
@@ -140,6 +156,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       // Force logic: Visual size matches viewport, Buffer size matches pixels
       // Note: We don't set style.width here because it's handled by the parent container or CSS
 
+      // Use a slightly larger output scale for sharper text during zoom
       const transform = outputScale !== 1
         ? [outputScale, 0, 0, outputScale, 0, 0]
         : null;
@@ -228,6 +245,11 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         if (isCurrent) {
           setLoading(false);
           renderTaskRef.current = null;
+          // Render finished: Show main canvas, fade out placeholder
+          if (canvasRef.current && placeholderRef.current) {
+            canvasRef.current.style.opacity = '1';
+            placeholderRef.current.style.opacity = '0';
+          }
         }
       }
     };
@@ -240,7 +262,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, renderedScale, rotation, isNightMode]); // Depend on renderedScale instead of scale
+  }, [page, renderedScale, rotation, isNightMode, isGrayscale]); // Depend on renderedScale instead of scale
 
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -357,9 +379,13 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       data-page-index={pageIndex}
       className={`page relative bg-white transition-all duration-300 rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
       style={{
-        width: page.getViewport({ scale, rotation }).width,
-        height: page.getViewport({ scale, rotation }).height,
-        filter: isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : 'none'
+        width: page.getViewport({ scale: renderedScale, rotation }).width,
+        height: page.getViewport({ scale: renderedScale, rotation }).height,
+        filter: `${isGrayscale ? 'grayscale(100%) ' : ''}${isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : ''}`.trim() || 'none',
+        transform: `scale(${scale / renderedScale})`,
+        transformOrigin: 'top left',
+        transition: scale === renderedScale ? 'none' : 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
+        willChange: 'transform'
       }}
       onMouseMove={handleMouseMove}
       onMouseUp={stopInteracting}
@@ -368,10 +394,20 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     >
       <canvas
         ref={canvasRef}
-        className="block transition-transform duration-75 origin-top-left"
+        className="block origin-top-left backface-hidden absolute inset-0 z-10 transition-opacity duration-200"
         style={{
           width: '100%',
-          height: '100%'
+          height: '100%',
+        }}
+      />
+      {/* Placeholder Canvas for Double Buffering */}
+      <canvas
+        ref={placeholderRef}
+        className="block origin-top-left backface-hidden absolute inset-0 z-0 pointer-events-none"
+        style={{
+          width: '100%',
+          height: '100%',
+          opacity: 0,
         }}
       />
 
@@ -386,214 +422,226 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
 
       {/* Search Highlights */}
-      {searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
-        res.rects.map((rect, j) => (
-          <div
-            key={`${i}-${j}`}
-            className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
-            style={getHighlightStyles(rect)}
-          />
+      {
+        searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
+          res.rects.map((rect, j) => (
+            <div
+              key={`${i}-${j}`}
+              className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
+              style={getHighlightStyles(rect)}
+            />
+          ))
         ))
-      ))}
+      }
 
-      {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
-          <Loader2 className="animate-spin text-indigo-500" size={32} />
-        </div>
-      )}
-
-      {isSigningMode && mousePos && signatureData && (
-        <div
-          className="absolute pointer-events-none group"
-          style={{
-            left: mousePos.x,
-            top: mousePos.y,
-            transform: 'translate(-50%, -50%)',
-            zIndex: 40
-          }}
-        >
-          <img
-            src={signatureData}
-            className="opacity-60 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-lg"
-            style={{ width: `${200 * scale}px`, height: 'auto' }}
-          />
-          <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap shadow-xl font-bold animate-pulse">
-            {t('Click to Place')}
+      {
+        loading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
+            <Loader2 className="animate-spin text-indigo-500" size={32} />
           </div>
-        </div>
-      )}
+        )
+      }
 
-      {isTextMode && mousePos && (
-        <div
-          className="absolute pointer-events-none"
-          style={{
-            left: mousePos.x,
-            top: mousePos.y,
-            zIndex: 100, // Top of everything
-            pointerEvents: 'none'
-          }}
-        >
-          <div className="w-[2px] h-6 bg-purple-600 animate-pulse absolute left-0 top-0"></div>
-          <div className="absolute left-3 top-0 text-[10px] font-black bg-purple-600 text-white px-2 py-0.5 rounded shadow-lg whitespace-nowrap opacity-80 uppercase tracking-tighter">
-            {t('Type Here')}
-          </div>
-        </div>
-
-      )}
-
-      {pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
-        <div
-          key={sig.id}
-          className="absolute z-40 group select-none transition-shadow"
-          style={{
-            ...getOverlayStyles(sig),
-            cursor: isMoving === sig.id ? 'grabbing' : 'grab',
-            boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5',
-            transform: `rotate(${rotation}deg)`,
-            transformOrigin: 'center center'
-          }}
-          onMouseDown={(e) => {
-            e.stopPropagation();
-            const rect = canvasRef.current?.getBoundingClientRect();
-            if (rect) {
-              setIsMoving(sig.id);
-              setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-            }
-          }}
-        >
-          <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
+      {
+        isSigningMode && mousePos && signatureData && (
           <div
-            className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
-            onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(sig.id); }}
-          >
-            <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
-          </div>
-          <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm shadow-2xl">
-            <span>{t('Drag to Move • Resize Handle →')}</span>
-            <div className="w-[1px] h-3 bg-slate-700 mx-1" />
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemovePending(sig.id);
-              }}
-              className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
-            >
-              <Trash2 size={14} /> {t('Remove')}
-            </button>
-          </div>
-        </div>
-      ))}
-
-      {/* Text Annotations */}
-      {textAnnotations?.filter(t => t.pageIndex === pageIndex).map(textAnn => {
-        const isSelected = selectedTextId === textAnn.id;
-        const isEditing = editingTextId === textAnn.id;
-        const viewport = page.getViewport({ scale, rotation });
-        const [vx, vy] = viewport.convertToViewportPoint(textAnn.x, textAnn.y);
-
-        // Calculate the approximate height of the text in PDF units
-        // Each line is approximately fontSize * lineHeight
-        const lineCount = textAnn.text.split('\n').length;
-        const textHeightPdf = textAnn.fontSize * textAnn.lineHeight * lineCount;
-
-        // Position text similar to signatures: account for PDF's bottom-left origin
-        // Position text precisely so the top-left of the first character matches the click point
-        const textTop = vy;
-
-        return (
-          <div
-            key={textAnn.id}
-            className={`absolute cursor-move group ${isSelected ? 'ring-2 ring-purple-500 ring-offset-2' : ''}`}
+            className="absolute pointer-events-none group"
             style={{
-              left: vx,
-              top: textTop,
-              fontSize: `${textAnn.fontSize * scale}px`,
-              fontFamily: textAnn.fontFamily,
-              color: textAnn.color,
-              letterSpacing: `${textAnn.letterSpacing * scale}px`,
-              lineHeight: textAnn.lineHeight,
-              zIndex: isSelected ? 40 : 30,
+              left: mousePos.x,
+              top: mousePos.y,
+              transform: 'translate(-50%, -50%)',
+              zIndex: 40
+            }}
+          >
+            <img
+              src={signatureData}
+              className="opacity-60 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-lg"
+              style={{ width: `${200 * scale}px`, height: 'auto' }}
+            />
+            <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap shadow-xl font-bold animate-pulse">
+              {t('Click to Place')}
+            </div>
+          </div>
+        )
+      }
+
+      {
+        isTextMode && mousePos && (
+          <div
+            className="absolute pointer-events-none"
+            style={{
+              left: mousePos.x,
+              top: mousePos.y,
+              zIndex: 100, // Top of everything
+              pointerEvents: 'none'
+            }}
+          >
+            <div className="w-[2px] h-6 bg-purple-600 animate-pulse absolute left-0 top-0"></div>
+            <div className="absolute left-3 top-0 text-[10px] font-black bg-purple-600 text-white px-2 py-0.5 rounded shadow-lg whitespace-nowrap opacity-80 uppercase tracking-tighter">
+              {t('Type Here')}
+            </div>
+          </div>
+
+        )
+      }
+
+      {
+        pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
+          <div
+            key={sig.id}
+            className="absolute z-40 group select-none transition-shadow"
+            style={{
+              ...getOverlayStyles(sig),
+              cursor: isMoving === sig.id ? 'grabbing' : 'grab',
+              boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5',
               transform: `rotate(${rotation}deg)`,
-              transformOrigin: 'left top'
+              transformOrigin: 'center center'
             }}
             onMouseDown={(e) => {
-              if (isEditing) return;
               e.stopPropagation();
               const rect = canvasRef.current?.getBoundingClientRect();
               if (rect) {
-                setIsMoving(textAnn.id);
+                setIsMoving(sig.id);
                 setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
               }
             }}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              onSelectText?.(textAnn.id);
-              onEditText?.(textAnn.id);
-            }}
           >
-            {isEditing ? (
-              <textarea
-                autoFocus
-                value={textAnn.text}
-                onChange={(e) => onUpdateText?.(textAnn.id, { text: e.target.value })}
-                onBlur={() => onEditText?.(null)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    onEditText?.(null);
-                  }
-                }}
-                placeholder={t('Start typing here...')}
-                className="bg-transparent border-2 border-purple-500 rounded-lg p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700"
-                style={{
-                  fontSize: `${textAnn.fontSize * scale}px`,
-                  fontFamily: textAnn.fontFamily,
-                  color: textAnn.color,
-                  letterSpacing: `${textAnn.letterSpacing * scale}px`,
-                  lineHeight: 1, // Force exact line height for precision
-                }}
-                rows={Math.max(1, textAnn.text.split('\n').length)}
-              />
-            ) : (
-              <div
+            <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
+            <div
+              className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
+              onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(sig.id); }}
+            >
+              <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
+            </div>
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm shadow-2xl">
+              <span>{t('Drag to Move • Resize Handle →')}</span>
+              <div className="w-[1px] h-3 bg-slate-700 mx-1" />
+              <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSelectText?.(textAnn.id);
+                  onRemovePending(sig.id);
                 }}
-                className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded ${!textAnn.text ? 'opacity-30 italic' : ''}`}
-                style={{ lineHeight: 1 }}
+                className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
               >
-                {textAnn.text || t('Start typing here...')}
-              </div>
-            )}
-
-
-
-
-            {isSelected && (
-              <>
-                <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
-                  <Move size={12} />
-                  Double-click to edit • Drag to move
-                </div>
-                {/* Resize Handle for Text */}
-                <div
-                  className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
-                  onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(textAnn.id); }}
-                >
-                  <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
-                </div>
-              </>
-            )}
-
+                <Trash2 size={14} /> {t('Remove')}
+              </button>
+            </div>
           </div>
-        );
-      })}
+        ))
+      }
+
+      {/* Text Annotations */}
+      {
+        textAnnotations?.filter(t => t.pageIndex === pageIndex).map(textAnn => {
+          const isSelected = selectedTextId === textAnn.id;
+          const isEditing = editingTextId === textAnn.id;
+          const viewport = page.getViewport({ scale, rotation });
+          const [vx, vy] = viewport.convertToViewportPoint(textAnn.x, textAnn.y);
+
+          // Calculate the approximate height of the text in PDF units
+          // Each line is approximately fontSize * lineHeight
+          const lineCount = textAnn.text.split('\n').length;
+          const textHeightPdf = textAnn.fontSize * textAnn.lineHeight * lineCount;
+
+          // Position text similar to signatures: account for PDF's bottom-left origin
+          // Position text precisely so the top-left of the first character matches the click point
+          const textTop = vy;
+
+          return (
+            <div
+              key={textAnn.id}
+              className={`absolute cursor-move group ${isSelected ? 'ring-2 ring-purple-500 ring-offset-2' : ''}`}
+              style={{
+                left: vx,
+                top: textTop,
+                fontSize: `${textAnn.fontSize * scale}px`,
+                fontFamily: textAnn.fontFamily,
+                color: textAnn.color,
+                letterSpacing: `${textAnn.letterSpacing * scale}px`,
+                lineHeight: textAnn.lineHeight,
+                zIndex: isSelected ? 40 : 30,
+                transform: `rotate(${rotation}deg)`,
+                transformOrigin: 'left top'
+              }}
+              onMouseDown={(e) => {
+                if (isEditing) return;
+                e.stopPropagation();
+                const rect = canvasRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setIsMoving(textAnn.id);
+                  setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                }
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                onSelectText?.(textAnn.id);
+                onEditText?.(textAnn.id);
+              }}
+            >
+              {isEditing ? (
+                <textarea
+                  autoFocus
+                  value={textAnn.text}
+                  onChange={(e) => onUpdateText?.(textAnn.id, { text: e.target.value })}
+                  onBlur={() => onEditText?.(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      onEditText?.(null);
+                    }
+                  }}
+                  placeholder={t('Start typing here...')}
+                  className="bg-transparent border-2 border-purple-500 rounded-lg p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700"
+                  style={{
+                    fontSize: `${textAnn.fontSize * scale}px`,
+                    fontFamily: textAnn.fontFamily,
+                    color: textAnn.color,
+                    letterSpacing: `${textAnn.letterSpacing * scale}px`,
+                    lineHeight: 1, // Force exact line height for precision
+                  }}
+                  rows={Math.max(1, textAnn.text.split('\n').length)}
+                />
+              ) : (
+                <div
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectText?.(textAnn.id);
+                  }}
+                  className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded ${!textAnn.text ? 'opacity-30 italic' : ''}`}
+                  style={{ lineHeight: 1 }}
+                >
+                  {textAnn.text || t('Start typing here...')}
+                </div>
+              )}
+
+
+
+
+              {isSelected && (
+                <>
+                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
+                    <Move size={12} />
+                    Double-click to edit • Drag to move
+                  </div>
+                  {/* Resize Handle for Text */}
+                  <div
+                    className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
+                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(textAnn.id); }}
+                  >
+                    <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
+                  </div>
+                </>
+              )}
+
+            </div>
+          );
+        })
+      }
 
 
       <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] px-2 py-1 rounded backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity">
         {t('Page')} {pageIndex + 1}
       </div>
-    </div>
+    </div >
   );
 });
 
@@ -1392,6 +1440,29 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [readerMode, setReaderMode] = useState(false);
   const [isNightMode, setIsNightMode] = useState(false);
 
+  const [isGrayscale, setIsGrayscale] = useState(false);
+  const [showMetadata, setShowMetadata] = useState(false);
+  const [metadata, setMetadata] = useState<any>(null);
+  const [healthData, setHealthData] = useState<any>(null);
+
+  // Load metadata when file changes
+  useEffect(() => {
+    if (file && pdfDoc) {
+      if (pdfDoc.getMetadata) {
+        pdfDoc.getMetadata().then((data: any) => {
+          setMetadata(data);
+        }).catch((err: any) => console.error("Error loading metadata", err));
+      }
+
+      // Analyze health
+      if (file.file) {
+        analyzePdfStructure(file.file).then((health) => {
+          setHealthData(health);
+        }).catch(err => console.error("Health check failed", err));
+      }
+    }
+  }, [file, pdfDoc]);
+
   useEffect(() => {
     if (readerMode || fullScreen) {
       setIsSidebarOpen(false);
@@ -1412,6 +1483,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchBar, setShowSearchBar] = useState(false);
+
+  // Scroll Indicator
+  const [isScrolling, setIsScrolling] = useState(false);
+  const scrollTimeoutRef = useRef<any>(null);
 
   // Signing
   const [isSigningMode, setIsSigningMode] = useState(false);
@@ -1439,10 +1514,65 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [showControls, setShowControls] = useState(true);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Fullscreen Toolbar Position (draggable) - Load from localStorage
+  const [toolbarPosition, setToolbarPosition] = useState(() => {
+    try {
+      const saved = localStorage.getItem('pdfGatorToolbarPosition');
+      return saved ? JSON.parse(saved) : { x: 0, y: 0 };
+    } catch {
+      return { x: 0, y: 0 };
+    }
+  });
+  const [isDraggingToolbar, setIsDraggingToolbar] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [toolbarColor, setToolbarColor] = useState(() => {
+    try {
+      return localStorage.getItem('pdfGatorToolbarColor') || '#1e293b';
+    } catch {
+      return '#1e293b';
+    }
+  });
+  const [toolbarOrientation, setToolbarOrientation] = useState<'horizontal' | 'vertical'>(() => {
+    try {
+      return (localStorage.getItem('pdfGatorToolbarOrientation') as 'horizontal' | 'vertical') || 'horizontal';
+    } catch {
+      return 'horizontal';
+    }
+  });
+
+  // Persist toolbar settings to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdfGatorToolbarPosition', JSON.stringify(toolbarPosition));
+    } catch (error) {
+      console.error('Failed to save toolbar position:', error);
+    }
+  }, [toolbarPosition]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdfGatorToolbarColor', toolbarColor);
+    } catch (error) {
+      console.error('Failed to save toolbar color:', error);
+    }
+  }, [toolbarColor]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdfGatorToolbarOrientation', toolbarOrientation);
+    } catch (error) {
+      console.error('Failed to save toolbar orientation:', error);
+    }
+  }, [toolbarOrientation]);
+
+
   // Pan Mode (Ctrl + Drag)
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState<{ x: number, y: number } | null>(null);
+
+
+
 
   const handleMouseMove = () => {
     setShowControls(true);
@@ -1463,6 +1593,36 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       }
     };
   }, []);
+
+  // Handle toolbar dragging with global mouse events for smoothness
+  useEffect(() => {
+    const handleGlobalMouseMove = (e: MouseEvent) => {
+      if (isDraggingToolbar) {
+        e.preventDefault();
+        setToolbarPosition({
+          x: e.clientX - dragStart.x,
+          y: e.clientY - dragStart.y
+        });
+      }
+    };
+
+    const handleGlobalMouseUp = () => {
+      if (isDraggingToolbar) {
+        setIsDraggingToolbar(false);
+      }
+    };
+
+    if (isDraggingToolbar) {
+      document.addEventListener('mousemove', handleGlobalMouseMove);
+      document.addEventListener('mouseup', handleGlobalMouseUp);
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleGlobalMouseMove);
+      document.removeEventListener('mouseup', handleGlobalMouseUp);
+    };
+  }, [isDraggingToolbar, dragStart]);
+
 
   // Saved Signatures
   const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() => {
@@ -1496,14 +1656,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setSignatureData(dataUrl);
   };
 
-  // Auto-fit reader mode on enter
+  // Auto-fit reader mode on enter and fullScreen toggle
   useEffect(() => {
     if (readerMode && containerRef.current) {
-      const containerHeight = containerRef.current.clientHeight - 150;
+      // Use clientHeight
+      const containerHeight = window.innerHeight - (fullScreen ? 20 : 150);
       const fitScale = containerHeight / 850;
-      setScale(Math.max(0.5, Math.min(fitScale, 1.5)));
+      // Aggressive scaling calculation to maximize usage
+      const aggressiveScale = Math.max(0.6, Math.min(fitScale * 1.1, 2.0));
+      setScale(aggressiveScale);
     }
-  }, [readerMode]);
+  }, [readerMode, fullScreen]);
   const flipBookRef = useRef<any>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1532,6 +1695,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
       setCurrentPage(mostVisiblePage);
       setPageInput((mostVisiblePage + 1).toString());
+
+      // Show scroll indicator
+      setIsScrolling(true);
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+      scrollTimeoutRef.current = setTimeout(() => {
+        setIsScrolling(false);
+      }, 1000);
     };
 
     container.addEventListener('scroll', handleScroll);
@@ -1584,6 +1756,16 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
+  }, []);
+
+  // Listen for Full Screen changes (e.g. Escape key)
+  useEffect(() => {
+    const handleFullScreenChange = () => {
+      setFullScreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullScreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
   }, []);
 
   // Pan Mode Mouse Handlers
@@ -2281,211 +2463,233 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       {/* Dynamic Toolbar - Hidden in Full Screen */}
       {!fullScreen && (
         <>
-          <div className="min-h-14 sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between px-2 sm:px-4 z-50 shrink-0 shadow-sm gap-2 py-2">
-            <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">
-              <button
-                onClick={() => setFile(null)}
-                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                title={t('Switch / Close File')}
-              >
-                <XCircle size={20} />
-              </button>
-              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-2 hidden sm:block"></div>
-              <button
-                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-                title={t('Toggle Sidebar')}
-              >
-                <Columns size={20} />
-              </button>
-              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 sm:mx-2 hidden lg:block"></div>
-
-              <div className="flex flex-col max-w-[100px] sm:max-w-[120px] md:max-w-[180px] lg:max-w-[250px] min-w-0">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
-                  {file.name}
-                </span>
-                <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">{file.size}</span>
-              </div>
-
-              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 sm:mx-2 hidden md:block"></div>
-
-              <div className="flex items-center gap-1 sm:gap-3 bg-slate-100 dark:bg-slate-800 rounded-xl px-2 sm:px-3 py-1.5 border border-slate-200 dark:border-slate-700">
+          <div className="sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-50 shrink-0 shadow-sm">
+            {/* Top Row: Filename */}
+            <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-900/30">
+              <div className="flex items-center gap-2 max-w-full">
                 <button
-                  onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
-                  className="text-slate-500 hover:text-indigo-600 transition-colors"
+                  onClick={() => setFile(null)}
+                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0"
+                  title={t('Switch / Close File')}
                 >
-                  <ZoomOut size={16} />
+                  <XCircle size={16} />
                 </button>
-                <input
-                  type="range"
-                  min="0.2"
-                  max={(() => {
-                    // Calculate max zoom based on mode
-                    if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
-                      const containerWidth = scrollContainerRef.current.clientWidth - 160; // padding + gap
-                      const maxScaleForTwoPages = containerWidth / (pageDimensions.width * 2);
-                      return Math.min(3, Math.max(1, maxScaleForTwoPages)).toFixed(1);
-                    }
-                    return "3";
-                  })()}
-                  step="0.1"
-                  value={scale}
-                  onChange={(e) => setScale(parseFloat(e.target.value))}
-                  className="w-16 sm:w-24 md:w-32 accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
-                />
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
+                    {file.name}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-medium shrink-0">{file.size}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Row: Controls */}
+            <div className="flex items-center justify-between px-2 sm:px-3 py-2 gap-2 flex-wrap">
+              {/* Left: View Controls */}
+              <div className="flex items-center gap-1 sm:gap-2">
                 <button
-                  onClick={() => {
-                    const maxZoom = (() => {
+                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  className={`p-2 rounded-lg transition-colors ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Toggle Sidebar')}
+                >
+                  <Columns size={18} />
+                </button>
+
+                <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1"></div>
+
+                {/* Zoom Controls */}
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg px-2 py-1 border border-slate-200 dark:border-slate-700">
+                  <button
+                    onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
+                    className="text-slate-500 hover:text-indigo-600 transition-colors p-0.5"
+                  >
+                    <ZoomOut size={14} />
+                  </button>
+                  <input
+                    type="range"
+                    min="0.2"
+                    max={(() => {
                       if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
                         const containerWidth = scrollContainerRef.current.clientWidth - 160;
-                        return Math.min(3, Math.max(1, containerWidth / (pageDimensions.width * 2)));
+                        const maxScaleForTwoPages = containerWidth / (pageDimensions.width * 2);
+                        return Math.min(3, Math.max(1, maxScaleForTwoPages)).toFixed(1);
                       }
-                      return 3;
-                    })();
-                    setScale(s => Math.min(maxZoom, s + 0.1));
-                  }}
-                  className="text-slate-500 hover:text-indigo-600 transition-colors"
-                >
-                  <ZoomIn size={16} />
-                </button>
-                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-                <button
-                  onClick={() => setScale(1.0)}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${scale === 1 ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
-                  title={t('Reset Zoom')}
-                >
-                  <RefreshCcw size={12} className={scale !== 1 ? 'animate-pulse' : ''} />
-                  {Math.round(scale * 100)}%
-                </button>
-                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-                <button
-                  onClick={() => setRotation(r => (r - 90 + 360) % 360)}
-                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                  title={t('Rotate Counter-Clockwise')}
-                >
-                  <RotateCcw size={16} />
-                </button>
-                <button
-                  onClick={() => setRotation(r => (r + 90) % 360)}
-                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                  title={t('Rotate Clockwise')}
-                >
-                  <RotateCw size={16} />
-                </button>
-                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-                <button
-                  onClick={() => {
-                    if (scrollContainerRef.current && pageDimensions.width > 0) {
-                      const width = scrollContainerRef.current.clientWidth - 80; // approximate padding
-                      const newScale = width / pageDimensions.width;
-                      setScale(Math.min(3, Math.max(0.2, newScale)));
-                    }
-                  }}
-                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                  title={t('Fit to Width')}
-                >
-                  <StretchHorizontal size={16} />
-                </button>
-                <button
-                  onClick={() => {
-                    if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                      const height = scrollContainerRef.current.clientHeight - 60;
-                      const width = scrollContainerRef.current.clientWidth - 80;
-                      const scaleHeight = height / pageDimensions.height;
-                      const scaleWidth = width / pageDimensions.width;
-                      const newScale = Math.min(scaleHeight, scaleWidth);
-                      setScale(Math.min(3, Math.max(0.2, newScale * 0.95))); // 0.95 factor for comfortable margin
-                    }
-                  }}
-                  className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                  title={t('Fit to Page')}
-                >
-                  <Scan size={16} />
-                </button>
+                      return "3";
+                    })()}
+                    step="0.1"
+                    value={scale}
+                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    className="w-12 sm:w-20 accent-indigo-600 h-1 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+                  />
+                  <button
+                    onClick={() => {
+                      const maxZoom = (() => {
+                        if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0) {
+                          const containerWidth = scrollContainerRef.current.clientWidth - 160;
+                          return Math.min(3, Math.max(1, containerWidth / (pageDimensions.width * 2)));
+                        }
+                        return 3;
+                      })();
+                      setScale(s => Math.min(maxZoom, s + 0.1));
+                    }}
+                    className="text-slate-500 hover:text-indigo-600 transition-colors p-0.5"
+                  >
+                    <ZoomIn size={14} />
+                  </button>
+                  <button
+                    onClick={() => setScale(1.0)}
+                    className={`text-[9px] font-black px-1.5 py-0.5 rounded transition-all ${scale === 1 ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
+                    title={t('Reset Zoom')}
+                  >
+                    {Math.round(scale * 100)}%
+                  </button>
+                </div>
+
+                {/* Rotation & Fit */}
+                <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg px-1 py-1 border border-slate-200 dark:border-slate-700">
+                  <button
+                    onClick={() => setRotation(r => (r - 90 + 360) % 360)}
+                    className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+                    title={t('Rotate Counter-Clockwise')}
+                  >
+                    <RotateCcw size={14} />
+                  </button>
+                  <button
+                    onClick={() => setRotation(r => (r + 90) % 360)}
+                    className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+                    title={t('Rotate Clockwise')}
+                  >
+                    <RotateCw size={14} />
+                  </button>
+                  <div className="w-[1px] h-3 bg-slate-300 dark:bg-slate-700"></div>
+                  <button
+                    onClick={() => {
+                      if (scrollContainerRef.current && pageDimensions.width > 0) {
+                        const width = scrollContainerRef.current.clientWidth - 80;
+                        const newScale = width / pageDimensions.width;
+                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                      }
+                    }}
+                    className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+                    title={t('Fit to Width')}
+                  >
+                    <StretchHorizontal size={14} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                        const height = scrollContainerRef.current.clientHeight - 60;
+                        const width = scrollContainerRef.current.clientWidth - 80;
+                        const scaleHeight = height / pageDimensions.height;
+                        const scaleWidth = width / pageDimensions.width;
+                        const newScale = Math.min(scaleHeight, scaleWidth);
+                        setScale(Math.min(3, Math.max(0.2, newScale * 0.95)));
+                      }
+                    }}
+                    className="p-1 text-slate-500 hover:text-indigo-600 transition-colors rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+                    title={t('Fit to Page')}
+                  >
+                    <Scan size={14} />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {/* Center: Pagination */}
-            <div className="flex items-center gap-1 sm:gap-2">
-              <button
-                disabled={currentPage <= 0}
-                onClick={() => {
-                  if (readerMode && flipBookRef.current) {
-                    flipBookRef.current.pageFlip().flipPrev();
-                  } else {
-                    scrollToPage(Math.max(0, currentPage - columns));
-                  }
-                }}
-                className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
-                <ChevronLeft size={20} />
-              </button>
-              <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                <input
-                  type="text"
-                  value={pageInput}
-                  onChange={(e) => setPageInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const p = parseInt(pageInput);
-                      if (!isNaN(p) && p > 0 && p <= pages.length) scrollToPage(p - 1);
-                    }
-                  }}
-                  className="w-6 sm:w-8 bg-transparent text-center text-sm font-bold text-indigo-600 focus:outline-none"
-                />
-                <span className="text-xs text-slate-400 font-bold">/</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
-              </div>
-              <button
-                disabled={currentPage >= pages.length - 1}
-                onClick={() => {
-                  if (readerMode && flipBookRef.current) {
-                    flipBookRef.current.pageFlip().flipNext();
-                  } else {
-                    scrollToPage(Math.min(pages.length - 1, currentPage + columns));
-                  }
-                }}
-                className="p-1.5 sm:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
-                <ChevronRight size={20} />
-              </button>
-            </div>
-
-            {/* Right: Actions */}
-            <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0">
-              <button
-                onClick={() => {
-                  if (showSearchBar) setSearchResults([]);
-                  setShowSearchBar(!showSearchBar);
-                }}
-                className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-                title={t('Search')}
-              >
-                <Search size={20} />
-              </button>
-
-              <button
-                onClick={() => setIsNightMode(!isNightMode)}
-                className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-50 text-amber-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-                title={t('Night Mode')}
-              >
-                <Moon size={20} />
-              </button>
-
-              <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1 hidden md:block"></div>
-
-              {/* Signature Controls */}
+              {/* Center: Pagination */}
               <div className="flex items-center gap-1">
                 <button
+                  disabled={currentPage <= 0}
+                  onClick={() => {
+                    if (readerMode && flipBookRef.current) {
+                      flipBookRef.current.pageFlip().flipPrev();
+                    } else {
+                      scrollToPage(Math.max(0, currentPage - columns));
+                    }
+                  }}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
+                  <ChevronLeft size={18} />
+                </button>
+                <div className="flex items-center gap-1 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <input
+                    type="text"
+                    value={pageInput}
+                    onChange={(e) => setPageInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        const p = parseInt(pageInput);
+                        if (!isNaN(p) && p > 0 && p <= pages.length) scrollToPage(p - 1);
+                      }
+                    }}
+                    className="w-7 bg-transparent text-center text-xs font-bold text-indigo-600 focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-400 font-bold">/</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">{pages.length}</span>
+                </div>
+                <button
+                  disabled={currentPage >= pages.length - 1}
+                  onClick={() => {
+                    if (readerMode && flipBookRef.current) {
+                      flipBookRef.current.pageFlip().flipNext();
+                    } else {
+                      scrollToPage(Math.min(pages.length - 1, currentPage + columns));
+                    }
+                  }}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full disabled:opacity-30 transition-colors">
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+
+              {/* Right: Actions */}
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => {
+                    if (showSearchBar) setSearchResults([]);
+                    setShowSearchBar(!showSearchBar);
+                  }}
+                  className={`p-2 rounded-lg transition-colors ${showSearchBar ? 'bg-sky-50 text-sky-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Search')}
+                >
+                  <Search size={18} />
+                </button>
+
+                <button
+                  onClick={() => setIsNightMode(!isNightMode)}
+                  className={`p-2 rounded-lg transition-colors ${isNightMode ? 'bg-amber-50 text-amber-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Night Mode')}
+                >
+                  <Moon size={18} />
+                </button>
+
+                <button
+                  onClick={() => setIsGrayscale(!isGrayscale)}
+                  className={`p-2 rounded-lg transition-colors ${isGrayscale ? 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Black & White')}
+                >
+                  <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
+                </button>
+
+                <button
+                  onClick={() => setShowMetadata(true)}
+                  className="p-2 rounded-lg transition-colors text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title={t('Document Properties')}
+                >
+                  <Settings size={18} />
+                </button>
+
+                <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1"></div>
+
+                {/* Signature Controls */}
+                <button
                   onClick={initiateSigning}
-                  className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-sm font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                   title={signatureData ? 'Change Signature' : 'Sign Document'}>
-                  <PenTool size={18} />
-                  <span className="hidden md:inline">{signatureData ? t('Change') : t('Sign')}</span>
+                  <PenTool size={16} />
+                  <span className="hidden lg:inline">{signatureData ? t('Change') : t('Sign')}</span>
                 </button>
 
                 {signatureData && (
                   <button
                     onClick={resetSignature}
-                    className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
+                    className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors"
                     title="Reset Signature"
                   >
                     <RefreshCcw size={18} />
@@ -2826,16 +3030,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
                 {(() => {
                   // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
-                  const containerHeight = scrollContainerRef.current?.clientHeight || 800;
-                  // Use most of the available height (minimal padding for better space utilization)
-                  const availableHeight = containerHeight - 40;
+                  const containerHeight = scrollContainerRef.current?.clientHeight || window.innerHeight;
+                  // Use most of the available height - adjust for full screen
+                  const verticalPadding = fullScreen ? 20 : 60;
+                  const availableHeight = containerHeight - verticalPadding;
 
                   // Calculate width based on max page aspect ratio, allowing it to scale larger
                   const flipbookWidth = Math.round((maxPageDimensions.width / maxPageDimensions.height) * availableHeight * scale);
                   // Use nearly all available height for better readability
                   const flipbookHeight = Math.round(availableHeight * scale);
                   // Calculate the scale needed to fit the original page into the flipbook dimensions
-                  const renderScale = Math.min(flipbookWidth / maxPageDimensions.width, flipbookHeight / maxPageDimensions.height);
+                  // Increase render resolution multiplier for sharper text
+                  const renderScale = Math.min(flipbookWidth / maxPageDimensions.width, flipbookHeight / maxPageDimensions.height) * (window.devicePixelRatio || 1);
 
                   return (
                     <HTMLFlipBook
@@ -2877,6 +3083,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                             rotation={rotation}
                             isSigningMode={isSigningMode}
                             isNightMode={isNightMode}
+                            isGrayscale={isGrayscale}
                             signatureData={signatureData}
                             pendingSignatures={pendingSignatures}
                             onPageClick={handlePageClick}
@@ -2931,6 +3138,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       rotation={rotation}
                       isSigningMode={isSigningMode}
                       isNightMode={isNightMode}
+                      isGrayscale={isGrayscale}
                       signatureData={signatureData}
                       pendingSignatures={pendingSignatures}
                       onPageClick={handlePageClick}
@@ -3039,23 +3247,186 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       {/* Full Screen Zen Mode Controls */}
       {fullScreen && (
         <div
-          className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] transition-all duration-500 ease-out ${showControls ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95 pointer-events-none'}`}
+          className={`fixed z-[100] transition-opacity duration-500 ease-out ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+          style={{
+            left: '50%',
+            bottom: '2rem',
+            transform: `translate(calc(-50% + ${toolbarPosition.x}px), ${toolbarPosition.y}px)`,
+            cursor: isDraggingToolbar ? 'grabbing' : 'grab',
+            userSelect: 'none'
+          }}
+          onMouseDown={(e) => {
+            if (e.button === 0) {
+              e.preventDefault();
+              setIsDraggingToolbar(true);
+              setDragStart({ x: e.clientX - toolbarPosition.x, y: e.clientY - toolbarPosition.y });
+            }
+          }}
         >
-          <div className="bg-slate-900/90 backdrop-blur-xl border border-white/10 text-white rounded-full px-6 py-3 flex items-center gap-6 shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+          <div
+            className={`backdrop-blur-xl border border-white/10 text-white shadow-[0_0_50px_rgba(0,0,0,0.5)] ${toolbarOrientation === 'horizontal'
+              ? 'rounded-full px-6 py-3 flex-row'
+              : 'rounded-3xl px-4 py-6 flex-col'
+              } flex items-center gap-6`}
+            style={{
+              backgroundColor: `${toolbarColor}e6` // e6 = 90% opacity
+            }}
+          >
+            {/* Drag Handle & Orientation Toggle */}
+            <div className={`flex items-center gap-2 text-white/40 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-4' : 'border-b border-white/20 pb-4 w-full justify-center'
+              }`}>
+              <Move size={16} />
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setToolbarOrientation(prev => prev === 'horizontal' ? 'vertical' : 'horizontal');
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                className="p-1.5 hover:bg-white/10 rounded-lg transition-all hover:text-white"
+                title={t('Toggle Orientation')}
+              >
+                {toolbarOrientation === 'horizontal' ? <ArrowUpDown size={14} /> : <ArrowLeftRight size={14} />}
+              </button>
+            </div>
+
+            {/* Color Picker */}
+            <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-4 flex-row' : 'border-b border-white/20 pb-4 w-full flex-col'
+              }`}>
+              <div className="relative group">
+                <input
+                  type="color"
+                  value={toolbarColor}
+                  onChange={(e) => setToolbarColor(e.target.value)}
+                  className="w-8 h-8 rounded-lg cursor-pointer border-2 border-white/20 hover:border-white/40 transition-all"
+                  title={t('Toolbar Color')}
+                  onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                />
+              </div>
+              {/* Quick Color Presets */}
+              <div className={`flex gap-1 ${toolbarOrientation === 'vertical' ? 'flex-wrap justify-center' : ''}`}>
+                {['#1e293b', '#7c3aed', '#dc2626', '#059669', '#ea580c', '#0891b2'].map((color) => (
+                  <button
+                    key={color}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setToolbarColor(color);
+                    }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    className="w-5 h-5 rounded-full border-2 border-white/20 hover:border-white/60 hover:scale-110 transition-all"
+                    style={{ backgroundColor: color }}
+                    title={color}
+                  />
+                ))}
+              </div>
+            </div>
+
             {/* Zoom Controls */}
-            <div className="flex items-center gap-4 border-r border-white/20 pr-6">
+            <div className={`flex items-center gap-4 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
+              }`}>
               <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomOut size={20} /></button>
               <span className="font-mono text-sm min-w-[3ch] text-center font-bold">{Math.round(scale * 100)}%</span>
               <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomIn size={20} /></button>
+              <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
+              <button
+                onClick={() => {
+                  if (scrollContainerRef.current && pageDimensions.width > 0) {
+                    const width = scrollContainerRef.current.clientWidth - 80;
+                    const newScale = width / pageDimensions.width;
+                    setScale(Math.min(3, Math.max(0.2, newScale)));
+                  }
+                }}
+                className="hover:text-indigo-400 transition-colors"
+                title={t('Fit to Width')}
+              >
+                <StretchHorizontal size={20} />
+              </button>
+              <button
+                onClick={() => {
+                  if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                    const height = scrollContainerRef.current.clientHeight - 60;
+                    const width = scrollContainerRef.current.clientWidth - 80;
+                    const scaleHeight = height / pageDimensions.height;
+                    const scaleWidth = width / pageDimensions.width;
+                    const newScale = Math.min(scaleHeight, scaleWidth);
+                    setScale(Math.min(3, Math.max(0.2, newScale * 0.95)));
+                  }
+                }}
+                className="hover:text-indigo-400 transition-colors"
+                title={t('Fit to Page')}
+              >
+                <Scan size={20} />
+              </button>
+            </div>
+
+            {/* Color Palette Controls */}
+            <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center'
+              }`}>
+              <button
+                onClick={() => setIsNightMode(!isNightMode)}
+                className={`p-2 rounded-lg transition-all ${isNightMode ? 'bg-amber-500 text-white' : 'hover:bg-white/10'}`}
+                title={t('Night Mode')}
+              >
+                <Moon size={18} />
+              </button>
+              <button
+                onClick={() => setIsGrayscale(!isGrayscale)}
+                className={`p-2 rounded-lg transition-all ${isGrayscale ? 'bg-slate-500 text-white' : 'hover:bg-white/10'}`}
+                title={t('Black & White')}
+              >
+                <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
+              </button>
             </div>
 
             {/* Page Status */}
-            <div className="font-mono text-sm whitespace-nowrap">
-              <span className="text-white/50">Page</span> <span className="font-bold text-white px-1">{currentPage + 1}</span> <span className="text-white/30">/</span> <span className="text-white/50 px-1">{pages.length}</span>
+            <div className={`font-mono text-sm whitespace-nowrap flex items-center ${toolbarOrientation === 'vertical' ? 'border-b border-white/20 pb-4 w-full justify-center' : ''
+              }`}>
+              <span className="text-white/50 mr-2">Page</span>
+              <input
+                type="text"
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const pageNum = parseInt(pageInput);
+                    if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pages.length) {
+                      scrollToPage(pageNum - 1);
+                      (e.target as HTMLInputElement).blur();
+                    } else {
+                      setPageInput((currentPage + 1).toString());
+                    }
+                  }
+                }}
+                onBlur={() => setPageInput((currentPage + 1).toString())}
+                className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+              />
+              <span className="text-white/30 mx-2">/</span>
+              <span className="text-white/50">{pages.length}</span>
+            </div>
+
+            {/* View Mode Controls */}
+            <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'border-b border-white/20 pb-4 w-full justify-center'
+              }`}>
+              <button
+                onClick={() => setReaderMode(!readerMode)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                title={t('Reader Mode (Book View)')}
+              >
+                <BookOpen size={18} />
+                <span className="text-xs font-bold hidden sm:inline">{t('Book')}</span>
+              </button>
+              <button
+                onClick={() => setColumns(columns === 2 ? 1 : 2)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${columns === 2 ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                title={t('Two Page View')}
+              >
+                <Layout size={18} />
+                <span className="text-xs font-bold hidden sm:inline">{columns === 2 ? '2' : '1'}</span>
+              </button>
             </div>
 
             {/* Exit */}
-            <div className="border-l border-white/20 pl-6">
+            <div className={toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'w-full flex justify-center'}>
               <button
                 onClick={toggleFullScreen}
                 className="flex items-center gap-2 hover:text-rose-400 transition-colors group"
@@ -3081,6 +3452,240 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           />
         )
       }
+
+      {/* Metadata Modal */}
+      {showMetadata && metadata && (
+        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-700">
+              <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                <Settings className="text-indigo-500" size={24} />
+                {t('Document Properties')}
+              </h3>
+              <button
+                onClick={() => setShowMetadata(false)}
+                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-500 dark:text-slate-400"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 overflow-y-auto custom-scrollbar space-y-8">
+              {/* Basic Info */}
+              <div className="space-y-4">
+                <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Basic Information')}</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('File Name')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300 break-all">{file?.name}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('File Size')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{file?.size}</span>
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Title')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Title || '-'}</span>
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Author')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Author || '-'}</span>
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Subject')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Subject || '-'}</span>
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Keywords')}</span>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {metadata.info?.Keywords ? (
+                        metadata.info.Keywords.split(/[;,]/).map((k: string, i: number) => (
+                          <span key={i} className="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">{k.trim()}</span>
+                        ))
+                      ) : '-'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Technical Info */}
+              <div className="space-y-4">
+                <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Technical Details')}</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('PDF Version')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.PDFFormatVersion || '1.7'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Page Count')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{pages.length}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Creator')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Creator || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Producer')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Producer || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Created')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.CreationDate ? new Date(metadata.info.CreationDate.substring(2).replace(/'/g, '').replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6')).toLocaleString() : '-'}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Modified')}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.ModDate ? new Date(metadata.info.ModDate.substring(2).replace(/'/g, '').replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6')).toLocaleString() : '-'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Health Info */}
+              {healthData && (
+                <div className="space-y-6">
+                  <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('File Health Analysis')}</h4>
+
+                  {/* Top Status Card */}
+                  <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden">
+                    <div className={`absolute top-0 right-0 p-8 opacity-10 ${healthData.corruptionLevel === 'Healthy' ? 'text-emerald-500' :
+                      healthData.corruptionLevel === 'Minor' ? 'text-amber-500' :
+                        'text-rose-500'
+                      }`}>
+                      <Activity size={100} />
+                    </div>
+
+                    <div className="relative z-10">
+                      <div className="flex items-center gap-3 mb-2">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Diagnosis Report</span>
+                        <span className="text-[10px] text-slate-400">• {file?.name}</span>
+                      </div>
+                      <div className="flex items-center gap-4 mb-4">
+                        <h2 className="text-3xl font-black text-slate-800 dark:text-white">
+                          {healthData.corruptionLevel}
+                        </h2>
+                        <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${healthData.corruptionLevel === 'Healthy' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' :
+                          healthData.corruptionLevel === 'Minor' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
+                            'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'
+                          }`}>
+                          {healthData.isValid ? 'Valid PDF' : 'Corrupted'}
+                        </div>
+                      </div>
+
+                      <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed max-w-lg">
+                        {healthData.corruptionLevel === 'Healthy' && "No structural issues detected. The PDF has a valid header, end-of-file marker, and readable XREF table."}
+                        {healthData.corruptionLevel === 'Minor' && "Some minor irregularities found. The file structure is slightly damaged but likely readable."}
+                        {healthData.corruptionLevel === 'Major' && "Significant structural damage detected. This file may not open in some viewers."}
+                        {healthData.corruptionLevel === 'Critical' && "Severe corruption. The file header is missing or unreadable. Recovery recommended."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Stats Cards */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">PDF Version</div>
+                      <div className="text-xl font-black text-slate-800 dark:text-white font-mono">{healthData.version || 'Unknown'}</div>
+                      <div className="text-[10px] text-slate-400 mt-1">{healthData.headerRaw || 'Header Missing'}</div>
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Object Count</div>
+                      <div className="text-xl font-black text-slate-800 dark:text-white font-mono">{healthData.objectCount}</div>
+                      <div className="text-[10px] text-slate-400 mt-1">{healthData.streamCount} Streams detected</div>
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Repairability</div>
+                      <div className={`text-xl font-black ${healthData.repairability === 'High' ? 'text-emerald-500' :
+                        healthData.repairability === 'Medium' ? 'text-amber-500' :
+                          healthData.repairability === 'Low' ? 'text-rose-500' : 'text-slate-400'
+                        }`}>{healthData.repairability}</div>
+                      <div className="text-[10px] text-slate-400 mt-1">Based on damage type</div>
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">File Size</div>
+                      <div className="text-xl font-black text-slate-800 dark:text-white">{formatFileSize(healthData.fileSize)}</div>
+                      <div className="text-[10px] text-slate-400 mt-1">Raw bytes</div>
+                    </div>
+                  </div>
+
+                  {/* Structural Details */}
+                  <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
+                      <h3 className="font-bold text-sm text-slate-800 dark:text-white">Internal Structure Map</h3>
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                      <div className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-2.5 h-2.5 rounded-full ${healthData.headerFound ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                          <div>
+                            <div className="font-bold text-sm text-slate-700 dark:text-slate-200">PDF Header</div>
+                            <div className="text-[10px] text-slate-500">Must start with %PDF-x.y</div>
+                          </div>
+                        </div>
+                        <div className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                          {healthData.headerFound ? 'DETECTED' : 'MISSING'}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-2.5 h-2.5 rounded-full ${healthData.xrefFound ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                          <div>
+                            <div className="font-bold text-sm text-slate-700 dark:text-slate-200">XREF Table</div>
+                            <div className="text-[10px] text-slate-500">Cross-reference table for object lookup</div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                            {healthData.xrefFound ? 'DETECTED' : 'MISSING'}
+                          </div>
+                          <div className="text-[8px] text-slate-400 uppercase tracking-wider">{healthData.xrefType}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-2.5 h-2.5 rounded-full ${healthData.eofFound ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                          <div>
+                            <div className="font-bold text-sm text-slate-700 dark:text-slate-200">EOF Marker</div>
+                            <div className="text-[10px] text-slate-500">%%EOF at end of file</div>
+                          </div>
+                        </div>
+                        <div className="font-mono text-xs text-slate-600 dark:text-slate-400">
+                          {healthData.eofFound ? 'DETECTED' : 'MISSING'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700 flex justify-end">
+              <button
+                onClick={() => setShowMetadata(false)}
+                className="px-6 py-2 bg-slate-900 dark:bg-slate-700 text-white rounded-xl font-bold shadow-lg hover:scale-105 transition-all text-sm"
+              >
+                {t('Close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Scroll Indicator Tooltip */}
+      {isScrolling && !readerMode && (
+        <div className="absolute right-8 top-1/2 -translate-y-1/2 z-[60] pointer-events-none animate-in fade-in zoom-in duration-200">
+          <div className="bg-slate-900/80 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-xl font-bold text-sm tracking-wide border border-white/10">
+            Page {currentPage + 1} <span className="text-white/40">/ {pages.length}</span>
+          </div>
+        </div>
+      )}
     </div >
   );
 };
