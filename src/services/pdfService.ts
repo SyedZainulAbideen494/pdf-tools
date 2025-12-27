@@ -1934,9 +1934,48 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   // Use PDF.js to read metadata without modifying it
   // pdf-lib modifies Producer/Creator fields when loading, so we use PDF.js for accurate metadata reading
 
+  try {
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const pdfDoc = await loadingTask.promise;
+    const metadata = await pdfDoc.getMetadata();
+
+    // Extract metadata info - PDF.js provides this in the 'info' object
+    const info = metadata.info as any;
+    // ... continue with normal parsing logic inside ... 
+
+    // Instead of nesting everything, let's keep the existing logic structure but wrap parsing in try/catch or helper
+    // However, since we are replacing lines 1931-1940, we need to be careful.
+    // The issue is that if `pdfjsLib.getDocument` fails (password), it throws.
+    // So we need to wrap the *initial loading* in a try/catch block.
+  } catch (error: any) {
+    if (error.name === 'PasswordException' || error.message?.includes('Password') || error.code === 1) {
+      // Handle Encrypted PDF Gracefully
+      console.warn("PDF is encrypted, returning limited metadata.");
+      return {
+        title: file.name, // Fallback to filename
+        isEncrypted: true,
+        encryptionLevel: 'Encrypted',
+        fileSize: file.size,
+        pageCount: 0, // Unknown
+        keywords: [],
+        permissions: {
+          copying: false,
+          modifying: false,
+          printing: 'none'
+        },
+        // Attempt to guess version from header bytes if possible, or just leave undefined
+        version: 'Unknown'
+      };
+    }
+    // Re-throw other errors
+    throw error;
+  }
+
+  // Re-instantiate loadingTask for successful path (or refactor to not need reloading)
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
   const pdfDoc = await loadingTask.promise;
   const metadata = await pdfDoc.getMetadata();
+
 
   // Extract metadata info - PDF.js provides this in the 'info' object
   const info = metadata.info as any;

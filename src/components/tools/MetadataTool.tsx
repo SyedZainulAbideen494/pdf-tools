@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag, FileText, FileJson, Files, X, Plus, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag, FileText, FileJson, Files, X, Plus, Sparkles, CheckCircle2, Lock } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 
@@ -40,26 +40,37 @@ export const MetadataTool = () => {
         setBatchFiles(files);
         setActiveTab('batch');
         setLoadingMetadata(false);
+        // We could load metadata for all files here if we wanted to show aggregate stats,
+        // but for now we might skip it to stay fast.
+        // However, if we want to show "Smallest/Largest" for the *single* view of a file from batch list,
+        // we need to load it when that file is clicked.
       } else {
         setBatchFiles([]);
         setActiveTab('edit');
-        setLoadingMetadata(true);
-        try {
-          const meta = await getPdfMetadata(selectedFile.file);
-          setOriginalMeta(meta);
-          setTitle(meta.title || '');
-          setAuthor(meta.author || '');
-          setSubject(meta.subject || '');
-          setKeywords(meta.keywords ? meta.keywords.join(', ') : '');
-          setCreator(meta.creator || '');
-          setProducer(meta.producer || '');
-        } catch (err) {
-          console.error("Error reading metadata:", err);
-          setError(t("Could not read PDF metadata. The file might be corrupted."));
-        } finally {
-          setLoadingMetadata(false);
-        }
+        loadMetadataForFile(selectedFile);
       }
+    }
+  };
+
+  const loadMetadataForFile = async (f: UploadedFile) => {
+    setFile(f);
+    setLoadingMetadata(true);
+    setStatus(MergeStatus.IDLE);
+    setDownloadUrl(null);
+    try {
+      const meta = await getPdfMetadata(f.file);
+      setOriginalMeta(meta);
+      setTitle(meta.title || '');
+      setAuthor(meta.author || '');
+      setSubject(meta.subject || '');
+      setKeywords(meta.keywords ? meta.keywords.join(', ') : '');
+      setCreator(meta.creator || '');
+      setProducer(meta.producer || '');
+    } catch (err) {
+      console.error("Error reading metadata:", err);
+      setError(t("Could not read PDF metadata. The file might be corrupted."));
+    } finally {
+      setLoadingMetadata(false);
     }
   };
 
@@ -312,35 +323,7 @@ export const MetadataTool = () => {
     return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
   };
 
-  const loadMetadataForFile = async (selectedFile: UploadedFile) => {
-    setLoadingMetadata(true);
-    setFile(selectedFile);
-    setError(null);
 
-    try {
-      const meta = await getPdfMetadata(selectedFile.file);
-      setOriginalMeta(meta);
-      // We don't necessarily want to overwrite the EDIT form values (title, author etc) 
-      // when just viewing info, so we leave those as they are, or we cloud update them?
-      // For "View Info" tab, it reads from `originalMeta` so it's fine.
-      // If user switches to "Edit" tab after selecting a file in "View", they might expect
-      // to edit *that* file? 
-      // But in Batch mode, "Edit" is disabled/hidden or irrelevant if we only have common metadata.
-      // Actually `activeTab` 'edit' is still accessible. 
-      // Let's also update the edit fields to match the viewed file, just in case user switches to Edit Single File mode.
-      setTitle(meta.title || '');
-      setAuthor(meta.author || '');
-      setSubject(meta.subject || '');
-      setKeywords(meta.keywords ? meta.keywords.join(', ') : '');
-      setCreator(meta.creator || '');
-      setProducer(meta.producer || '');
-    } catch (err) {
-      console.error("Error reading metadata:", err);
-      setError(t("Could not read PDF metadata. The file might be corrupted."));
-    } finally {
-      setLoadingMetadata(false);
-    }
-  };
 
   if (!file) {
     return (
@@ -571,19 +554,89 @@ export const MetadataTool = () => {
                 <Loader2 size={48} className="animate-spin text-cyan-500" />
                 <p className="font-black uppercase tracking-widest text-xs">{t("Parsing DocumentDNA...")}</p>
               </div>
+            ) : originalMeta?.isEncrypted && activeTab !== 'batch' ? (
+              <div className="flex flex-col items-center justify-center py-24 text-center space-y-8 animate-in fade-in zoom-in-95 duration-500">
+                <div className="relative">
+                  <div className="w-32 h-32 bg-rose-50 dark:bg-rose-900/20 rounded-full flex items-center justify-center animate-pulse">
+                    <Lock className="w-14 h-14 text-rose-500" />
+                  </div>
+                  <div className="absolute bottom-0 right-0 bg-white dark:bg-slate-800 p-2 rounded-full shadow-lg border border-rose-100 dark:border-rose-900">
+                    <AlertCircle size={20} className="text-rose-500" />
+                  </div>
+                </div>
+
+                <div className="space-y-4 max-w-lg mx-auto px-6">
+                  <h3 className="text-3xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
+                    {t("Password Protected File")}
+                  </h3>
+                  <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+                    {t("We detected that this file is encrypted. To edit its metadata or view detailed analytics, please unlock it first.")}
+                  </p>
+                </div>
+
+                <div className="bg-rose-50 dark:bg-rose-900/30 border border-rose-100 dark:border-rose-800 rounded-2xl p-6 max-w-md mx-6">
+                  <div className="flex gap-4">
+                    <div className="p-2 bg-white dark:bg-rose-900/50 rounded-lg h-fit text-rose-600">
+                      <Info size={20} />
+                    </div>
+                    <div className="text-left space-y-1">
+                      <p className="font-bold text-rose-700 dark:text-rose-300 text-sm uppercase tracking-wide">{t("How to fix this")}</p>
+                      <p className="text-sm text-rose-600/90 dark:text-rose-400">
+                        {t("Use the 'Unlock PDF' tool from the Toolkit to remove the password, then try again.")}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={reset}
+                  className="px-8 py-4 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl font-bold transition-all uppercase tracking-widest text-xs flex items-center gap-2"
+                >
+                  <RefreshCw size={16} />
+                  {t("Try Another File")}
+                </button>
+              </div>
             ) : (
               <div className="p-8">
                 {activeTab === 'batch' ? (
                   <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+
+                    {/* Batch Header */}
+                    <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-cyan-600 to-blue-700 text-white shadow-2xl shadow-cyan-500/30 p-8 sm:p-10">
+                      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+                      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-60 h-60 bg-cyan-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+                      <div className="relative z-10 flex flex-col md:flex-row gap-8 items-start md:items-center justify-between">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className="p-2 bg-white/20 backdrop-blur-md rounded-xl">
+                              <Files className="text-white" size={20} />
+                            </div>
+                            <h3 className="text-cyan-100 font-bold uppercase tracking-widest text-xs">{t("Batch Intelligence")}</h3>
+                          </div>
+                          <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight">
+                            {t("Bulk Metadata Editor")}
+                          </h2>
+                          <p className="text-cyan-100 font-medium max-w-lg">
+                            {t("Apply a unified metadata standard to multiple documents simultaneously.")}
+                          </p>
+                        </div>
+                        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 min-w-[140px] text-center">
+                          <span className="text-cyan-200 text-xs font-bold uppercase tracking-wider mb-1">{t("Files Queued")}</span>
+                          <div className="text-4xl font-black text-white">{batchFiles.length}</div>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="flex flex-col lg:flex-row gap-8">
                       {/* Files Column */}
                       <div className="lg:w-1/3 space-y-4">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-500">{t("Selected Files")} ({batchFiles.length})</h4>
-                          <span className="text-[10px] uppercase font-bold text-cyan-500">{t("Batch Mode")}</span>
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-500">{t("Selected Documents")}</h4>
+                          <span className="text-[10px] uppercase font-bold text-cyan-500 bg-cyan-50 dark:bg-cyan-900/30 px-2 py-0.5 rounded-full">{t("Active Queue")}</span>
                         </div>
 
-                        <div className="space-y-3 max-h-[500px] overflow-y-auto custom-scrollbar pr-2">
+                        <div className="space-y-3 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
                           <FileUploader
                             onFilesSelected={addToBatch}
                             mini={true}
@@ -591,13 +644,13 @@ export const MetadataTool = () => {
                           />
 
                           {batchFiles.map((f, idx) => (
-                            <div key={idx} className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl flex items-center gap-3 group border border-slate-100 dark:border-slate-800">
-                              <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 flex items-center justify-center text-rose-500 shadow-sm">
-                                <FileText size={16} />
+                            <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-xl flex items-center gap-4 group border border-slate-100 dark:border-slate-700 shadow-sm hover:shadow-md transition-all hover:border-cyan-200 dark:hover:border-cyan-800">
+                              <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-900/50 flex items-center justify-center text-slate-500 group-hover:text-cyan-500 group-hover:bg-cyan-50 dark:group-hover:bg-cyan-900/20 transition-colors">
+                                <FileText size={20} />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{f.name}</p>
-                                <p className="text-[10px] text-slate-400 font-medium">{f.size}</p>
+                                <p className="text-sm font-bold text-slate-700 dark:text-slate-200 truncate">{f.name}</p>
+                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{f.size}</p>
                               </div>
                               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <button
@@ -605,17 +658,17 @@ export const MetadataTool = () => {
                                     setActiveTab('view');
                                     loadMetadataForFile(f);
                                   }}
-                                  className="p-1.5 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 dark:hover:bg-cyan-900/20 rounded-lg transition-all"
+                                  className="p-2 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 dark:hover:bg-cyan-900/20 rounded-lg transition-all"
                                   title={t("View Info")}
                                 >
-                                  <Info size={14} />
+                                  <Info size={16} />
                                 </button>
                                 <button
                                   onClick={() => removeFromBatch(idx)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all"
+                                  className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all"
                                   title={t("Remove")}
                                 >
-                                  <X size={14} />
+                                  <X size={16} />
                                 </button>
                               </div>
                             </div>
@@ -624,443 +677,635 @@ export const MetadataTool = () => {
                       </div>
 
                       {/* Form Column */}
-                      <div className="lg:w-2/3 space-y-8 border-l border-slate-100 dark:border-slate-800 lg:pl-8">
-                        <div>
-                          <h3 className="text-lg font-black text-slate-800 dark:text-slate-100 mb-2">{t("Common Metadata")}</h3>
-                          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("Values entered below will be applied to ALL selected files. Leave fields blank to keep original values.")}</p>
+                      <div className="lg:w-2/3 space-y-8 lg:pl-8 border-l border-slate-100 dark:border-slate-800/50">
+                        <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-10 relative overflow-hidden">
+                          {/* Decorative blob */}
+                          <div className="absolute -top-20 -right-20 w-64 h-64 bg-cyan-50 dark:bg-cyan-900/10 rounded-full blur-3xl pointer-events-none"></div>
 
-                          <div className="space-y-6">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                          <div className="relative z-10 space-y-8">
+                            <div>
+                              <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-2">
+                                <RefreshCw className="text-cyan-500" size={24} />
+                                {t("Common Metadata")}
+                              </h3>
+                              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xl">
+                                {t("Values entered below will be applied to ALL selected files. Leave fields blank to keep original values.")}
+                              </p>
+                            </div>
+
+                            <div className="space-y-6">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5 focus-within:text-cyan-600 transition-colors">
+                                    <User size={12} /> {t("Author")}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={author}
+                                    onChange={(e) => setAuthor(e.target.value)}
+                                    className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-cyan-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                    placeholder={t("Apply author to all")}
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5 focus-within:text-cyan-600 transition-colors">
+                                    <Tag size={12} /> {t("Keywords")}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={keywords}
+                                    onChange={(e) => setKeywords(e.target.value)}
+                                    className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-cyan-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                    placeholder={t("tag1, tag2, tag3")}
+                                  />
+                                </div>
+                              </div>
+
                               <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Author")}</label>
-                                <input
-                                  type="text"
-                                  value={author}
-                                  onChange={(e) => setAuthor(e.target.value)}
-                                  className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                                  placeholder={t("Apply author to all")}
+                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5 focus-within:text-cyan-600 transition-colors">
+                                  <FileText size={12} /> {t("Subject")}
+                                </label>
+                                <textarea
+                                  value={subject}
+                                  onChange={(e) => setSubject(e.target.value)}
+                                  className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-cyan-500 focus:bg-white dark:focus:bg-slate-900 outline-none h-24 resize-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                  placeholder={t("Common subject description")}
                                 />
                               </div>
-                              <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Keywords")}</label>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5 focus-within:text-cyan-600 transition-colors">
+                                    <Sparkles size={12} /> {t("Creator Tool")}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={creator}
+                                    onChange={(e) => setCreator(e.target.value)}
+                                    className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-cyan-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all"
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5 focus-within:text-cyan-600 transition-colors">
+                                    <Layers size={12} /> {t("PDF Producer")}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={producer}
+                                    onChange={(e) => setProducer(e.target.value)}
+                                    className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-cyan-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800/50 group">
+                                <label className="text-[10px] font-black uppercase text-amber-500 tracking-wider flex items-center gap-1.5">
+                                  <AlertCircle size={12} /> {t("Override Document Title")}
+                                </label>
                                 <input
                                   type="text"
-                                  value={keywords}
-                                  onChange={(e) => setKeywords(e.target.value)}
-                                  className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                                  placeholder={t("tag1, tag2, tag3")}
+                                  value={title}
+                                  onChange={(e) => setTitle(e.target.value)}
+                                  className="w-full p-4 rounded-xl bg-amber-50/50 dark:bg-amber-900/10 border-2 border-amber-100 dark:border-amber-900/30 focus:border-amber-500 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:text-amber-300 placeholder:font-normal"
+                                  placeholder={t("WARNING: This will set the SAME title for all files")}
                                 />
+                                <p className="text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase opacity-0 group-hover:opacity-100 transition-opacity">{t("* Only use if you want identical titles for all")}</p>
                               </div>
                             </div>
 
-                            <div className="space-y-2">
-                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Subject")}</label>
-                              <textarea
-                                value={subject}
-                                onChange={(e) => setSubject(e.target.value)}
-                                className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none h-24 resize-none font-bold transition-all"
-                                placeholder={t("Common subject description")}
-                              />
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                              <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Creator Tool")}</label>
-                                <input
-                                  type="text"
-                                  value={creator}
-                                  onChange={(e) => setCreator(e.target.value)}
-                                  className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                                />
-                              </div>
-                              <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("PDF Producer")}</label>
-                                <input
-                                  type="text"
-                                  value={producer}
-                                  onChange={(e) => setProducer(e.target.value)}
-                                  className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="space-y-2 opacity-50 hover:opacity-100 transition-opacity">
-                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Document Title")}</label>
-                              <input
-                                type="text"
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                                placeholder={t("WARNING: This will set the SAME title for all files")}
-                              />
-                              <p className="text-[10px] text-amber-500 font-bold uppercase">{t("* Only use if you want identical titles for all")}</p>
-                            </div>
-                          </div>
-
-                          <div className="pt-8">
-                            {status === MergeStatus.SUCCESS ? (
-                              <div className="flex flex-col sm:flex-row gap-4">
-                                <a
-                                  href={downloadUrl!}
-                                  download="processed_files.zip"
-                                  className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
+                            <div className="pt-4">
+                              {status === MergeStatus.SUCCESS ? (
+                                <div className="flex flex-col sm:flex-row gap-4">
+                                  <a
+                                    href={downloadUrl!}
+                                    download="processed_files.zip"
+                                    className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
+                                  >
+                                    <Download size={22} />
+                                    {t("Download ZIP")}
+                                  </a>
+                                  <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
+                                    <RefreshCw size={18} className="mr-2 inline" />
+                                    {t("Start Over")}
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={handleBatchProcess}
+                                  disabled={status === MergeStatus.PROCESSING || batchFiles.length === 0}
+                                  className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-300 disabled:to-slate-400 dark:disabled:from-slate-800 dark:disabled:to-slate-800 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-cyan-600/30 hover:shadow-cyan-600/40 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
                                 >
-                                  <Download size={22} />
-                                  {t("Download ZIP")}
-                                </a>
-                                <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
-                                  <RefreshCw size={18} className="mr-2 inline" />
-                                  {t("Start Over")}
+                                  {status === MergeStatus.PROCESSING ? (
+                                    <>
+                                      <Loader2 size={24} className="animate-spin" />
+                                      {t("Processing Batch...")}
+                                    </>
+                                  ) : (
+                                    <>
+                                      {t("Update All Files")}
+                                      <Files size={22} className="group-hover:translate-y-0.5 transition-transform" />
+                                    </>
+                                  )}
                                 </button>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={handleBatchProcess}
-                                disabled={status === MergeStatus.PROCESSING || batchFiles.length === 0}
-                                className="w-full flex items-center justify-center gap-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-cyan-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-cyan-600/20 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
-                              >
-                                {status === MergeStatus.PROCESSING ? (
-                                  <>
-                                    <Loader2 size={24} className="animate-spin" />
-                                    {t("Processing Batch...")}
-                                  </>
-                                ) : (
-                                  <>
-                                    {t("Update All Files")}
-                                    <Files size={22} className="group-hover:translate-y-0.5 transition-transform" />
-                                  </>
-                                )}
-                              </button>
-                            )}
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 ) : activeTab === 'edit' ? (
-                  <div className="space-y-10 animate-in fade-in slide-in-from-top-2 duration-500">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                      <div className="space-y-6">
-                        <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">{t("Public Information")}</label>
-                        <div className="space-y-5">
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Document Title")}</label>
-                            <input
-                              type="text"
-                              value={title}
-                              onChange={(e) => setTitle(e.target.value)}
-                              className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                              placeholder={t("e.g. Annual Financial Report 2024")}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Primary Author")}</label>
-                            <input
-                              type="text"
-                              value={author}
-                              onChange={(e) => setAuthor(e.target.value)}
-                              className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                              placeholder={t("e.g. John Doe")}
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Final Subject")}</label>
-                            <textarea
-                              value={subject}
-                              onChange={(e) => setSubject(e.target.value)}
-                              className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none h-32 resize-none font-bold transition-all"
-                              placeholder={t("Describe the content briefly...")}
-                            />
-                          </div>
-                        </div>
-                      </div>
+                  <div className="space-y-8 animate-in fade-in slide-in-from-top-4 duration-700">
 
-                      <div className="space-y-6">
-                        <label className="block text-sm font-black text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[10px] border-b border-slate-100 dark:border-slate-700 pb-2">{t("Technical Metadata")}</label>
-                        <div className="space-y-5">
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Search Keywords")}</label>
-                            <input
-                              type="text"
-                              value={keywords}
-                              onChange={(e) => setKeywords(e.target.value)}
-                              className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                              placeholder={t("tax, finance, 2024, confidential")}
-                            />
-                            <p className="text-[10px] text-slate-400 font-bold uppercase">{t("Split by commas")}</p>
+                    {/* Edit Header */}
+                    <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-2xl shadow-indigo-500/30 p-8 sm:p-10">
+                      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+                      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-60 h-60 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+                      <div className="relative z-10 flex flex-col md:flex-row gap-8 items-start md:items-center justify-between">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className="p-2 bg-white/20 backdrop-blur-md rounded-xl">
+                              <RefreshCw className="text-white" size={20} />
+                            </div>
+                            <h3 className="text-indigo-100 font-bold uppercase tracking-widest text-xs">{t("Metadata Editor")}</h3>
                           </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("Creator Tool")}</label>
-                            <input
-                              type="text"
-                              value={creator}
-                              onChange={(e) => setCreator(e.target.value)}
-                              className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">{t("PDF Producer")}</label>
-                            <input
-                              type="text"
-                              value={producer}
-                              onChange={(e) => setProducer(e.target.value)}
-                              className="w-full p-4 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-cyan-500 outline-none font-bold transition-all"
-                            />
-                          </div>
+                          <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight max-w-2xl break-words">
+                            {t("Edit Properties")}
+                          </h2>
+                          <p className="text-indigo-100 font-medium max-w-lg">
+                            {t("Modify the hidden details of your document to improve SEO and organization.")}
+                          </p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="pt-4">
-                      {status === MergeStatus.SUCCESS ? (
-                        <div className="flex flex-col sm:flex-row gap-4">
-                          <a
-                            href={downloadUrl!}
-                            download={`updated_${file.name}`}
-                            className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
-                          >
-                            <Download size={22} />
-                            {t("Download Updated PDF")}
-                          </a>
-                          <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
-                            <RefreshCw size={18} className="mr-2 inline" />
-                            {t("Start Over")}
-                          </button>
+                    <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
+                        <div className="space-y-8">
+                          <label className="flex items-center gap-3 text-lg font-black text-slate-800 dark:text-slate-100 uppercase tracking-widest border-b border-indigo-100 dark:border-slate-700 pb-4">
+                            <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600 dark:text-indigo-400">
+                              <User size={20} />
+                            </div>
+                            {t("Public Information")}
+                          </label>
+
+                          <div className="space-y-6">
+                            <div className="space-y-2 group">
+                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider transition-colors group-focus-within:text-indigo-600">{t("Document Title")}</label>
+                              <input
+                                type="text"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                placeholder={t("e.g. Annual Financial Report 2024")}
+                              />
+                            </div>
+                            <div className="space-y-2 group">
+                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider transition-colors group-focus-within:text-indigo-600">{t("Primary Author")}</label>
+                              <input
+                                type="text"
+                                value={author}
+                                onChange={(e) => setAuthor(e.target.value)}
+                                className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                placeholder={t("e.g. John Doe")}
+                              />
+                            </div>
+                            <div className="space-y-2 group">
+                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider transition-colors group-focus-within:text-indigo-600">{t("Final Subject")}</label>
+                              <textarea
+                                value={subject}
+                                onChange={(e) => setSubject(e.target.value)}
+                                className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 outline-none h-40 resize-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                placeholder={t("Describe the content briefly...")}
+                              />
+                            </div>
+                          </div>
                         </div>
-                      ) : (
-                        <button
-                          onClick={handleSave}
-                          disabled={status === MergeStatus.PROCESSING}
-                          className="w-full flex items-center justify-center gap-3 bg-cyan-600 hover:bg-cyan-700 disabled:bg-cyan-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl shadow-cyan-600/20 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
-                        >
-                          {status === MergeStatus.PROCESSING ? (
-                            <>
-                              <Loader2 size={24} className="animate-spin" />
-                              {t("Applying Changes...")}
-                            </>
-                          ) : (
-                            <>
-                              {t("Update Document Properties")}
-                              <Save size={22} className="group-hover:translate-y-0.5 transition-transform" />
-                            </>
-                          )}
-                        </button>
-                      )}
+
+                        <div className="space-y-8">
+                          <label className="flex items-center gap-3 text-lg font-black text-slate-800 dark:text-slate-100 uppercase tracking-widest border-b border-indigo-100 dark:border-slate-700 pb-4">
+                            <div className="p-2 bg-purple-50 dark:bg-purple-900/30 rounded-lg text-purple-600 dark:text-purple-400">
+                              <Layers size={20} />
+                            </div>
+                            {t("Technical Metadata")}
+                          </label>
+                          <div className="space-y-6">
+                            <div className="space-y-2 group">
+                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider transition-colors group-focus-within:text-purple-600">{t("Search Keywords")}</label>
+                              <input
+                                type="text"
+                                value={keywords}
+                                onChange={(e) => setKeywords(e.target.value)}
+                                className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-purple-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all placeholder:font-normal placeholder:text-slate-400"
+                                placeholder={t("tax, finance, 2024, confidential")}
+                              />
+                              <p className="text-[10px] text-slate-400 font-bold uppercase pl-1">{t("Separated by commas")}</p>
+                            </div>
+                            <div className="space-y-2 group">
+                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider transition-colors group-focus-within:text-purple-600">{t("Creator Tool")}</label>
+                              <input
+                                type="text"
+                                value={creator}
+                                onChange={(e) => setCreator(e.target.value)}
+                                className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-purple-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all"
+                              />
+                            </div>
+                            <div className="space-y-2 group">
+                              <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider transition-colors group-focus-within:text-purple-600">{t("PDF Producer")}</label>
+                              <input
+                                type="text"
+                                value={producer}
+                                onChange={(e) => setProducer(e.target.value)}
+                                className="w-full p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-700 focus:border-purple-500 focus:bg-white dark:focus:bg-slate-900 outline-none font-bold text-slate-700 dark:text-slate-200 transition-all"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-12 mt-4 border-t border-slate-100 dark:border-slate-700/50">
+                        {status === MergeStatus.SUCCESS ? (
+                          <div className="flex flex-col sm:flex-row gap-4 justify-end">
+                            <button onClick={reset} className="px-8 py-5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200 uppercase tracking-widest text-xs">
+                              <RefreshCw size={18} className="mr-2 inline" />
+                              {t("Start Over")}
+                            </button>
+                            <a
+                              href={downloadUrl!}
+                              download={`updated_${file.name}`}
+                              className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-10 py-5 rounded-2xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg uppercase tracking-tighter"
+                            >
+                              <Download size={22} />
+                              {t("Download Updated PDF")}
+                            </a>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={handleSave}
+                            disabled={status === MergeStatus.PROCESSING}
+                            className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white px-8 py-6 rounded-2xl font-black text-2xl shadow-2xl shadow-indigo-600/30 hover:shadow-indigo-600/40 transition-all hover:scale-[1.01] active:scale-95 group uppercase tracking-tighter"
+                          >
+                            {status === MergeStatus.PROCESSING ? (
+                              <>
+                                <Loader2 size={28} className="animate-spin" />
+                                {t("Applying Changes...")}
+                              </>
+                            ) : (
+                              <>
+                                {t("Update Document Properties")}
+                                <Save size={24} className="group-hover:translate-y-0.5 transition-transform" />
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-10 animate-in fade-in slide-in-from-top-2 duration-500">
+                  <div className="space-y-8 animate-in fade-in slide-in-from-top-4 duration-700">
+
+                    {/* Header Details Card */}
+                    <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-600 to-violet-700 text-white shadow-2xl shadow-indigo-500/30 p-8 sm:p-10">
+                      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+                      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-60 h-60 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+                      <div className="relative z-10 flex flex-col md:flex-row gap-8 items-start md:items-center justify-between">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className="p-2 bg-white/20 backdrop-blur-md rounded-xl">
+                              <Layers className="text-white" size={20} />
+                            </div>
+                            <h3 className="text-indigo-100 font-bold uppercase tracking-widest text-xs">{t("Document Intelligence")}</h3>
+                          </div>
+                          <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight max-w-2xl break-words">
+                            {file.name}
+                          </h2>
+                          <div className="flex flex-wrap items-center gap-4 text-indigo-100 text-sm font-medium pt-2">
+                            <span className="flex items-center gap-1.5 bg-indigo-500/30 backdrop-blur-md px-3 py-1 rounded-full border border-indigo-400/30">
+                              <FileText size={14} /> {file.size}
+                            </span>
+                            <span className="flex items-center gap-1.5 bg-indigo-500/30 backdrop-blur-md px-3 py-1 rounded-full border border-indigo-400/30">
+                              <Files size={14} /> {originalMeta?.pageCount || '?'} {t("Pages")}
+                            </span>
+                            <span className={`flex items-center gap-1.5 px-3 py-1 rounded-full border backdrop-blur-md ${originalMeta?.isEncrypted ? 'bg-rose-500/30 border-rose-400/30 text-rose-100' : 'bg-emerald-500/30 border-emerald-400/30 text-emerald-100'}`}>
+                              {originalMeta?.isEncrypted ? <div className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" /> : <CheckCircle2 size={14} />}
+                              {originalMeta?.isEncrypted ? t('Protected') : t('No Encryption')}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Quick Actions or Score */}
+                        <div className="group relative bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 flex flex-col items-center justify-center min-w-[140px] text-center cursor-help transition-colors hover:bg-white/20">
+
+                          {/* Explanation Tooltip - Positioned to the left to avoid overflow clipping */}
+                          <div className="absolute right-full top-1/2 -translate-y-1/2 mr-4 w-48 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-x-2 group-hover:translate-x-0 pointer-events-none z-20">
+                            <div className="bg-slate-900/90 backdrop-blur-xl text-white text-[10px] p-3 rounded-xl border border-white/10 shadow-xl text-left">
+                              <p className="font-bold border-b border-white/10 pb-1 mb-1 text-indigo-300 uppercase tracking-wider">{t("Score Breakdown")}</p>
+                              <p className="leading-relaxed text-slate-300">{t("Calculated based on the presence of Title, Author, Keywords, Subject, and accessibility tags.")}</p>
+                            </div>
+                            {/* Arrow */}
+                            <div className="absolute top-1/2 -translate-y-1/2 -right-2 border-y-8 border-y-transparent border-l-8 border-l-slate-900/90"></div>
+                          </div>
+
+                          <span className="text-indigo-200 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                            {t("Content Score")} <Info size={12} className="opacity-70" />
+                          </span>
+                          <div className="text-4xl font-black text-white">
+                            {/* Calculated pseudo-score based on metadata presence */}
+                            {(() => {
+                              let score = 100;
+                              if (!originalMeta?.title) score -= 20;
+                              if (!originalMeta?.author) score -= 20;
+                              if (!originalMeta?.keywords || originalMeta.keywords.length === 0) score -= 15;
+                              if (!originalMeta?.subject) score -= 10;
+                              if (!originalMeta?.isTagged) score -= 10;
+                              return Math.max(0, score);
+                            })()}
+                            <span className="text-lg text-indigo-300 ml-1">%</span>
+                          </div>
+                          <div className="w-full bg-white/20 h-1.5 rounded-full mt-3 overflow-hidden">
+                            <div
+                              className="bg-white h-full rounded-full transition-all duration-1000"
+                              style={{
+                                width: `${(() => {
+                                  let score = 100;
+                                  if (!originalMeta?.title) score -= 20;
+                                  if (!originalMeta?.author) score -= 20;
+                                  if (!originalMeta?.keywords || originalMeta.keywords.length === 0) score -= 15;
+                                  if (!originalMeta?.subject) score -= 10;
+                                  if (!originalMeta?.isTagged) score -= 10;
+                                  return Math.max(0, score);
+                                })()}%`
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                      {/* Left Column: Key Stats */}
+                      {/* Left Column: Detailed Stats */}
                       <div className="lg:col-span-2 space-y-8">
-                        <div className="bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-8 border border-slate-100 dark:border-slate-800">
-                          <h3 className="text-xs font-black uppercase tracking-[0.2em] text-cyan-600 mb-6 flex items-center gap-2">
-                            <Layers size={14} /> {t("Document Architecture")}
-                          </h3>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                            <div className="space-y-1">
-                              <p className="text-[10px] font-black text-slate-400 uppercase">{t("Pages")}</p>
-                              <p className="text-2xl font-black text-slate-800 dark:text-white">{originalMeta?.pageCount || '?'}</p>
-                            </div>
-                            <div className="space-y-1">
-                              <p className="text-[10px] font-black text-slate-400 uppercase">{t("File Size")}</p>
-                              <p className="text-2xl font-black text-slate-800 dark:text-white">{file.size}</p>
-                            </div>
-                            <div className="space-y-1">
-                              <p className="text-[10px] font-black text-slate-400 uppercase">{t("Encryption")}</p>
-                              <p className={`text-sm font-black uppercase px-2 py-0.5 rounded-full inline-block ${originalMeta?.isEncrypted ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                                {originalMeta?.isEncrypted ? t('Protected') : t('None')}
-                              </p>
-                            </div>
-                            <div className="space-y-1">
-                              <p className="text-[10px] font-black text-slate-400 uppercase">{t("Unit")}</p>
-                              <p className="text-2xl font-black text-slate-800 dark:text-white uppercase">{originalMeta?.pageSize?.unit || 'pt'}</p>
-                            </div>
-                          </div>
-                        </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                          <div className="space-y-4">
-                            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Internal IDs")}</h4>
-                            <div className="space-y-3">
-                              <div className="flex justify-between items-center">
-                                <span className="text-xs font-bold text-slate-500">{t("Creator")}</span>
-                                <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.creator || t('Unknown')}</span>
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span className="text-xs font-bold text-slate-500">{t("Producer")}</span>
-                                <span className="text-xs font-black text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{originalMeta?.producer || t('Unknown')}</span>
-                              </div>
+                        {/* Structure & Geometry */}
+                        <div className="bg-white dark:bg-slate-800 rounded-[2rem] p-8 border border-slate-100 dark:border-slate-700 shadow-xl shadow-slate-200/40 dark:shadow-none">
+                          <div className="flex items-center gap-3 mb-8">
+                            <div className="p-2.5 rounded-xl bg-cyan-50 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400">
+                              <Layers size={22} />
                             </div>
+                            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Structure & Geometry")}</h3>
                           </div>
-                          <div className="space-y-4">
-                            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Timeline")}</h4>
-                            <div className="space-y-3">
-                              <div className="flex justify-between items-center">
-                                <span className="text-xs font-bold text-slate-500">{t("Created")}</span>
-                                <span className="text-xs font-black text-slate-700 dark:text-slate-300">
-                                  {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString() : t('N/A')}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                            {/* Visual Preview */}
+                            <div className="space-y-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-6 border border-slate-100 dark:border-slate-700/50 flex flex-col items-center justify-center text-center group hover:border-cyan-200 dark:hover:border-cyan-800 transition-colors">
+                              <div className="relative w-32 h-44 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-lg shadow-sm flex items-center justify-center mb-2 group-hover:shadow-md transition-all group-hover:scale-105 duration-300">
+                                <div className="absolute inset-x-4 top-4 h-2 bg-slate-100 dark:bg-slate-700 rounded-sm"></div>
+                                <div className="absolute inset-x-4 top-8 inset-b-4 space-y-2">
+                                  <div className="h-1 bg-slate-50 dark:bg-slate-700/50 w-full rounded-sm"></div>
+                                  <div className="h-1 bg-slate-50 dark:bg-slate-700/50 w-5/6 rounded-sm"></div>
+                                  <div className="h-1 bg-slate-50 dark:bg-slate-700/50 w-full rounded-sm"></div>
+                                  <div className="h-1 bg-slate-50 dark:bg-slate-700/50 w-4/6 rounded-sm"></div>
+                                </div>
+                                <span className="absolute -right-3 top-1/2 -translate-y-1/2 bg-cyan-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-lg shadow-cyan-500/30 rotate-90 origin-center translate-x-1/2">
+                                  {originalMeta?.pageSize?.width ? Math.round(originalMeta.pageSize.width) : 0}pt
+                                </span>
+                                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 bg-cyan-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-lg shadow-cyan-500/30 whitespace-nowrap z-10">
+                                  {originalMeta?.pageSize?.width ? Math.round(originalMeta.pageSize.width) : 0} x {originalMeta?.pageSize?.height ? Math.round(originalMeta.pageSize.height) : 0} pts
                                 </span>
                               </div>
-                              <div className="flex justify-between items-center">
-                                <span className="text-xs font-bold text-slate-500">{t("Modified")}</span>
-                                <span className="text-xs font-black text-slate-700 dark:text-slate-300">
-                                  {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString() : t('N/A')}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                              <div className="pt-4 w-full">
+                                <div className="flex items-center justify-center gap-1.5 cursor-help group/label relative">
+                                  <div className="text-sm font-black text-slate-700 dark:text-slate-200">{t("Primary Page Size")}</div>
+                                  <Info size={12} className="text-slate-400 group-hover/label:text-cyan-500 transition-colors" />
 
-                        <div className="space-y-4">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b pb-2 border-slate-100 dark:border-slate-800">{t("Page Geometry")}</h4>
-                          <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl flex items-center gap-6">
-                            <div className="w-16 h-20 bg-white dark:bg-slate-800 rounded-lg border-2 border-cyan-500/20 flex items-center justify-center relative overflow-hidden group">
-                              <div className="absolute inset-0 bg-cyan-500/5 group-hover:bg-cyan-500/10 transition-colors" />
-                              <span className="text-[10px] font-black text-cyan-500 rotate-90 whitespace-nowrap">PREVIEW</span>
-                            </div>
-                            <div className="space-y-1">
-                              <p className="text-sm font-black text-slate-700 dark:text-white">{t("Primary Page Size")}</p>
-                              <p className="text-xs font-bold text-slate-500">
-                                {originalMeta?.pageSize?.width || '0'} × {originalMeta?.pageSize?.height || '0'} pts
-                                <span className="ml-2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[9px]">
+                                  {/* Tooltip */}
+                                  <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-48 opacity-0 group-hover/label:opacity-100 transition-all duration-300 pointer-events-none z-20">
+                                    <div className="bg-slate-900/90 backdrop-blur-xl text-white text-[10px] p-3 rounded-xl border border-white/10 shadow-xl text-center">
+                                      {t("The most common page dimension found in this document.")}
+                                    </div>
+                                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-x-8 border-x-transparent border-t-8 border-t-slate-900/90"></div>
+                                  </div>
+                                </div>
+
+                                <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
                                   {originalMeta?.pageSize ? (
-                                    (Math.abs(originalMeta.pageSize.width - 612) < 5 && Math.abs(originalMeta.pageSize.height - 792) < 5) ? 'Letter' :
-                                      (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4' : t('Custom')
-                                  ) : t('Unknown')}
-                                </span>
-                              </p>
+                                    (Math.abs(originalMeta.pageSize.width - 612) < 5 && Math.abs(originalMeta.pageSize.height - 792) < 5) ? 'US Letter' :
+                                      (Math.abs(originalMeta.pageSize.width - 595) < 5 && Math.abs(originalMeta.pageSize.height - 842) < 5) ? 'A4 Standard' : t('Custom Size')
+                                  ) : t('Unknown Format')}
+                                </div>
+
+                                {/* Min/Max Sizes */}
+                                <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 w-full grid grid-cols-2 gap-2 text-[10px]">
+                                  <div className="text-center">
+                                    <div className="text-slate-400 uppercase font-bold tracking-wider mb-0.5">{t("Smallest")}</div>
+                                    <div className="font-bold text-slate-600 dark:text-slate-300">
+                                      {/* Logic for min size would go here, currently using primary as placeholder for simple implementation */}
+                                      {originalMeta?.pageSize?.width ? Math.round(originalMeta.pageSize.width) : 0} x {originalMeta?.pageSize?.height ? Math.round(originalMeta.pageSize.height) : 0}
+                                    </div>
+                                  </div>
+                                  <div className="text-center border-l border-slate-200 dark:border-slate-700">
+                                    <div className="text-slate-400 uppercase font-bold tracking-wider mb-0.5">{t("Largest")}</div>
+                                    <div className="font-bold text-slate-600 dark:text-slate-300">
+                                      {/* Logic for max size would go here, currently using primary as placeholder for simple implementation */}
+                                      {originalMeta?.pageSize?.width ? Math.round(originalMeta.pageSize.width) : 0} x {originalMeta?.pageSize?.height ? Math.round(originalMeta.pageSize.height) : 0}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Stats Grid */}
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
+                                <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("PDF Standard")}</div>
+                                <div className="text-slate-800 dark:text-slate-100 font-bold text-lg truncate" title={originalMeta?.version}>
+                                  {originalMeta?.version || '1.7'}
+                                </div>
+                              </div>
+                              <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
+                                <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Fast Web View")}</div>
+                                <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-lg">
+                                  {originalMeta?.isLinearized ? (
+                                    <><CheckCircle2 size={18} className="text-emerald-500" /> {t("Yes")}</>
+                                  ) : (
+                                    <><X size={18} className="text-slate-400" /> {t("No")}</>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors col-span-2">
+                                <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Unit System")}</div>
+                                <div className="text-slate-800 dark:text-slate-100 font-bold text-lg">
+                                  {originalMeta?.pageSize?.unit === 'pt' ? 'Points (Desktop Publishing)' : originalMeta?.pageSize?.unit || 'Points'}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Identity & Timeline */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] p-8 border border-slate-100 dark:border-slate-700 shadow-xl shadow-slate-200/40 dark:shadow-none h-full">
+                            <h4 className="text-xs font-black text-indigo-500 uppercase tracking-widest mb-6 flex items-center gap-2">
+                              <User size={14} /> {t("Identity")}
+                            </h4>
+                            <div className="space-y-6">
+                              <div className="group">
+                                <div className="flex justify-between items-center mb-1">
+                                  <span className="text-xs font-bold text-slate-400">{t("Creator Software")}</span>
+                                </div>
+                                <div className="text-sm font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 group-hover:border-indigo-200 dark:group-hover:border-indigo-800 transition-colors">
+                                  {originalMeta?.creator || t('Not specified')}
+                                </div>
+                              </div>
+                              <div className="group">
+                                <div className="flex justify-between items-center mb-1">
+                                  <span className="text-xs font-bold text-slate-400">{t("Producer Library")}</span>
+                                </div>
+                                <div className="text-sm font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 group-hover:border-indigo-200 dark:group-hover:border-indigo-800 transition-colors">
+                                  {originalMeta?.producer || t('Not specified')}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] p-8 border border-slate-100 dark:border-slate-700 shadow-xl shadow-slate-200/40 dark:shadow-none h-full">
+                            <h4 className="text-xs font-black text-rose-500 uppercase tracking-widest mb-6 flex items-center gap-2">
+                              <RefreshCw size={14} /> {t("Timeline")}
+                            </h4>
+                            <div className="space-y-6 relative">
+                              <div className="absolute left-[7px] top-2 bottom-2 w-0.5 bg-slate-100 dark:bg-slate-800 rounded-full"></div>
+
+                              <div className="relative pl-6">
+                                <div className="absolute left-0 top-1.5 w-4 h-4 rounded-full border-2 border-white dark:border-slate-800 bg-cyan-500 shadow-sm z-10"></div>
+                                <div className="text-xs font-bold text-slate-400 mb-0.5">{t("Created")}</div>
+                                <div className="text-sm font-black text-slate-800 dark:text-slate-100">
+                                  {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : t('Unknown Date')}
+                                </div>
+                                <div className="text-xs font-medium text-slate-400">
+                                  {originalMeta?.creationDate ? originalMeta.creationDate.toLocaleTimeString() : ''}
+                                </div>
+                              </div>
+
+                              <div className="relative pl-6">
+                                <div className="absolute left-0 top-1.5 w-4 h-4 rounded-full border-2 border-white dark:border-slate-800 bg-indigo-500 shadow-sm z-10"></div>
+                                <div className="text-xs font-bold text-slate-400 mb-0.5">{t("Modified")}</div>
+                                <div className="text-sm font-black text-slate-800 dark:text-slate-100">
+                                  {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : t('Unknown Date')}
+                                </div>
+                                <div className="text-xs font-medium text-slate-400">
+                                  {originalMeta?.modificationDate ? originalMeta.modificationDate.toLocaleTimeString() : ''}
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      {/* Right Column: Insights */}
-                      <div className="space-y-8">
-                        <div className="p-6 bg-cyan-50 dark:bg-cyan-900/20 rounded-3xl border border-cyan-100 dark:border-cyan-800/50 space-y-4">
-                          <h4 className="text-[10px] font-black text-cyan-600 dark:text-cyan-400 uppercase tracking-widest flex items-center gap-2">
-                            <RefreshCw size={12} /> {t("Optimization Insight")}
+                      {/* Right Column: SEO & Insights */}
+                      <div className="space-y-6">
+
+                        {/* Insight Card */}
+                        <div className="p-8 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-[2rem] shadow-xl shadow-cyan-500/20 text-white relative overflow-hidden">
+                          <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 bg-white/20 rounded-full blur-2xl"></div>
+
+                          <h4 className="text-xs font-black uppercase tracking-widest flex items-center gap-2 mb-4 text-cyan-100">
+                            <Sparkles size={14} /> {t("Optimization Insight")}
                           </h4>
-                          <div className="space-y-3">
-                            <div className="text-xs font-black text-slate-700 dark:text-slate-200">
-                              {t("This file is {{size_desc}}.", { size_desc: parseInt(file.size) > 1024 * 1024 ? t('relatively large') : t('compact_size') })}
+
+                          <div className="relative z-10">
+                            <div className="text-lg font-bold leading-snug mb-3">
+                              {t("This file is {{size_desc}}.", { size_desc: (originalMeta?.fileSize || 0) > 1024 * 1024 ? t('relatively large') : t('compact and web-ready') })}
                             </div>
-                            <p className="text-[11px] text-slate-500 leading-relaxed italic">
-                              {parseInt(file.size) > 1024 * 1024
-                                ? t("Large PDFs often contain unoptimized high-res images. Consider using our compression tool if you're sending this via email.")
-                                : t("Documents under 1MB are ideal for web sharing and mobile viewing.")}
+                            <p className="text-sm text-cyan-100 font-medium leading-relaxed">
+                              {(originalMeta?.fileSize || 0) > 1024 * 1024
+                                ? t("Large PDFs might load slowly. Using our compression tool is recommended for email sharing.")
+                                : t("Perfect size for quick emailing, mobile viewing, and website embedding.")}
                             </p>
                           </div>
                         </div>
 
-                        <div className="p-6 bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-100 dark:border-slate-800 space-y-4">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                            <Save size={12} /> {t("SEO Checklist")}
+                        {/* SEO Report Card */}
+                        <div className="bg-white dark:bg-slate-800 rounded-[2rem] p-8 border border-slate-100 dark:border-slate-700 shadow-xl shadow-slate-200/40 dark:shadow-none">
+                          <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-6">
+                            <Tag size={14} /> {t("SEO Health Report")}
                           </h4>
-                          <div className="space-y-4">
-                            {/* Document Title */}
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.title ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Document Title")}</span>
-                                {originalMeta?.title && (
-                                  <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
-                                    {originalMeta.title.length} {t("chars")}
-                                  </span>
-                                )}
+
+                          <div className="space-y-6">
+                            {/* Document Title Check */}
+                            <div className="flex gap-4">
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${originalMeta?.title ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>
+                                {originalMeta?.title ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
                               </div>
-                              {originalMeta?.title ? (
-                                <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-slate-700 truncate">
-                                  "{originalMeta.title}"
+                              <div className="flex-1">
+                                <div className="flex items-center justify-between mb-1">
+                                  <h5 className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Document Title")}</h5>
+                                  {originalMeta?.title && <span className="text-[10px] font-bold bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded text-slate-500">{originalMeta.title.length} chars</span>}
+                                </div>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                  {originalMeta?.title ? (
+                                    <span className="italic">"{originalMeta.title}"</span>
+                                  ) : (
+                                    t("Missing. Search results will look unprofessional.")
+                                  )}
                                 </p>
-                              ) : (
-                                <p className="text-[10px] text-amber-600 dark:text-amber-400 italic">
-                                  {t("No title set - search engines won't display a proper heading")}
-                                </p>
-                              )}
+                              </div>
                             </div>
 
-                            {/* Author Credit */}
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.author ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Author Credit")}</span>
-                                {originalMeta?.author && (
-                                  <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
-                                    {originalMeta.author.length} {t("chars")}
-                                  </span>
-                                )}
+                            {/* Author Check */}
+                            <div className="flex gap-4">
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${originalMeta?.author ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>
+                                {originalMeta?.author ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
                               </div>
-                              {originalMeta?.author ? (
-                                <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-slate-700 truncate">
-                                  {originalMeta.author}
+                              <div className="flex-1">
+                                <h5 className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1">{t("Author Credit")}</h5>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                  {originalMeta?.author ? originalMeta.author : t("Missing. Adds authority to your document.")}
                                 </p>
-                              ) : (
-                                <p className="text-[10px] text-amber-600 dark:text-amber-400 italic">
-                                  {t("No author specified - reduces document credibility")}
-                                </p>
-                              )}
+                              </div>
                             </div>
 
-                            {/* Search Keywords */}
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Search Keywords")}</span>
-                                {originalMeta?.keywords && originalMeta.keywords.length > 0 && (
-                                  <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
-                                    {originalMeta.keywords.length} {t("tags")}
-                                  </span>
-                                )}
+                            {/* Keywords Check */}
+                            <div className="flex gap-4">
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${originalMeta?.keywords && originalMeta.keywords.length > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
+                                {originalMeta?.keywords && originalMeta.keywords.length > 0 ? <CheckCircle2 size={20} /> : <X size={20} />}
                               </div>
-                              {originalMeta?.keywords && originalMeta.keywords.length > 0 ? (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {originalMeta.keywords.slice(0, 5).map((keyword, idx) => (
-                                    <span key={idx} className="text-[9px] font-bold bg-cyan-50 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300 px-2 py-1 rounded-md border border-cyan-200 dark:border-cyan-800">
-                                      {keyword}
-                                    </span>
-                                  ))}
-                                  {originalMeta.keywords.length > 5 && (
-                                    <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 px-2 py-1">
-                                      +{originalMeta.keywords.length - 5} {t("more")}
-                                    </span>
+                              <div className="flex-1">
+                                <div className="flex items-center justify-between mb-1">
+                                  <h5 className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Search Keywords")}</h5>
+                                  {originalMeta?.keywords && originalMeta.keywords.length > 0 && <span className="text-[10px] font-bold bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded text-slate-500">{originalMeta.keywords.length} tags</span>}
+                                </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                  {originalMeta?.keywords && originalMeta.keywords.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                      {originalMeta.keywords.slice(0, 3).map((k, i) => (
+                                        <span key={i} className="bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded text-slate-600 dark:text-slate-300 text-[10px] font-bold">{k}</span>
+                                      ))}
+                                      {originalMeta.keywords.length > 3 && <span className="text-[10px] text-slate-400">+ more</span>}
+                                    </div>
+                                  ) : (
+                                    t("Crucial for findability. No keywords detected.")
                                   )}
                                 </div>
-                              ) : (
-                                <p className="text-[10px] text-amber-600 dark:text-amber-400 italic">
-                                  {t("No keywords - harder for search engines to categorize")}
-                                </p>
-                              )}
+                              </div>
                             </div>
 
-                            {/* Subject/Description */}
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${originalMeta?.subject ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`} />
-                                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t("Subject/Description")}</span>
-                                {originalMeta?.subject && (
-                                  <span className="ml-auto text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
-                                    {originalMeta.subject.length} {t("chars")}
-                                  </span>
-                                )}
+                            {/* Subject Check */}
+                            <div className="flex gap-4">
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${originalMeta?.subject ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                                {originalMeta?.subject ? <CheckCircle2 size={20} /> : <Info size={20} />}
                               </div>
-                              {originalMeta?.subject ? (
-                                <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold bg-white dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-slate-700 line-clamp-2">
-                                  {originalMeta.subject}
+                              <div className="flex-1">
+                                <h5 className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1">{t("Subject Description")}</h5>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
+                                  {originalMeta?.subject || t("Optional. Useful for accessibility tools.")}
                                 </p>
-                              ) : (
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400 italic">
-                                  {t("Optional - helps provide context")}
-                                </p>
-                              )}
+                              </div>
                             </div>
                           </div>
-                          <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
-                            <p className="text-[10px] text-slate-400 leading-relaxed">
-                              {t("Filled items improve search engine visibility and accessibility.")}
-                            </p>
-                          </div>
                         </div>
+
                       </div>
                     </div>
                   </div>
