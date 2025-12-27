@@ -9,7 +9,8 @@ import {
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
-  AlignLeft, Move, StretchHorizontal, Scan
+  AlignLeft, Move, StretchHorizontal, Scan,
+  RefreshCw, CheckCircle2
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -2173,6 +2174,95 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mb-4"><Brush size={24} /></div>
               <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-1">{t('viewer.feature.sign.title')}</h4>
               <p className="text-xs text-slate-400">{t('viewer.feature.sign.desc')}</p>
+            </div>
+          </div>
+
+          {/* New Informational Verbiage Section */}
+          <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <div className="relative p-8 rounded-[2.5rem] bg-gradient-to-br from-indigo-50/50 to-sky-50/50 dark:from-indigo-900/10 dark:to-sky-900/10 border border-indigo-100 dark:border-indigo-800 overflow-hidden shadow-sm">
+              <div className="absolute -right-8 -bottom-8 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
+                <Eye size={200} />
+              </div>
+
+              <div className="relative z-10 space-y-8">
+                <div className="flex items-center gap-4">
+                  <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-2xl flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-800">
+                    <Eye size={28} className="text-indigo-600 dark:text-indigo-400" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">{t('viewer_info.title')}</h2>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none mt-1">{t('viewer_info.subtitle')}</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                  <div className="space-y-5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                        <RefreshCw size={20} />
+                      </div>
+                      <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('viewer_info.what_title')}</h3>
+                    </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                      {t('viewer_info.what_desc')}
+                    </p>
+                    <ul className="space-y-3">
+                      {[1, 2, 3, 4].map((i) => (
+                        <li key={i} className="flex items-start gap-3 group">
+                          <div className="mt-1.5 w-2 h-2 rounded-full bg-indigo-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-indigo-500/20" />
+                          <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {t(`viewer_info.what_item${i}`)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                        <CheckCircle2 size={20} />
+                      </div>
+                      <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('viewer_info.why_title')}</h3>
+                    </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                      {t('viewer_info.why_desc')}
+                    </p>
+                    <ul className="space-y-3">
+                      {[1, 2, 3, 4].map((i) => (
+                        <li key={i} className="flex items-start gap-3 group">
+                          <div className="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-emerald-500/20" />
+                          <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                            {t(`viewer_info.why_item${i}`)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                {/* Tech Deep Dive Section */}
+                <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                      <Sparkles size={20} />
+                    </div>
+                    <div>
+                      <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('viewer_info.tech_title')}</h3>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{t('viewer_info.tech_subtitle')}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 border border-indigo-50 dark:border-indigo-900/20 hover:border-indigo-200 transition-colors">
+                        <h4 className="font-black text-sm text-indigo-600 dark:text-indigo-400 mb-1">{t(`viewer_info.tech_item${i}`)}</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(`viewer_info.tech_item${i}_desc`)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 

@@ -704,7 +704,7 @@ export const OCRTool = () => {
                                         <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
                                             <Zap className="w-6 h-6" />
                                         </div>
-                                        <h4 className="text-xl font-black">SmartExtract™ Hybrid Engine</h4>
+                                        <h4 className="text-xl font-black">SmartExtract™ Hybrid Engine v2.1</h4>
                                     </div>
                                     <p className="text-white/90 leading-relaxed text-sm">
                                         Our revolutionary <strong>dual-mode extraction system</strong> automatically detects whether your PDF contains embedded text or scanned images, then intelligently chooses the optimal extraction method. This breakthrough technology delivers <strong>10-20x faster processing</strong> for digital PDFs while maintaining exceptional accuracy for scanned documents.

@@ -48,7 +48,8 @@ import {
   Shuffle,
   Unlock,
   Code,
-  Key
+  Key,
+  Type
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -1075,6 +1076,105 @@ export const ConvertTool = () => {
               </div>
             </div>
           )}
+
+          {(() => {
+            const infoMap: Record<string, { icon: any; prefix: string; color: string; bgColor: string; iconColor: string; borderColor: string }> = {
+              'flatten-pdf': { icon: Layers, prefix: 'convert_tool.flatten_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
+              'mirror-pdf': { icon: FlipHorizontal, prefix: 'convert_tool.mirror_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
+              'grayscale-pdf': { icon: Palette, prefix: 'convert_tool.grayscale_info', color: 'slate', bgColor: 'slate', iconColor: 'slate', borderColor: 'slate' },
+              'scramble-pdf': { icon: Shuffle, prefix: 'convert_tool.scramble_info', color: 'orange', bgColor: 'orange', iconColor: 'orange', borderColor: 'orange' },
+              'unscramble-pdf': { icon: Unlock, prefix: 'convert_tool.unscramble_info', color: 'emerald', bgColor: 'emerald', iconColor: 'emerald', borderColor: 'emerald' },
+              'pdfa-archive': { icon: Archive, prefix: 'convert_tool.pdfa_info', color: 'blue', bgColor: 'blue', iconColor: 'blue', borderColor: 'blue' },
+              'pdf-diff': { icon: Diff, prefix: 'convert_tool.diff_info', color: 'purple', bgColor: 'purple', iconColor: 'purple', borderColor: 'purple' },
+              'img-to-pdf': { icon: ImageIcon, prefix: 'convert_tool.img_to_pdf_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
+              'pdf-to-img': { icon: Images, prefix: 'convert_tool.pdf_to_img_info', color: 'amber', bgColor: 'amber', iconColor: 'amber', borderColor: 'amber' },
+              'img-to-svg': { icon: FileCode, prefix: 'convert_tool.img_to_svg_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
+              'svg-to-img': { icon: ImageIcon, prefix: 'convert_tool.svg_to_img_info', color: 'amber', bgColor: 'amber', iconColor: 'amber', borderColor: 'amber' },
+              'pdf-to-office': { icon: FileText, prefix: 'convert_tool.to_word_info', color: 'blue', bgColor: 'blue', iconColor: 'blue', borderColor: 'blue' },
+              'text-extract': { icon: Type, prefix: 'convert_tool.extract_text_info', color: 'slate', bgColor: 'slate', iconColor: 'slate', borderColor: 'slate' },
+            };
+
+            const info = infoMap[activeTab];
+            if (!info) return null;
+
+            const Icon = info.icon;
+            const prefix = info.prefix;
+
+            return (
+              <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                <div className={`relative p-8 rounded-[2.5rem] bg-gradient-to-br from-${info.color}-50/50 to-indigo-50/50 dark:from-${info.color}-900/10 dark:to-indigo-900/10 border border-${info.borderColor}-100 dark:border-${info.borderColor}-800 overflow-hidden shadow-sm`}>
+                  {/* Background decorative element */}
+                  <div className="absolute -right-8 -bottom-8 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
+                    <Icon size={200} />
+                  </div>
+
+                  <div className="relative z-10 space-y-8">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-2xl flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-800">
+                        <Icon size={28} className={`text-${info.iconColor}-600 dark:text-${info.iconColor}-400`} />
+                      </div>
+                      <div>
+                        <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">{t(`${prefix}.title`)}</h2>
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none mt-1">{t(`${prefix}.subtitle`)}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                      <div className="space-y-5">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm`}>
+                            <RefreshCw size={20} />
+                          </div>
+                          <h3 className="font-black text-xl text-slate-800 dark:text-white">{t(`${prefix}.what_title`)}</h3>
+                        </div>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                          {t(`${prefix}.what_desc`)}
+                        </p>
+                        <ul className="space-y-3">
+                          {[
+                            t(`${prefix}.what_item1`),
+                            t(`${prefix}.what_item2`),
+                            t(`${prefix}.what_item3`),
+                            t(`${prefix}.what_item4`)
+                          ].map((item, i) => (
+                            <li key={i} className="flex items-start gap-3 group">
+                              <div className={`mt-1.5 w-2 h-2 rounded-full bg-${info.color}-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-${info.color}-500/20`} />
+                              <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="space-y-5">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm`}>
+                            <CheckCircle2 size={20} />
+                          </div>
+                          <h3 className="font-black text-xl text-slate-800 dark:text-white">{t(`${prefix}.why_title`)}</h3>
+                        </div>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                          {t(`${prefix}.why_desc`)}
+                        </p>
+                        <ul className="space-y-3">
+                          {[
+                            t(`${prefix}.why_item1`),
+                            t(`${prefix}.why_item2`),
+                            t(`${prefix}.why_item3`),
+                            t(`${prefix}.why_item4`)
+                          ].map((item, i) => (
+                            <li key={i} className="flex items-start gap-3 group">
+                              <div className="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-emerald-500/20" />
+                              <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

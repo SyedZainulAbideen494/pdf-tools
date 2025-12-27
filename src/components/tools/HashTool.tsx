@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { generatePdfHash, HashResult } from '../../services/pdfService';
-import { Shield, Download, Copy, Check, Loader2, FileCheck, Hash as HashIcon, AlertCircle, Trash2, Files, Upload, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
+import { Shield, Download, Copy, Check, Loader2, FileCheck, Hash as HashIcon, AlertCircle, Trash2, Files, Upload, CheckCircle, XCircle, AlertTriangle, Sparkles, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
@@ -733,25 +733,81 @@ export const HashTool = () => {
                 </div>
             )}
 
-            {/* Info Section */}
-            <div className="mt-8 bg-slate-100 dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
-                <h3 className="font-bold text-slate-800 dark:text-white mb-3">{t('hash_tool.about_hashing')}</h3>
-                <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
-                    <p>
-                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.what_is_hash')}</strong> {t('hash_tool.what_is_hash_desc')}
-                    </p>
-                    <p>
-                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.why_use_hashing')}</strong> {t('hash_tool.why_use_hashing_desc')}
-                    </p>
-                    <p>
-                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.batch_processing')}</strong> {t('hash_tool.batch_processing_desc')}
-                    </p>
-                    <p>
-                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.verify_mode_about')}</strong> {t('hash_tool.verify_mode_about_desc')}
-                    </p>
-                    <p>
-                        <strong className="text-slate-800 dark:text-white">{t('hash_tool.privacy')}</strong> {t('hash_tool.privacy_desc')}
-                    </p>
+            {/* TECHNOLOGY BEHIND THE MAGIC SECTION */}
+            <div className="max-w-4xl mx-auto mt-12 mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
+                <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
+                    <div className="flex items-center gap-4 mb-8">
+                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+                            <Shield className="w-7 h-7 text-white" />
+                        </div>
+                        <div>
+                            <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('hash_info.title')}</h3>
+                            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-bold">{t('hash_info.subtitle')}</p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+                        {/* What is it? */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                                <RefreshCw className="w-5 h-5 text-indigo-500" />
+                                <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('hash_info.what_title')}</h4>
+                            </div>
+                            <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                {t('hash_info.what_desc')}
+                            </p>
+                            <ul className="space-y-2">
+                                {[1, 2, 3, 4].map((i) => (
+                                    <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                        <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                                        {t(`hash_info.what_item${i}`)}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        {/* Why use it? */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                                <Sparkles className="w-5 h-5 text-purple-500" />
+                                <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('hash_info.why_title')}</h4>
+                            </div>
+                            <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                {t('hash_info.why_desc')}
+                            </p>
+                            <ul className="space-y-2">
+                                {[1, 2, 3, 4].map((i) => (
+                                    <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                        <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                                        {t(`hash_info.why_item${i}`)}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+
+                    {/* Technical breakdown */}
+                    <div className="mt-12 pt-12 border-t border-indigo-100 dark:border-slate-700/50">
+                        <div className="text-center space-y-2 mb-8">
+                            <h4 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('hash_info.tech_title')}</h4>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('hash_info.tech_subtitle')}</p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {[1, 2, 3, 4].map((i) => (
+                                <div key={i} className="bg-white/50 dark:bg-slate-900/50 p-4 rounded-2xl border border-indigo-50 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors shadow-sm group">
+                                    <div className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                        {t(`hash_info.tech_item${i}`)}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                                        {t(`hash_info.tech_item${i}_desc`)}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                        <p className="mt-8 text-[11px] text-slate-400 dark:text-slate-500 text-center italic">
+                            {t('hash_info.tech_desc')}
+                        </p>
+                    </div>
                 </div>
             </div>
 
