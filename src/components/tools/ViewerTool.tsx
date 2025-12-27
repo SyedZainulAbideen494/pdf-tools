@@ -7,7 +7,7 @@ import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
   Trash2, Loader2, Maximize, Minimize, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
-  Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, Sparkles,
+  Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, LayoutGrid, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
   AlignLeft, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
@@ -1363,7 +1363,15 @@ const SignatureModal: React.FC<SignatureModalProps> = ({
   );
 };
 
-const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onClick: (idx: number) => void }> = ({ page, pageIndex, isActive, onClick }) => {
+const Thumbnail: React.FC<{
+  page: any,
+  pageIndex: number,
+  isActive: boolean,
+  onClick: (idx: number) => void,
+  className?: string,
+  showPageNumber?: boolean,
+  targetWidth?: number
+}> = ({ page, pageIndex, isActive, onClick, className, showPageNumber = true, targetWidth }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
@@ -1378,7 +1386,9 @@ const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onC
         renderTaskRef.current = null;
       }
 
-      const viewport = page.getViewport({ scale: 0.2 });
+      const baseViewport = page.getViewport({ scale: 1.0 });
+      const scale = targetWidth ? (targetWidth / baseViewport.width) : 0.2;
+      const viewport = page.getViewport({ scale });
       const canvas = canvasRef.current;
       const context = canvas.getContext('2d');
       if (!context) return;
@@ -1409,17 +1419,17 @@ const Thumbnail: React.FC<{ page: any, pageIndex: number, isActive: boolean, onC
         renderTaskRef.current.cancel();
       }
     };
-  }, [page]);
+  }, [page, targetWidth]);
 
   return (
     <div
       onClick={() => onClick(pageIndex)}
-      className={`p-2 cursor-pointer transition-all ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50 border-transparent'} border-l-4 mb-2`}
+      className={className || `p-2 cursor-pointer transition-all ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50 border-transparent'} border-l-4 mb-2`}
     >
       <div className="bg-white shadow-sm border border-slate-200 overflow-hidden rounded-sm flex justify-center">
         <canvas ref={canvasRef} className="max-w-full" />
       </div>
-      <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>
+      {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
     </div>
   );
 };
@@ -1438,6 +1448,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [fullScreen, setFullScreen] = useState(false);
   const [columns, setColumns] = useState(1);
   const [readerMode, setReaderMode] = useState(false);
+  const [isGridView, setIsGridView] = useState(false);
+  const [gridThumbnailSize, setGridThumbnailSize] = useState(200);
   const [isNightMode, setIsNightMode] = useState(false);
 
   const [isGrayscale, setIsGrayscale] = useState(false);
@@ -1464,10 +1476,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   }, [file, pdfDoc]);
 
   useEffect(() => {
-    if (readerMode || fullScreen) {
+    if (readerMode || fullScreen || isGridView) {
       setIsSidebarOpen(false);
     }
-  }, [readerMode, fullScreen]);
+  }, [readerMode, fullScreen, isGridView]);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
@@ -2867,8 +2879,45 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 <ExternalLink size={20} />
               </button>
 
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700">
+                <button
+                  onClick={() => {
+                    setIsGridView(!isGridView);
+                    if (!isGridView) {
+                      setReaderMode(false);
+                      setIsSidebarOpen(false);
+                    }
+                  }}
+                  className={`p-2 rounded-md transition-all ${isGridView ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                  title={t('Thumbnail Grid View')}
+                >
+                  <LayoutGrid size={20} />
+                </button>
+                {isGridView && (
+                  <div className="flex items-center gap-1 px-1 border-l border-slate-200 dark:border-slate-600 ml-1">
+                    <button
+                      onClick={() => setGridThumbnailSize(s => Math.max(100, s - 50))}
+                      className="p-1 hover:bg-white dark:hover:bg-slate-600 rounded transition-colors text-slate-500"
+                      title={t('Zoom Out Thumbnails')}
+                    >
+                      <MinusIcon size={14} />
+                    </button>
+                    <button
+                      onClick={() => setGridThumbnailSize(s => Math.min(500, s + 50))}
+                      className="p-1 hover:bg-white dark:hover:bg-slate-600 rounded transition-colors text-slate-500"
+                      title={t('Zoom In Thumbnails')}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <button
-                onClick={() => setReaderMode(!readerMode)}
+                onClick={() => {
+                  setReaderMode(!readerMode);
+                  if (!readerMode) setIsGridView(false);
+                }}
                 className={`p-2 rounded-lg transition-colors ${readerMode ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                 title={t('Reader Mode (Book View)')}
               >
@@ -3002,155 +3051,200 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6`}
           style={{ cursor: isPanning ? 'grabbing' : (isCtrlPressed ? 'grab' : 'default') }}
         >
-          <div className="w-full min-w-fit pb-12 flex items-center justify-center min-h-full">
-            {readerMode ? (
-              <div className="flex items-center justify-center h-full w-full animate-fade-in relative px-12 group">
-                <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
-
-                {/* Floating Nav: Left */}
-                <button
-                  disabled={currentPage <= 0}
-                  onClick={() => flipBookRef.current?.pageFlip().flipPrev()}
-                  className="absolute left-4 z-50 p-4 bg-white/10 hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20 backdrop-blur-md rounded-full text-slate-400 hover:text-indigo-500 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-0 pointer-events-auto border border-white/20 shadow-xl"
-                >
-                  <ChevronLeft size={32} />
-                </button>
-
-
-                {(() => {
-                  // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
-                  const containerHeight = scrollContainerRef.current?.clientHeight || window.innerHeight;
-                  // Use most of the available height - adjust for full screen
-                  const verticalPadding = fullScreen ? 20 : 60;
-                  const availableHeight = containerHeight - verticalPadding;
-
-                  // Calculate width based on max page aspect ratio, allowing it to scale larger
-                  const flipbookWidth = Math.round((maxPageDimensions.width / maxPageDimensions.height) * availableHeight * scale);
-                  // Use nearly all available height for better readability
-                  const flipbookHeight = Math.round(availableHeight * scale);
-                  // Calculate the scale needed to fit the original page into the flipbook dimensions
-                  // Increase render resolution multiplier for sharper text
-                  const renderScale = Math.min(flipbookWidth / maxPageDimensions.width, flipbookHeight / maxPageDimensions.height) * (window.devicePixelRatio || 1);
-
-                  return (
-                    <HTMLFlipBook
-                      key={`${readerMode}-${scale}-${rotation}`}
-                      width={flipbookWidth}
-                      height={flipbookHeight}
-                      size="fixed"
-                      minWidth={100}
-                      maxWidth={5000}
-                      minHeight={100}
-                      maxHeight={5000}
-                      maxShadowOpacity={0.5}
-                      showCover={true}
-                      mobileScrollSupport={false}
-                      className="mx-auto shadow-[0_40px_80px_rgba(0,0,0,0.6)]"
-                      ref={flipBookRef}
-                      onFlip={(e) => {
-                        setCurrentPage(e.data);
-                        setPageInput((e.data + 1).toString());
-                      }}
-                      style={{ backgroundColor: 'transparent', margin: 'auto' }}
-                      usePortrait={false}
-                      startZIndex={0}
-                      autoSize={false}
-                      clickEventForward={true}
-                      useMouseEvents={true}
-                      swipeDistance={30}
-                      showPageCorners={true}
-                      disableFlipByClick={false}
-                      flippingTime={800}
-                      drawShadow={true}
-                    >
-                      {pages.map((p, idx) => (
-                        <div key={idx} className="bg-white shadow-inner overflow-hidden">
-                          <PdfPage
-                            page={p}
-                            pageIndex={idx}
-                            scale={renderScale}
-                            rotation={rotation}
-                            isSigningMode={isSigningMode}
-                            isNightMode={isNightMode}
-                            isGrayscale={isGrayscale}
-                            signatureData={signatureData}
-                            pendingSignatures={pendingSignatures}
-                            onPageClick={handlePageClick}
-                            onUpdatePending={updatePendingSignature}
-                            onRemovePending={removePendingSignature}
-                            isReaderMode={true}
-                            searchResults={searchResults}
-                            isTextMode={isTextMode}
-                            textAnnotations={textAnnotations}
-                            onTextClick={handleTextClick}
-                            onUpdateText={updateTextAnnotation}
-                            onRemoveText={removeTextAnnotation}
-                            selectedTextId={selectedTextId}
-                            onSelectText={setSelectedTextId}
-                            editingTextId={editingTextId}
-                            onEditText={setEditingTextId}
-                            pdfDoc={pdfDoc}
-                          />
-                        </div>
-                      ))}
-                    </HTMLFlipBook>
-                  );
-                })()}
-
-                {/* Floating Nav: Right */}
-                <button
-                  disabled={currentPage >= pages.length - 1}
-                  onClick={() => flipBookRef.current?.pageFlip().flipNext()}
-                  className="absolute right-4 z-50 p-4 bg-white/10 hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20 backdrop-blur-md rounded-full text-slate-400 hover:text-indigo-500 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-0 pointer-events-auto border border-white/20 shadow-xl"
-                >
-                  <ChevronRight size={32} />
-                </button>
-              </div>
-            ) : (
+          {isGridView ? (
+            <div className="w-full pb-20">
               <div
-                className={`grid pb-12 mx-auto`}
+                className="grid gap-8 justify-center"
                 style={{
-                  gridTemplateColumns: `repeat(${columns}, auto)`,
-                  gap: '5rem',
-                  justifyContent: 'center',
-                  alignItems: 'start',
-                  width: 'fit-content',
-                  minWidth: '100%'
+                  gridTemplateColumns: `repeat(auto-fill, minmax(${gridThumbnailSize}px, 1fr))`,
+                  maxWidth: '100%'
                 }}
               >
                 {pages.map((p, idx) => (
-                  <div key={idx} className="flex justify-center min-w-0">
-                    <PdfPage
-                      page={p}
-                      pageIndex={idx}
-                      scale={scale}
-                      rotation={rotation}
-                      isSigningMode={isSigningMode}
-                      isNightMode={isNightMode}
-                      isGrayscale={isGrayscale}
-                      signatureData={signatureData}
-                      pendingSignatures={pendingSignatures}
-                      onPageClick={handlePageClick}
-                      onUpdatePending={updatePendingSignature}
-                      onRemovePending={removePendingSignature}
-                      isReaderMode={false}
-                      searchResults={searchResults}
-                      isTextMode={isTextMode}
-                      textAnnotations={textAnnotations}
-                      onTextClick={handleTextClick}
-                      onUpdateText={updateTextAnnotation}
-                      onRemoveText={removeTextAnnotation}
-                      selectedTextId={selectedTextId}
-                      onSelectText={setSelectedTextId}
-                      editingTextId={editingTextId}
-                      onEditText={setEditingTextId}
-                      pdfDoc={pdfDoc}
-                    />
+                  <div
+                    key={idx}
+                    onClick={() => {
+                      setIsGridView(false);
+                      setTimeout(() => scrollToPage(idx), 100);
+                    }}
+                    className="flex flex-col gap-3 group cursor-pointer"
+                  >
+                    <div className={`relative aspect-[3/4] bg-white dark:bg-slate-800 rounded-xl shadow-sm overflow-hidden border-2 transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-2 ${currentPage === idx ? 'border-indigo-600 ring-4 ring-indigo-500/20' : 'border-transparent group-hover:border-indigo-400'}`}>
+                      <Thumbnail
+                        page={p}
+                        pageIndex={idx}
+                        isActive={currentPage === idx}
+                        onClick={() => { }}
+                        className="p-0 border-none mb-0 bg-transparent"
+                        showPageNumber={false}
+                        targetWidth={gridThumbnailSize}
+                      />
+                      <div className="absolute inset-0 bg-indigo-600/0 group-hover:bg-indigo-600/5 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                        <div className="bg-indigo-600 text-white px-4 py-2 rounded-full text-xs font-black shadow-xl scale-90 group-hover:scale-100 transition-all">
+                          {t('VIEW PAGE')}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-center gap-2">
+                      <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-md transition-colors ${currentPage === idx ? 'bg-indigo-600 text-white' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200'}`}>
+                        {t('Page')} {idx + 1}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="w-full min-w-fit pb-12 flex items-center justify-center min-h-full">
+              {readerMode ? (
+                <div className="flex items-center justify-center h-full w-full animate-fade-in relative px-12 group">
+                  <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+
+                  {/* Floating Nav: Left */}
+                  <button
+                    disabled={currentPage <= 0}
+                    onClick={() => flipBookRef.current?.pageFlip().flipPrev()}
+                    className="absolute left-4 z-50 p-4 bg-white/10 hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20 backdrop-blur-md rounded-full text-slate-400 hover:text-indigo-500 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-0 pointer-events-auto border border-white/20 shadow-xl"
+                  >
+                    <ChevronLeft size={32} />
+                  </button>
+
+
+                  {(() => {
+                    // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
+                    const containerHeight = scrollContainerRef.current?.clientHeight || window.innerHeight;
+                    // Use most of the available height - adjust for full screen
+                    const verticalPadding = fullScreen ? 20 : 60;
+                    const availableHeight = containerHeight - verticalPadding;
+
+                    // Calculate width based on max page aspect ratio, allowing it to scale larger
+                    const flipbookWidth = Math.round((maxPageDimensions.width / maxPageDimensions.height) * availableHeight * scale);
+                    // Use nearly all available height for better readability
+                    const flipbookHeight = Math.round(availableHeight * scale);
+                    // Calculate the scale needed to fit the original page into the flipbook dimensions
+                    // Increase render resolution multiplier for sharper text
+                    const renderScale = Math.min(flipbookWidth / maxPageDimensions.width, flipbookHeight / maxPageDimensions.height) * (window.devicePixelRatio || 1);
+
+                    return (
+                      <HTMLFlipBook
+                        key={`${readerMode}-${scale}-${rotation}`}
+                        width={flipbookWidth}
+                        height={flipbookHeight}
+                        size="fixed"
+                        minWidth={100}
+                        maxWidth={5000}
+                        minHeight={100}
+                        maxHeight={5000}
+                        maxShadowOpacity={0.5}
+                        showCover={true}
+                        mobileScrollSupport={false}
+                        className="mx-auto shadow-[0_40px_80px_rgba(0,0,0,0.6)]"
+                        ref={flipBookRef}
+                        onFlip={(e) => {
+                          setCurrentPage(e.data);
+                          setPageInput((e.data + 1).toString());
+                        }}
+                        style={{ backgroundColor: 'transparent', margin: 'auto' }}
+                        usePortrait={false}
+                        startZIndex={0}
+                        autoSize={false}
+                        clickEventForward={true}
+                        useMouseEvents={true}
+                        swipeDistance={30}
+                        showPageCorners={true}
+                        disableFlipByClick={false}
+                        flippingTime={800}
+                        drawShadow={true}
+                      >
+                        {pages.map((p, idx) => (
+                          <div key={idx} className="bg-white shadow-inner overflow-hidden">
+                            <PdfPage
+                              page={p}
+                              pageIndex={idx}
+                              scale={renderScale}
+                              rotation={rotation}
+                              isSigningMode={isSigningMode}
+                              isNightMode={isNightMode}
+                              isGrayscale={isGrayscale}
+                              signatureData={signatureData}
+                              pendingSignatures={pendingSignatures}
+                              onPageClick={handlePageClick}
+                              onUpdatePending={updatePendingSignature}
+                              onRemovePending={removePendingSignature}
+                              isReaderMode={true}
+                              searchResults={searchResults}
+                              isTextMode={isTextMode}
+                              textAnnotations={textAnnotations}
+                              onTextClick={handleTextClick}
+                              onUpdateText={updateTextAnnotation}
+                              onRemoveText={removeTextAnnotation}
+                              selectedTextId={selectedTextId}
+                              onSelectText={setSelectedTextId}
+                              editingTextId={editingTextId}
+                              onEditText={setEditingTextId}
+                              pdfDoc={pdfDoc}
+                            />
+                          </div>
+                        ))}
+                      </HTMLFlipBook>
+                    );
+                  })()}
+
+                  {/* Floating Nav: Right */}
+                  <button
+                    disabled={currentPage >= pages.length - 1}
+                    onClick={() => flipBookRef.current?.pageFlip().flipNext()}
+                    className="absolute right-4 z-50 p-4 bg-white/10 hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20 backdrop-blur-md rounded-full text-slate-400 hover:text-indigo-500 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-0 pointer-events-auto border border-white/20 shadow-xl"
+                  >
+                    <ChevronRight size={32} />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className={`grid pb-12 mx-auto`}
+                  style={{
+                    gridTemplateColumns: `repeat(${columns}, auto)`,
+                    gap: '5rem',
+                    justifyContent: 'center',
+                    alignItems: 'start',
+                    width: 'fit-content',
+                    minWidth: '100%'
+                  }}
+                >
+                  {pages.map((p, idx) => (
+                    <div key={idx} className="flex justify-center min-w-0">
+                      <PdfPage
+                        page={p}
+                        pageIndex={idx}
+                        scale={scale}
+                        rotation={rotation}
+                        isSigningMode={isSigningMode}
+                        isNightMode={isNightMode}
+                        isGrayscale={isGrayscale}
+                        signatureData={signatureData}
+                        pendingSignatures={pendingSignatures}
+                        onPageClick={handlePageClick}
+                        onUpdatePending={updatePendingSignature}
+                        onRemovePending={removePendingSignature}
+                        isReaderMode={false}
+                        searchResults={searchResults}
+                        isTextMode={isTextMode}
+                        textAnnotations={textAnnotations}
+                        onTextClick={handleTextClick}
+                        onUpdateText={updateTextAnnotation}
+                        onRemoveText={removeTextAnnotation}
+                        selectedTextId={selectedTextId}
+                        onSelectText={setSelectedTextId}
+                        editingTextId={editingTextId}
+                        onEditText={setEditingTextId}
+                        pdfDoc={pdfDoc}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Global Floating Action: Finish Text Annotations */}
@@ -3396,21 +3490,62 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             {/* View Mode Controls */}
             <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'border-b border-white/20 pb-4 w-full justify-center'
               }`}>
+              <div className={`flex items-center gap-1 ${isGridView ? 'bg-white/10 p-1 rounded-xl' : ''}`}>
+                <button
+                  onClick={() => {
+                    setIsGridView(!isGridView);
+                    if (!isGridView) {
+                      setReaderMode(false);
+                      setIsSidebarOpen(false);
+                    }
+                  }}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                  title={t('Thumbnail Grid Mode')}
+                >
+                  <LayoutGrid size={18} />
+                  <span className="text-xs font-bold hidden lg:inline">{t('Grid')}</span>
+                </button>
+                {isGridView && (
+                  <div className="flex items-center gap-1 pl-1 border-l border-white/20">
+                    <button
+                      onClick={() => setGridThumbnailSize(s => Math.max(100, s - 50))}
+                      className="p-1.5 hover:bg-white/20 rounded-lg transition-all"
+                      title={t('Zoom Out Thumbnails')}
+                    >
+                      <MinusIcon size={14} />
+                    </button>
+                    <button
+                      onClick={() => setGridThumbnailSize(s => Math.min(500, s + 50))}
+                      className="p-1.5 hover:bg-white/20 rounded-lg transition-all"
+                      title={t('Zoom In Thumbnails')}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
               <button
-                onClick={() => setReaderMode(!readerMode)}
+                onClick={() => {
+                  setReaderMode(!readerMode);
+                  if (!readerMode) setIsGridView(false);
+                }}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
                 title={t('Reader Mode (Book View)')}
               >
                 <BookOpen size={18} />
-                <span className="text-xs font-bold hidden sm:inline">{t('Book')}</span>
+                <span className="text-xs font-bold hidden lg:inline">{t('Book')}</span>
               </button>
               <button
-                onClick={() => setColumns(columns === 2 ? 1 : 2)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${columns === 2 ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                onClick={() => {
+                  setColumns(columns === 2 ? 1 : 2);
+                  setIsGridView(false);
+                  setReaderMode(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${columns === 2 && !isGridView && !readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
                 title={t('Two Page View')}
               >
                 <Layout size={18} />
-                <span className="text-xs font-bold hidden sm:inline">{columns === 2 ? '2' : '1'}</span>
+                <span className="text-xs font-bold hidden lg:inline">{columns === 2 ? '2' : '1'}</span>
               </button>
             </div>
 
