@@ -57,6 +57,7 @@ export default function App() {
     return (savedTool as ToolType) || ToolType.VIEW;
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { isInstallable } = usePWA();
 
@@ -212,10 +213,11 @@ export default function App() {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
+        onResizingChange={setIsSidebarResizing}
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col h-full h-0 min-h-0 transition-all duration-300 overflow-hidden relative">
+      <div className={`flex-1 flex flex-col h-full h-0 min-h-0 transition-all duration-300 overflow-hidden relative ${isSidebarResizing ? 'transition-none' : ''}`}>
         {/* Mobile Header */}
         <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 sticky top-0 z-30 transition-colors duration-200">
           <div className="flex flex-col gap-4">
