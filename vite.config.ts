@@ -57,7 +57,8 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpeg,mjs}'], // Always cache assets even in dev for easier debugging
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // increased to 10MB as some PDF workers are large
           cleanupOutdatedCaches: true,
-          sourcemap: false
+          sourcemap: false,
+          inlineWorkboxRuntime: true
         },
         devOptions: {
           enabled: true,

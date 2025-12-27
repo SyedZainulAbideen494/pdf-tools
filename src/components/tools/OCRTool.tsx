@@ -21,7 +21,6 @@ import {
     Search,
     StopCircle,
     RotateCw,
-    RotateCw,
     Zap,
     Sparkles,
     RefreshCw
