@@ -1955,9 +1955,6 @@
         "tech_item3_desc": "Unpacks the Cryptographic Message Syntax container to access the signer's public key.",
         "tech_item4": "X.509 Analysis",
         "tech_item4_desc": "Reads the standard identity fields (CN, O, OU) from the embedded certificate.",
-        "Black & White": "Black & White",
-        "Document Properties": "Document Properties",
-        "Toggle Orientation": "Toggle Orientation",
-        "Toolbar Color": "Toolbar Color"
+        "Black & White": "Black & White"
     }
 }

@@ -1514,17 +1514,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   const [showControls, setShowControls] = useState(true);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Fullscreen Toolbar Position (draggable) - Load from localStorage
-  const [toolbarPosition, setToolbarPosition] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pdfGatorToolbarPosition');
-      return saved ? JSON.parse(saved) : { x: 0, y: 0 };
-    } catch {
-      return { x: 0, y: 0 };
-    }
-  });
+  // Fullscreen Toolbar Position (draggable) - NOT persisted, resets to center
+  const [toolbarPosition, setToolbarPosition] = useState({ x: 0, y: 0 });
   const [isDraggingToolbar, setIsDraggingToolbar] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  // Toolbar Color - Load from localStorage
   const [toolbarColor, setToolbarColor] = useState(() => {
     try {
       return localStorage.getItem('pdfGatorToolbarColor') || '#1e293b';
@@ -1532,6 +1527,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       return '#1e293b';
     }
   });
+
+  // Toolbar Orientation - Load from localStorage
   const [toolbarOrientation, setToolbarOrientation] = useState<'horizontal' | 'vertical'>(() => {
     try {
       return (localStorage.getItem('pdfGatorToolbarOrientation') as 'horizontal' | 'vertical') || 'horizontal';
@@ -1540,15 +1537,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   });
 
-  // Persist toolbar settings to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('pdfGatorToolbarPosition', JSON.stringify(toolbarPosition));
-    } catch (error) {
-      console.error('Failed to save toolbar position:', error);
-    }
-  }, [toolbarPosition]);
-
+  // Persist toolbar color to localStorage
   useEffect(() => {
     try {
       localStorage.setItem('pdfGatorToolbarColor', toolbarColor);
@@ -1557,6 +1546,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   }, [toolbarColor]);
 
+  // Persist toolbar orientation to localStorage
   useEffect(() => {
     try {
       localStorage.setItem('pdfGatorToolbarOrientation', toolbarOrientation);
@@ -1564,7 +1554,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       console.error('Failed to save toolbar orientation:', error);
     }
   }, [toolbarOrientation]);
-
 
   // Pan Mode (Ctrl + Drag)
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
