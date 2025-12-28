@@ -72,7 +72,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign' | 'color-picker' | 'blur' | 'glossy';
+type AnnotationType = 'pen' | 'highlighter' | 'text' | 'advanced-text' | 'rect' | 'circle' | 'arrow' | 'double-arrow' | 'line' | 'rect-filled' | 'circle-filled' | 'checkmark' | 'cross' | 'numbering' | 'emoji' | 'image' | 'eraser' | 'select' | 'stamp' | 'sign' | 'color-picker' | 'blur';
 
 interface SearchHighlight {
     pageIndex: number;
@@ -187,19 +187,7 @@ interface BlurAnnotation extends BaseAnnotation {
     label?: string;
 }
 
-interface GlassAnnotation extends BaseAnnotation {
-    type: 'glossy';
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    opacity: number;
-    color: string;
-    intensity: number; // 0 to 1
-    distortion: number; // 0 to 1
-}
-
-type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | AdvancedTextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation | BlurAnnotation | GlassAnnotation;
+type Annotation = PathAnnotation | ShapeAnnotation | TextAnnotation | AdvancedTextAnnotation | ImageAnnotation | NumberingAnnotation | EmojiAnnotation | BlurAnnotation;
 
 const EMOJI_CATEGORIES = [
     {
@@ -541,7 +529,6 @@ export const AnnotateTool: React.FC = () => {
             case 'emoji':
             case 'sign':
             case 'blur':
-            case 'glossy':
                 return 'cursor-crosshair';
             default:
                 return 'cursor-default';
@@ -844,7 +831,7 @@ export const AnnotateTool: React.FC = () => {
             saveToUndo();
             setIsDrawing(true);
             setCurrentPath([{ x, y }]);
-        } else if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled', 'blur', 'glossy'].includes(activeTool)) {
+        } else if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled', 'blur'].includes(activeTool)) {
             saveToUndo();
             setDragStart({ x, y });
             if (activeTool === 'blur') {
@@ -856,26 +843,10 @@ export const AnnotateTool: React.FC = () => {
                     y,
                     width: 0,
                     height: 0,
-                    blurAmount: 30,
-                    opacity: 0.95,
+                    blurAmount: 20,
+                    opacity: 1.0,
                     style: 'smooth',
                     label: 'BLURRED'
-                };
-                setAnnotations(prev => [...prev, newAnnotation]);
-                setSelectedId(newAnnotation.id);
-            } else if (activeTool === 'glossy') {
-                const newAnnotation: GlassAnnotation = {
-                    id: Math.random().toString(36).substr(2, 9),
-                    type: 'glossy',
-                    pageIndex,
-                    x,
-                    y,
-                    width: 0,
-                    height: 0,
-                    opacity: 0.7,
-                    color: '#ffffff',
-                    intensity: 0.6,
-                    distortion: 0.3
                 };
                 setAnnotations(prev => [...prev, newAnnotation]);
                 setSelectedId(newAnnotation.id);
@@ -1298,7 +1269,7 @@ export const AnnotateTool: React.FC = () => {
         }
 
         // Deselect shape tools after drawing is complete (on mouse up)
-        if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled', 'blur', 'glossy'].includes(activeTool)) {
+        if (['rect', 'circle', 'arrow', 'double-arrow', 'line', 'rect-filled', 'circle-filled', 'blur'].includes(activeTool)) {
             setActiveTool('select');
         }
 
@@ -1327,6 +1298,45 @@ export const AnnotateTool: React.FC = () => {
 
             // 2. Load into pdf-lib
             const pdfLibDoc = await PDFDocument.load(basePdfBuffer);
+
+            // 2.1. Surgical Flattening for Privacy: If a page has a blur, we MUST remove the underlying text content
+            // to prevent text extraction. We do this by rasterizing the ORIGINAL page and replacing the content.
+            const blurPageIndices = Array.from(new Set(annotations.filter(a => a.type === 'blur').map(a => a.pageIndex))) as number[];
+
+            for (const pageIdx of blurPageIndices) {
+                const pdfJsPage = pages[pageIdx];
+                if (!pdfJsPage) continue;
+
+                // Create a high-res raster of the original page content
+                const renderScale = 3.0; // ~216 DPI (High quality print grade)
+                const canvas = document.createElement('canvas');
+                const viewport = pdfJsPage.getViewport({ scale: renderScale });
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const ctx = canvas.getContext('2d');
+
+                if (ctx) {
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    await pdfJsPage.render({ canvasContext: ctx, viewport }).promise;
+
+                    const pageImgData = canvas.toDataURL('image/jpeg', 0.92);
+                    const embeddedPageImg = await pdfLibDoc.embedJpg(pageImgData);
+
+                    const originalPage = pdfLibDoc.getPage(pageIdx);
+                    const { width, height } = originalPage.getSize();
+
+                    // Replace the page with a clean one containing only the image
+                    // This is the CRITICAL STEP: removing the vector text stream
+                    pdfLibDoc.removePage(pageIdx);
+                    const newPage = pdfLibDoc.insertPage(pageIdx, [width, height]);
+
+                    newPage.drawImage(embeddedPageImg, {
+                        x: 0, y: 0, width, height
+                    });
+                }
+            }
+
             const pdfPages = pdfLibDoc.getPages();
 
             for (const ann of annotations) {
@@ -1513,15 +1523,92 @@ export const AnnotateTool: React.FC = () => {
                     page.drawImage(img, { x: ann.x, y: height - ann.y - ann.height, width: ann.width, height: ann.height });
                 } else if (ann.type === 'blur') {
                     const blurAnn = ann as BlurAnnotation;
-                    // Draw a semi-transparent block to obscure content
-                    page.drawRectangle({
-                        x: ann.x,
-                        y: height - ann.y - ann.height,
-                        width: ann.width,
-                        height: ann.height,
-                        color: blurAnn.style === 'pixel' ? rgb(0, 0, 0) : (blurAnn.style === 'frosted' ? rgb(1, 1, 1) : rgb(0.9, 0.92, 0.95)),
-                        opacity: blurAnn.opacity > 0.9 ? 0.98 : blurAnn.opacity // Force high opacity for better redaction
-                    });
+                    const pdfJsPage = pages[ann.pageIndex];
+
+                    if (pdfJsPage) {
+                        try {
+                            const renderScale = 2.0; // Resolution for blur source
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.max(1, blurAnn.width * renderScale);
+                            canvas.height = Math.max(1, blurAnn.height * renderScale);
+                            const ctx = canvas.getContext('2d', { alpha: false });
+
+                            if (ctx) {
+                                const viewport = pdfJsPage.getViewport({ scale: renderScale });
+                                // Shift the rendering so the target area is at (0,0) on our small canvas
+                                ctx.setTransform(1, 0, 0, 1, -blurAnn.x * renderScale, -blurAnn.y * renderScale);
+
+                                await pdfJsPage.render({
+                                    canvasContext: ctx,
+                                    viewport: viewport,
+                                    background: 'white'
+                                }).promise;
+
+                                // Create output canvas for filtering
+                                const outputCanvas = document.createElement('canvas');
+                                outputCanvas.width = canvas.width;
+                                outputCanvas.height = canvas.height;
+                                const oCtx = outputCanvas.getContext('2d');
+
+                                if (oCtx) {
+                                    if (blurAnn.style === 'pixel') {
+                                        const pixScale = 0.1;
+                                        const pixCanvas = document.createElement('canvas');
+                                        pixCanvas.width = Math.max(1, canvas.width * pixScale);
+                                        pixCanvas.height = Math.max(1, canvas.height * pixScale);
+                                        const pCtx = pixCanvas.getContext('2d');
+                                        if (pCtx) {
+                                            pCtx.imageSmoothingEnabled = false;
+                                            pCtx.drawImage(canvas, 0, 0, pixCanvas.width, pixCanvas.height);
+                                            oCtx.imageSmoothingEnabled = false;
+                                            oCtx.drawImage(pixCanvas, 0, 0, outputCanvas.width, outputCanvas.height);
+                                        }
+                                    } else {
+                                        // Standard or Frosted Blur
+                                        oCtx.filter = `blur(${(blurAnn.blurAmount || 20) * (renderScale / 2)}px)`;
+                                        oCtx.drawImage(canvas, 0, 0);
+
+                                        if (blurAnn.style === 'frosted') {
+                                            oCtx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                                            oCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+                                        }
+                                    }
+
+                                    const imgData = outputCanvas.toDataURL('image/jpeg', 0.8);
+                                    const embeddedImg = await pdfLibDoc.embedJpg(imgData);
+
+                                    // 1. Draw solid background to block text selection/visibility completely
+                                    page.drawRectangle({
+                                        x: ann.x,
+                                        y: height - ann.y - ann.height,
+                                        width: ann.width,
+                                        height: ann.height,
+                                        color: blurAnn.style === 'pixel' ? rgb(0, 0, 0) : (blurAnn.style === 'frosted' ? rgb(1, 1, 1) : rgb(0.9, 0.92, 0.95)),
+                                        opacity: 1.0
+                                    });
+
+                                    // 2. Draw the blurred image on top
+                                    page.drawImage(embeddedImg, {
+                                        x: ann.x,
+                                        y: height - ann.y - ann.height,
+                                        width: ann.width,
+                                        height: ann.height,
+                                        opacity: 1.0
+                                    });
+                                }
+                            }
+                        } catch (err) {
+                            console.warn('High quality blur failed, falling back to basic box', err);
+                            page.drawRectangle({
+                                x: ann.x,
+                                y: height - ann.y - ann.height,
+                                width: ann.width,
+                                height: ann.height,
+                                color: blurAnn.style === 'pixel' ? rgb(0, 0, 0) : (blurAnn.style === 'frosted' ? rgb(1, 1, 1) : rgb(0.9, 0.92, 0.95)),
+                                opacity: 1.0
+                            });
+                        }
+                    }
 
                     if (blurAnn.label) {
                         try {
@@ -1537,40 +1624,6 @@ export const AnnotateTool: React.FC = () => {
                                 opacity: 0.8
                             });
                         } catch (e) { console.warn('Could not draw blur label', e); }
-                    }
-                } else if (ann.type === 'glossy') {
-                    const glassAnn = ann as GlassAnnotation;
-                    // Realistic layered glass in PDF
-                    page.drawRectangle({
-                        x: ann.x,
-                        y: height - ann.y - ann.height,
-                        width: ann.width,
-                        height: ann.height,
-                        color: rgb(1, 1, 1),
-                        opacity: glassAnn.opacity * 0.4,
-                        borderColor: rgb(1, 1, 1),
-                        borderWidth: 1.5
-                    });
-
-                    // Top highlight line
-                    page.drawLine({
-                        start: { x: ann.x + 5, y: height - ann.y - 5 },
-                        end: { x: ann.x + ann.width - 5, y: height - ann.y - 5 },
-                        color: rgb(1, 1, 1),
-                        thickness: 2,
-                        opacity: glassAnn.opacity * 0.5
-                    });
-
-                    // Subtle inner "convex" simulation using a smaller centered rectangle
-                    if (glassAnn.distortion > 0) {
-                        page.drawRectangle({
-                            x: ann.x + 5,
-                            y: height - ann.y - ann.height + 5,
-                            width: ann.width - 10,
-                            height: ann.height - 10,
-                            color: rgb(1, 1, 1),
-                            opacity: glassAnn.opacity * 0.1,
-                        });
                     }
                 }
             }
@@ -2111,7 +2164,6 @@ export const AnnotateTool: React.FC = () => {
                                 { id: 'color-picker', icon: Pipette, label: 'Color Picker' },
                                 { id: 'image', icon: ImageIcon, label: 'Add Image' },
                                 { id: 'blur', icon: EyeOff, label: 'Blur Tool' },
-                                { id: 'glossy', icon: Layers, label: 'Glass Overlay' },
                                 { id: 'eraser', icon: Eraser, label: 'Eraser' }
                             ].map(tool => (
                                 <button
@@ -2385,8 +2437,8 @@ export const AnnotateTool: React.FC = () => {
 
                                     {/* --- INTERACTION LAYER --- */}
                                     <div className="absolute inset-0 pointer-events-none">
-                                        {/* HTML Overlay for Blur and Glass Filters */}
-                                        {annotations.filter(a => a.pageIndex === idx && (a.type === 'blur' || a.type === 'glossy')).map(ann => (
+                                        {/* HTML Overlay for Blur Filters */}
+                                        {annotations.filter(a => a.pageIndex === idx && (a.type === 'blur')).map(ann => (
                                             <div
                                                 key={ann.id}
                                                 onClick={(e) => {
@@ -2399,45 +2451,15 @@ export const AnnotateTool: React.FC = () => {
                                                     top: ann.y * scale,
                                                     width: ann.width * scale,
                                                     height: ann.height * scale,
-                                                    borderRadius: ann.type === 'glossy' ? '12px' : '2px',
+                                                    borderRadius: '2px',
                                                     overflow: 'hidden',
-                                                    backdropFilter: ann.type === 'blur'
-                                                        ? `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`
-                                                        : `blur(${((ann as GlassAnnotation).intensity || 0.5) * 40}px) saturate(${(100 + ((ann as GlassAnnotation).intensity || 0.5) * 150)}%) brightness(${(1 + ((ann as GlassAnnotation).intensity || 0.5) * 0.3)})`,
-                                                    WebkitBackdropFilter: ann.type === 'blur'
-                                                        ? `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`
-                                                        : `blur(${((ann as GlassAnnotation).intensity || 0.5) * 40}px) saturate(${(100 + ((ann as GlassAnnotation).intensity || 0.5) * 150)}%) brightness(${(1 + ((ann as GlassAnnotation).intensity || 0.5) * 0.3)})`,
-                                                    background: ann.type === 'blur'
-                                                        ? ((ann as BlurAnnotation).style === 'pixel' ? 'rgba(0,0,0,0.1)' : ((ann as BlurAnnotation).style === 'frosted' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.2)'))
-                                                        : `linear-gradient(135deg, rgba(255,255,255,${0.4 * (ann.opacity || 0.6)}), rgba(255,255,255,${0.1 * (ann.opacity || 0.6)}))`,
-                                                    border: ann.type === 'blur' ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(255,255,255,0.3)',
-                                                    boxShadow: ann.type === 'glossy' ? `inset 0 0 0 1px rgba(255,255,255,0.4), 0 4px 15px rgba(0,0,0,0.1)` : 'none'
+                                                    backdropFilter: `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`,
+                                                    WebkitBackdropFilter: `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`,
+                                                    background: (ann as BlurAnnotation).style === 'pixel' ? 'rgba(0,0,0,0.1)' : ((ann as BlurAnnotation).style === 'frosted' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.2)'),
+                                                    border: '1px solid rgba(255,255,255,0.1)',
+                                                    boxShadow: 'none'
                                                 }}
                                             >
-                                                {/* Convex Bulge Simulation Overlay */}
-                                                {ann.type === 'glossy' && (
-                                                    <div
-                                                        className="absolute inset-0 pointer-events-none"
-                                                        style={{
-                                                            background: `radial-gradient(circle at center, transparent 0%, rgba(255,255,255,${(ann as GlassAnnotation).distortion * 0.2}) 100%)`,
-                                                            transform: `scale(${1 + (ann as GlassAnnotation).distortion * 0.05})`,
-                                                            opacity: 0.6
-                                                        }}
-                                                    />
-                                                )}
-
-                                                {/* Glossy Reflection Effect */}
-                                                {ann.type === 'glossy' && (
-                                                    <div
-                                                        className="absolute inset-0 pointer-events-none opacity-30"
-                                                        style={{
-                                                            background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.8) 45%, rgba(255,255,255,0.8) 55%, transparent 60%)',
-                                                            backgroundSize: '200% 100%',
-                                                            animation: 'shimmer 5s infinite linear'
-                                                        }}
-                                                    />
-                                                )}
-
                                                 {/* Blur Content / Label */}
                                                 {ann.type === 'blur' && (ann as BlurAnnotation).style === 'pixel' && (
                                                     <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(black 1px, transparent 0)', backgroundSize: '4px 4px' }} />
@@ -2846,7 +2868,6 @@ export const AnnotateTool: React.FC = () => {
                                         {activeTool === 'sign' && <Stamp size={20} />}
                                         {activeTool === 'eraser' && <Eraser size={20} />}
                                         {activeTool === 'blur' && <EyeOff size={20} />}
-                                        {activeTool === 'glossy' && <Layers size={20} />}
                                     </div>
                                     <div className="font-bold capitalize">{activeTool === 'sign' ? 'Signature' : activeTool === 'advanced-text' ? 'Professional Text' : activeTool === 'text' ? 'Basic Text' : activeTool.replace('-', ' ')} Tool</div>
                                 </div>
@@ -2862,7 +2883,7 @@ export const AnnotateTool: React.FC = () => {
 
                             <div className="space-y-6">
 
-                                {!(activeTool === 'text' || activeTool === 'advanced-text' || (selectedId && (annotations.find(a => a.id === selectedId)?.type === 'text' || annotations.find(a => a.id === selectedId)?.type === 'advanced-text' || annotations.find(a => a.id === selectedId)?.type === 'blur' || annotations.find(a => a.id === selectedId)?.type === 'glossy'))) && (
+                                {!(activeTool === 'text' || activeTool === 'advanced-text' || (selectedId && (annotations.find(a => a.id === selectedId)?.type === 'text' || annotations.find(a => a.id === selectedId)?.type === 'advanced-text' || annotations.find(a => a.id === selectedId)?.type === 'blur'))) && (
                                     <div className="space-y-3">
                                         <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Brush Size</label>
                                         <input
@@ -2901,12 +2922,12 @@ export const AnnotateTool: React.FC = () => {
                                             <div className="flex justify-between items-center">
                                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Blur Amount</label>
                                                 <span className="text-[10px] font-bold text-slate-600">
-                                                    {(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.blurAmount || 15)}px
+                                                    {(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.blurAmount || 20)}px
                                                 </span>
                                             </div>
                                             <input
                                                 type="range" min="5" max="50" step="1"
-                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.blurAmount || 15)}
+                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.blurAmount || 20)}
                                                 onChange={(e) => {
                                                     const val = parseInt(e.target.value);
                                                     if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, blurAmount: val } : ann) as any);
@@ -2931,63 +2952,6 @@ export const AnnotateTool: React.FC = () => {
                                     </div>
                                 )}
 
-                                {(activeTool === 'glossy' || (selectedId && annotations.find(a => a.id === selectedId)?.type === 'glossy')) && (
-                                    <div className="space-y-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                                        <div className="space-y-3">
-                                            <div className="flex justify-between items-center">
-                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Glass Intensity</label>
-                                                <span className="text-[10px] font-bold text-slate-600">
-                                                    {Math.round(((selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.intensity) || 0.5) * 100)}%
-                                                </span>
-                                            </div>
-                                            <input
-                                                type="range" min="0" max="1" step="0.1"
-                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.intensity) || 0.5}
-                                                onChange={(e) => {
-                                                    const val = parseFloat(e.target.value);
-                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, intensity: val } : ann) as any);
-                                                }}
-                                                className="w-full accent-indigo-600"
-                                            />
-                                        </div>
-
-                                        <div className="space-y-3">
-                                            <div className="flex justify-between items-center">
-                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Convex Bulge</label>
-                                                <span className="text-[10px] font-bold text-slate-600">
-                                                    {Math.round(((selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.distortion) || 0.3) * 100)}%
-                                                </span>
-                                            </div>
-                                            <input
-                                                type="range" min="0" max="1" step="0.1"
-                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.distortion) || 0.3}
-                                                onChange={(e) => {
-                                                    const val = parseFloat(e.target.value);
-                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, distortion: val } : ann) as any);
-                                                }}
-                                                className="w-full accent-indigo-600"
-                                            />
-                                        </div>
-
-                                        <div className="space-y-3">
-                                            <div className="flex justify-between items-center">
-                                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Opacity</label>
-                                                <span className="text-[10px] font-bold text-slate-600">
-                                                    {Math.round(((selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.opacity) || 0.6) * 100)}%
-                                                </span>
-                                            </div>
-                                            <input
-                                                type="range" min="0.1" max="1" step="0.1"
-                                                value={(selectedId && (annotations.find(a => a.id === selectedId) as GlassAnnotation)?.opacity) || 0.6}
-                                                onChange={(e) => {
-                                                    const val = parseFloat(e.target.value);
-                                                    if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, opacity: val } : ann) as any);
-                                                }}
-                                                className="w-full accent-indigo-600"
-                                            />
-                                        </div>
-                                    </div>
-                                )}
 
                                 {(activeTool === 'text' || (selectedId && annotations.find(a => a.id === selectedId)?.type === 'text')) && (
                                     <div className="space-y-3">
