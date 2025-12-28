@@ -2874,30 +2874,89 @@ export const applyFullModificationsToPdf = async (
     const g = parseInt(ann.color.slice(3, 5), 16) / 255;
     const b = parseInt(ann.color.slice(5, 7), 16) / 255;
 
+    const rotation = ann.rotation || 0;
+    const angleRad = -(rotation * Math.PI / 180);
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
+    const opacity = ann.opacity !== undefined ? ann.opacity : 1;
+
     const lines = ann.text.split('\n');
     lines.forEach((line, index) => {
       const lh = ann.lineHeight || 1;
-      const yPos = ann.y - (ann.fontSize * 0.75) - (index * ann.fontSize * lh);
+      const verticalOffset = -(ann.fontSize * 0.75) - (index * ann.fontSize * lh);
+
+      const lineXOffset = -verticalOffset * sin;
+      const lineYOffset = verticalOffset * cos;
+
+      const lineStartX = ann.x + lineXOffset;
+      const lineStartY = ann.y + lineYOffset;
 
       if (ann.letterSpacing === 0) {
         page.drawText(line, {
-          x: ann.x,
-          y: yPos,
+          x: lineStartX,
+          y: lineStartY,
           size: ann.fontSize,
           font: selectedFont,
           color: rgb(r, g, b),
+          opacity: opacity,
+          rotate: degrees(-rotation)
         });
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const textWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+
+          const startX = lineStartX + (0 * cos - uOffset * sin);
+          const startY = lineStartY + (0 * sin + uOffset * cos);
+
+          const endX = lineStartX + (textWidth * cos - uOffset * sin);
+          const endY = lineStartY + (textWidth * sin + uOffset * cos);
+
+          page.drawLine({
+            start: { x: startX, y: startY },
+            end: { x: endX, y: endY },
+            thickness: uThick,
+            color: rgb(r, g, b),
+            opacity: opacity
+          });
+        }
       } else {
-        let currentX = ann.x;
+        let currentDist = 0;
         for (const char of line) {
+          const charOffsetX = currentDist * cos;
+          const charOffsetY = currentDist * sin;
+
           page.drawText(char, {
-            x: currentX,
-            y: yPos,
+            x: lineStartX + charOffsetX,
+            y: lineStartY + charOffsetY,
             size: ann.fontSize,
             font: selectedFont,
             color: rgb(r, g, b),
+            opacity: opacity,
+            rotate: degrees(-rotation)
           });
-          currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+          currentDist += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+        }
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const totalWidth = currentDist - ann.letterSpacing;
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+
+          const startX = lineStartX + (0 * cos - uOffset * sin);
+          const startY = lineStartY + (0 * sin + uOffset * cos);
+
+          const endX = lineStartX + (totalWidth * cos - uOffset * sin);
+          const endY = lineStartY + (totalWidth * sin + uOffset * cos);
+
+          page.drawLine({
+            start: { x: startX, y: startY },
+            end: { x: endX, y: endY },
+            thickness: uThick,
+            color: rgb(r, g, b),
+            opacity: opacity
+          });
         }
       }
     });

@@ -9,7 +9,7 @@ import {
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, LayoutGrid, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
-  Bold, Italic, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
+  Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play
@@ -48,6 +48,7 @@ interface TextAnnotation {
   lineHeight: number;
   isBold?: boolean;
   isItalic?: boolean;
+  isUnderline?: boolean;
   textAlign?: 'left' | 'center' | 'right';
   backgroundColor?: string;
   opacity?: number;
@@ -586,6 +587,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                 lineHeight: textAnn.lineHeight,
                 fontWeight: textAnn.isBold ? 'bold' : 'normal',
                 fontStyle: textAnn.isItalic ? 'italic' : 'normal',
+                textDecoration: textAnn.isUnderline ? 'underline' : 'none',
                 textAlign: textAnn.textAlign || 'left',
                 backgroundColor: textAnn.backgroundColor || 'transparent',
                 opacity: textAnn.opacity !== undefined ? textAnn.opacity : 1,
@@ -633,6 +635,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     lineHeight: textAnn.lineHeight,
                     fontWeight: textAnn.isBold ? 'bold' : 'normal',
                     fontStyle: textAnn.isItalic ? 'italic' : 'normal',
+                    textDecoration: textAnn.isUnderline ? 'underline' : 'none',
                     textAlign: textAnn.textAlign || 'left',
                   }}
                   rows={Math.max(1, textAnn.text.split('\n').length)}
@@ -1596,6 +1599,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     lineHeight: 1.0,
     isBold: false,
     isItalic: false,
+    isUnderline: false,
     textAlign: 'left' as const,
     backgroundColor: 'transparent',
     opacity: 1,
@@ -2221,7 +2225,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             fontFamily: ann.fontFamily,
             color: ann.color,
             letterSpacing: ann.letterSpacing,
-            lineHeight: ann.lineHeight
+            lineHeight: ann.lineHeight,
+            isBold: ann.isBold,
+            isItalic: ann.isItalic,
+            isUnderline: ann.isUnderline,
+            rotation: ann.rotation,
+            opacity: ann.opacity
           })),
         pendingSignatures.map(s => ({
           pngImageBase64: s.dataUrl,
@@ -2294,7 +2303,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       const formattedText = textAnnotations
         .filter(ann => ann.text.trim().length > 0)
         .map(ann => ({
-          ...ann
+          ...ann,
+          rotation: ann.rotation,
+          opacity: ann.opacity
         }));
 
       const newPdfBytes = await applyFullModificationsToPdf(
@@ -4286,6 +4297,17 @@ const TextControlsDialog = React.memo(({
               title={t('Italic')}
             >
               <Italic size={16} />
+            </button>
+            <button
+              onClick={() => {
+                const newUnderline = !textToolConfig.isUnderline;
+                setTextToolConfig((p: any) => ({ ...p, isUnderline: newUnderline }));
+                if (selectedTextId) updateTextAnnotation(selectedTextId, { isUnderline: newUnderline });
+              }}
+              className={`flex-1 py-1.5 rounded-lg border flex items-center justify-center transition-all ${textToolConfig.isUnderline ? 'bg-purple-600 border-purple-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'}`}
+              title={t('Underline')}
+            >
+              <Underline size={16} />
             </button>
             <div className="flex items-center bg-slate-100 dark:bg-slate-800/50 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 ml-1">
               {(['left', 'center', 'right'] as const).map((align) => (
