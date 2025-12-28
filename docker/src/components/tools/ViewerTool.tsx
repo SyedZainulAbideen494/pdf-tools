@@ -9,8 +9,9 @@ import {
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, LayoutGrid, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
-  AlignLeft, Move, StretchHorizontal, Scan,
+  Bold, Italic, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
+  Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
@@ -45,6 +46,16 @@ interface TextAnnotation {
   color: string;
   letterSpacing: number;
   lineHeight: number;
+  isBold?: boolean;
+  isItalic?: boolean;
+  textAlign?: 'left' | 'center' | 'right';
+  backgroundColor?: string;
+  opacity?: number;
+  rotation?: number;
+  padding?: number;
+  borderRadius?: number;
+  borderWidth?: number;
+  borderColor?: string;
 }
 
 interface PdfPageProps {
@@ -289,9 +300,14 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         if (textAnn && onUpdateText) {
           const viewport = page.getViewport({ scale, rotation });
           const [pdfX] = viewport.convertToPdfPoint(x, y);
-          // Scale proportional to the horizontal drag
-          const newSize = Math.max(8, (pdfX - textAnn.x) * 1.5); // 1.5 multiplier for better UX
+          const [startPdfX] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
+
+          // Use delta-based resizing to avoid sudden jumps and reduce sensitivity
+          const delta = pdfX - startPdfX;
+          const newSize = Math.max(8, textAnn.fontSize + (delta * 0.4));
+
           onUpdateText(textAnn.id, { fontSize: newSize });
+          setDragStart({ x, y });
         }
       }
     }
@@ -510,7 +526,15 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
             <div
               className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
-              onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(sig.id); }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setIsResizing(sig.id);
+                const rect = canvasRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                }
+              }}
             >
               <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
             </div>
@@ -551,18 +575,27 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           return (
             <div
               key={textAnn.id}
-              className={`absolute cursor-move group ${isSelected ? 'ring-2 ring-purple-500 ring-offset-2' : ''}`}
+              className={`absolute cursor-move group ${isSelected ? 'ring-1 ring-purple-500' : ''}`}
               style={{
                 left: vx,
                 top: textTop,
                 fontSize: `${textAnn.fontSize * scale}px`,
-                fontFamily: textAnn.fontFamily,
+                fontFamily: `${textAnn.fontFamily}, cursive, sans-serif`,
                 color: textAnn.color,
                 letterSpacing: `${textAnn.letterSpacing * scale}px`,
                 lineHeight: textAnn.lineHeight,
+                fontWeight: textAnn.isBold ? 'bold' : 'normal',
+                fontStyle: textAnn.isItalic ? 'italic' : 'normal',
+                textAlign: textAnn.textAlign || 'left',
+                backgroundColor: textAnn.backgroundColor || 'transparent',
+                opacity: textAnn.opacity !== undefined ? textAnn.opacity : 1,
+                padding: `${(textAnn.padding || 0) * scale}px`,
+                borderRadius: `${(textAnn.borderRadius || 0) * scale}px`,
+                border: textAnn.borderWidth ? `${textAnn.borderWidth * scale}px solid ${textAnn.borderColor || textAnn.color}` : 'none',
                 zIndex: isSelected ? 40 : 30,
-                transform: `rotate(${rotation}deg)`,
-                transformOrigin: 'left top'
+                transform: `rotate(${(textAnn.rotation || 0) + rotation}deg)`,
+                transformOrigin: 'left top',
+                boxSizing: 'border-box'
               }}
               onMouseDown={(e) => {
                 if (isEditing) return;
@@ -591,13 +624,16 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     }
                   }}
                   placeholder={t('Start typing here...')}
-                  className="bg-transparent border-2 border-purple-500 rounded-lg p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700"
+                  className="bg-transparent border border-purple-500 rounded-none p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700 w-full"
                   style={{
                     fontSize: `${textAnn.fontSize * scale}px`,
-                    fontFamily: textAnn.fontFamily,
+                    fontFamily: `${textAnn.fontFamily}, cursive, sans-serif`,
                     color: textAnn.color,
                     letterSpacing: `${textAnn.letterSpacing * scale}px`,
-                    lineHeight: 1, // Force exact line height for precision
+                    lineHeight: textAnn.lineHeight,
+                    fontWeight: textAnn.isBold ? 'bold' : 'normal',
+                    fontStyle: textAnn.isItalic ? 'italic' : 'normal',
+                    textAlign: textAnn.textAlign || 'left',
                   }}
                   rows={Math.max(1, textAnn.text.split('\n').length)}
                 />
@@ -607,8 +643,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     e.stopPropagation();
                     onSelectText?.(textAnn.id);
                   }}
-                  className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded ${!textAnn.text ? 'opacity-30 italic' : ''}`}
-                  style={{ lineHeight: 1 }}
+                  className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
+                  style={{ lineHeight: textAnn.lineHeight }}
                 >
                   {textAnn.text || t('Start typing here...')}
                 </div>
@@ -626,7 +662,15 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   {/* Resize Handle for Text */}
                   <div
                     className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
-                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(textAnn.id); }}
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      setIsResizing(textAnn.id);
+                      const rect = canvasRef.current?.getBoundingClientRect();
+                      if (rect) {
+                        setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                      }
+                    }}
                   >
                     <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
                   </div>
@@ -1549,7 +1593,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     fontFamily: 'Helvetica',
     color: '#000000',
     letterSpacing: 0,
-    lineHeight: 1.0
+    lineHeight: 1.0,
+    isBold: false,
+    isItalic: false,
+    textAlign: 'left' as const,
+    backgroundColor: 'transparent',
+    opacity: 1,
+    rotation: 0,
+    padding: 4,
+    borderRadius: 4,
+    borderWidth: 0,
+    borderColor: '#6366f1'
   });
 
   // Full Screen Controls Visibility
@@ -1666,22 +1720,35 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     };
   }, []);
 
-  // Handle toolbar dragging with global mouse events for smoothness
+  // Handle toolbar dragging
   useEffect(() => {
+    let animationFrameId: number;
+
     const handleGlobalMouseMove = (e: MouseEvent) => {
       if (isDraggingToolbar) {
         e.preventDefault();
-        setToolbarPosition({
-          x: e.clientX - dragStart.x,
-          y: e.clientY - dragStart.y
+
+        // Use requestAnimationFrame to smooth out re-renders during dragging
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+        }
+
+        animationFrameId = requestAnimationFrame(() => {
+          if (isDraggingToolbar) {
+            setToolbarPosition({
+              x: e.clientX - dragStart.x,
+              y: e.clientY - dragStart.y
+            });
+          }
         });
       }
     };
 
     const handleGlobalMouseUp = () => {
-      if (isDraggingToolbar) {
-        setIsDraggingToolbar(false);
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
       }
+      setIsDraggingToolbar(false);
     };
 
     if (isDraggingToolbar) {
@@ -1690,6 +1757,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
 
     return () => {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
       document.removeEventListener('mousemove', handleGlobalMouseMove);
       document.removeEventListener('mouseup', handleGlobalMouseUp);
     };
@@ -2224,15 +2294,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       const formattedText = textAnnotations
         .filter(ann => ann.text.trim().length > 0)
         .map(ann => ({
-          text: ann.text,
-          pageIndex: ann.pageIndex,
-          x: ann.x,
-          y: ann.y,
-          fontSize: ann.fontSize,
-          fontFamily: ann.fontFamily,
-          color: ann.color,
-          letterSpacing: ann.letterSpacing,
-          lineHeight: ann.lineHeight
+          ...ann
         }));
 
       const newPdfBytes = await applyFullModificationsToPdf(
@@ -2347,11 +2409,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       x, // Precise horizontal start
       y, // Precise baseline position
       text: '',
-      fontSize: textToolConfig.fontSize,
-      fontFamily: textToolConfig.fontFamily,
-      color: textToolConfig.color,
-      letterSpacing: textToolConfig.letterSpacing,
-      lineHeight: textToolConfig.lineHeight
+      ...textToolConfig
     };
 
     setTextAnnotations(prev => [...prev, newText]);
@@ -2382,6 +2440,33 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     setTextAnnotations(prev => prev.filter(text => text.id !== id));
     if (selectedTextId === id) setSelectedTextId(null);
     if (editingTextId === id) setEditingTextId(null);
+  };
+
+  const duplicateTextAnnotation = (id: string) => {
+    const original = textAnnotations.find(t => t.id === id);
+    if (!original) return;
+
+    const duplicate: TextAnnotation = {
+      ...original,
+      id: Math.random().toString(36).substr(2, 9),
+      x: original.x + 10, // Offset slightly
+      y: original.y - 10,
+    };
+
+    setTextAnnotations(prev => [...prev, duplicate]);
+    setSelectedTextId(duplicate.id);
+  };
+
+  const moveTextLayer = (id: string, direction: 'front' | 'back') => {
+    setTextAnnotations(prev => {
+      const idx = prev.findIndex(t => t.id === id);
+      if (idx === -1) return prev;
+      const newArr = [...prev];
+      const [item] = newArr.splice(idx, 1);
+      if (direction === 'front') newArr.push(item);
+      else newArr.unshift(item);
+      return newArr;
+    });
   };
 
 
@@ -2536,6 +2621,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
   return (
     <div ref={containerRef} onMouseMove={handleMouseMove} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
+      <FontLoader />
       {/* Dynamic Toolbar - Hidden in Full Screen */}
       {!fullScreen && (
         <>
@@ -2588,27 +2674,34 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 2. Zoom & Fit Group */}
-              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-1 shadow-sm shrink-0">
-                <button
-                  onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
-                >
-                  <ZoomOut size={16} />
-                </button>
-                <div className="flex items-center px-2 min-w-[3rem] justify-center">
-                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400">{Math.round(scale * 100)}%</span>
+              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-2 shadow-sm shrink-0 h-[42px]">
+                <div className="flex items-center gap-2 px-2">
+                  <button
+                    onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
+                    className="text-slate-400 hover:text-indigo-600 transition-colors"
+                  >
+                    <ZoomOut size={14} />
+                  </button>
+                  <input
+                    type="range"
+                    min="0.2"
+                    max="3"
+                    step="0.01"
+                    value={scale}
+                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    className="w-20 sm:w-32 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                  />
+                  <button
+                    onClick={() => setScale(s => Math.min(3, s + 0.1))}
+                    className="text-slate-400 hover:text-indigo-600 transition-colors"
+                  >
+                    <ZoomIn size={14} />
+                  </button>
                 </div>
-                <button
-                  onClick={() => {
-                    const maxZoom = (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0)
-                      ? Math.min(3, Math.max(1, (scrollContainerRef.current.clientWidth - 160) / (pageDimensions.width * 2)))
-                      : 3;
-                    setScale(s => Math.min(maxZoom, s + 0.1));
-                  }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
-                >
-                  <ZoomIn size={16} />
-                </button>
+
+                <div className="flex items-center px-2 min-w-[3.5rem] justify-center border-l border-slate-100 dark:border-slate-800 h-full">
+                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 tabular-nums">{Math.round(scale * 100)}%</span>
+                </div>
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
                 <button
                   onClick={() => setScale(1.0)}
@@ -2819,114 +2912,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
             </div>
 
-            {/* Floating Controls Panel */}
             {selectedTextId && (
-              <div className="absolute top-24 right-6 bg-white dark:bg-slate-800 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-slate-200 dark:border-slate-700 p-6 z-[100] w-80 animate-in slide-in-from-right-10 duration-500 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center text-purple-600">
-                      <Type size={20} />
-                    </div>
-                    <h3 className="font-black text-slate-800 dark:text-white uppercase tracking-tighter italic">
-                      {t('Text Controls')}
-                    </h3>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setIsTextMode(false);
-                      setSelectedTextId(null);
-                    }}
-                    className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-
-                <div className="space-y-6">
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Size')}</label>
-                      <span className="text-xs font-bold text-purple-600 bg-purple-50 dark:bg-purple-900/20 px-2 py-0.5 rounded-md">{textToolConfig.fontSize}px</span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <button
-                        onClick={() => {
-                          const newSize = Math.max(8, textToolConfig.fontSize - 2);
-                          setTextToolConfig(p => ({ ...p, fontSize: newSize }));
-                          if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
-                        }}
-                        className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
-                      >
-                        <MinusIcon size={16} />
-                      </button>
-                      <input
-                        type="range" min="8" max="72" value={textToolConfig.fontSize}
-                        onChange={(e) => {
-                          const newSize = parseInt(e.target.value);
-                          setTextToolConfig(p => ({ ...p, fontSize: newSize }));
-                          if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
-                        }}
-                        className="flex-1 accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
-                      />
-                      <button
-                        onClick={() => {
-                          const newSize = Math.min(72, textToolConfig.fontSize + 2);
-                          setTextToolConfig(p => ({ ...p, fontSize: newSize }));
-                          if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
-                        }}
-                        className="p-2 bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-purple-600 hover:text-white transition-all shadow-sm"
-                      >
-                        <Plus size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Letter Spacing')}</label>
-                      <span className="text-xs font-bold text-slate-600">{textToolConfig.letterSpacing}px</span>
-                    </div>
-                    <input
-                      type="range" min="-2" max="10" step="0.5" value={textToolConfig.letterSpacing}
-                      onChange={(e) => {
-                        const newSpacing = parseFloat(e.target.value);
-                        setTextToolConfig(p => ({ ...p, letterSpacing: newSpacing }));
-                        if (selectedTextId) updateTextAnnotation(selectedTextId, { letterSpacing: newSpacing });
-                      }}
-                      className="w-full accent-purple-600 h-2 bg-slate-200 rounded-lg appearance-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">{t('Pick Color')}</label>
-                    <div className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                      <input
-                        type="color" value={textToolConfig.color}
-                        onChange={(e) => {
-                          const newColor = e.target.value;
-                          setTextToolConfig(p => ({ ...p, color: newColor }));
-                          if (selectedTextId) updateTextAnnotation(selectedTextId, { color: newColor });
-                        }}
-                        className="w-12 h-12 rounded-xl cursor-pointer border-none bg-transparent"
-                      />
-                      <div className="flex-1">
-                        <div className="text-[10px] font-bold text-slate-400 uppercase">{t('Hex Code')}</div>
-                        <div className="text-sm font-black text-slate-700 dark:text-slate-200 font-mono tracking-tighter">{textToolConfig.color.toUpperCase()}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedTextId && (
-                    <button
-                      onClick={() => removeTextAnnotation(selectedTextId)}
-                      className="w-full py-4 bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-2"
-                    >
-                      <Trash2 size={16} />
-                      {t('Delete Annotation')}
-                    </button>
-                  )}
-                </div>
-              </div>
+              <TextControlsDialog
+                selectedTextId={selectedTextId}
+                textToolConfig={textToolConfig}
+                setTextToolConfig={setTextToolConfig}
+                updateTextAnnotation={updateTextAnnotation}
+                duplicateTextAnnotation={duplicateTextAnnotation}
+                moveTextLayer={moveTextLayer}
+                removeTextAnnotation={removeTextAnnotation}
+                setIsTextMode={setIsTextMode}
+                setSelectedTextId={setSelectedTextId}
+                t={t}
+                NORMAL_FONTS={NORMAL_FONTS}
+                CURSIVE_FONTS={CURSIVE_FONTS}
+              />
             )}
 
 
@@ -3257,6 +3257,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                           editingTextId={editingTextId}
                           onEditText={setEditingTextId}
                           pdfDoc={pdfDoc}
+                          isInverted={isInverted}
                         />
                       </div>
                     ))}
@@ -3477,11 +3478,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* Zoom Controls */}
-              <div className={`flex items-center gap-4 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
+              <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
                 }`}>
-                <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomOut size={20} /></button>
-                <span className="font-mono text-sm min-w-[3ch] text-center font-bold">{Math.round(scale * 100)}%</span>
-                <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomIn size={20} /></button>
+                <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom Out')}><ZoomOut size={16} /></button>
+                <button
+                  onClick={() => setScale(1.0)}
+                  className="hover:text-indigo-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/10"
+                  title={t('Reset Zoom (100%)')}
+                >
+                  <RefreshCcw size={14} />
+                </button>
+                <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom In')}><ZoomIn size={16} /></button>
+                <span className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums">{Math.round(scale * 100)}%</span>
                 <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
                 <button
                   onClick={() => {
@@ -3967,23 +3975,28 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   <div className="h-4 w-px bg-white/10 mx-1" />
                   <button
                     onClick={() => setPresentationScale(p => Math.max(0.5, p - 0.1))}
-                    className="p-2 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
+                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
                   >
-                    <MinusIcon size={18} />
+                    <MinusIcon size={14} />
                   </button>
-                  <button
-                    onClick={() => setPresentationScale(1.0)}
-                    className="px-3 py-1 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all text-xs font-black uppercase tracking-tighter"
-                    title={t('Reset Zoom')}
-                  >
-                    {Math.round(presentationScale * 100)}%
-                  </button>
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="3"
+                    step="0.01"
+                    value={presentationScale}
+                    onChange={(e) => setPresentationScale(parseFloat(e.target.value))}
+                    className="w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-indigo-400"
+                  />
                   <button
                     onClick={() => setPresentationScale(p => Math.min(3, p + 0.1))}
-                    className="p-2 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
+                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
                   >
-                    <Plus size={18} />
+                    <Plus size={14} />
                   </button>
+                  <span className="text-[10px] font-black text-white/70 min-w-[3.5rem] text-center tabular-nums">
+                    {Math.round(presentationScale * 100)}%
+                  </span>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
@@ -4093,7 +4106,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                         isSigningMode={false}
                         isNightMode={false}
                         isGrayscale={false}
-                        isInverted={false}
+                        isInverted={isInverted}
                         signatureData={null}
                         pendingSignatures={[]}
                         onPageClick={() => { }}
@@ -4146,3 +4159,369 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     </div >
   );
 };
+
+// Memoized Text Controls Dialog with localized dragging for performance
+const TextControlsDialog = React.memo(({
+  selectedTextId,
+  textToolConfig,
+  setTextToolConfig,
+  updateTextAnnotation,
+  duplicateTextAnnotation,
+  moveTextLayer,
+  removeTextAnnotation,
+  setIsTextMode,
+  setSelectedTextId,
+  t,
+  NORMAL_FONTS,
+  CURSIVE_FONTS
+}: {
+  selectedTextId: string;
+  textToolConfig: any;
+  setTextToolConfig: React.Dispatch<React.SetStateAction<any>>;
+  updateTextAnnotation: (id: string, update: any) => void;
+  duplicateTextAnnotation: (id: string) => void;
+  moveTextLayer: (id: string, direction: 'front' | 'back') => void;
+  removeTextAnnotation: (id: string) => void;
+  setIsTextMode: (val: boolean) => void;
+  setSelectedTextId: (id: string | null) => void;
+  t: any;
+  NORMAL_FONTS: string[];
+  CURSIVE_FONTS: string[];
+}) => {
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    let animationFrameId: number;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        e.preventDefault();
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+        animationFrameId = requestAnimationFrame(() => {
+          setPosition({
+            x: e.clientX - dragStart.x,
+            y: e.clientY - dragStart.y
+          });
+        });
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, dragStart]);
+
+  return (
+    <div
+      className="absolute bg-white dark:bg-slate-800 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.15)] border border-slate-200 dark:border-slate-700 z-[100] w-72 animate-in fade-in zoom-in duration-200 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95 overflow-hidden will-change-transform"
+      style={{
+        top: '90px',
+        right: '24px',
+        transform: `translate(${position.x}px, ${position.y}px)`,
+      }}
+    >
+      {/* Header - Draggable Area */}
+      <div
+        className="flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-700 cursor-move bg-slate-50/50 dark:bg-slate-900/20 select-none"
+        onMouseDown={(e) => {
+          setIsDragging(true);
+          setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center text-purple-600">
+            <Type size={16} />
+          </div>
+          <h3 className="font-bold text-xs text-slate-800 dark:text-white uppercase tracking-tighter italic">
+            {t('Text Controls')}
+          </h3>
+        </div>
+        <button
+          onClick={() => {
+            setIsTextMode(false);
+            setSelectedTextId(null);
+          }}
+          className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-400"
+        >
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="p-4 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
+        {/* Category 1: Typography */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                const newBold = !textToolConfig.isBold;
+                setTextToolConfig((p: any) => ({ ...p, isBold: newBold }));
+                if (selectedTextId) updateTextAnnotation(selectedTextId, { isBold: newBold });
+              }}
+              className={`flex-1 py-1.5 rounded-lg border flex items-center justify-center transition-all ${textToolConfig.isBold ? 'bg-purple-600 border-purple-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'}`}
+              title={t('Bold')}
+            >
+              <Bold size={16} />
+            </button>
+            <button
+              onClick={() => {
+                const newItalic = !textToolConfig.isItalic;
+                setTextToolConfig((p: any) => ({ ...p, isItalic: newItalic }));
+                if (selectedTextId) updateTextAnnotation(selectedTextId, { isItalic: newItalic });
+              }}
+              className={`flex-1 py-1.5 rounded-lg border flex items-center justify-center transition-all ${textToolConfig.isItalic ? 'bg-purple-600 border-purple-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'}`}
+              title={t('Italic')}
+            >
+              <Italic size={16} />
+            </button>
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800/50 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 ml-1">
+              {(['left', 'center', 'right'] as const).map((align) => (
+                <button
+                  key={align}
+                  onClick={() => {
+                    setTextToolConfig((p: any) => ({ ...p, textAlign: align }));
+                    if (selectedTextId) updateTextAnnotation(selectedTextId, { textAlign: align });
+                  }}
+                  className={`p-1.5 rounded-md flex items-center justify-center transition-all ${textToolConfig.textAlign === align ? 'bg-white dark:bg-slate-600 text-purple-600 shadow-sm' : 'text-slate-400 hover:text-slate-500'}`}
+                >
+                  {align === 'left' && <AlignLeft size={16} />}
+                  {align === 'center' && <AlignCenter size={16} />}
+                  {align === 'right' && <AlignRight size={16} />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative">
+            <select
+              value={textToolConfig.fontFamily}
+              onChange={(e) => {
+                const newFont = e.target.value;
+                setTextToolConfig((p: any) => ({ ...p, fontFamily: newFont }));
+                if (selectedTextId) updateTextAnnotation(selectedTextId, { fontFamily: newFont });
+              }}
+              className="w-full bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none focus:ring-1 focus:ring-purple-500 transition-all cursor-pointer appearance-none"
+            >
+              <optgroup label={t('Regular Fonts')}>
+                {NORMAL_FONTS.map(font => (
+                  <option key={font} value={font} style={{ fontFamily: font }}>{font}</option>
+                ))}
+              </optgroup>
+              <optgroup label={t('Handwriting Fonts')}>
+                {CURSIVE_FONTS.map(font => (
+                  <option key={font} value={font} style={{ fontFamily: font }}>{font}</option>
+                ))}
+              </optgroup>
+            </select>
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+              <ChevronDown size={12} />
+            </div>
+          </div>
+        </div>
+
+        {/* Resizing and Spacing */}
+        <div className="space-y-4 pt-1">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <div className="flex justify-between items-center px-0.5">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Size')}</label>
+                <span className="text-[10px] font-black text-purple-600">{textToolConfig.fontSize}px</span>
+              </div>
+              <input
+                type="range" min="8" max="120" value={textToolConfig.fontSize}
+                onChange={(e) => {
+                  const newSize = parseInt(e.target.value);
+                  setTextToolConfig((p: any) => ({ ...p, fontSize: newSize }));
+                  if (selectedTextId) updateTextAnnotation(selectedTextId, { fontSize: newSize });
+                }}
+                className="w-full accent-purple-600 h-1 bg-slate-100 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex justify-between items-center px-0.5">
+                <div className="flex items-center gap-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Spacing')}</label>
+                  <button
+                    onClick={() => {
+                      setTextToolConfig((p: any) => ({ ...p, letterSpacing: 0 }));
+                      if (selectedTextId) updateTextAnnotation(selectedTextId, { letterSpacing: 0 });
+                    }}
+                    className="text-slate-300 hover:text-purple-500 transition-colors"
+                    title={t('Reset')}
+                  >
+                    <RefreshCcw size={10} />
+                  </button>
+                </div>
+                <span className="text-[10px] font-black text-slate-600 dark:text-slate-400">{textToolConfig.letterSpacing}px</span>
+              </div>
+              <input
+                type="range" min="-2" max="10" step="0.5" value={textToolConfig.letterSpacing}
+                onChange={(e) => {
+                  const newSpacing = parseFloat(e.target.value);
+                  setTextToolConfig((p: any) => ({ ...p, letterSpacing: newSpacing }));
+                  if (selectedTextId) updateTextAnnotation(selectedTextId, { letterSpacing: newSpacing });
+                }}
+                className="w-full accent-slate-500 h-1 bg-slate-100 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <div className="flex justify-between items-center px-0.5">
+                <div className="flex items-center gap-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Opacity')}</label>
+                  <button
+                    onClick={() => {
+                      setTextToolConfig((p: any) => ({ ...p, opacity: 1 }));
+                      if (selectedTextId) updateTextAnnotation(selectedTextId, { opacity: 1 });
+                    }}
+                    className="text-slate-300 hover:text-purple-500 transition-colors"
+                    title={t('Reset')}
+                  >
+                    <RefreshCcw size={10} />
+                  </button>
+                </div>
+                <span className="text-[10px] font-black text-slate-600 dark:text-slate-400">{Math.round(textToolConfig.opacity * 100)}%</span>
+              </div>
+              <input
+                type="range" min="0.1" max="1" step="0.1" value={textToolConfig.opacity}
+                onChange={(e) => {
+                  const newOpacity = parseFloat(e.target.value);
+                  setTextToolConfig((p: any) => ({ ...p, opacity: newOpacity }));
+                  if (selectedTextId) updateTextAnnotation(selectedTextId, { opacity: newOpacity });
+                }}
+                className="w-full h-1 bg-slate-100 dark:bg-slate-700 rounded-lg appearance-none accent-slate-500"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex justify-between items-center px-0.5">
+                <div className="flex items-center gap-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Rotate')}</label>
+                  <button
+                    onClick={() => {
+                      setTextToolConfig((p: any) => ({ ...p, rotation: 0 }));
+                      if (selectedTextId) updateTextAnnotation(selectedTextId, { rotation: 0 });
+                    }}
+                    className="text-slate-300 hover:text-purple-500 transition-colors"
+                    title={t('Reset')}
+                  >
+                    <RefreshCcw size={10} />
+                  </button>
+                </div>
+                <span className="text-[10px] font-black text-slate-600 dark:text-slate-400">{textToolConfig.rotation}°</span>
+              </div>
+              <input
+                type="range" min="-180" max="180" value={textToolConfig.rotation}
+                onChange={(e) => {
+                  const newRotation = parseInt(e.target.value);
+                  setTextToolConfig((p: any) => ({ ...p, rotation: newRotation }));
+                  if (selectedTextId) updateTextAnnotation(selectedTextId, { rotation: newRotation });
+                }}
+                className="w-full h-1 bg-slate-100 dark:bg-slate-700 rounded-lg appearance-none accent-slate-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Colors */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-700">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-tight">{t('Text')}</span>
+              <div className="flex items-center gap-2 px-2 py-1 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-100 dark:border-slate-700">
+                <input
+                  type="color" value={textToolConfig.color}
+                  onChange={(e) => {
+                    const newColor = e.target.value;
+                    setTextToolConfig((p: any) => ({ ...p, color: newColor }));
+                    if (selectedTextId) updateTextAnnotation(selectedTextId, { color: newColor });
+                  }}
+                  className="w-5 h-5 rounded cursor-pointer border-none bg-transparent"
+                />
+                <span className="text-[9px] font-mono font-bold uppercase text-slate-500">{textToolConfig.color.slice(1)}</span>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-tight">{t('Highlight')}</span>
+              <div className="flex items-center gap-2 px-2 py-1 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-100 dark:border-slate-700">
+                <input
+                  type="color" value={textToolConfig.backgroundColor === 'transparent' ? '#ffffff' : textToolConfig.backgroundColor}
+                  onChange={(e) => {
+                    const newColor = e.target.value;
+                    setTextToolConfig((p: any) => ({ ...p, backgroundColor: newColor }));
+                    if (selectedTextId) updateTextAnnotation(selectedTextId, { backgroundColor: newColor });
+                  }}
+                  className="w-5 h-5 rounded cursor-pointer border-none bg-transparent"
+                />
+                <button
+                  onClick={() => {
+                    setTextToolConfig((p: any) => ({ ...p, backgroundColor: 'transparent' }));
+                    if (selectedTextId) updateTextAnnotation(selectedTextId, { backgroundColor: 'transparent' });
+                  }}
+                  className={`p-1 transition-colors ${textToolConfig.backgroundColor === 'transparent' ? 'text-purple-600' : 'text-slate-300 hover:text-rose-500'}`}
+                  title={t('Transparent')}
+                >
+                  <Droplet size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Layers & Actions */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-700 space-y-2">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => selectedTextId && duplicateTextAnnotation(selectedTextId)}
+              className="flex-1 py-2 bg-slate-100 dark:bg-slate-700/50 rounded-lg text-slate-600 dark:text-slate-300 font-bold text-[10px] flex items-center justify-center gap-1.5 hover:bg-purple-100 hover:text-purple-600 dark:hover:bg-purple-900/30 transition-all border border-transparent hover:border-purple-200"
+            >
+              <Copy size={14} /> {t('Duplicate')}
+            </button>
+            <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-700/50 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700">
+              <button
+                onClick={() => selectedTextId && moveTextLayer(selectedTextId, 'front')}
+                title={t('Bring to Front')}
+                className="p-1.5 hover:bg-white dark:hover:bg-slate-600 rounded text-slate-500 transition-all"
+              >
+                <ChevronUp size={16} />
+              </button>
+              <button
+                onClick={() => selectedTextId && moveTextLayer(selectedTextId, 'back')}
+                title={t('Send to Back')}
+                className="p-1.5 hover:bg-white dark:hover:bg-slate-600 rounded text-slate-500 transition-all"
+              >
+                <ChevronDown size={16} />
+              </button>
+            </div>
+          </div>
+
+          <button
+            onClick={() => selectedTextId && removeTextAnnotation(selectedTextId)}
+            className="w-full py-2 bg-rose-50 text-rose-600 dark:bg-rose-900/10 dark:text-rose-400 rounded-lg font-bold uppercase tracking-widest text-[9px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-1.5 border border-rose-100 dark:border-rose-900/20"
+          >
+            <Trash2 size={14} />
+            {t('Delete')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+TextControlsDialog.displayName = 'TextControlsDialog';
+
+export default ViewerTool;

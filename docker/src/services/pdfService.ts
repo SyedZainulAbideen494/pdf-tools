@@ -2287,6 +2287,16 @@ export interface TextAnnotationAddition {
   color: string;
   letterSpacing: number;
   lineHeight: number;
+  isBold?: boolean;
+  isItalic?: boolean;
+  textAlign?: 'left' | 'center' | 'right';
+  backgroundColor?: string;
+  opacity?: number;
+  rotation?: number;
+  padding?: number;
+  borderRadius?: number;
+  borderWidth?: number;
+  borderColor?: string;
 }
 
 export const addTextAnnotationsToPdf = async (
@@ -2579,7 +2589,7 @@ export const imagesToSvg = async (files: File[]): Promise<{ name: string; blob: 
   return results;
 };
 
-export const svgToImages = async (files: File[], format: 'jpeg' | 'png' = 'png'): Promise<{ name: string; blob: Blob }[]> => {
+export const svgToImages = async (files: File[], format: 'jpeg' | 'png' = 'png', customWidth?: number, customHeight?: number): Promise<{ name: string; blob: Blob }[]> => {
   const results: { name: string; blob: Blob }[] = [];
 
   for (const file of files) {
@@ -2588,25 +2598,29 @@ export const svgToImages = async (files: File[], format: 'jpeg' | 'png' = 'png')
     const svgDoc = parser.parseFromString(svgText, "image/svg+xml");
     const svgElement = svgDoc.documentElement;
 
-    // Get dimensions
-    let width = parseFloat(svgElement.getAttribute("width") || "0");
-    let height = parseFloat(svgElement.getAttribute("height") || "0");
+    // Get original dimensions
+    let originalWidth = parseFloat(svgElement.getAttribute("width") || "0");
+    let originalHeight = parseFloat(svgElement.getAttribute("height") || "0");
 
     // If width/height not set, try viewBox
-    if (!width || !height) {
+    if (!originalWidth || !originalHeight) {
       const viewBox = svgElement.getAttribute("viewBox");
       if (viewBox) {
         const parts = viewBox.split(/\s+|,/).map(parseFloat);
         if (parts.length === 4) {
-          width = parts[2];
-          height = parts[3];
+          originalWidth = parts[2];
+          originalHeight = parts[3];
         }
       }
     }
 
     // Default if still unknown
-    if (!width) width = 800;
-    if (!height) height = 600;
+    if (!originalWidth) originalWidth = 800;
+    if (!originalHeight) originalHeight = 600;
+
+    // Use custom dimensions if provided, otherwise use original
+    const width = customWidth || originalWidth;
+    const height = customHeight || originalHeight;
 
     // Render to canvas
     const canvas = document.createElement('canvas');
@@ -2844,7 +2858,12 @@ export const applyFullModificationsToPdf = async (
 
     let selectedFont;
     try {
-      if (ann.fontFamily === 'Courier') selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+      if (ann.fontFamily === 'Courier') {
+        if (ann.isBold && ann.isItalic) selectedFont = await pdfDoc.embedFont(StandardFonts.CourierBoldOblique);
+        else if (ann.isBold) selectedFont = await pdfDoc.embedFont(StandardFonts.CourierBold);
+        else if (ann.isItalic) selectedFont = await pdfDoc.embedFont(StandardFonts.CourierOblique);
+        else selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+      }
       else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') selectedFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
       else selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
     } catch {
