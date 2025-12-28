@@ -48,6 +48,7 @@ export enum ToolType {
   SIGN = 'SIGN',
   ANNOTATE = 'ANNOTATE',
   HASH = 'HASH',
+  IMAGE_CONVERTER = 'IMAGE_CONVERTER',
   HELP = 'HELP',
   ABOUT = 'ABOUT',
   GUIDES = 'GUIDES',

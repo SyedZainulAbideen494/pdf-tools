@@ -3427,3 +3427,129 @@ export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult
     xrefType
   };
 };
+
+export const universalImageConvert = async (
+  files: File[],
+  targetFormat: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf',
+  width?: number,
+  height?: number,
+  unit: 'px' | 'in' = 'px'
+): Promise<{ name: string; blob: Blob }[]> => {
+  const results: { name: string; blob: Blob }[] = [];
+  const DPI = 96; // Standard CSS DPI
+
+  // Convert dimensions to pixels if in inches
+  let targetWidthPx = width;
+  let targetHeightPx = height;
+
+  if (unit === 'in') {
+    if (width) targetWidthPx = width * DPI;
+    if (height) targetHeightPx = height * DPI;
+  }
+
+  for (const file of files) {
+    let canvas = document.createElement('canvas');
+    let ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    let imgWidth = 0;
+    let imgHeight = 0;
+    let originalDataUrl = '';
+
+    // Handle Input
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+
+      // Process each page of the PDF
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const viewport = page.getViewport({ scale: 1 });
+
+        const w = targetWidthPx || viewport.width;
+        const h = targetHeightPx || viewport.height;
+
+        canvas.width = w;
+        canvas.height = h;
+        const pageViewport = page.getViewport({ scale: w / viewport.width });
+
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, w, h);
+        await page.render({ canvasContext: ctx, viewport: pageViewport }).promise;
+
+        const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
+        const imgBytes = await canvasToBytes(canvas, mimeType, 0.95);
+        results.push({
+          name: `${file.name.replace('.pdf', '')}-page-${i}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
+          blob: new Blob([imgBytes], { type: mimeType })
+        });
+      }
+      continue;
+    } else if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+      const text = await file.text();
+      const svgBlob = new Blob([text], { type: 'image/svg+xml;charset=utf-8' });
+      originalDataUrl = URL.createObjectURL(svgBlob);
+    } else {
+      originalDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target?.result as string);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = originalDataUrl;
+    });
+
+    imgWidth = targetWidthPx || img.width;
+    imgHeight = targetHeightPx || img.height;
+
+    canvas.width = imgWidth;
+    canvas.height = imgHeight;
+
+    if (targetFormat === 'jpeg') {
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, imgWidth, imgHeight);
+    }
+
+    ctx.drawImage(img, 0, 0, imgWidth, imgHeight);
+    if (originalDataUrl.startsWith('blob:')) URL.revokeObjectURL(originalDataUrl);
+
+    // Handle Output
+    if (targetFormat === 'svg') {
+      const dataUrl = canvas.toDataURL('image/png');
+      const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="${imgWidth}" height="${imgHeight}" xmlns="http://www.w3.org/2000/svg">
+  <image width="${imgWidth}" height="${imgHeight}" href="${dataUrl}" />
+</svg>`;
+      results.push({
+        name: `${file.name.split('.')[0]}.svg`,
+        blob: new Blob([svgContent], { type: 'image/svg+xml' })
+      });
+    } else if (targetFormat === 'pdf') {
+      const pdfDoc = await PDFDocument.create();
+      const imgBytes = await canvasToBytes(canvas, 'image/png', 1);
+      const embeddedImage = await pdfDoc.embedPng(imgBytes);
+      const page = pdfDoc.addPage([imgWidth, imgHeight]);
+      page.drawImage(embeddedImage, { x: 0, y: 0, width: imgWidth, height: imgHeight });
+      const pdfBytes = await pdfDoc.save();
+      results.push({
+        name: `${file.name.split('.')[0]}.pdf`,
+        blob: new Blob([pdfBytes], { type: 'application/pdf' })
+      });
+    } else {
+      const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
+      const imgBytes = await canvasToBytes(canvas, mimeType, 0.95);
+      results.push({
+        name: `${file.name.split('.')[0]}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
+        blob: new Blob([imgBytes], { type: mimeType })
+      });
+    }
+  }
+
+  return results;
+};
