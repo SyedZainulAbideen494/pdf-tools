@@ -1512,6 +1512,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
+  const [displayedPage, setDisplayedPage] = useState(0);
   const [pageInput, setPageInput] = useState('1');
 
   // Search
@@ -1630,6 +1631,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       scrollToPage(nextIdx);
       // Phase 2: Fade in new content
     }, 350);
+
+    // Update displayed page with a significant delay to ensure stability (as requested by USER)
+    setTimeout(() => {
+      setDisplayedPage(nextIdx);
+    }, 2000);
 
     setTimeout(() => {
       setIsPresTransitioning(false);
@@ -2378,6 +2384,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     if (editingTextId === id) setEditingTextId(null);
   };
 
+
+  // Synchronize displayedPage with currentPage for regular mode (non-presentation)
+  useEffect(() => {
+    if (!isPresentationMode) {
+      setDisplayedPage(currentPage);
+    }
+  }, [currentPage, isPresentationMode]);
 
   if (!file) {
     return (
@@ -3888,11 +3901,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       {
         isScrolling && !readerMode && (
           <div className="absolute right-8 top-1/2 -translate-y-1/2 z-[60] pointer-events-none animate-in fade-in zoom-in duration-200">
-            <div className="bg-slate-900/80 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-xl font-bold text-sm tracking-wide border border-white/10 flex items-center gap-2">
-              <span className="text-white/50">{t('Page')}</span>
-              <span className="font-mono tabular-nums inline-block min-w-[2ch] text-center">{currentPage + 1}</span>
-              <span className="text-white/40">/</span>
-              <span className="text-white/40 font-mono tabular-nums">{pages.length}</span>
+            <div className="bg-slate-900/80 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-xl font-bold text-sm tracking-wide border border-white/10 flex items-center justify-center min-w-[120px]">
+              <span className="text-white/50 mr-2">{t('Page')}</span>
+              <span className="font-mono tabular-nums w-[3ch] text-center">{displayedPage + 1}</span>
+              <span className="text-white/40 mx-1">/</span>
+              <span className="text-white/40 font-mono tabular-nums w-[3ch] text-center">{pages.length}</span>
             </div>
           </div>
         )
@@ -3906,13 +3919,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           >
             <div className="absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none">
               <div className="flex items-center gap-3">
-                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center gap-2 text-white/90 text-sm font-bold shadow-2xl">
-                  <span className="text-white/50">{t('Page')}</span>
-                  <span key={currentPage} className="font-mono tabular-nums inline-block min-w-[2ch] text-center animate-in fade-in duration-300">
-                    {currentPage + 1}
-                  </span>
-                  <span className="text-white/20">/</span>
-                  <span className="font-mono tabular-nums text-white/50">{pages.length}</span>
+                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[140px]">
+                  <span className="text-white/50 mr-2">{t('Page')}</span>
+                  <div className="relative flex items-center justify-center w-[3ch] font-mono tabular-nums">
+                    <span key={displayedPage} className="animate-in fade-in slide-in-from-bottom-1 duration-300">
+                      {displayedPage + 1}
+                    </span>
+                  </div>
+                  <span className="text-white/20 mx-2">/</span>
+                  <span className="font-mono tabular-nums text-white/50 w-[3ch] text-center">{pages.length}</span>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto overflow-x-auto max-w-[40vw] sm:max-w-none no-scrollbar">
