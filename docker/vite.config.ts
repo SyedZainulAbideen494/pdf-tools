@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
-        includeAssets: ['favicon.ico', 'PDF-Zaf-Icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: ['favicon.ico', 'favicon.svg', 'PDFZAF.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           name: 'PDFZaf - Free & Secure PDF Tools',
           short_name: 'PDFZaf',

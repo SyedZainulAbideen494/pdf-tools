@@ -80,6 +80,9 @@ export const ConvertTool = () => {
   });
   const [keyFile, setKeyFile] = useState<UploadedFile | null>(null);
   const [generateKeyFile, setGenerateKeyFile] = useState<boolean>(true);
+  const [svgWidth, setSvgWidth] = useState<string>('');
+  const [svgHeight, setSvgHeight] = useState<string>('');
+  const [generatePwaSet, setGeneratePwaSet] = useState<boolean>(false);
 
   // Metadata sanitization state
   const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
@@ -352,18 +355,45 @@ export const ConvertTool = () => {
         }
       }
       else if (activeTab === 'svg-to-img') {
-        const results = await svgToImages(files.map(f => f.file), format as 'jpeg' | 'png');
-        if (results.length === 1) {
-          setDownloadUrl(URL.createObjectURL(results[0].blob));
-          setDownloadName(results[0].name);
-        } else {
+        if (generatePwaSet) {
           const zip = new JSZip();
-          results.forEach(res => {
-            zip.file(res.name, res.blob);
-          });
+          const pwaSizes = [32, 192, 512];
+          const fileToConvert = files[0]; // For PWA set we usually just need one base SVG
+
+          for (const size of pwaSizes) {
+            const results = await svgToImages(
+              [fileToConvert.file],
+              'png',
+              size,
+              size
+            );
+            if (results.length > 0) {
+              zip.file(`${fileToConvert.name.split('.')[0]}_${size}x${size}.png`, results[0].blob);
+            }
+          }
+
           const zipBlob = await zip.generateAsync({ type: 'blob' });
           setDownloadUrl(URL.createObjectURL(zipBlob));
-          setDownloadName('svg_to_images.zip');
+          setDownloadName(`${fileToConvert.name.split('.')[0]}_pwa_icons.zip`);
+        } else {
+          const results = await svgToImages(
+            files.map(f => f.file),
+            format as 'jpeg' | 'png',
+            svgWidth ? parseInt(svgWidth) : undefined,
+            svgHeight ? parseInt(svgHeight) : undefined
+          );
+          if (results.length === 1) {
+            setDownloadUrl(URL.createObjectURL(results[0].blob));
+            setDownloadName(results[0].name);
+          } else {
+            const zip = new JSZip();
+            results.forEach(res => {
+              zip.file(res.name, res.blob);
+            });
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            setDownloadUrl(URL.createObjectURL(zipBlob));
+            setDownloadName('svg_to_images.zip');
+          }
         }
       }
 
@@ -381,6 +411,9 @@ export const ConvertTool = () => {
     setDownloadUrl(null);
     setError(null);
     setDiffStats(null);
+    setSvgWidth('');
+    setSvgHeight('');
+    setGeneratePwaSet(false);
   };
 
   const switchTab = (tab: ConvertTab) => {
@@ -1169,6 +1202,67 @@ export const ConvertTool = () => {
                             </>
                           )}
                         </div>
+
+                        {activeTab === 'svg-to-img' && (
+                          <div className="mt-6 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-col gap-6">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center text-indigo-600 shadow-sm border border-slate-100 dark:border-slate-700">
+                                  <RectangleHorizontal size={20} />
+                                </div>
+                                <div>
+                                  <div className="font-black text-sm text-slate-800 dark:text-white">Output Dimensions (Optional)</div>
+                                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Specify width and height for the output image</div>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider ml-1">Width (px)</label>
+                                  <input
+                                    type="number"
+                                    value={svgWidth}
+                                    onChange={(e) => setSvgWidth(e.target.value)}
+                                    className="w-full p-3 rounded-xl border-2 border-slate-100 dark:border-slate-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm transition-all"
+                                    placeholder="Auto"
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider ml-1">Height (px)</label>
+                                  <input
+                                    type="number"
+                                    value={svgHeight}
+                                    onChange={(e) => setSvgHeight(e.target.value)}
+                                    className="w-full p-3 rounded-xl border-2 border-slate-100 dark:border-slate-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm transition-all"
+                                    placeholder="Auto"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                                <button
+                                  onClick={() => setGeneratePwaSet(!generatePwaSet)}
+                                  className={`flex items-center gap-3 w-full p-4 rounded-2xl border-2 transition-all ${generatePwaSet
+                                    ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 dark:text-indigo-400'
+                                    : 'border-slate-100 dark:border-slate-800 hover:border-indigo-200 text-slate-600 dark:text-slate-400'}`}
+                                >
+                                  <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${generatePwaSet ? 'bg-indigo-600 border-indigo-600 shadow-sm shadow-indigo-200' : 'border-slate-300 dark:border-slate-600'}`}>
+                                    {generatePwaSet && <CheckCircle2 size={14} className="text-white" />}
+                                  </div>
+                                  <div className="flex-1 text-left">
+                                    <div className="font-black text-sm">Generate PWA Icon Set</div>
+                                    <div className="text-[10px] font-bold opacity-70">Batch export 32x32, 192x192, and 512x512 PNGs</div>
+                                  </div>
+                                  <Zap size={20} className={generatePwaSet ? 'text-indigo-500 animate-pulse' : 'text-slate-300'} />
+                                </button>
+                              </div>
+
+                              <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 leading-relaxed italic">
+                                * Leave blank to use the original SVG dimensions. If only one value is provided, it will override that dimension while maintaining original SVG aspect ratio (if supported by the SVG).
+                              </p>
+                            </div>
+                          </div>
+                        )}
 
                         {(activeTab === 'img-to-pdf' || activeTab === 'pdf-to-img') && (
                           <div className="mt-6 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">

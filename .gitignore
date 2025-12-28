@@ -44,3 +44,7 @@ Thumbs.db
 *.tmp
 *.temp
 .cache
+docker/public/PDF-Gator-Fav.png
+docker/public/PDF-Gator-Icon-v2.png
+docker/src/assets/PDF_Gator_New_Logo.svg
+docker/src/assets/gator.svg

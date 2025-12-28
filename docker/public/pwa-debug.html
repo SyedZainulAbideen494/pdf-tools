@@ -7,9 +7,9 @@
     <title>PDFZaf Health Dashboard</title>
 
     <!-- Favicons -->
-    <link rel="icon" type="image/png" href="./pdf-zaf-Fav.png" />
-    <link rel="shortcut icon" type="image/png" href="./pdf-zaf-Fav.png" />
-    <link rel="apple-touch-icon" href="./pdf-zaf-Fav.png" />
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="shortcut icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="apple-touch-icon" href="./logo.svg" />
     <style>
         :root {
             --primary: #4f46e5;
@@ -287,7 +287,7 @@
 
 <body>
     <div class="header">
-        <img src="./pdf-zaf-Icon-v2.png" alt="PDFZaf Logo" class="logo">
+        <img src="./logo.svg" alt="PDFZaf Logo" class="logo">
     </div>
 
     <div class="pwa-promo">
@@ -555,7 +555,7 @@
                 {
                     name: 'Asset Check (Logo)',
                     test: async () => {
-                        const res = await fetch('./pdf-zaf-Icon-v2.png');
+                        const res = await fetch('./logo.svg');
                         if (!res.ok) throw new Error('Icon 404');
                         return { status: 'success', msg: 'Loaded' };
                     },

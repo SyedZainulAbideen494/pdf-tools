@@ -289,9 +289,14 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         if (textAnn && onUpdateText) {
           const viewport = page.getViewport({ scale, rotation });
           const [pdfX] = viewport.convertToPdfPoint(x, y);
-          // Scale proportional to the horizontal drag
-          const newSize = Math.max(8, (pdfX - textAnn.x) * 1.5); // 1.5 multiplier for better UX
+          const [startPdfX] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
+
+          // Use delta-based resizing to avoid sudden jumps and reduce sensitivity
+          const delta = pdfX - startPdfX;
+          const newSize = Math.max(8, textAnn.fontSize + (delta * 0.4));
+
           onUpdateText(textAnn.id, { fontSize: newSize });
+          setDragStart({ x, y });
         }
       }
     }
@@ -510,7 +515,15 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
             <div
               className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
-              onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(sig.id); }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setIsResizing(sig.id);
+                const rect = canvasRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                }
+              }}
             >
               <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
             </div>
@@ -551,12 +564,12 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           return (
             <div
               key={textAnn.id}
-              className={`absolute cursor-move group ${isSelected ? 'ring-2 ring-purple-500 ring-offset-2' : ''}`}
+              className={`absolute cursor-move group ${isSelected ? 'ring-1 ring-purple-500' : ''}`}
               style={{
                 left: vx,
                 top: textTop,
                 fontSize: `${textAnn.fontSize * scale}px`,
-                fontFamily: textAnn.fontFamily,
+                fontFamily: `${textAnn.fontFamily}, cursive, sans-serif`,
                 color: textAnn.color,
                 letterSpacing: `${textAnn.letterSpacing * scale}px`,
                 lineHeight: textAnn.lineHeight,
@@ -591,10 +604,10 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     }
                   }}
                   placeholder={t('Start typing here...')}
-                  className="bg-transparent border-2 border-purple-500 rounded-lg p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700"
+                  className="bg-transparent border border-purple-500 rounded-none p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700"
                   style={{
                     fontSize: `${textAnn.fontSize * scale}px`,
-                    fontFamily: textAnn.fontFamily,
+                    fontFamily: `${textAnn.fontFamily}, cursive, sans-serif`,
                     color: textAnn.color,
                     letterSpacing: `${textAnn.letterSpacing * scale}px`,
                     lineHeight: 1, // Force exact line height for precision
@@ -607,7 +620,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     e.stopPropagation();
                     onSelectText?.(textAnn.id);
                   }}
-                  className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded ${!textAnn.text ? 'opacity-30 italic' : ''}`}
+                  className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
                   style={{ lineHeight: 1 }}
                 >
                   {textAnn.text || t('Start typing here...')}
@@ -626,7 +639,15 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   {/* Resize Handle for Text */}
                   <div
                     className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
-                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); setIsResizing(textAnn.id); }}
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      setIsResizing(textAnn.id);
+                      const rect = canvasRef.current?.getBoundingClientRect();
+                      if (rect) {
+                        setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                      }
+                    }}
                   >
                     <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
                   </div>
@@ -2536,6 +2557,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
 
   return (
     <div ref={containerRef} onMouseMove={handleMouseMove} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
+      <FontLoader />
       {/* Dynamic Toolbar - Hidden in Full Screen */}
       {!fullScreen && (
         <>
@@ -2588,27 +2610,34 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 2. Zoom & Fit Group */}
-              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-1 shadow-sm shrink-0">
-                <button
-                  onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
-                >
-                  <ZoomOut size={16} />
-                </button>
-                <div className="flex items-center px-2 min-w-[3rem] justify-center">
-                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400">{Math.round(scale * 100)}%</span>
+              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-2 shadow-sm shrink-0 h-[42px]">
+                <div className="flex items-center gap-2 px-2">
+                  <button
+                    onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
+                    className="text-slate-400 hover:text-indigo-600 transition-colors"
+                  >
+                    <ZoomOut size={14} />
+                  </button>
+                  <input
+                    type="range"
+                    min="0.2"
+                    max="3"
+                    step="0.01"
+                    value={scale}
+                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    className="w-20 sm:w-32 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                  />
+                  <button
+                    onClick={() => setScale(s => Math.min(3, s + 0.1))}
+                    className="text-slate-400 hover:text-indigo-600 transition-colors"
+                  >
+                    <ZoomIn size={14} />
+                  </button>
                 </div>
-                <button
-                  onClick={() => {
-                    const maxZoom = (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0)
-                      ? Math.min(3, Math.max(1, (scrollContainerRef.current.clientWidth - 160) / (pageDimensions.width * 2)))
-                      : 3;
-                    setScale(s => Math.min(maxZoom, s + 0.1));
-                  }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
-                >
-                  <ZoomIn size={16} />
-                </button>
+
+                <div className="flex items-center px-2 min-w-[3.5rem] justify-center border-l border-slate-100 dark:border-slate-800 h-full">
+                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 tabular-nums">{Math.round(scale * 100)}%</span>
+                </div>
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
                 <button
                   onClick={() => setScale(1.0)}
@@ -2878,6 +2907,35 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       >
                         <Plus size={16} />
                       </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block font-sans">{t('Font Family')}</label>
+                    <div className="relative">
+                      <select
+                        value={textToolConfig.fontFamily}
+                        onChange={(e) => {
+                          const newFont = e.target.value;
+                          setTextToolConfig(p => ({ ...p, fontFamily: newFont }));
+                          if (selectedTextId) updateTextAnnotation(selectedTextId, { fontFamily: newFont });
+                        }}
+                        className="w-full bg-slate-100 dark:bg-slate-700 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-purple-500 transition-all cursor-pointer appearance-none"
+                      >
+                        <optgroup label={t('Regular Fonts')}>
+                          {NORMAL_FONTS.map(font => (
+                            <option key={font} value={font} style={{ fontFamily: font }}>{font}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label={t('Handwriting Fonts')}>
+                          {CURSIVE_FONTS.map(font => (
+                            <option key={font} value={font} style={{ fontFamily: font }}>{font}</option>
+                          ))}
+                        </optgroup>
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                        <ChevronRight size={16} className="rotate-90" />
+                      </div>
                     </div>
                   </div>
 
@@ -3477,11 +3535,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* Zoom Controls */}
-              <div className={`flex items-center gap-4 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
+              <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
                 }`}>
-                <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomOut size={20} /></button>
-                <span className="font-mono text-sm min-w-[3ch] text-center font-bold">{Math.round(scale * 100)}%</span>
-                <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomIn size={20} /></button>
+                <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomOut size={16} /></button>
+                <input
+                  type="range"
+                  min="0.2"
+                  max="3"
+                  step="0.01"
+                  value={scale}
+                  onChange={(e) => setScale(parseFloat(e.target.value))}
+                  className="w-24 h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-indigo-400"
+                />
+                <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors"><ZoomIn size={16} /></button>
+                <span className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums">{Math.round(scale * 100)}%</span>
                 <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
                 <button
                   onClick={() => {
@@ -3967,23 +4034,28 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   <div className="h-4 w-px bg-white/10 mx-1" />
                   <button
                     onClick={() => setPresentationScale(p => Math.max(0.5, p - 0.1))}
-                    className="p-2 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
+                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
                   >
-                    <MinusIcon size={18} />
+                    <MinusIcon size={14} />
                   </button>
-                  <button
-                    onClick={() => setPresentationScale(1.0)}
-                    className="px-3 py-1 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all text-xs font-black uppercase tracking-tighter"
-                    title={t('Reset Zoom')}
-                  >
-                    {Math.round(presentationScale * 100)}%
-                  </button>
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="3"
+                    step="0.01"
+                    value={presentationScale}
+                    onChange={(e) => setPresentationScale(parseFloat(e.target.value))}
+                    className="w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-indigo-400"
+                  />
                   <button
                     onClick={() => setPresentationScale(p => Math.min(3, p + 0.1))}
-                    className="p-2 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
+                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
                   >
-                    <Plus size={18} />
+                    <Plus size={14} />
                   </button>
+                  <span className="text-[10px] font-black text-white/70 min-w-[3.5rem] text-center tabular-nums">
+                    {Math.round(presentationScale * 100)}%
+                  </span>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
