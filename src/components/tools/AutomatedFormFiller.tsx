@@ -150,7 +150,7 @@ export const AutomatedFormFiller = () => {
             }));
 
             const urls = filledFiles.map(ff => {
-                const blob = new Blob([ff.data], { type: 'application/pdf' });
+                const blob = new Blob([ff.data as any], { type: 'application/pdf' });
                 return {
                     name: ff.name,
                     blob,

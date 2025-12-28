@@ -104,9 +104,9 @@ export const EncryptTool = () => {
     if (!text) return false;
 
     // Try modern API first
-    if (naviZaf.clipboard && naviZaf.clipboard.writeText) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
-        await naviZaf.clipboard.writeText(text);
+        await navigator.clipboard.writeText(text);
         return true;
       } catch (err) {
         console.warn('Clipboard API failed, trying fallback:', err);

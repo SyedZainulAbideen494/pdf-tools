@@ -2289,6 +2289,7 @@ export interface TextAnnotationAddition {
   lineHeight: number;
   isBold?: boolean;
   isItalic?: boolean;
+  isUnderline?: boolean;
   textAlign?: 'left' | 'center' | 'right';
   backgroundColor?: string;
   opacity?: number;
@@ -2341,6 +2342,18 @@ export const addTextAnnotationsToPdf = async (
           font: selectedFont,
           color: rgb(r, g, b),
         });
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const textWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+          page.drawLine({
+            start: { x: ann.x, y: yPos + uOffset },
+            end: { x: ann.x + textWidth, y: yPos + uOffset },
+            thickness: uThick,
+            color: rgb(r, g, b),
+          });
+        }
       } else {
         let currentX = ann.x;
         for (const char of line) {
@@ -2352,6 +2365,18 @@ export const addTextAnnotationsToPdf = async (
             color: rgb(r, g, b),
           });
           currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+        }
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const totalWidth = (currentX - ann.x) - ann.letterSpacing;
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+          page.drawLine({
+            start: { x: ann.x, y: yPos + uOffset },
+            end: { x: ann.x + totalWidth, y: yPos + uOffset },
+            thickness: uThick,
+            color: rgb(r, g, b),
+          });
         }
       }
     });

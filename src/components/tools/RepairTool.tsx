@@ -186,7 +186,7 @@ export const RepairTool = () => {
         try {
             if (files.length === 1) {
                 const corruptedBytes = await corruptPdf(files[0].file, corruptionOptions);
-                const blob = new Blob([corruptedBytes], { type: 'application/pdf' });
+                const blob = new Blob([corruptedBytes as any], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 setCorruptedDownloadUrl(url);
             } else {

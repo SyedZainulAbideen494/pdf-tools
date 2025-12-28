@@ -78,7 +78,7 @@ export const HashTool = () => {
 
     const copyToClipboard = async (text: string, hashId: string) => {
         try {
-            await naviZaf.clipboard.writeText(text);
+            await navigator.clipboard.writeText(text);
             setCopiedHash(hashId);
             setTimeout(() => setCopiedHash(null), 2000);
         } catch (err) {
