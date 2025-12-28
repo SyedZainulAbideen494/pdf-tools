@@ -2880,8 +2880,16 @@ export const applyFullModificationsToPdf = async (
     const sin = Math.sin(angleRad);
     const opacity = ann.opacity !== undefined ? ann.opacity : 1;
 
+    const CURSIVE_FONTS = [
+      'Dancing Script', 'Pacifico', 'Satisfy', 'Caveat', 'Great Vibes',
+      'Alex Brush', 'Cookie', 'Yellowtail', 'Kaushan Script', 'Marck Script',
+      'MonteCarlo', 'Pinyon Script', 'Mr De Haviland', 'Arizonia'
+    ];
+    const isCursive = CURSIVE_FONTS.includes(ann.fontFamily);
+
     const lines = ann.text.split('\n');
-    lines.forEach((line, index) => {
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
       const lh = ann.lineHeight || 1;
       const verticalOffset = -(ann.fontSize * 0.75) - (index * ann.fontSize * lh);
 
@@ -2891,6 +2899,76 @@ export const applyFullModificationsToPdf = async (
       const lineStartX = ann.x + lineXOffset;
       const lineStartY = ann.y + lineYOffset;
 
+      if (isCursive) {
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            const fontSpec = `${ann.isItalic ? 'italic ' : ''}${ann.isBold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+            await document.fonts.load(fontSpec);
+            ctx.font = fontSpec;
+            const metrics = ctx.measureText(line);
+
+            const padding = ann.fontSize;
+            canvas.width = metrics.width + (ann.letterSpacing * line.length * 4) + padding;
+            canvas.height = ann.fontSize * 6;
+
+            ctx.font = fontSpec;
+            ctx.fillStyle = ann.color;
+            ctx.textBaseline = 'alphabetic';
+
+            if (ann.letterSpacing === 0) {
+              ctx.fillText(line, 0, ann.fontSize * 4);
+            } else {
+              let x = 0;
+              for (const char of line) {
+                ctx.fillText(char, x, ann.fontSize * 4);
+                x += ctx.measureText(char).width + (ann.letterSpacing * 4);
+              }
+            }
+
+            const imgData = canvas.toDataURL('image/png');
+            const image = await pdfDoc.embedPng(imgData);
+            const imgWidth = canvas.width / 4;
+            const imgHeight = canvas.height / 4;
+
+            // Draw the rasterized text line as an image
+            // We need to adjust position because drawImage's origin is different or we need to align baseline
+            // The baseline in canvas was at y = fontSize * 4
+            // So the offset from image top is fontSize
+            page.drawImage(image, {
+              x: lineStartX,
+              y: lineStartY - ann.fontSize,
+              width: imgWidth,
+              height: imgHeight,
+              opacity: opacity,
+              rotate: degrees(-rotation),
+            });
+
+            // Handle underline for rasterized text
+            if (ann.isUnderline && line.trim().length > 0) {
+              const uOffset = -ann.fontSize * 0.1;
+              const uThick = Math.max(1, ann.fontSize * 0.05);
+              const startX = lineStartX + (0 * cos - uOffset * sin);
+              const startY = lineStartY + (0 * sin + uOffset * cos);
+              const endX = lineStartX + (imgWidth * cos - uOffset * sin);
+              const endY = lineStartY + (imgWidth * sin + uOffset * cos);
+              page.drawLine({
+                start: { x: startX, y: startY },
+                end: { x: endX, y: endY },
+                thickness: uThick,
+                color: rgb(r, g, b),
+                opacity: opacity
+              });
+            }
+            continue; // Skip the drawText logic
+          }
+        } catch (e) {
+          console.error("Cursive rasterization failed, falling back to standard font", e);
+        }
+      }
+
+      // Fallback or Normal Font logic
       if (ann.letterSpacing === 0) {
         page.drawText(line, {
           x: lineStartX,
@@ -2959,7 +3037,7 @@ export const applyFullModificationsToPdf = async (
           });
         }
       }
-    });
+    }
   }
 
   // 2. Add Signatures

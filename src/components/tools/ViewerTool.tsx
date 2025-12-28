@@ -581,7 +581,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                 left: vx,
                 top: textTop,
                 fontSize: `${textAnn.fontSize * scale}px`,
-                fontFamily: `${textAnn.fontFamily}, cursive, sans-serif`,
+                fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
                 color: textAnn.color,
                 letterSpacing: `${textAnn.letterSpacing * scale}px`,
                 lineHeight: textAnn.lineHeight,
@@ -629,7 +629,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   className="bg-transparent border border-purple-500 rounded-none p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700 w-full"
                   style={{
                     fontSize: `${textAnn.fontSize * scale}px`,
-                    fontFamily: `${textAnn.fontFamily}, cursive, sans-serif`,
+                    fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
                     color: textAnn.color,
                     letterSpacing: `${textAnn.letterSpacing * scale}px`,
                     lineHeight: textAnn.lineHeight,
