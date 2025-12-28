@@ -118,7 +118,7 @@ Added 20+ translation keys:
 - Upload the same steganography PDF
 - Click "Extract Hidden Data"
 - Results show:
-  ✓ Metadata: Producer = "PDF Gator Steganography Tool"
+  ✓ Metadata: Producer = "PDFZaf Steganography Tool"
   ✓ Hidden Text: "This is my secret message"
   ✓ Keywords: [Base64 string]
 ```

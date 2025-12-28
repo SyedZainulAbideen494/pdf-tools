@@ -1,7 +1,7 @@
 # Steganography Detection Tool - Implementation Summary
 
 ## Overview
-A comprehensive steganography detection tool has been added to PDF Gator that analyzes PDF files for hidden data and suspicious content.
+A comprehensive steganography detection tool has been added to PDFZaf that analyzes PDF files for hidden data and suspicious content.
 
 ## Features Implemented
 
@@ -20,7 +20,7 @@ Each analyzed file receives a risk rating:
 - **High Risk**: Multiple high-severity findings
 
 ### 3. User Interface
-- Clean, modern UI consistent with other PDF Gator tools
+- Clean, modern UI consistent with other PDFZaf tools
 - Batch processing support (up to 10 files)
 - Progress indicator during analysis
 - Detailed findings report for each file

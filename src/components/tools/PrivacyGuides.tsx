@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import gatorLogo from '../../assets/PDF_Gator_New_Logo.svg';
+import zafLogo from '../../assets/PDFZAF.svg';
 
 interface PrivacyGuidesProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -194,7 +194,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         },
         {
             title: 'Docker Self-Hosting',
-            desc: 'Deploy PDF Gator on your own infrastructure using Docker. Complete control, air-gapped environments, and production-ready deployment in minutes.',
+            desc: 'Deploy PDFZaf on your own infrastructure using Docker. Complete control, air-gapped environments, and production-ready deployment in minutes.',
             icon: ServerOff
         }
     ];
@@ -203,11 +203,11 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         <div className="max-w-6xl mx-auto py-16 px-6 space-y-20">
             {/* Hero Section */}
             <div className="space-y-6">
-                {/* Gator Logo */}
+                {/* PDFZaf logo */}
                 <div className="flex justify-center mb-6">
                     <img
-                        src={gatorLogo}
-                        alt="PDF Gator Logo"
+                        src={zafLogo}
+                        alt="PDFZaf Logo"
                         className="h-32 w-auto object-contain drop-shadow-xl"
                     />
                 </div>
@@ -217,7 +217,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                     icon={Shield}
                 />
                 <div className="flex justify-center -mt-8">
-                    <ShareButtons title="PDF Gator - Privacy First PDF Tools" />
+                    <ShareButtons title="PDFZaf - Privacy First PDF Tools" />
                 </div>
             </div>
 
@@ -272,7 +272,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                             Deploy on Your Own Infrastructure
                         </h2>
                         <p className="text-slate-600 dark:text-slate-400 text-lg font-medium mb-6">
-                            For organizations requiring maximum control and privacy, self-host PDF Gator using Docker. Your data never leaves your network.
+                            For organizations requiring maximum control and privacy, self-host PDFZaf using Docker. Your data never leaves your network.
                         </p>
                     </div>
                 </div>

@@ -66,7 +66,7 @@ The dev server is now running at:
 
 All banner text uses the i18next translation system with the following keys:
 - `"App Experience Available"`
-- `"Install PDF Gator App"`
+- `"Install PDFZaf App"`
 - `"Get a faster, standalone experience with offline access. Works just like a native app on your device."`
 - `"Install Now"`
 - `"Not Now"`

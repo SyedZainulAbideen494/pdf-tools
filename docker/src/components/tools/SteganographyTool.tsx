@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -320,7 +320,7 @@ export const SteganographyTool = () => {
                 });
 
                 if (hiddenItems.length > 0) {
-                    console.log(`[Detection] ✓ Hidden text detected on page ${i}:`, hiddenItems.map(item => {
+                    console.log(`[Detection] ? Hidden text detected on page ${i}:`, hiddenItems.map(item => {
                         const text = ('str' in item) ? (item.str || '') : '';
                         const transform = ('transform' in item) ? item.transform : null;
                         return {
@@ -355,7 +355,7 @@ export const SteganographyTool = () => {
 
                 // Check for steganography tool signature
                 if (info.Producer && typeof info.Producer === 'string') {
-                    if (info.Producer.includes('PDF Gator Steganography Tool') ||
+                    if (info.Producer.includes('PDFZaf Steganography Tool') ||
                         info.Producer.includes('Steganography') ||
                         info.Producer.includes('Stego') ||
                         info.Producer.includes('[ZW:') ||
@@ -539,14 +539,14 @@ export const SteganographyTool = () => {
             const isReadable = /^[\x20-\x7E]*$/.test(cleanDataAfterEOF.substring(0, 50));
             const preview = cleanDataAfterEOF.substring(0, 50) + (cleanDataAfterEOF.length > 50 ? '...' : '');
 
-            console.log('[EOF Detection] ✓ Found hidden data!');
+            console.log('[EOF Detection] ? Found hidden data!');
             return {
                 found: true,
                 details: `Found ${cleanDataAfterEOF.length} bytes of ${isReadable ? 'text' : 'binary'} data appended after the EOF marker. Preview: "${preview}"`
             };
         }
 
-        console.log('[EOF Detection] ✗ No hidden data found');
+        console.log('[EOF Detection] ? No hidden data found');
         return { found: false, details: '' };
     };
 
@@ -763,7 +763,7 @@ export const SteganographyTool = () => {
                 console.log('[ZW Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `PDF Gator [ZW:${base64Encoded}]`;
+                const producerValue = `PDFZaf [ZW:${base64Encoded}]`;
                 console.log('[ZW Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             } else if (stegoMethod === 'whitespace') {
@@ -778,7 +778,7 @@ export const SteganographyTool = () => {
                 console.log('[WS Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `PDF Gator [WS:${base64Encoded}]`;
+                const producerValue = `PDFZaf [WS:${base64Encoded}]`;
                 console.log('[WS Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             }
@@ -1029,9 +1029,9 @@ export const SteganographyTool = () => {
                                 size: content.length,
                                 data: blob
                             });
-                            console.log(`✓ Extracted attachment: ${filename} (${content.length} bytes)`);
+                            console.log(`? Extracted attachment: ${filename} (${content.length} bytes)`);
                         } else {
-                            console.warn(`✗ Could not extract content for: ${key}`, file);
+                            console.warn(`? Could not extract content for: ${key}`, file);
                         }
                     });
                 }
@@ -1129,7 +1129,7 @@ export const SteganographyTool = () => {
 
                     if (potentialWatermarks.length > 0) {
                         const text = potentialWatermarks.map((i: any) => i.str).join(' ').trim();
-                        console.log(`[Extraction] ✓ Watermarks found on page ${pageNum}: ${potentialWatermarks.length} items, text: "${text}"`);
+                        console.log(`[Extraction] ? Watermarks found on page ${pageNum}: ${potentialWatermarks.length} items, text: "${text}"`);
                         if (text.length > 0) {
                             allWatermarkTexts.push(`Page ${pageNum}: "${text}"`);
                         }
@@ -1138,9 +1138,9 @@ export const SteganographyTool = () => {
 
                 if (allWatermarkTexts.length > 0) {
                     extracted.watermarkText = allWatermarkTexts.join('\n');
-                    console.log(`[Extraction] ✓ Total watermarks extracted from ${allWatermarkTexts.length} pages`);
+                    console.log(`[Extraction] ? Total watermarks extracted from ${allWatermarkTexts.length} pages`);
                 } else {
-                    console.log('[Extraction] ✗ No invisible watermarks found in any page');
+                    console.log('[Extraction] ? No invisible watermarks found in any page');
                 }
             } catch (e) {
                 console.error('[Extraction] Error checking for watermarks:', e);
@@ -1395,7 +1395,7 @@ export const SteganographyTool = () => {
                                                 <div className="flex-1">
                                                     <h4 className="font-bold text-slate-800 dark:text-white break-all">{result.filename}</h4>
                                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                                        {formatFileSize(result.fileSize)} • {result.pageCount} {t('steg_tool.pages') || 'pages'}
+                                                        {formatFileSize(result.fileSize)} � {result.pageCount} {t('steg_tool.pages') || 'pages'}
                                                     </p>
                                                     <div className="mt-2">
                                                         <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${getRiskColor(result.overallRisk)}`}>

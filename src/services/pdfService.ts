@@ -1661,8 +1661,8 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
     pdfDoc.setAuthor('');
     pdfDoc.setSubject('');
     pdfDoc.setKeywords([]);
-    pdfDoc.setCreator('PDF Gator Privacy Tool');
-    pdfDoc.setProducer('PDF Gator Privacy Tool');
+    pdfDoc.setCreator('PDFZaf Privacy Tool');
+    pdfDoc.setProducer('PDFZaf Privacy Tool');
   } else if (config.metadata) {
     // Apply custom metadata if provided and not sanitizing
     if (config.metadata.title !== undefined) pdfDoc.setTitle(config.metadata.title);
@@ -2663,8 +2663,8 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
     }
   }
 
-  pdfDoc.setProducer('PDF Gator Archive Engine');
-  pdfDoc.setCreator('PDF Gator');
+  pdfDoc.setProducer('PDFZaf Archive Engine');
+  pdfDoc.setCreator('PDFZaf');
 
   return pdfDoc.save();
 };

@@ -85,7 +85,7 @@ For each tool component, apply this pattern:
 ## 🔧 How It Works
 
 1. **Theme Toggle**: Click the Sun/Moon icon in the sidebar header
-2. **Persistence**: Theme choice is saved to `localStorage` as `'pdf-gator-theme'`
+2. **Persistence**: Theme choice is saved to `localStorage` as `'pdf-zaf-theme'`
 3. **Default**: First-time users see light mode (day theme)
 4. **Auto-Apply**: Theme is applied on page load from localStorage
 5. **Smooth Transitions**: All color changes use CSS transitions

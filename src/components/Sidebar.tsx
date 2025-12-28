@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
-import gatorLogo from '../assets/PDF_Gator_New_Logo.svg';
+import zafLogo from '../assets/PDFZAF.svg';
 
 
 interface SidebarProps {
@@ -27,19 +27,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
 
   // Font size control (small, medium, large)
   const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>(() => {
-    const saved = localStorage.getItem('pdf-gator-sidebar-font-size');
+    const saved = localStorage.getItem('pdf-zaf-sidebar-font-size');
     return (saved as 'small' | 'medium' | 'large') || 'medium';
   });
 
   const handleFontSizeChange = (size: 'small' | 'medium' | 'large') => {
     setFontSize(size);
-    localStorage.setItem('pdf-gator-sidebar-font-size', size);
+    localStorage.setItem('pdf-zaf-sidebar-font-size', size);
   };
 
   // Favorites - Load from localStorage
   const [favorites, setFavorites] = useState<ToolType[]>(() => {
     try {
-      const saved = localStorage.getItem('pdf-gator-favorites');
+      const saved = localStorage.getItem('pdf-zaf-favorites');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -55,7 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
 
       // Save to localStorage
       try {
-        localStorage.setItem('pdf-gator-favorites', JSON.stringify(newFavorites));
+        localStorage.setItem('pdf-zaf-favorites', JSON.stringify(newFavorites));
       } catch (error) {
         console.error('Failed to save favorites:', error);
       }
@@ -68,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
   const MIN_WIDTH = 288; // w-72 equivalent
   const MAX_WIDTH = 480;
   const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const saved = localStorage.getItem('pdf-gator-sidebar-width');
+    const saved = localStorage.getItem('pdf-zaf-sidebar-width');
     return saved ? parseInt(saved) : MIN_WIDTH;
   });
   const [isResizing, setIsResizing] = useState(false);
@@ -82,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       if (newWidth > MAX_WIDTH) newWidth = MAX_WIDTH;
 
       setSidebarWidth(newWidth);
-      localStorage.setItem('pdf-gator-sidebar-width', newWidth.toString());
+      localStorage.setItem('pdf-zaf-sidebar-width', newWidth.toString());
     };
 
     const handleMouseUp = () => {
@@ -183,9 +183,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
         headerColor: 'bg-slate-500',
         items: [
           { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
-          { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDF Gator'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+          { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
           { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
-          // { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDF Gator free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+          // { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDFZaf free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
         ]
       }
     ];
@@ -264,7 +264,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
               <div className="flex items-center justify-center gap-3 px-1">
-                <img src={gatorLogo} alt="PDF Gator" className="h-24 w-auto object-contain hover:scale-105 transition-transform" />
+                <img src={zafLogo} alt="PDFZaf" className="h-24 w-auto object-contain hover:scale-105 transition-transform" />
               </div>
 
               {/* Controls Row */}

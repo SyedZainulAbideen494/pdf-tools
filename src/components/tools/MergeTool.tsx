@@ -248,7 +248,7 @@ export const MergeTool = () => {
             <p className="text-slate-500 text-sm font-medium">{t("Arrange your documents in the exact order you need.")}</p>
           </div>
           <div className="flex items-center gap-6">
-            <ShareButtons title={t("Merging PDFs with PDF Gator")} />
+            <ShareButtons title={t("Merging PDFs with PDFZaf")} />
             <div className="flex gap-3">
               <button
                 onClick={() => document.getElementById('add-more-input-merge')?.click()}

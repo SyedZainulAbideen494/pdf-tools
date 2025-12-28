@@ -1,6 +1,6 @@
-# 🐳 Docker Deployment for PDF Gator
+# 🐳 Docker Deployment for PDFZaf
 
-This project includes a complete Docker deployment setup that allows you to deploy the PDF Gator application on any Docker-enabled machine with minimal effort.
+This project includes a complete Docker deployment setup that allows you to deploy the PDFZaf application on any Docker-enabled machine with minimal effort.
 
 ## 📁 Docker Folder Structure
 
@@ -62,8 +62,8 @@ Access at: `http://localhost:8080`
 
 ```bash
 cd docker
-docker build -t pdf-gator -f Dockerfile ..
-docker run -d --name pdf-gator -p 8080:80 pdf-gator
+docker build -t pdf-zaf -f Dockerfile ..
+docker run -d --name pdf-zaf -p 8080:80 pdf-zaf
 ```
 
 ## 🌐 Remote Deployment
@@ -124,15 +124,15 @@ GEMINI_API_KEY=your_api_key_here
 
 ```bash
 # View logs
-docker logs -f pdf-gator
+docker logs -f pdf-zaf
 
 # Stop/Start/Restart
-docker stop pdf-gator
-docker start pdf-gator
-docker restart pdf-gator
+docker stop pdf-zaf
+docker start pdf-zaf
+docker restart pdf-zaf
 
 # Remove container
-docker rm -f pdf-gator
+docker rm -f pdf-zaf
 
 # Rebuild
 docker compose down
@@ -176,19 +176,19 @@ For production:
 **Port already in use:**
 ```bash
 # Change port
-docker run -p 3000:80 pdf-gator
+docker run -p 3000:80 pdf-zaf
 ```
 
 **Container won't start:**
 ```bash
-docker logs pdf-gator
+docker logs pdf-zaf
 docker compose up -d --build --force-recreate
 ```
 
 **Build fails:**
 ```bash
 docker builder prune
-docker build --no-cache -t pdf-gator -f docker/Dockerfile .
+docker build --no-cache -t pdf-zaf -f docker/Dockerfile .
 ```
 
 ## 📦 What Gets Deployed
@@ -216,7 +216,7 @@ The Docker container includes:
 
 ## 📄 License
 
-Same as the main PDF Gator application.
+Same as the main PDFZaf application.
 
 ---
 

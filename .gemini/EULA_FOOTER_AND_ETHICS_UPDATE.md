@@ -117,8 +117,8 @@ The system uses these localStorage keys:
 
 ```javascript
 // Existing keys:
-'pdf-gator-eula-accepted' = 'true'
-'pdf-gator-eula-accepted-date' = ISO 8601 timestamp
+'pdf-zaf-eula-accepted' = 'true'
+'pdf-zaf-eula-accepted-date' = ISO 8601 timestamp
 
 // Example date format:
 '2024-12-25T20:31:41.123Z'
@@ -170,7 +170,7 @@ eula.ethical_purpose
 6. Close dialog - should return to app
 
 ### Test Ethical Guidelines:
-1. Clear localStorage: `localStorage.removeItem('pdf-gator-eula-accepted')`
+1. Clear localStorage: `localStorage.removeItem('pdf-zaf-eula-accepted')`
 2. Refresh page
 3. EULA dialog appears
 4. Scroll down to "Appropriate Use & Ethical Guidelines" section
@@ -180,7 +180,7 @@ eula.ethical_purpose
 
 ### Test Date Display:
 1. Accept EULA
-2. Check localStorage for `pdf-gator-eula-accepted-date`
+2. Check localStorage for `pdf-zaf-eula-accepted-date`
 3. Should be ISO 8601 format
 4. Hover over footer EULA link
 5. Date should be formatted nicely (e.g., "December 25, 2024")

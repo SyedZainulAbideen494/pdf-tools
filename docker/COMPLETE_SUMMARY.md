@@ -2,7 +2,7 @@
 
 ## ✅ What Has Been Created
 
-A **complete, self-contained Docker deployment system** for your PDF Gator application has been successfully created!
+A **complete, self-contained Docker deployment system** for your PDFZaf application has been successfully created!
 
 ---
 
@@ -117,15 +117,15 @@ docker compose up -d --build
 cd docker
 
 # Build
-docker build -t pdf-gator -f Dockerfile ..
+docker build -t pdf-zaf -f Dockerfile ..
 
 # Run
 docker run -d \
-  --name pdf-gator \
+  --name pdf-zaf \
   -p 8080:80 \
   --restart unless-stopped \
   --env-file .env.docker \
-  pdf-gator
+  pdf-zaf
 ```
 
 ---
@@ -136,13 +136,13 @@ docker run -d \
 
 ```bash
 # 1. Copy docker folder to remote server
-scp -r docker/ user@remote-server:/app/pdf-gator/
+scp -r docker/ user@remote-server:/app/pdf-zaf/
 
 # 2. SSH into server
 ssh user@remote-server
 
 # 3. Navigate to folder
-cd /app/pdf-gator/docker
+cd /app/pdf-zaf/docker
 
 # 4. Deploy
 chmod +x deploy.sh
@@ -192,13 +192,13 @@ GEMINI_API_KEY=your_api_key_here
 HOST_PORT=3000
 
 # Or specify directly
-docker run -p 3000:80 pdf-gator
+docker run -p 3000:80 pdf-zaf
 ```
 
 **Add custom domain:**
 ```bash
 # Edit .env.docker
-NGINX_HOST=pdf-gator.example.com
+NGINX_HOST=pdf-zaf.example.com
 ```
 
 ---
@@ -207,31 +207,31 @@ NGINX_HOST=pdf-gator.example.com
 
 ```bash
 # View live logs
-docker logs -f pdf-gator
+docker logs -f pdf-zaf
 
 # Stop application
-docker stop pdf-gator
+docker stop pdf-zaf
 
 # Start application
-docker start pdf-gator
+docker start pdf-zaf
 
 # Restart application
-docker restart pdf-gator
+docker restart pdf-zaf
 
 # View container status
 docker ps
 
 # View container details
-docker inspect pdf-gator
+docker inspect pdf-zaf
 
 # Execute command in container
-docker exec -it pdf-gator sh
+docker exec -it pdf-zaf sh
 
 # Remove container
-docker rm -f pdf-gator
+docker rm -f pdf-zaf
 
 # Remove image
-docker rmi pdf-gator
+docker rmi pdf-zaf
 
 # Complete rebuild
 docker compose down
@@ -362,8 +362,8 @@ docker compose up -d --build
 - name: Build Docker Image
   run: |
     cd docker
-    docker build -t registry/pdf-gator:${{ github.sha }} -f Dockerfile ..
-    docker push registry/pdf-gator:${{ github.sha }}
+    docker build -t registry/pdf-zaf:${{ github.sha }} -f Dockerfile ..
+    docker push registry/pdf-zaf:${{ github.sha }}
 ```
 
 ---
@@ -373,7 +373,7 @@ docker compose up -d --build
 ### Container won't start
 ```bash
 # Check logs
-docker logs pdf-gator
+docker logs pdf-zaf
 
 # Check Docker daemon
 docker ps
@@ -398,16 +398,16 @@ HOST_PORT=3000
 docker builder prune
 
 # Rebuild without cache
-docker build --no-cache -t pdf-gator -f Dockerfile ..
+docker build --no-cache -t pdf-zaf -f Dockerfile ..
 ```
 
 ### Application not accessible
 ```bash
 # Check container is running
-docker ps | grep pdf-gator
+docker ps | grep pdf-zaf
 
 # Check from inside container
-docker exec -it pdf-gator wget -O- http://localhost/
+docker exec -it pdf-zaf wget -O- http://localhost/
 
 # Check firewall
 # Ensure port 8080 is open
@@ -432,7 +432,7 @@ When deployment is successful, you should see:
 
 ### Quick Help
 1. Run `verify-setup.bat` or `verify-setup.sh`
-2. Check `docker logs pdf-gator`
+2. Check `docker logs pdf-zaf`
 3. Review `README.md`
 
 ### Common Issues
@@ -499,13 +499,13 @@ When deployment is successful, you should see:
 
 ## 📄 License
 
-Same as the main PDF Gator application.
+Same as the main PDFZaf application.
 
 ---
 
 ## 🎉 Congratulations!
 
-You now have a **production-ready, self-contained Docker deployment system** for your PDF Gator application!
+You now have a **production-ready, self-contained Docker deployment system** for your PDFZaf application!
 
 **Everything you need is in the `docker/` folder.**
 

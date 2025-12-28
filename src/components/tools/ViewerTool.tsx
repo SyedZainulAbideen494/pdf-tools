@@ -1563,7 +1563,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Toolbar Color - Load from localStorage
   const [toolbarColor, setToolbarColor] = useState(() => {
     try {
-      return localStorage.getItem('pdfGatorToolbarColor') || '#1e293b';
+      return localStorage.getItem('PDFZafToolbarColor') || '#1e293b';
     } catch {
       return '#1e293b';
     }
@@ -1572,7 +1572,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Toolbar Orientation - Load from localStorage
   const [toolbarOrientation, setToolbarOrientation] = useState<'horizontal' | 'vertical'>(() => {
     try {
-      return (localStorage.getItem('pdfGatorToolbarOrientation') as 'horizontal' | 'vertical') || 'horizontal';
+      return (localStorage.getItem('PDFZafToolbarOrientation') as 'horizontal' | 'vertical') || 'horizontal';
     } catch {
       return 'horizontal';
     }
@@ -1581,7 +1581,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Persist toolbar color to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('pdfGatorToolbarColor', toolbarColor);
+      localStorage.setItem('PDFZafToolbarColor', toolbarColor);
     } catch (error) {
       console.error('Failed to save toolbar color:', error);
     }
@@ -1590,7 +1590,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Persist toolbar orientation to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('pdfGatorToolbarOrientation', toolbarOrientation);
+      localStorage.setItem('PDFZafToolbarOrientation', toolbarOrientation);
     } catch (error) {
       console.error('Failed to save toolbar orientation:', error);
     }
@@ -1693,7 +1693,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Saved Signatures
   const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() => {
     try {
-      const saved = localStorage.getItem('pdfGatorSavedSignatures');
+      const saved = localStorage.getItem('PDFZafSavedSignatures');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -1703,7 +1703,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
   // Persist saved signatures to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('pdfGatorSavedSignatures', JSON.stringify(savedSignatures));
+      localStorage.setItem('PDFZafSavedSignatures', JSON.stringify(savedSignatures));
     } catch (error) {
       console.error('Failed to save signatures to localStorage:', error);
     }

@@ -1630,6 +1630,19 @@ export interface EncryptionConfig {
     printing: boolean;
     modifying: boolean;
     copying: boolean;
+    annotating?: boolean;
+    fillingForms?: boolean;
+    contentAccessibility?: boolean;
+  };
+  encryptionStrength?: 'aes-256' | 'aes-128' | 'rc4-128';
+  sanitizeMetadata?: boolean;
+  metadata?: {
+    title?: string;
+    author?: string;
+    subject?: string;
+    keywords?: string[];
+    creator?: string;
+    producer?: string;
   };
 }
 
@@ -1638,8 +1651,27 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
 
   // Load the PDF using pdf-lib
   const pdfDoc = await PDFDocument.load(arrayBuffer, {
-    ignoreEncryption: true
+    ignoreEncryption: true,
+    updateMetadata: true
   });
+
+  // Sanitize Metadata if requested
+  if (config.sanitizeMetadata) {
+    pdfDoc.setTitle('');
+    pdfDoc.setAuthor('');
+    pdfDoc.setSubject('');
+    pdfDoc.setKeywords([]);
+    pdfDoc.setCreator('PDFZaf Privacy Tool');
+    pdfDoc.setProducer('PDFZaf Privacy Tool');
+  } else if (config.metadata) {
+    // Apply custom metadata if provided and not sanitizing
+    if (config.metadata.title !== undefined) pdfDoc.setTitle(config.metadata.title);
+    if (config.metadata.author !== undefined) pdfDoc.setAuthor(config.metadata.author);
+    if (config.metadata.subject !== undefined) pdfDoc.setSubject(config.metadata.subject);
+    if (config.metadata.keywords !== undefined) pdfDoc.setKeywords(config.metadata.keywords);
+    if (config.metadata.creator !== undefined) pdfDoc.setCreator(config.metadata.creator);
+    if (config.metadata.producer !== undefined) pdfDoc.setProducer(config.metadata.producer);
+  }
 
   // Ensure we have both passwords - pdf-lib requires both for encryption to work
   const userPwd = config.userPassword || '';
@@ -1650,6 +1682,24 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
   const finalUserPwd = userPwd || '';
   const finalOwnerPwd = ownerPwd || '';
 
+  // Determine encryption version based on strength
+  // @cantoo/pdf-lib determines encryption revision from the PDF version string:
+  // 1.4 or 1.5 -> Revision 2/3 (RC4 128-bit)
+  // 1.6 or 1.7 -> Revision 4 (AES 128-bit)
+  // 1.7ext3    -> Revision 5 (AES 256-bit)
+  const header = pdfDoc.context.header as any;
+  if (config.encryptionStrength === 'rc4-128') {
+    header.major = '1';
+    header.minor = '4';
+  } else if (config.encryptionStrength === 'aes-128') {
+    header.major = '1';
+    header.minor = '6';
+  } else {
+    // Default to AES-256 (1.7 Extension Level 3)
+    header.major = '1';
+    header.minor = '7ext3';
+  }
+
   // Apply encryption using pdf-lib's encrypt method
   // This must be called BEFORE save()
   pdfDoc.encrypt({
@@ -1659,9 +1709,9 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
       printing: config.permissions.printing ? 'highResolution' : false,
       modifying: config.permissions.modifying,
       copying: config.permissions.copying,
-      annotating: config.permissions.modifying,
-      fillingForms: config.permissions.modifying,
-      contentAccessibility: config.permissions.copying,
+      annotating: config.permissions.annotating ?? config.permissions.modifying, // use provided or fallback to modifying
+      fillingForms: config.permissions.fillingForms ?? config.permissions.modifying,
+      contentAccessibility: config.permissions.contentAccessibility ?? true, // Default to true for accessibility unless explicitly disabled
       documentAssembly: config.permissions.modifying,
     }
   });
@@ -1889,9 +1939,37 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   // Use PDF.js to read metadata without modifying it
   // pdf-lib modifies Producer/Creator fields when loading, so we use PDF.js for accurate metadata reading
 
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-  const pdfDoc = await loadingTask.promise;
-  const metadata = await pdfDoc.getMetadata();
+  let pdfDoc;
+  let metadata;
+
+  try {
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    pdfDoc = await loadingTask.promise;
+    metadata = await pdfDoc.getMetadata();
+  } catch (error: any) {
+    if (error.name === 'PasswordException' || error.message?.includes('Password') || error.code === 1) {
+      // Handle Encrypted PDF Gracefully
+      console.warn("PDF is encrypted, returning limited metadata.");
+      return {
+        title: file.name, // Fallback to filename
+        isEncrypted: true,
+        encryptionLevel: 'Encrypted',
+        fileSize: file.size,
+        pageCount: 0, // Unknown
+        keywords: [],
+        permissions: {
+          copying: false,
+          modifying: false,
+          printing: 'none'
+        },
+        // Attempt to guess version from header bytes if possible, or just leave undefined
+        version: 'Unknown'
+      };
+    }
+    // Re-throw other errors
+    throw error;
+  }
+
 
   // Extract metadata info - PDF.js provides this in the 'info' object
   const info = metadata.info as any;
@@ -1985,9 +2063,9 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     }
   }
 
-  // Prefer XMP metadata over Info dictionary
-  const finalCreator = xmpCreator || info.Creator || undefined;
-  const finalProducer = xmpProducer || info.Producer || undefined;
+  // Prefer Info dictionary metadata over XMP metadata for fields we edit
+  const finalCreator = info.Creator || xmpCreator || undefined;
+  const finalProducer = info.Producer || xmpProducer || undefined;
 
   // Analyze content across all pages
   let totalImages = 0;
@@ -2585,8 +2663,8 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
     }
   }
 
-  pdfDoc.setProducer('PDF Gator Archive Engine');
-  pdfDoc.setCreator('PDF Gator');
+  pdfDoc.setProducer('PDFZaf Archive Engine');
+  pdfDoc.setCreator('PDFZaf');
 
   return pdfDoc.save();
 };

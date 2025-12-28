@@ -7,7 +7,7 @@ The metadata detection has been significantly enhanced to detect steganography c
 ### New Detection Capabilities
 
 1. **Steganography Tool Signature Detection**
-   - Detects "PDF Gator Steganography Tool" in Producer field
+   - Detects "PDFZaf Steganography Tool" in Producer field
    - Also catches generic "Steganography" or "Stego" keywords
    - **Severity**: HIGH
 
@@ -41,7 +41,7 @@ The metadata detection has been significantly enhanced to detect steganography c
 ```javascript
 pdfDoc.setSubject(hiddenText);
 pdfDoc.setKeywords([btoa(hiddenText)]);
-pdfDoc.setProducer('PDF Gator Steganography Tool');
+pdfDoc.setProducer('PDFZaf Steganography Tool');
 ```
 
 **Will be detected as:**

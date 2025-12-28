@@ -1,4 +1,4 @@
-# 🚀 PDF Gator - Quick Deployment Guide
+# 🚀 PDFZaf - Quick Deployment Guide
 
 ## For Users Who Want to Deploy Quickly
 
@@ -46,13 +46,13 @@ Open your browser and go to: `http://localhost:8080`
 
 ```bash
 # 1. Copy docker folder to remote server
-scp -r docker/ user@remote-server:/home/user/pdf-gator/
+scp -r docker/ user@remote-server:/home/user/pdf-zaf/
 
 # 2. SSH into the server
 ssh user@remote-server
 
 # 3. Navigate and deploy
-cd /home/user/pdf-gator/docker
+cd /home/user/pdf-zaf/docker
 chmod +x deploy.sh
 ./deploy.sh
 ```
@@ -63,16 +63,16 @@ chmod +x deploy.sh
 
 ```bash
 # View logs
-docker logs -f pdf-gator
+docker logs -f pdf-zaf
 
 # Stop application
-docker stop pdf-gator
+docker stop pdf-zaf
 
 # Start application
-docker start pdf-gator
+docker start pdf-zaf
 
 # Restart application
-docker restart pdf-gator
+docker restart pdf-zaf
 
 # Remove and rebuild
 docker compose down
@@ -89,13 +89,13 @@ docker compose up -d --build
 HOST_PORT=3000
 
 # Or specify when running
-docker run -p 3000:80 pdf-gator
+docker run -p 3000:80 pdf-zaf
 ```
 
 **Container won't start?**
 ```bash
 # Check logs
-docker logs pdf-gator
+docker logs pdf-zaf
 
 # Rebuild from scratch
 docker compose down
@@ -106,6 +106,6 @@ docker compose up -d --build --force-recreate
 
 ## That's It! 🎉
 
-Your PDF Gator application is now running in a Docker container and accessible via your browser.
+Your PDFZaf application is now running in a Docker container and accessible via your browser.
 
 For more details, see the full `README.md` in the docker folder.

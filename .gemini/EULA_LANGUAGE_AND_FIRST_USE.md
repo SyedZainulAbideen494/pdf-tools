@@ -73,14 +73,14 @@ Successfully added two new features to the EULA dialog:
 
 **How it works:**
 1. When user first opens the app, current date/time is saved
-2. Stored in localStorage as `pdf-gator-first-use-date`
+2. Stored in localStorage as `pdf-zaf-first-use-date`
 3. Every time EULA is shown, this date is displayed
 4. Formatted according to user's locale
 5. Never changes - always shows the original first use date
 
 **localStorage Key:**
 ```javascript
-'pdf-gator-first-use-date' = ISO 8601 timestamp
+'pdf-zaf-first-use-date' = ISO 8601 timestamp
 // Example: '2024-12-25T20:51:40.123Z'
 ```
 
@@ -117,7 +117,7 @@ Successfully added two new features to the EULA dialog:
 **First Use Date Tracking:**
 ```typescript
 const firstUseDate = React.useMemo(() => {
-    const dateStr = localStorage.getItem('pdf-gator-first-use-date');
+    const dateStr = localStorage.getItem('pdf-zaf-first-use-date');
     if (dateStr) {
         try {
             return new Date(dateStr);
@@ -127,7 +127,7 @@ const firstUseDate = React.useMemo(() => {
     }
     // Set first use date if not exists
     const now = new Date().toISOString();
-    localStorage.setItem('pdf-gator-first-use-date', now);
+    localStorage.setItem('pdf-zaf-first-use-date', now);
     return new Date(now);
 }, []);
 ```
@@ -150,7 +150,7 @@ const firstUseDate = React.useMemo(() => {
 ## User Experience Flow
 
 ### First-Time User:
-1. Opens PDF Gator for the first time
+1. Opens PDFZaf for the first time
 2. EULA dialog appears
 3. Sees:
    - Language switcher (top-right)
@@ -205,13 +205,13 @@ The EULA system now uses **3 localStorage keys**:
 
 ```javascript
 // 1. EULA Acceptance Status
-'pdf-gator-eula-accepted' = 'true'
+'pdf-zaf-eula-accepted' = 'true'
 
 // 2. EULA Acceptance Date/Time
-'pdf-gator-eula-accepted-date' = '2024-12-25T20:51:40.123Z'
+'pdf-zaf-eula-accepted-date' = '2024-12-25T20:51:40.123Z'
 
 // 3. First Use Date/Time (NEW!)
-'pdf-gator-first-use-date' = '2024-12-25T20:51:40.123Z'
+'pdf-zaf-first-use-date' = '2024-12-25T20:51:40.123Z'
 ```
 
 ---
@@ -251,7 +251,7 @@ The EULA system now uses **3 localStorage keys**:
 ## Testing Instructions
 
 ### Test Language Switcher:
-1. Clear EULA acceptance: `localStorage.removeItem('pdf-gator-eula-accepted')`
+1. Clear EULA acceptance: `localStorage.removeItem('pdf-zaf-eula-accepted')`
 2. Refresh page
 3. EULA dialog appears
 4. Click language dropdown in top-right
@@ -261,7 +261,7 @@ The EULA system now uses **3 localStorage keys**:
 8. Verify all content updates correctly
 
 ### Test First Use Date:
-1. Clear first use date: `localStorage.removeItem('pdf-gator-first-use-date')`
+1. Clear first use date: `localStorage.removeItem('pdf-zaf-first-use-date')`
 2. Refresh page
 3. EULA dialog appears
 4. Note the date/time shown under "First Used on This System"

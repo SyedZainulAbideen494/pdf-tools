@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import gatorLogo from '../../assets/PDF_Gator_New_Logo.svg';
+import zafLogo from '../../assets/PDFZAF.svg';
 
 interface AboutToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -81,11 +81,11 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
-            {/* Gator Logo */}
+            {/* PDFZaf logo */}
             <div className="flex justify-center mb-6">
                 <img
-                    src={gatorLogo}
-                    alt="PDF Gator Logo"
+                    src={zafLogo}
+                    alt="PDFZaf Logo"
                     className="h-32 w-auto object-contain drop-shadow-xl"
                 />
             </div>
@@ -171,9 +171,9 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                             <Globe size={24} className="text-blue-600 dark:text-blue-400" />
                         </div>
                         <div className="flex-1">
-                            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Self-Host PDF Gator</h3>
+                            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Self-Host PDFZaf</h3>
                             <p className="text-slate-600 dark:text-slate-400 text-sm mb-4">
-                                Deploy PDF Gator on your own infrastructure for complete control and privacy. Perfect for organizations, air-gapped environments, or custom deployments.
+                                Deploy PDFZaf on your own infrastructure for complete control and privacy. Perfect for organizations, air-gapped environments, or custom deployments.
                             </p>
                         </div>
                     </div>

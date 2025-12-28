@@ -87,13 +87,13 @@ Successfully added **font size controls** to the sidebar, allowing users to adju
 
 ```typescript
 const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>(() => {
-    const saved = localStorage.getItem('pdf-gator-sidebar-font-size');
+    const saved = localStorage.getItem('pdf-zaf-sidebar-font-size');
     return (saved as 'small' | 'medium' | 'large') || 'medium';
 });
 
 const handleFontSizeChange = (size: 'small' | 'medium' | 'large') => {
     setFontSize(size);
-    localStorage.setItem('pdf-gator-sidebar-font-size', size);
+    localStorage.setItem('pdf-zaf-sidebar-font-size', size);
 };
 ```
 
@@ -151,12 +151,12 @@ const fontSizeClasses = {
 ## 💾 localStorage Key
 
 ```javascript
-'pdf-gator-sidebar-font-size' = 'small' | 'medium' | 'large'
+'pdf-zaf-sidebar-font-size' = 'small' | 'medium' | 'large'
 
 // Examples:
-'pdf-gator-sidebar-font-size' = 'medium'  // Default
-'pdf-gator-sidebar-font-size' = 'large'   // For better readability
-'pdf-gator-sidebar-font-size' = 'small'   // For more content
+'pdf-zaf-sidebar-font-size' = 'medium'  // Default
+'pdf-zaf-sidebar-font-size' = 'large'   // For better readability
+'pdf-zaf-sidebar-font-size' = 'small'   // For more content
 ```
 
 ---
@@ -220,7 +220,7 @@ const fontSizeClasses = {
 // 2. Refresh page
 // 3. Verify Large is still selected
 // 4. Check localStorage:
-console.log(localStorage.getItem('pdf-gator-sidebar-font-size'));
+console.log(localStorage.getItem('pdf-zaf-sidebar-font-size'));
 // Should show: 'large'
 ```
 

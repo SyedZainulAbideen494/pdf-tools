@@ -1,7 +1,7 @@
 # EULA and Disclaimer Implementation Summary
 
 ## Overview
-Successfully implemented a comprehensive End User License Agreement (EULA) and Disclaimer system for PDF Gator that:
+Successfully implemented a comprehensive End User License Agreement (EULA) and Disclaimer system for PDFZaf that:
 - Shows on first-time use only
 - Stores user acceptance in localStorage (browser storage)
 - Includes comprehensive legal disclaimers
@@ -71,7 +71,7 @@ Created a professional modal dialog with the following features:
 ## How It Works
 
 ### First-Time User Flow:
-1. User opens PDF Gator for the first time
+1. User opens PDFZaf for the first time
 2. EULA dialog appears immediately, blocking all app functionality
 3. User must:
    - Scroll through entire agreement
@@ -81,8 +81,8 @@ Created a professional modal dialog with the following features:
 5. Dialog disappears and user can access the app
 
 ### Returning User Flow:
-1. User opens PDF Gator
-2. App checks localStorage for `pdf-gator-eula-accepted`
+1. User opens PDFZaf
+2. App checks localStorage for `pdf-zaf-eula-accepted`
 3. If found, dialog is not shown
 4. User has immediate access to all features
 
@@ -90,10 +90,10 @@ Created a professional modal dialog with the following features:
 
 ```javascript
 // Acceptance flag
-'pdf-gator-eula-accepted' = 'true'
+'pdf-zaf-eula-accepted' = 'true'
 
 // Acceptance timestamp (for record keeping)
-'pdf-gator-eula-accepted-date' = ISO 8601 timestamp
+'pdf-zaf-eula-accepted-date' = ISO 8601 timestamp
 ```
 
 ## Testing the EULA
@@ -101,7 +101,7 @@ Created a professional modal dialog with the following features:
 ### To Test First-Time Experience:
 1. Open browser DevTools (F12)
 2. Go to Application/Storage → Local Storage
-3. Delete the key `pdf-gator-eula-accepted`
+3. Delete the key `pdf-zaf-eula-accepted`
 4. Refresh the page
 5. EULA dialog should appear
 

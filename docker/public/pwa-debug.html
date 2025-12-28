@@ -4,12 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF Gator Health Dashboard</title>
+    <title>PDFZaf Health Dashboard</title>
 
     <!-- Favicons -->
-    <link rel="icon" type="image/png" href="./PDF-Gator-Fav.png" />
-    <link rel="shortcut icon" type="image/png" href="./PDF-Gator-Fav.png" />
-    <link rel="apple-touch-icon" href="./PDF-Gator-Fav.png" />
+    <link rel="icon" type="image/png" href="./pdf-zaf-Fav.png" />
+    <link rel="shortcut icon" type="image/png" href="./pdf-zaf-Fav.png" />
+    <link rel="apple-touch-icon" href="./pdf-zaf-Fav.png" />
     <style>
         :root {
             --primary: #4f46e5;
@@ -287,12 +287,12 @@
 
 <body>
     <div class="header">
-        <img src="./PDF-Gator-Icon-v2.png" alt="PDF Gator Logo" class="logo">
+        <img src="./pdf-zaf-Icon-v2.png" alt="PDFZaf Logo" class="logo">
     </div>
 
     <div class="pwa-promo">
         <h2>🚀 Application Health Check</h2>
-        <p>Comprehensive system diagnostics and PWA management dashboard for PDF Gator.</p>
+        <p>Comprehensive system diagnostics and PWA management dashboard for PDFZaf.</p>
     </div>
 
     <div class="tabs">
@@ -555,7 +555,7 @@
                 {
                     name: 'Asset Check (Logo)',
                     test: async () => {
-                        const res = await fetch('./PDF-Gator-Icon-v2.png');
+                        const res = await fetch('./pdf-zaf-Icon-v2.png');
                         if (!res.ok) throw new Error('Icon 404');
                         return { status: 'success', msg: 'Loaded' };
                     },

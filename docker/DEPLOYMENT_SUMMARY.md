@@ -126,16 +126,16 @@ Three levels of documentation:
 
 ```bash
 # View logs
-docker logs -f pdf-gator
+docker logs -f pdf-zaf
 
 # Stop application
-docker stop pdf-gator
+docker stop pdf-zaf
 
 # Start application
-docker start pdf-gator
+docker start pdf-zaf
 
 # Restart application
-docker restart pdf-gator
+docker restart pdf-zaf
 
 # Remove and rebuild
 docker compose down
@@ -195,7 +195,7 @@ docker compose up -d --build
 
 If you encounter issues:
 
-1. Check logs: `docker logs pdf-gator`
+1. Check logs: `docker logs pdf-zaf`
 2. Verify Docker: `docker ps`
 3. Check ports: `netstat -an | grep 8080`
 4. Rebuild: `docker compose up -d --build --force-recreate`
@@ -214,7 +214,7 @@ See `docker/README.md` for detailed troubleshooting.
 
 ## 🎊 Success!
 
-Your PDF Gator application is now ready for Docker deployment!
+Your PDFZaf application is now ready for Docker deployment!
 
 **Quick commands:**
 ```bash
@@ -225,7 +225,7 @@ cd docker && docker compose up -d --build
 docker compose down
 
 # Logs
-docker logs -f pdf-gator
+docker logs -f pdf-zaf
 
 # Access
 http://localhost:8080

@@ -14,12 +14,12 @@ export const EULADialog: React.FC<EULADialogProps> = ({ onAccept, onClose }) => 
 
     // Check if EULA was already accepted (viewing mode vs first-time acceptance)
     const alreadyAccepted = React.useMemo(() => {
-        return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
+        return localStorage.getItem('pdf-zaf-eula-accepted') === 'true';
     }, []);
 
     // Get first use date
     const firstUseDate = React.useMemo(() => {
-        const dateStr = localStorage.getItem('pdf-gator-first-use-date');
+        const dateStr = localStorage.getItem('pdf-zaf-first-use-date');
         if (dateStr) {
             try {
                 return new Date(dateStr);
@@ -29,7 +29,7 @@ export const EULADialog: React.FC<EULADialogProps> = ({ onAccept, onClose }) => 
         }
         // Set first use date if not exists
         const now = new Date().toISOString();
-        localStorage.setItem('pdf-gator-first-use-date', now);
+        localStorage.setItem('pdf-zaf-first-use-date', now);
         return new Date(now);
     }, []);
 
@@ -42,8 +42,8 @@ export const EULADialog: React.FC<EULADialogProps> = ({ onAccept, onClose }) => 
     };
 
     const handleAccept = () => {
-        localStorage.setItem('pdf-gator-eula-accepted', 'true');
-        localStorage.setItem('pdf-gator-eula-accepted-date', new Date().toISOString());
+        localStorage.setItem('pdf-zaf-eula-accepted', 'true');
+        localStorage.setItem('pdf-zaf-eula-accepted-date', new Date().toISOString());
         onAccept();
     };
 

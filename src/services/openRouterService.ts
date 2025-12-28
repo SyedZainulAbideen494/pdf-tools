@@ -63,8 +63,8 @@ export const analyzeFieldsWithAI = async (
       headers: {
         "Authorization": `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://pdfgator.com",
-        "X-Title": "PDF Gator",
+        "HTTP-Referer": "https://PDFZaf.com",
+        "X-Title": "PDFZaf",
       },
       body: JSON.stringify({
         model: model,
@@ -189,8 +189,8 @@ If you cannot detect any fields, return an empty array: []
           headers: {
             "Authorization": `Bearer ${apiKey}`,
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://pdfgator.com",
-            "X-Title": "PDF Gator - Vision Analysis",
+            "HTTP-Referer": "https://PDFZaf.com",
+            "X-Title": "PDFZaf - Vision Analysis",
           },
           body: JSON.stringify({
             model: model,

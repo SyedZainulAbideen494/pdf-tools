@@ -1,8 +1,8 @@
-# PDF Gator - Offline Usage Guide
+# PDFZaf - Offline Usage Guide
 
 ## 🎯 Quick Start - Offline Access
 
-Your PDF Gator app now supports **true offline usage** without requiring a web server! Here are your options:
+Your PDFZaf app now supports **true offline usage** without requiring a web server! Here are your options:
 
 ---
 
@@ -150,4 +150,4 @@ Add local fonts to `public/` folder and reference in CSS.
 2. ✅ Just open `dist/index.html` and start using!
 3. 💡 Share the `dist/` folder with others for offline PDF tools
 
-**Enjoy your offline PDF Gator! 🐊📄**
+**Enjoy your offline PDFZaf! 🐊📄**

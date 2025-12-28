@@ -117,7 +117,7 @@ Successfully implemented **dual-mode functionality** for the EULA dialog:
 **Detection of Already Accepted:**
 ```typescript
 const alreadyAccepted = React.useMemo(() => {
-    return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
+    return localStorage.getItem('pdf-zaf-eula-accepted') === 'true';
 }, []);
 ```
 
@@ -193,8 +193,8 @@ const alreadyAccepted = React.useMemo(() => {
 ### Test Review Mode:
 ```javascript
 // 1. Make sure EULA is accepted
-localStorage.setItem('pdf-gator-eula-accepted', 'true');
-localStorage.setItem('pdf-gator-eula-accepted-date', new Date().toISOString());
+localStorage.setItem('pdf-zaf-eula-accepted', 'true');
+localStorage.setItem('pdf-zaf-eula-accepted-date', new Date().toISOString());
 
 // 2. Open EULA from footer
 // Click "EULA" link in footer
@@ -215,8 +215,8 @@ localStorage.setItem('pdf-gator-eula-accepted-date', new Date().toISOString());
 ### Test First-Time Mode:
 ```javascript
 // 1. Clear acceptance
-localStorage.removeItem('pdf-gator-eula-accepted');
-localStorage.removeItem('pdf-gator-eula-accepted-date');
+localStorage.removeItem('pdf-zaf-eula-accepted');
+localStorage.removeItem('pdf-zaf-eula-accepted-date');
 
 // 2. Refresh page
 // EULA should appear
@@ -240,13 +240,13 @@ localStorage.removeItem('pdf-gator-eula-accepted-date');
 ```javascript
 // 1. Accept EULA
 // 2. Note the timestamp in localStorage
-console.log(localStorage.getItem('pdf-gator-eula-accepted-date'));
+console.log(localStorage.getItem('pdf-zaf-eula-accepted-date'));
 
 // 3. Wait a few seconds
 // 4. Re-open EULA from footer
 // 5. Click "Re-Accept Agreement"
 // 6. Check timestamp again
-console.log(localStorage.getItem('pdf-gator-eula-accepted-date'));
+console.log(localStorage.getItem('pdf-zaf-eula-accepted-date'));
 // Should be newer!
 ```
 
@@ -289,23 +289,23 @@ console.log(localStorage.getItem('pdf-gator-eula-accepted-date'));
 ### Close Button (No Changes):
 ```javascript
 // Before clicking Close:
-'pdf-gator-eula-accepted' = 'true'
-'pdf-gator-eula-accepted-date' = '2024-12-25T20:31:40Z'
+'pdf-zaf-eula-accepted' = 'true'
+'pdf-zaf-eula-accepted-date' = '2024-12-25T20:31:40Z'
 
 // After clicking Close:
-'pdf-gator-eula-accepted' = 'true'  // ← Same
-'pdf-gator-eula-accepted-date' = '2024-12-25T20:31:40Z'  // ← Same
+'pdf-zaf-eula-accepted' = 'true'  // ← Same
+'pdf-zaf-eula-accepted-date' = '2024-12-25T20:31:40Z'  // ← Same
 ```
 
 ### Re-Accept Button (Updates Timestamp):
 ```javascript
 // Before clicking Re-Accept:
-'pdf-gator-eula-accepted' = 'true'
-'pdf-gator-eula-accepted-date' = '2024-12-25T20:31:40Z'
+'pdf-zaf-eula-accepted' = 'true'
+'pdf-zaf-eula-accepted-date' = '2024-12-25T20:31:40Z'
 
 // After clicking Re-Accept:
-'pdf-gator-eula-accepted' = 'true'  // ← Same
-'pdf-gator-eula-accepted-date' = '2024-12-25T20:55:21Z'  // ← Updated!
+'pdf-zaf-eula-accepted' = 'true'  // ← Same
+'pdf-zaf-eula-accepted-date' = '2024-12-25T20:55:21Z'  // ← Updated!
 ```
 
 ---

@@ -128,7 +128,7 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
         metadata: { reason: string, location: string, contact: string }
     ) => {
         const pdfDoc = await PDFDocument.load(pdfBytes);
-        pdfDoc.setProducer('PDF Gator Digital Signer');
+        pdfDoc.setProducer('PDFZaf Digital Signer');
         pdfDoc.setKeywords(['Digitally Signed', metadata.reason]);
 
         const SIGNATURE_LENGTH = 16384;

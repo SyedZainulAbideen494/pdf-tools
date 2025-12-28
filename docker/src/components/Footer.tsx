@@ -2,7 +2,7 @@ import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import gatorLogo from '../assets/PDF_Gator_New_Logo.svg';
+import zafLogo from '../assets/PDFZAF.svg';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -13,13 +13,13 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
   const [isVisible, setIsVisible] = React.useState(() => {
-    const saved = localStorage.getItem('pdf-gator-footer-visible');
+    const saved = localStorage.getItem('pdf-zaf-footer-visible');
     return saved !== 'false';
   });
 
   // Get EULA acceptance date
   const eulaAcceptedDate = React.useMemo(() => {
-    const dateStr = localStorage.getItem('pdf-gator-eula-accepted-date');
+    const dateStr = localStorage.getItem('pdf-zaf-eula-accepted-date');
     if (!dateStr) return null;
     try {
       return new Date(dateStr);
@@ -31,7 +31,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const toggleFooter = () => {
     const newState = !isVisible;
     setIsVisible(newState);
-    localStorage.setItem('pdf-gator-footer-visible', String(newState));
+    localStorage.setItem('pdf-zaf-footer-visible', String(newState));
   };
 
   const handleLinkClick = (tool: ToolType) => {
@@ -74,7 +74,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
               onClick={() => handleLinkClick(ToolType.VIEW)}
               className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <img src={gatorLogo} alt="PDF Gator" className="h-20 w-auto object-contain" />
+              <img src={zafLogo} alt="PDFZaf" className="h-20 w-auto object-contain" />
             </div>
             <div className="hidden sm:block w-px h-4 bg-slate-200 dark:border-slate-700" />
             <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight">

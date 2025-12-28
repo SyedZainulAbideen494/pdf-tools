@@ -35,7 +35,7 @@ import { ToolType } from './types';
 import { Menu, Files, Moon, Sun } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
-import gatorLogo from './assets/gator.svg';
+import zafLogo from './assets/PDFZAF.svg';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW
@@ -46,14 +46,14 @@ export default function App() {
       return hash as ToolType;
     }
 
-    const hasVisited = localStorage.getItem('pdf-gator-has-visited');
+    const hasVisited = localStorage.getItem('pdf-zaf-has-visited');
     if (!hasVisited) {
       // First time user - set flag and return GUIDES
-      localStorage.setItem('pdf-gator-has-visited', 'true');
+      localStorage.setItem('pdf-zaf-has-visited', 'true');
       return ToolType.GUIDES;
     }
 
-    const savedTool = localStorage.getItem('pdf-gator-active-tool');
+    const savedTool = localStorage.getItem('pdf-zaf-active-tool');
     return (savedTool as ToolType) || ToolType.VIEW;
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -63,12 +63,12 @@ export default function App() {
 
   // Check if user has accepted EULA
   const [eulaAccepted, setEulaAccepted] = useState(() => {
-    return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
+    return localStorage.getItem('pdf-zaf-eula-accepted') === 'true';
   });
 
   // Control EULA dialog visibility (can be shown again from footer)
   const [showEulaDialog, setShowEulaDialog] = useState(() => {
-    return localStorage.getItem('pdf-gator-eula-accepted') !== 'true';
+    return localStorage.getItem('pdf-zaf-eula-accepted') !== 'true';
   });
 
   const { t, i18n } = useTranslation();
@@ -91,7 +91,7 @@ export default function App() {
       [ToolType.METADATA]: t("Edit & View PDF Metadata Title"),
       [ToolType.HASH]: t("Generate PDF Hash Title"),
       [ToolType.HELP]: t("Help & Support Title"),
-      [ToolType.ABOUT]: t("About PDF Gator Title"),
+      [ToolType.ABOUT]: t("About PDFZaf Title"),
       [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
       [ToolType.DONATE]: t("Support Us"),
       [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
@@ -115,17 +115,17 @@ export default function App() {
       [ToolType.ENCRYPT]: t("Secure your PDF files with passwords and encryption. Protect sensitive information easily."),
       [ToolType.METADATA]: t("View and edit PDF metadata like title, author, subject, and keywords for better organization."),
       [ToolType.HASH]: t("Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format."),
-      [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use PDF Gator tools effectively."),
-      [ToolType.ABOUT]: t("Learn more about PDF Gator, our mission to provide free, secure, and easy-to-use PDF solutions."),
+      [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use PDFZaf tools effectively."),
+      [ToolType.ABOUT]: t("Learn more about PDFZaf, our mission to provide free, secure, and easy-to-use PDF solutions."),
       [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
-      [ToolType.DONATE]: t("Help keep PDF Gator free"),
+      [ToolType.DONATE]: t("Help keep PDFZaf free"),
       [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
       [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
       [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
     };
 
-    const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDF Gator`;
+    const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDFZaf`;
     const description = toolDescriptions[activeTool] || t("Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.");
 
     document.title = title;
@@ -167,7 +167,7 @@ export default function App() {
   // Save active tool to localStorage whenever it changes
   const handleToolChange = (tool: ToolType) => {
     setActiveTool(tool);
-    localStorage.setItem('pdf-gator-active-tool', tool);
+    localStorage.setItem('pdf-zaf-active-tool', tool);
     window.location.hash = tool.toLowerCase();
 
     // Auto-close sidebar on mobile after selection
@@ -224,9 +224,9 @@ export default function App() {
             {/* Top Row: Brand */}
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-indigo-600 dark:bg-indigo-50 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none transition-all overflow-hidden group">
-                <img src={gatorLogo} alt="PDF Gator" className="w-6 h-6 object-contain" />
+                <img src={zafLogo} alt="PDFZaf" className="w-6 h-6 object-contain" />
               </div>
-              <span className="font-extrabold text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDF Gator</span>
+              <span className="font-extrabold text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
             </div>
 
             {/* Bottom Row: Controls */}

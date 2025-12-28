@@ -1,28 +1,51 @@
 Add-Type -AssemblyName System.Drawing
-$src = "C:\xampp\htdocs\pdf-tools\public\PDF-Gator-Icon-v2.png"
+$src = "C:\xampp\htdocs\pdf-tools\docker\public\PDFZAF.png"
+$publicDir = "C:\xampp\htdocs\pdf-tools\public"
+
 if (Test-Path $src) {
     $img = [System.Drawing.Image]::FromFile($src)
     
+    function Resize-Image($destPath, $size) {
+        $bmp = New-Object System.Drawing.Bitmap($size, $size)
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        
+        # Clear with transparent/white if needed (default matches image transparency)
+        $g.Clear([System.Drawing.Color]::White)
+        
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        
+        # Calculate aspect ratio to fit
+        $ratio = [Math]::Min($size / $img.Width, $size / $img.Height)
+        $newWidth = [int]($img.Width * $ratio)
+        $newHeight = [int]($img.Height * $ratio)
+        $posX = [int](($size - $newWidth) / 2)
+        $posY = [int](($size - $newHeight) / 2)
+        
+        $g.DrawImage($img, $posX, $posY, $newWidth, $newHeight)
+        
+        $bmp.Save($destPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose()
+        $bmp.Dispose()
+    }
+
+    Write-Host "Generating PWA icons from $src ..."
+    
     # 192x192
-    $bmp192 = New-Object System.Drawing.Bitmap(192, 192)
-    $g192 = [System.Drawing.Graphics]::FromImage($bmp192)
-    $g192.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-    $g192.DrawImage($img, 0, 0, 192, 192)
-    $bmp192.Save("C:\xampp\htdocs\pdf-tools\public\pwa-192x192.png", [System.Drawing.Imaging.ImageFormat]::Png)
+    Resize-Image "$publicDir\pwa-192x192.png" 192
     
     # 512x512
-    $bmp512 = New-Object System.Drawing.Bitmap(512, 512)
-    $g512 = [System.Drawing.Graphics]::FromImage($bmp512)
-    $g512.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-    $g512.DrawImage($img, 0, 0, 512, 512)
-    $bmp512.Save("C:\xampp\htdocs\pdf-tools\public\pwa-512x512.png", [System.Drawing.Imaging.ImageFormat]::Png)
+    Resize-Image "$publicDir\pwa-512x512.png" 512
     
-    $bmp192.Dispose()
-    $g192.Dispose()
-    $bmp512.Dispose()
-    $g512.Dispose()
+    # Favicon (PNG 32x32)
+    Resize-Image "$publicDir\favicon.ico" 32
+    
+    # App Icon (512)
+    Resize-Image "$publicDir\PDF-Zaf-Icon.png" 512
+    
     $img.Dispose()
-    Write-Host "Icons generated successfully."
+    Write-Host "Icons generated successfully at $publicDir"
 } else {
     Write-Error "Source icon not found at $src"
 }

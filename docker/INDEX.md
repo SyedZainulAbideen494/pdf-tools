@@ -1,7 +1,7 @@
 # 📋 Docker Deployment - File Index
 
 ## Overview
-This folder contains a complete, self-contained Docker deployment system for the PDF Gator application.
+This folder contains a complete, self-contained Docker deployment system for the PDFZaf application.
 
 ## 📁 Core Files
 
@@ -56,8 +56,8 @@ docker compose up -d --build
 
 ### Manual Docker
 ```bash
-docker build -t pdf-gator -f Dockerfile ..
-docker run -d --name pdf-gator -p 8080:80 pdf-gator
+docker build -t pdf-zaf -f Dockerfile ..
+docker run -d --name pdf-zaf -p 8080:80 pdf-zaf
 ```
 
 ## 📊 File Sizes (Approximate)
@@ -142,8 +142,8 @@ cd /app/docker
 - name: Build and Deploy
   run: |
     cd docker
-    docker build -t pdf-gator -f Dockerfile ..
-    docker push registry/pdf-gator:latest
+    docker build -t pdf-zaf -f Dockerfile ..
+    docker push registry/pdf-zaf:latest
 ```
 
 ## 🔐 Security Notes
@@ -196,7 +196,7 @@ All configuration files include:
 For detailed help:
 1. Check README.md
 2. Run verify-setup script
-3. Check Docker logs: `docker logs pdf-gator`
+3. Check Docker logs: `docker logs pdf-zaf`
 4. Review DEPLOYMENT_SUMMARY.md
 
 ## 🎉 Success Indicators

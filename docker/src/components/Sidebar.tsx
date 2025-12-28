@@ -1,12 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus, Star } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
-import gatorLogo from '../assets/PDF_Gator_New_Logo.svg';
+import zafLogo from '../assets/PDFZAF.svg';
 
 
 interface SidebarProps {
@@ -15,9 +15,10 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onToggle?: () => void;
+  onResizingChange?: (isResizing: boolean) => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle, onResizingChange }) => {
   const { theme, toggleTheme } = useTheme();
   const { isInstallable, installApp } = usePWA();
   const { t } = useTranslation();
@@ -26,14 +27,84 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
 
   // Font size control (small, medium, large)
   const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>(() => {
-    const saved = localStorage.getItem('pdf-gator-sidebar-font-size');
+    const saved = localStorage.getItem('pdf-zaf-sidebar-font-size');
     return (saved as 'small' | 'medium' | 'large') || 'medium';
   });
 
   const handleFontSizeChange = (size: 'small' | 'medium' | 'large') => {
     setFontSize(size);
-    localStorage.setItem('pdf-gator-sidebar-font-size', size);
+    localStorage.setItem('pdf-zaf-sidebar-font-size', size);
   };
+
+  // Favorites - Load from localStorage
+  const [favorites, setFavorites] = useState<ToolType[]>(() => {
+    try {
+      const saved = localStorage.getItem('pdf-zaf-favorites');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Toggle favorite
+  const toggleFavorite = (toolId: ToolType) => {
+    setFavorites(prev => {
+      const newFavorites = prev.includes(toolId)
+        ? prev.filter(id => id !== toolId)
+        : [...prev, toolId];
+
+      // Save to localStorage
+      try {
+        localStorage.setItem('pdf-zaf-favorites', JSON.stringify(newFavorites));
+      } catch (error) {
+        console.error('Failed to save favorites:', error);
+      }
+
+      return newFavorites;
+    });
+  };
+
+  // Sidebar Resizing
+  const MIN_WIDTH = 288; // w-72 equivalent
+  const MAX_WIDTH = 480;
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = localStorage.getItem('pdf-zaf-sidebar-width');
+    return saved ? parseInt(saved) : MIN_WIDTH;
+  });
+  const [isResizing, setIsResizing] = useState(false);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizing) return;
+
+      let newWidth = e.clientX;
+      if (newWidth < MIN_WIDTH) newWidth = MIN_WIDTH;
+      if (newWidth > MAX_WIDTH) newWidth = MAX_WIDTH;
+
+      setSidebarWidth(newWidth);
+      localStorage.setItem('pdf-zaf-sidebar-width', newWidth.toString());
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      document.body.style.cursor = 'default';
+      document.body.classList.remove('select-none');
+    };
+
+    if (isResizing) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = 'col-resize';
+      document.body.classList.add('select-none');
+    }
+
+    onResizingChange?.(isResizing);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing]);
 
   // Font size classes
   const fontSizeClasses = {
@@ -63,60 +134,79 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     }
   };
 
-  const menuCategories = useMemo(() => [
-    {
-      title: t('View & Edit'),
-      headerColor: 'bg-blue-500',
-      items: [
-        { id: ToolType.VIEW, label: t('PDF Viewer & Signer'), icon: Eye, desc: t('View, zoom & print'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
-        { id: ToolType.ANNOTATE, label: t('Annotate'), icon: PenTool, desc: t('Draw, Text & Shapes'), color: 'text-purple-500 bg-purple-50 dark:bg-purple-900/20' },
-      ]
-    },
-    {
-      title: t('Organize'),
-      headerColor: 'bg-orange-500',
-      items: [
-        { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
-        { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
-        { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
-        { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-      ]
-    },
-    {
-      title: t('Enhance'),
-      headerColor: 'bg-emerald-500',
-      items: [
-        { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
-        { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Fix corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-        { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
-        { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add numbering'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
-        { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit file properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
-      ]
-    },
-    {
-      title: t('Security & Conversion'),
-      headerColor: 'bg-rose-500',
-      items: [
-        { id: ToolType.SIGN, label: t('Cert Sign and Verify'), icon: ShieldCheck, desc: t('Digital & e-Signatures'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
-        { id: ToolType.CONVERT, label: t('Convert'), icon: FileText, desc: t('To/From PDF formats'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
-        { id: ToolType.FORM_FILLER, label: t('Automated Form Filler'), icon: RefreshCw, desc: t('AI-Powered Bulk Fill'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
-        { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-        { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
-        { id: ToolType.STEGANOGRAPHY, label: t('Detect Steganography'), icon: ScanEye, desc: t('Find hidden data'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
-        { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('To Text, Word & HTML'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
-      ]
-    },
-    {
-      title: t('Information'),
-      headerColor: 'bg-slate-500',
-      items: [
-        { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
-        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDF Gator'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
-        { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
-        // { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDF Gator free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-      ]
-    }
-  ], [t]);
+  const menuCategories = useMemo(() => {
+    const baseCategories = [
+      {
+        title: t('View & Edit'),
+        headerColor: 'bg-blue-500',
+        items: [
+          { id: ToolType.VIEW, label: t('PDF Viewer & Signer'), icon: Eye, desc: t('View, zoom & print'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
+          { id: ToolType.ANNOTATE, label: t('Annotate'), icon: PenTool, desc: t('Draw, Text & Shapes'), color: 'text-purple-500 bg-purple-50 dark:bg-purple-900/20' },
+        ]
+      },
+      {
+        title: t('Organize'),
+        headerColor: 'bg-orange-500',
+        items: [
+          { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
+          { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
+          { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
+          { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+        ]
+      },
+      {
+        title: t('Enhance'),
+        headerColor: 'bg-emerald-500',
+        items: [
+          { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+          { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Fix corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+          { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+          { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add numbering'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
+          { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit file properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
+        ]
+      },
+      {
+        title: t('Security & Conversion'),
+        headerColor: 'bg-rose-500',
+        items: [
+          { id: ToolType.SIGN, label: t('Cert Sign and Verify'), icon: ShieldCheck, desc: t('Digital & e-Signatures'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
+          { id: ToolType.CONVERT, label: t('Convert'), icon: FileText, desc: t('To/From PDF formats'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
+          { id: ToolType.FORM_FILLER, label: t('Automated Form Filler'), icon: RefreshCw, desc: t('AI-Powered Bulk Fill'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
+          { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+          { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+          { id: ToolType.STEGANOGRAPHY, label: t('Detect Steganography'), icon: ScanEye, desc: t('Find hidden data'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
+          { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('To Text, Word & HTML'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
+        ]
+      },
+      {
+        title: t('Information'),
+        headerColor: 'bg-slate-500',
+        items: [
+          { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
+          { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+          { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+          // { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDFZaf free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+        ]
+      }
+    ];
+
+    if (favorites.length === 0) return baseCategories;
+
+    const allItemsList = baseCategories.flatMap(cat => cat.items);
+    const favoriteItems = favorites
+      .map(favId => allItemsList.find(item => item.id === favId))
+      .filter((item): item is typeof allItemsList[0] => !!item);
+
+    return [
+      {
+        title: t('Favorites'),
+        headerColor: 'bg-amber-400',
+        items: favoriteItems
+      },
+      ...baseCategories
+    ];
+  }, [t, favorites]);
+
 
   const allItems = useMemo(() => menuCategories.flatMap(cat => cat.items), [menuCategories]);
 
@@ -145,17 +235,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       {/* Sidebar Container */}
       <aside
         className={`
-          fixed top-0 left-0 z-50 h-screen bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out lg:static lg:h-full lg:min-h-0
-          ${isOpen ? 'translate-x-0 w-72' : '-translate-x-full lg:translate-x-0 lg:w-0 overflow-hidden border-none'}
+          fixed top-0 left-0 z-50 h-screen bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-[transform,width] duration-300 ease-in-out lg:static lg:h-full lg:min-h-0
+          ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 overflow-hidden border-none'}
+          ${isResizing ? 'transition-none shadow-2xl ring-2 ring-indigo-500/20' : ''}
         `}
+        style={{
+          width: isOpen ? (window.innerWidth >= 1024 ? `${sidebarWidth}px` : '18rem') : '0px',
+          minWidth: isOpen && window.innerWidth >= 1024 ? `${MIN_WIDTH}px` : 'auto'
+        }}
       >
+        {/* Resize Handle */}
+        {isOpen && (
+          <div
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setIsResizing(true);
+            }}
+            className={`
+              hidden lg:block absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-50 hover:bg-indigo-500/30 transition-colors
+              ${isResizing ? 'bg-indigo-500/50' : 'bg-transparent'}
+            `}
+          />
+        )}
+
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="p-5 border-b border-slate-100 dark:border-slate-700 transition-colors">
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
               <div className="flex items-center justify-center gap-3 px-1">
-                <img src={gatorLogo} alt="PDF Gator" className="h-24 w-auto object-contain hover:scale-105 transition-transform" />
+                <img src={zafLogo} alt="PDFZaf" className="h-24 w-auto object-contain hover:scale-105 transition-transform" />
               </div>
 
               {/* Controls Row */}
@@ -292,40 +401,64 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                     {category.items.map((item) => {
                       const globalIndex = allItems.findIndex(i => i.id === item.id) + 1;
                       return (
-                        <button
-                          key={item.id}
-                          onClick={() => {
-                            onSelectTool(item.id);
-                          }}
-                          className={`
-                            w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-left group
-                            ${activeTool === item.id
-                              ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 shadow-sm border border-indigo-100 dark:border-indigo-800/50'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/30 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
-                            }
-                          `}
-                        >
-                          <div className={`
-                            relative flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center transition-all duration-200
-                            ${activeTool === item.id
-                              ? 'bg-white dark:bg-indigo-800/80 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                              : `${item.color} group-hover:scale-110`
-                            }
-                          `}>
-                            <item.icon size={fontSizeClasses[fontSize].icon} className={activeTool === item.id ? '' : 'transition-transform group-hover:rotate-12'} />
-                            <span className={`absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center ${fontSizeClasses[fontSize].badge} font-bold border-2 border-white dark:border-slate-800 shadow-sm ${activeTool === item.id ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-300'}`}>
-                              {globalIndex}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <div className={`font-semibold ${fontSizeClasses[fontSize].title} truncate leading-snug`}>
-                              {item.label}
+                        <div key={`${category.title}-${item.id}`} className="group relative">
+                          <button
+                            onClick={() => {
+                              onSelectTool(item.id);
+                            }}
+                            className={`
+                              w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-left
+                              ${activeTool === item.id
+                                ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 shadow-sm border border-indigo-100 dark:border-indigo-800/50'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/30 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
+                              }
+                            `}
+                          >
+                            <div className={`
+                              relative flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center transition-all duration-200
+                              ${activeTool === item.id
+                                ? 'bg-white dark:bg-indigo-800/80 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                : `${item.color} group-hover:scale-110`
+                              }
+                            `}>
+                              <item.icon size={fontSizeClasses[fontSize].icon} className={activeTool === item.id ? '' : 'transition-transform group-hover:rotate-12'} />
+                              <span className={`absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center ${fontSizeClasses[fontSize].badge} font-bold border-2 border-white dark:border-slate-800 shadow-sm ${activeTool === item.id ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-300'}`}>
+                                {globalIndex}
+                              </span>
                             </div>
-                            <div className={`${fontSizeClasses[fontSize].desc} truncate ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
-                              {item.desc}
+                            <div className="flex-1 min-w-0 pr-6">
+                              <div className={`font-semibold ${fontSizeClasses[fontSize].title} truncate leading-snug`}>
+                                {item.label}
+                              </div>
+                              <div className={`${fontSizeClasses[fontSize].desc} truncate ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
+                                {item.desc}
+                              </div>
                             </div>
-                          </div>
-                        </button>
+                          </button>
+
+                          {/* Favorite Toggle Star */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(item.id);
+                            }}
+                            className={`
+                              absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg transition-all duration-200
+                              ${favorites.includes(item.id)
+                                ? 'text-amber-400 opacity-100'
+                                : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+                              }
+                            `}
+                            title={favorites.includes(item.id) ? t('Remove from Favorites') : t('Add to Favorites')}
+                          >
+                            <Star
+                              size={16}
+                              fill={favorites.includes(item.id) ? "currentColor" : "none"}
+                              className={favorites.includes(item.id) ? "animate-wiggle" : ""}
+                            />
+                          </button>
+                        </div>
+
                       );
                     })}
                   </div>

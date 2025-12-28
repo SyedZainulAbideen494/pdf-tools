@@ -6,7 +6,7 @@
 **Location:** `App.tsx`
 
 - Menu selection now persists across page refreshes
-- Stored in `localStorage` as `'pdf-gator-active-tool'`
+- Stored in `localStorage` as `'pdf-zaf-active-tool'`
 - Defaults to `ToolType.VIEW` for first-time users
 - Automatically restores last selected tool on page load
 
@@ -14,14 +14,14 @@
 ```typescript
 // Loads from localStorage on mount
 const [activeTool, setActiveTool] = useState<ToolType>(() => {
-  const savedTool = localStorage.getItem('pdf-gator-active-tool');
+  const savedTool = localStorage.getItem('pdf-zaf-active-tool');
   return (savedTool as ToolType) || ToolType.VIEW;
 });
 
 // Saves to localStorage on change
 const handleToolChange = (tool: ToolType) => {
   setActiveTool(tool);
-  localStorage.setItem('pdf-gator-active-tool', tool);
+  localStorage.setItem('pdf-zaf-active-tool', tool);
 };
 ```
 
@@ -79,12 +79,12 @@ These tools still need full dark mode styling but will display correctly with th
 
 ### Persistence Features
 1. **Theme Persistence**
-   - Storage Key: `'pdf-gator-theme'`
+   - Storage Key: `'pdf-zaf-theme'`
    - Values: `'light'` | `'dark'`
    - Default: `'light'`
 
 2. **Menu Selection Persistence**
-   - Storage Key: `'pdf-gator-active-tool'`
+   - Storage Key: `'pdf-zaf-active-tool'`
    - Values: Any `ToolType` enum value
    - Default: `ToolType.VIEW`
 
@@ -105,8 +105,8 @@ These tools still need full dark mode styling but will display correctly with th
 
 ### LocalStorage Keys
 ```typescript
-'pdf-gator-theme'        // 'light' | 'dark'
-'pdf-gator-active-tool'  // ToolType enum value
+'pdf-zaf-theme'        // 'light' | 'dark'
+'pdf-zaf-active-tool'  // ToolType enum value
 ```
 
 ### Dark Mode Pattern
@@ -135,4 +135,4 @@ className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-3
 6. ✅ Build compiles successfully
 7. ✅ No breaking changes
 
-Your PDF Gator application now has complete persistence for both theme and menu selection, plus full dark mode support for the Help and About pages! 🎉
+Your PDFZaf application now has complete persistence for both theme and menu selection, plus full dark mode support for the Help and About pages! 🎉

@@ -132,13 +132,13 @@ export const OCRTool = () => {
 
     // Font size control for OCR settings sidebar
     const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>(() => {
-        const saved = localStorage.getItem('pdf-gator-ocr-font-size');
+        const saved = localStorage.getItem('pdf-zaf-ocr-font-size');
         return (saved as 'small' | 'medium' | 'large') || 'medium';
     });
 
     const handleFontSizeChange = (size: 'small' | 'medium' | 'large') => {
         setFontSize(size);
-        localStorage.setItem('pdf-gator-ocr-font-size', size);
+        localStorage.setItem('pdf-zaf-ocr-font-size', size);
     };
 
     // Font size classes for OCR sidebar

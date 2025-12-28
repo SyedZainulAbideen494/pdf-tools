@@ -3,7 +3,7 @@ import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, 
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import gatorLogo from '../../assets/PDF_Gator_New_Logo.svg';
+import zafLogo from '../../assets/PDFZAF.svg';
 
 interface HelpToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -93,11 +93,11 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
-            {/* Gator Logo */}
+            {/* PDFZaf logo */}
             <div className="flex justify-center mb-6">
                 <img
-                    src={gatorLogo}
-                    alt="PDF Gator Logo"
+                    src={zafLogo}
+                    alt="PDFZaf Logo"
                     className="h-32 w-auto object-contain drop-shadow-xl"
                 />
             </div>
@@ -188,7 +188,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
                 </h2>
                 <div className="relative z-10 space-y-4">
                     <p className="text-slate-600 dark:text-slate-400">
-                        Want to run PDF Gator on your own server? Deploy it using Docker for a fully self-contained, production-ready installation.
+                        Want to run PDFZaf on your own server? Deploy it using Docker for a fully self-contained, production-ready installation.
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-3">

@@ -18,7 +18,9 @@ import {
   ScrambleOptions,
   unscramblePdf,
   imagesToSvg,
-  svgToImages
+  svgToImages,
+  setPdfMetadata,
+  PdfMetadata
 } from '../../services/pdfService';
 import {
   Download,
@@ -49,7 +51,9 @@ import {
   Unlock,
   Code,
   Key,
-  Type
+  Type,
+  Shield,
+  FileEdit
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -76,6 +80,16 @@ export const ConvertTool = () => {
   });
   const [keyFile, setKeyFile] = useState<UploadedFile | null>(null);
   const [generateKeyFile, setGenerateKeyFile] = useState<boolean>(true);
+
+  // Metadata sanitization state
+  const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
+  const [updateMetadata, setUpdateMetadata] = useState<boolean>(false);
+  const [metaTitle, setMetaTitle] = useState<string>('');
+  const [metaAuthor, setMetaAuthor] = useState<string>('');
+  const [metaSubject, setMetaSubject] = useState<string>('');
+  const [metaKeywords, setMetaKeywords] = useState<string>('');
+  const [metaCreator, setMetaCreator] = useState<string>('');
+  const [metaProducer, setMetaProducer] = useState<string>('');
 
   const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
@@ -116,6 +130,41 @@ export const ConvertTool = () => {
     }
   };
 
+  // Helper function to apply metadata changes to PDF bytes
+  const applyMetadataChanges = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
+    if (!sanitizeMetadata && !updateMetadata) {
+      return pdfBytes;
+    }
+
+    const pdfFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+
+    let metadata: PdfMetadata = {};
+
+    if (sanitizeMetadata) {
+      // Clear all metadata fields
+      metadata = {
+        title: '',
+        author: '',
+        subject: '',
+        keywords: [],
+        creator: '',
+        producer: ''
+      };
+    }
+
+    if (updateMetadata) {
+      // Apply user-provided metadata (overrides sanitization if both are enabled)
+      if (metaTitle) metadata.title = metaTitle;
+      if (metaAuthor) metadata.author = metaAuthor;
+      if (metaSubject) metadata.subject = metaSubject;
+      if (metaKeywords) metadata.keywords = metaKeywords.split(',').map(k => k.trim()).filter(k => k.length > 0);
+      if (metaCreator) metadata.creator = metaCreator;
+      if (metaProducer) metadata.producer = metaProducer;
+    }
+
+    return await setPdfMetadata(pdfFile, metadata);
+  };
+
   const handleConvert = async () => {
     if (files.length === 0) return;
     setStatus(MergeStatus.PROCESSING);
@@ -139,8 +188,9 @@ export const ConvertTool = () => {
         setDownloadUrl(URL.createObjectURL(blob));
       }
       else if (activeTab === 'img-to-pdf') {
-        const pdfBytes = await imagesToPdf(files.map(f => f.file), mirror);
-        const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+        let pdfBytes = await imagesToPdf(files.map(f => f.file), mirror);
+        pdfBytes = await applyMetadataChanges(pdfBytes);
+        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         setDownloadName(files.length === 1 ? `${files[0].name.split('.')[0]}.pdf` : 'converted_images.pdf');
         setDownloadUrl(URL.createObjectURL(blob));
       }
@@ -171,7 +221,8 @@ export const ConvertTool = () => {
           bytes = await convertFromPdfA(file.file);
           setDownloadName(`${file.name.replace('.pdf', '')}_standard.pdf`);
         }
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        bytes = await applyMetadataChanges(bytes);
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'text-extract') {
         const file = files[0];
@@ -182,22 +233,25 @@ export const ConvertTool = () => {
       }
       else if (activeTab === 'mirror-pdf') {
         const file = files[0];
-        const bytes = await mirrorPdf(file.file);
+        let bytes = await mirrorPdf(file.file);
+        bytes = await applyMetadataChanges(bytes);
         setDownloadName(`${file.name.replace('.pdf', '')}_mirrored.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'flatten-pdf') {
         if (files.length === 1) {
           // Single file mode
           const file = files[0];
-          const bytes = await flattenPdf(file.file);
+          let bytes = await flattenPdf(file.file);
+          bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_flattened.pdf`);
-          setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
         } else {
           // Batch mode - flatten multiple files and create ZIP
           const zip = new JSZip();
           for (const file of files) {
-            const bytes = await flattenPdf(file.file);
+            let bytes = await flattenPdf(file.file);
+            bytes = await applyMetadataChanges(bytes);
             zip.file(`${file.name.replace('.pdf', '')}_flattened.pdf`, bytes);
           }
           const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -209,14 +263,16 @@ export const ConvertTool = () => {
         if (files.length === 1) {
           // Single file mode
           const file = files[0];
-          const bytes = await convertToGrayscale(file.file);
+          let bytes = await convertToGrayscale(file.file);
+          bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_grayscale.pdf`);
-          setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
         } else {
           // Batch mode - convert multiple files and create ZIP
           const zip = new JSZip();
           for (const file of files) {
-            const bytes = await convertToGrayscale(file.file);
+            let bytes = await convertToGrayscale(file.file);
+            bytes = await applyMetadataChanges(bytes);
             zip.file(`${file.name.replace('.pdf', '')}_grayscale.pdf`, bytes);
           }
           const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -229,19 +285,20 @@ export const ConvertTool = () => {
         const result = await generatePdfDiff(files[0].file, files[1].file);
         setDiffStats(result.stats);
         setDownloadName(`comparison_${files[0].name.replace('.pdf', '')}_vs_${files[1].name.replace('.pdf', '')}.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'scramble-pdf') {
         if (files.length === 1) {
           // Single file mode
           const file = files[0];
           const result = await scramblePdf(file.file, scrambleOptions);
+          let pdfBytes = await applyMetadataChanges(result.pdfBytes);
           const baseName = file.name.replace('.pdf', '');
 
           if (generateKeyFile) {
             // Create ZIP with PDF and key
             const zip = new JSZip();
-            zip.file(`${baseName}_scrambled.pdf`, result.pdfBytes);
+            zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
             zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
 
             const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -250,15 +307,16 @@ export const ConvertTool = () => {
           } else {
             // Just download the scrambled PDF without key
             setDownloadName(`${baseName}_scrambled.pdf`);
-            setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+            setDownloadUrl(URL.createObjectURL(new Blob([pdfBytes as any], { type: 'application/pdf' })));
           }
         } else {
           // Batch mode - scramble multiple files and create ZIP
           const zip = new JSZip();
           for (const file of files) {
             const result = await scramblePdf(file.file, scrambleOptions);
+            let pdfBytes = await applyMetadataChanges(result.pdfBytes);
             const baseName = file.name.replace('.pdf', '');
-            zip.file(`${baseName}_scrambled.pdf`, result.pdfBytes);
+            zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
             if (generateKeyFile) {
               zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
             }
@@ -276,7 +334,7 @@ export const ConvertTool = () => {
         const bytes = await unscramblePdf(file.file, keyFile.file);
         const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
         setDownloadName(`${baseName}_unscrambled.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })));
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'img-to-svg') {
         const results = await imagesToSvg(files.map(f => f.file));
@@ -852,6 +910,125 @@ export const ConvertTool = () => {
                     </div>
                   )}
 
+
+                  {/* Metadata Sanitization & Update Section */}
+                  {['flatten-pdf', 'grayscale-pdf', 'scramble-pdf', 'pdfa-archive', 'mirror-pdf', 'img-to-pdf'].includes(activeTab) && status !== MergeStatus.SUCCESS && (
+                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Metadata Privacy & Updates</label>
+
+                      <div className="p-6 rounded-2xl bg-gradient-to-br from-purple-50/50 to-pink-50/50 dark:from-purple-900/10 dark:to-pink-900/10 border-2 border-purple-100 dark:border-purple-800/50">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center shadow-sm">
+                              <Shield size={20} />
+                            </div>
+                            <div>
+                              <div className="font-black text-sm text-slate-800 dark:text-white">Sanitize Metadata (Privacy)</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">Remove Author, Creator, and Title info.</div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => {
+                              const newValue = !sanitizeMetadata;
+                              setSanitizeMetadata(newValue);
+                              if (newValue) setUpdateMetadata(false);
+                            }}
+                            className={`w-14 h-7 rounded-full p-1 transition-all duration-300 ${sanitizeMetadata ? 'bg-purple-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+                          >
+                            <div className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${sanitizeMetadata ? 'translate-x-7' : 'translate-x-0'}`} />
+                          </button>
+                        </div>
+
+                        <div className="pt-4 border-t border-purple-100 dark:border-purple-800/50">
+                          <div
+                            onClick={() => !sanitizeMetadata && setUpdateMetadata(!updateMetadata)}
+                            className={`flex items-center gap-2 group mb-4 transition-all ${sanitizeMetadata ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${updateMetadata
+                              ? 'border-purple-500 bg-purple-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {updateMetadata && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 flex-1">
+                              <FileEdit size={16} className="text-purple-600 dark:text-purple-400" />
+                              <span className="font-bold text-sm text-slate-800 dark:text-white">Update Metadata</span>
+                            </div>
+                          </div>
+
+                          {updateMetadata && (
+                            <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Title</label>
+                                  <input
+                                    type="text"
+                                    value={metaTitle}
+                                    onChange={(e) => setMetaTitle(e.target.value)}
+                                    className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                                    placeholder="Title"
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Author</label>
+                                  <input
+                                    type="text"
+                                    value={metaAuthor}
+                                    onChange={(e) => setMetaAuthor(e.target.value)}
+                                    className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                                    placeholder="Author"
+                                  />
+                                </div>
+                              </div>
+                              <div className="space-y-2">
+                                <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Subject</label>
+                                <input
+                                  type="text"
+                                  value={metaSubject}
+                                  onChange={(e) => setMetaSubject(e.target.value)}
+                                  className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                                  placeholder="Subject"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Keywords (comma separated)</label>
+                                <input
+                                  type="text"
+                                  value={metaKeywords}
+                                  onChange={(e) => setMetaKeywords(e.target.value)}
+                                  className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                                  placeholder="Keywords (comma separated)"
+                                />
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Creator App</label>
+                                  <input
+                                    type="text"
+                                    value={metaCreator}
+                                    onChange={(e) => setMetaCreator(e.target.value)}
+                                    className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                                    placeholder="Creator Tool"
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Producer</label>
+                                  <input
+                                    type="text"
+                                    value={metaProducer}
+                                    onChange={(e) => setMetaProducer(e.target.value)}
+                                    className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                                    placeholder="PDF Producer"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {/* Format Selection - Only show for actual format conversion tools */}
                   {[
                     'pdf-to-office',
@@ -1179,106 +1356,10 @@ export const ConvertTool = () => {
             </div>
           )}
 
-          {(() => {
-            const infoMap: Record<string, { icon: any; prefix: string; color: string; bgColor: string; iconColor: string; borderColor: string }> = {
-              'flatten-pdf': { icon: Layers, prefix: 'convert_tool.flatten_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
-              'mirror-pdf': { icon: FlipHorizontal, prefix: 'convert_tool.mirror_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
-              'grayscale-pdf': { icon: Palette, prefix: 'convert_tool.grayscale_info', color: 'slate', bgColor: 'slate', iconColor: 'slate', borderColor: 'slate' },
-              'scramble-pdf': { icon: Shuffle, prefix: 'convert_tool.scramble_info', color: 'orange', bgColor: 'orange', iconColor: 'orange', borderColor: 'orange' },
-              'unscramble-pdf': { icon: Unlock, prefix: 'convert_tool.unscramble_info', color: 'emerald', bgColor: 'emerald', iconColor: 'emerald', borderColor: 'emerald' },
-              'pdfa-archive': { icon: Archive, prefix: 'convert_tool.pdfa_info', color: 'blue', bgColor: 'blue', iconColor: 'blue', borderColor: 'blue' },
-              'pdf-diff': { icon: Diff, prefix: 'convert_tool.diff_info', color: 'purple', bgColor: 'purple', iconColor: 'purple', borderColor: 'purple' },
-              'img-to-pdf': { icon: ImageIcon, prefix: 'convert_tool.img_to_pdf_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
-              'pdf-to-img': { icon: Images, prefix: 'convert_tool.pdf_to_img_info', color: 'amber', bgColor: 'amber', iconColor: 'amber', borderColor: 'amber' },
-              'img-to-svg': { icon: FileCode, prefix: 'convert_tool.img_to_svg_info', color: 'indigo', bgColor: 'indigo', iconColor: 'indigo', borderColor: 'indigo' },
-              'svg-to-img': { icon: ImageIcon, prefix: 'convert_tool.svg_to_img_info', color: 'amber', bgColor: 'amber', iconColor: 'amber', borderColor: 'amber' },
-              'pdf-to-office': { icon: FileText, prefix: 'convert_tool.to_word_info', color: 'blue', bgColor: 'blue', iconColor: 'blue', borderColor: 'blue' },
-              'text-extract': { icon: Type, prefix: 'convert_tool.extract_text_info', color: 'slate', bgColor: 'slate', iconColor: 'slate', borderColor: 'slate' },
-            };
 
-            const info = infoMap[activeTab];
-            if (!info) return null;
-
-            const Icon = info.icon;
-            const prefix = info.prefix;
-
-            return (
-              <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <div className={`relative p-8 rounded-[2.5rem] bg-gradient-to-br from-${info.color}-50/50 to-indigo-50/50 dark:from-${info.color}-900/10 dark:to-indigo-900/10 border border-${info.borderColor}-100 dark:border-${info.borderColor}-800 overflow-hidden shadow-sm`}>
-                  {/* Background decorative element */}
-                  <div className="absolute -right-8 -bottom-8 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
-                    <Icon size={200} />
-                  </div>
-
-                  <div className="relative z-10 space-y-8">
-                    <div className="flex items-center gap-4">
-                      <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-2xl flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-800">
-                        <Icon size={28} className={`text-${info.iconColor}-600 dark:text-${info.iconColor}-400`} />
-                      </div>
-                      <div>
-                        <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">{t(`${prefix}.title`)}</h2>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none mt-1">{t(`${prefix}.subtitle`)}</p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                      <div className="space-y-5">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm`}>
-                            <RefreshCw size={20} />
-                          </div>
-                          <h3 className="font-black text-xl text-slate-800 dark:text-white">{t(`${prefix}.what_title`)}</h3>
-                        </div>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
-                          {t(`${prefix}.what_desc`)}
-                        </p>
-                        <ul className="space-y-3">
-                          {[
-                            t(`${prefix}.what_item1`),
-                            t(`${prefix}.what_item2`),
-                            t(`${prefix}.what_item3`),
-                            t(`${prefix}.what_item4`)
-                          ].map((item, i) => (
-                            <li key={i} className="flex items-start gap-3 group">
-                              <div className={`mt-1.5 w-2 h-2 rounded-full bg-${info.color}-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-${info.color}-500/20`} />
-                              <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="space-y-5">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm`}>
-                            <CheckCircle2 size={20} />
-                          </div>
-                          <h3 className="font-black text-xl text-slate-800 dark:text-white">{t(`${prefix}.why_title`)}</h3>
-                        </div>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
-                          {t(`${prefix}.why_desc`)}
-                        </p>
-                        <ul className="space-y-3">
-                          {[
-                            t(`${prefix}.why_item1`),
-                            t(`${prefix}.why_item2`),
-                            t(`${prefix}.why_item3`),
-                            t(`${prefix}.why_item4`)
-                          ].map((item, i) => (
-                            <li key={i} className="flex items-start gap-3 group">
-                              <div className="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-emerald-500/20" />
-                              <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
         </div>
       </div>
     </div >
   );
 };
+

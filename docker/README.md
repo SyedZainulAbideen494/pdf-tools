@@ -1,6 +1,6 @@
-# PDF Gator - Docker Deployment Guide
+# PDFZaf - Docker Deployment Guide
 
-This folder contains everything needed to deploy the PDF Gator application using Docker on any machine.
+This folder contains everything needed to deploy the PDFZaf application using Docker on any machine.
 
 ## 📦 What's Included
 
@@ -65,15 +65,15 @@ Access the application at: `http://localhost:8080`
 cd docker
 
 # Build the image
-docker build -t pdf-gator -f Dockerfile ..
+docker build -t pdf-zaf -f Dockerfile ..
 
 # Run the container
 docker run -d \
-  --name pdf-gator \
+  --name pdf-zaf \
   -p 8080:80 \
   --restart unless-stopped \
   --env-file .env.docker \
-  pdf-gator
+  pdf-zaf
 ```
 
 Access the application at: `http://localhost:8080`
@@ -111,40 +111,40 @@ HOST_PORT=3000 docker compose up -d
 
 **With manual Docker:**
 ```bash
-docker run -d --name pdf-gator -p 3000:80 pdf-gator
+docker run -d --name pdf-zaf -p 3000:80 pdf-zaf
 ```
 
 ## 🔧 Management Commands
 
 ### View Logs
 ```bash
-docker logs -f pdf-gator
+docker logs -f pdf-zaf
 ```
 
 ### Stop Container
 ```bash
-docker stop pdf-gator
+docker stop pdf-zaf
 ```
 
 ### Start Container
 ```bash
-docker start pdf-gator
+docker start pdf-zaf
 ```
 
 ### Restart Container
 ```bash
-docker restart pdf-gator
+docker restart pdf-zaf
 ```
 
 ### Remove Container
 ```bash
-docker stop pdf-gator
-docker rm pdf-gator
+docker stop pdf-zaf
+docker rm pdf-zaf
 ```
 
 ### Remove Image
 ```bash
-docker rmi pdf-gator
+docker rmi pdf-zaf
 ```
 
 ### Rebuild and Restart
@@ -154,10 +154,10 @@ docker compose down
 docker compose up -d --build
 
 # Manual
-docker stop pdf-gator
-docker rm pdf-gator
-docker build -t pdf-gator -f Dockerfile ..
-docker run -d --name pdf-gator -p 8080:80 pdf-gator
+docker stop pdf-zaf
+docker rm pdf-zaf
+docker build -t pdf-zaf -f Dockerfile ..
+docker run -d --name pdf-zaf -p 8080:80 pdf-zaf
 ```
 
 ## 🌐 Remote Deployment
@@ -219,7 +219,7 @@ docker context use default
 ### Container won't start
 ```bash
 # Check logs
-docker logs pdf-gator
+docker logs pdf-zaf
 
 # Check if port is already in use
 netstat -an | grep 8080  # Linux/Mac
@@ -230,7 +230,7 @@ netstat -an | findstr 8080  # Windows
 ```bash
 # Clean Docker cache and rebuild
 docker builder prune
-docker build --no-cache -t pdf-gator -f Dockerfile ..
+docker build --no-cache -t pdf-zaf -f Dockerfile ..
 ```
 
 ### Application not accessible
@@ -239,10 +239,10 @@ docker build --no-cache -t pdf-gator -f Dockerfile ..
 docker ps
 
 # Check container health
-docker inspect pdf-gator | grep -A 10 Health
+docker inspect pdf-zaf | grep -A 10 Health
 
 # Test from inside container
-docker exec -it pdf-gator wget -O- http://localhost/
+docker exec -it pdf-zaf wget -O- http://localhost/
 ```
 
 ### Permission issues on Linux
@@ -268,7 +268,7 @@ Typical resource usage:
      --log-driver json-file \
      --log-opt max-size=10m \
      --log-opt max-file=3 \
-     pdf-gator
+     pdf-zaf
    ```
 4. **Use a reverse proxy** for SSL/TLS
 5. **Set resource limits**:
@@ -291,11 +291,11 @@ Typical resource usage:
 ## 🆘 Support
 
 If you encounter issues:
-1. Check the logs: `docker logs pdf-gator`
+1. Check the logs: `docker logs pdf-zaf`
 2. Verify Docker is running: `docker ps`
 3. Ensure ports are not in use: `netstat -an | grep 8080`
 4. Try rebuilding: `docker compose up -d --build --force-recreate`
 
 ## 📄 License
 
-Same as the main PDF Gator application.
+Same as the main PDFZaf application.
