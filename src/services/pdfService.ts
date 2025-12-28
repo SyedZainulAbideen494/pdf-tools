@@ -2287,6 +2287,16 @@ export interface TextAnnotationAddition {
   color: string;
   letterSpacing: number;
   lineHeight: number;
+  isBold?: boolean;
+  isItalic?: boolean;
+  textAlign?: 'left' | 'center' | 'right';
+  backgroundColor?: string;
+  opacity?: number;
+  rotation?: number;
+  padding?: number;
+  borderRadius?: number;
+  borderWidth?: number;
+  borderColor?: string;
 }
 
 export const addTextAnnotationsToPdf = async (
@@ -2848,7 +2858,12 @@ export const applyFullModificationsToPdf = async (
 
     let selectedFont;
     try {
-      if (ann.fontFamily === 'Courier') selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+      if (ann.fontFamily === 'Courier') {
+        if (ann.isBold && ann.isItalic) selectedFont = await pdfDoc.embedFont(StandardFonts.CourierBoldOblique);
+        else if (ann.isBold) selectedFont = await pdfDoc.embedFont(StandardFonts.CourierBold);
+        else if (ann.isItalic) selectedFont = await pdfDoc.embedFont(StandardFonts.CourierOblique);
+        else selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+      }
       else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') selectedFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
       else selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
     } catch {
