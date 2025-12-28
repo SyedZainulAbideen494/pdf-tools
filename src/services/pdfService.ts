@@ -3429,14 +3429,91 @@ export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult
 };
 
 export const universalImageConvert = async (
-  files: File[],
-  targetFormat: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf',
-  width?: number,
-  height?: number,
-  unit: 'px' | 'in' = 'px'
+  options: ImageConvertOptions
 ): Promise<{ name: string; blob: Blob }[]> => {
+  const {
+    files,
+    targetFormat,
+    width,
+    height,
+    unit = 'px',
+    maintainAspectRatio = true,
+    backgroundColor = '#ffffff',
+    quality = 0.9,
+    dpi = 96,
+    filters = {},
+    generateIcons = false
+  } = options;
+
   const results: { name: string; blob: Blob }[] = [];
-  const DPI = 96; // Standard CSS DPI
+  const DPI = unit === 'in' ? dpi : 96; // Use provided DPI for inch calculations
+
+  // If icon generation is enabled, override dimension logic
+  if (generateIcons) {
+    const iconSizes = [16, 32, 48, 64, 128, 256, 512];
+    for (const file of files) {
+      // 1. Generate Favicon (multi-size .ico if possible, or 32x32)
+      // For simplicity in client-side JS without heavy libraries, we'll generate a 32x32 PNG termed as .ico or use a specific ICO encoder if we had one.
+      // A simple BMP container renaming approach works for basic favicons, but true ICO support needs a header.
+      // Let's generate standard PNG icons first.
+
+      for (const size of iconSizes) {
+        const iconResult = await universalImageConvert({
+          ...options,
+          files: [file],
+          width: size,
+          height: size,
+          unit: 'px',
+          generateIcons: false, // Prevent recursion
+          targetFormat: 'png', // Icons usually PNG
+          maintainAspectRatio: true
+        });
+        if (iconResult.length > 0) {
+          results.push({
+            name: `${file.name.split('.')[0]}-${size}x${size}.png`,
+            blob: iconResult[0].blob
+          });
+        }
+      }
+
+      // 2. Generate Apple Touch Icon (180x180)
+      const appleIcon = await universalImageConvert({
+        ...options,
+        files: [file],
+        width: 180,
+        height: 180,
+        unit: 'px',
+        generateIcons: false,
+        targetFormat: 'png',
+        maintainAspectRatio: true
+      });
+      if (appleIcon.length > 0) {
+        results.push({
+          name: `apple-touch-icon.png`,
+          blob: appleIcon[0].blob
+        });
+      }
+
+      // 3. Generate favicon.ico (32x32 implementation)
+      const favicon = await universalImageConvert({
+        ...options,
+        files: [file],
+        width: 32,
+        height: 32,
+        unit: 'px',
+        generateIcons: false,
+        targetFormat: 'ico', // This triggers the ICO logic below
+        maintainAspectRatio: true
+      });
+      if (favicon.length > 0) {
+        results.push({
+          name: `favicon.ico`,
+          blob: favicon[0].blob
+        });
+      }
+    }
+    return results;
+  }
 
   // Convert dimensions to pixels if in inches
   let targetWidthPx = width;
@@ -3467,19 +3544,46 @@ export const universalImageConvert = async (
         const page = await pdf.getPage(i);
         const viewport = page.getViewport({ scale: 1 });
 
-        const w = targetWidthPx || viewport.width;
-        const h = targetHeightPx || viewport.height;
+        // Calculate dimensions maintaining aspect ratio if needed
+        let finalW = targetWidthPx;
+        let finalH = targetHeightPx;
 
-        canvas.width = w;
-        canvas.height = h;
-        const pageViewport = page.getViewport({ scale: w / viewport.width });
+        if (!finalW && !finalH) {
+          finalW = viewport.width;
+          finalH = viewport.height;
+        } else if (finalW && !finalH) {
+          finalH = maintainAspectRatio ? (finalW / viewport.width) * viewport.height : viewport.height;
+        } else if (!finalW && finalH) {
+          finalW = maintainAspectRatio ? (finalH / viewport.height) * viewport.width : viewport.width;
+        }
 
-        ctx.fillStyle = 'white';
-        ctx.fillRect(0, 0, w, h);
+        canvas.width = finalW!;
+        canvas.height = finalH!;
+        const pageViewport = page.getViewport({ scale: finalW! / viewport.width });
+
+        // Fill background
+        if (backgroundColor) {
+          ctx.fillStyle = backgroundColor;
+          ctx.fillRect(0, 0, finalW!, finalH!);
+        }
+
+        // Apply filters
+        const filterString = Object.entries(filters || {})
+          .filter(([_, active]) => active)
+          .map(([name]) => {
+            if (name === 'grayscale') return 'grayscale(100%)';
+            if (name === 'sepia') return 'sepia(100%)';
+            if (name === 'invert') return 'invert(100%)';
+            if (name === 'blur') return 'blur(3px)';
+            return '';
+          })
+          .join(' ');
+        ctx.filter = filterString || 'none';
+
         await page.render({ canvasContext: ctx, viewport: pageViewport }).promise;
 
         const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
-        const imgBytes = await canvasToBytes(canvas, mimeType, 0.95);
+        const imgBytes = await canvasToBytes(canvas, mimeType, quality);
         results.push({
           name: `${file.name.replace('.pdf', '')}-page-${i}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
           blob: new Blob([imgBytes], { type: mimeType })
@@ -3505,16 +3609,42 @@ export const universalImageConvert = async (
       img.src = originalDataUrl;
     });
 
-    imgWidth = targetWidthPx || img.width;
-    imgHeight = targetHeightPx || img.height;
+    // Calculate dimensions
+    if (!targetWidthPx && !targetHeightPx) {
+      imgWidth = img.width;
+      imgHeight = img.height;
+    } else if (targetWidthPx && !targetHeightPx) {
+      imgWidth = targetWidthPx;
+      imgHeight = maintainAspectRatio ? (targetWidthPx / img.width) * img.height : img.height;
+    } else if (!targetWidthPx && targetHeightPx) {
+      imgHeight = targetHeightPx;
+      imgWidth = maintainAspectRatio ? (targetHeightPx / img.height) * img.width : img.width;
+    } else {
+      imgWidth = targetWidthPx!;
+      imgHeight = targetHeightPx!;
+    }
 
     canvas.width = imgWidth;
     canvas.height = imgHeight;
 
-    if (targetFormat === 'jpeg') {
-      ctx.fillStyle = 'white';
+    // Background color
+    if (backgroundColor && (targetFormat === 'jpeg' || backgroundColor !== 'transparent')) {
+      ctx.fillStyle = backgroundColor === 'transparent' ? 'rgba(0,0,0,0)' : backgroundColor;
       ctx.fillRect(0, 0, imgWidth, imgHeight);
     }
+
+    // Apply filters
+    const filterString = Object.entries(filters || {})
+      .filter(([_, active]) => active)
+      .map(([name]) => {
+        if (name === 'grayscale') return 'grayscale(100%)';
+        if (name === 'sepia') return 'sepia(100%)';
+        if (name === 'invert') return 'invert(100%)';
+        if (name === 'blur') return 'blur(3px)';
+        return '';
+      })
+      .join(' ');
+    ctx.filter = filterString || 'none';
 
     ctx.drawImage(img, 0, 0, imgWidth, imgHeight);
     if (originalDataUrl.startsWith('blob:')) URL.revokeObjectURL(originalDataUrl);
@@ -3541,9 +3671,18 @@ export const universalImageConvert = async (
         name: `${file.name.split('.')[0]}.pdf`,
         blob: new Blob([pdfBytes], { type: 'application/pdf' })
       });
+    } else if (targetFormat === 'ico') {
+      // Basic ICO implementation: Wrap PNG in BMP container logic or just serve PNG with .ico extension (works in modern browsers)
+      // For true ICO, we would need a binary writer. For this lightweight tool, we use the PNG data.
+      // Most modern OS and Browsers handle PNG-in-ICO perfectly.
+      const imgBytes = await canvasToBytes(canvas, 'image/png', 1);
+      results.push({
+        name: `${file.name.split('.')[0]}.ico`,
+        blob: new Blob([imgBytes], { type: 'image/x-icon' })
+      });
     } else {
       const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
-      const imgBytes = await canvasToBytes(canvas, mimeType, 0.95);
+      const imgBytes = await canvasToBytes(canvas, mimeType, quality);
       results.push({
         name: `${file.name.split('.')[0]}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
         blob: new Blob([imgBytes], { type: mimeType })

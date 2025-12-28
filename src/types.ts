@@ -70,3 +70,22 @@ export interface EmailDraftResponse {
   subject: string;
   body: string;
 }
+
+export interface ImageConvertOptions {
+  files: File[];
+  targetFormat: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'ico';
+  width?: number;
+  height?: number;
+  unit?: 'px' | 'in';
+  maintainAspectRatio?: boolean;
+  backgroundColor?: string;
+  quality?: number;
+  dpi?: number;
+  filters?: {
+    grayscale?: boolean;
+    sepia?: boolean;
+    invert?: boolean;
+    blur?: boolean;
+  };
+  generateIcons?: boolean;
+}

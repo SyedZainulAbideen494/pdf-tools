@@ -100,7 +100,22 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
   const [convWidth, setConvWidth] = useState<string>('');
   const [convHeight, setConvHeight] = useState<string>('');
   const [convUnit, setConvUnit] = useState<'px' | 'in'>('px');
-  const [convFormat, setConvFormat] = useState<'png' | 'jpeg' | 'webp' | 'svg' | 'pdf'>('png');
+  const [convFormat, setConvFormat] = useState<'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'ico'>('png');
+  // Enhanced Image Converter Settings
+  const [maintainAspect, setMaintainAspect] = useState(true);
+  const [backgroundColor, setBackgroundColor] = useState('#ffffff');
+  const [quality, setQuality] = useState(0.9);
+  const [targetDpi, setTargetDpi] = useState(96);
+  const [activeFilters, setActiveFilters] = useState({
+    grayscale: false,
+    sepia: false,
+    invert: false,
+    blur: false
+  });
+  const [generateIcons, setGenerateIcons] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewSize, setPreviewSize] = useState<number | null>(null);
+  const [originalAspectRatio, setOriginalAspectRatio] = useState<number | null>(null);
 
   // Metadata sanitization state
   const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
@@ -149,7 +164,55 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
       setDownloadUrl(null);
       setStatus(MergeStatus.IDLE);
     }
+
+    // Capture aspect ratio of first image for converter
+    if (activeTab === 'image-converter' && files.length > 0) {
+      const img = new Image();
+      img.onload = () => {
+        setOriginalAspectRatio(img.width / img.height);
+        // If width/height inputs are empty, initialize them? No, keep empty for "Original".
+        // But if one is set, we might want to set the other.
+      };
+      img.src = URL.createObjectURL(files[0].file);
+    }
   };
+
+  // Live Preview Effect
+  useEffect(() => {
+    if (activeTab !== 'image-converter' || files.length === 0) {
+      setPreviewUrl(null);
+      setPreviewSize(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const results = await universalImageConvert({
+          files: [files[0].file],
+          targetFormat: convFormat,
+          width: convWidth ? parseFloat(convWidth) : undefined,
+          height: convHeight ? parseFloat(convHeight) : undefined,
+          unit: convUnit,
+          maintainAspectRatio: maintainAspect,
+          backgroundColor,
+          quality,
+          dpi: targetDpi,
+          filters: activeFilters,
+          generateIcons
+        });
+        if (results.length > 0) {
+          const url = URL.createObjectURL(results[0].blob);
+          setPreviewUrl(url);
+          setPreviewSize(results[0].blob.size);
+          // Cleanup old URL? Handled by browser mostly, but good practice
+        }
+      } catch (err) {
+        console.error("Preview generation failed", err);
+      }
+    }, 500); // Debounce
+
+    return () => clearTimeout(timer);
+  }, [activeTab, files, convFormat, convWidth, convHeight, convUnit, maintainAspect, backgroundColor, quality, targetDpi, activeFilters, generateIcons]);
 
   // Helper function to apply metadata changes to PDF bytes
   const applyMetadataChanges = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
@@ -415,13 +478,19 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
         }
       }
       else if (activeTab === 'image-converter') {
-        const results = await universalImageConvert(
-          files.map(f => f.file),
-          convFormat,
-          convWidth ? parseFloat(convWidth) : undefined,
-          convHeight ? parseFloat(convHeight) : undefined,
-          convUnit
-        );
+        const results = await universalImageConvert({
+          files: files.map(f => f.file),
+          targetFormat: convFormat,
+          width: convWidth ? parseFloat(convWidth) : undefined,
+          height: convHeight ? parseFloat(convHeight) : undefined,
+          unit: convUnit,
+          maintainAspectRatio: maintainAspect,
+          backgroundColor,
+          quality,
+          dpi: targetDpi,
+          filters: activeFilters,
+          generateIcons
+        });
 
         if (results.length === 1) {
           setDownloadUrl(URL.createObjectURL(results[0].blob));
@@ -455,6 +524,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
     setConvWidth('');
     setConvHeight('');
     setConvUnit('px');
+    setPreviewUrl(null);
+    setPreviewSize(null);
+    setMaintainAspect(true);
+    setGenerateIcons(false);
+    setActiveFilters({ grayscale: false, sepia: false, invert: false, blur: false });
   };
 
   const switchTab = (tab: ConvertTab) => {
@@ -825,51 +899,247 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
                     </div>
                   </div>
 
-                  {/* Image Converter Dimensions Panel */}
                   {status !== MergeStatus.SUCCESS && activeTab === 'image-converter' && (
                     <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Output Dimensions & Units</label>
-                      <div className="p-6 rounded-2xl bg-indigo-50/30 dark:bg-indigo-900/10 border-2 border-indigo-100 dark:border-indigo-800/50 space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Width</label>
-                            <input
-                              type="number"
-                              value={convWidth}
-                              onChange={(e) => setConvWidth(e.target.value)}
-                              className="w-full p-3 rounded-xl border-2 border-indigo-100 dark:border-indigo-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm transition-all"
-                              placeholder="Original"
-                            />
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Settings</label>
+                        <div className="flex items-center gap-2">
+                          <input type="checkbox" checked={generateIcons} onChange={e => setGenerateIcons(e.target.checked)} className="rounded text-indigo-600 focus:ring-indigo-500" />
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Generate PWA Icons</span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        {/* Left Column: Dimensions & Quality */}
+                        <div className="space-y-6">
+                          <div className="p-6 rounded-2xl bg-indigo-50/30 dark:bg-indigo-900/10 border-2 border-indigo-100 dark:border-indigo-800/50 space-y-4">
+                            <div className="flex items-center justify-between mb-2">
+                              <label className="text-xs font-black text-indigo-900 dark:text-indigo-100 uppercase">Dimensions</label>
+                              <button
+                                onClick={() => setMaintainAspect(!maintainAspect)}
+                                className={`p-1.5 rounded-lg border transition-all ${maintainAspect ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}`}
+                                title="Lock Aspect Ratio"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold uppercase text-indigo-400 tracking-wider">Width</label>
+                                <input
+                                  type="number"
+                                  value={convWidth}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setConvWidth(val);
+                                    if (maintainAspect && originalAspectRatio && val) {
+                                      setConvHeight((parseFloat(val) / originalAspectRatio).toFixed(0));
+                                    }
+                                  }}
+                                  className="w-full p-2.5 rounded-xl border border-indigo-100 dark:border-indigo-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm"
+                                  placeholder="Auto"
+                                  disabled={generateIcons}
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold uppercase text-indigo-400 tracking-wider">Height</label>
+                                <input
+                                  type="number"
+                                  value={convHeight}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setConvHeight(val);
+                                    if (maintainAspect && originalAspectRatio && val) {
+                                      setConvWidth((parseFloat(val) * originalAspectRatio).toFixed(0));
+                                    }
+                                  }}
+                                  className="w-full p-2.5 rounded-xl border border-indigo-100 dark:border-indigo-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm"
+                                  placeholder="Auto"
+                                  disabled={generateIcons}
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold uppercase text-indigo-400 tracking-wider">Unit</label>
+                                <div className="flex bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-800 p-1">
+                                  {['px', 'in'].map((u) => (
+                                    <button
+                                      key={u}
+                                      onClick={() => setConvUnit(u as 'px' | 'in')}
+                                      className={`flex-1 py-1 rounded-lg text-[10px] font-black uppercase transition-all ${convUnit === u
+                                        ? 'bg-indigo-500 text-white shadow-sm'
+                                        : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                                        }`}
+                                    >
+                                      {u}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+
+                            {convUnit === 'in' && (
+                              <div className="pt-2 border-t border-indigo-100 dark:border-indigo-800/50">
+                                <div className="flex items-center justify-between">
+                                  <label className="text-xs font-bold text-indigo-800 dark:text-indigo-200">Target DPI</label>
+                                  <input
+                                    type="number"
+                                    value={targetDpi}
+                                    onChange={(e) => setTargetDpi(parseInt(e.target.value) || 96)}
+                                    className="w-20 p-1.5 text-right rounded-lg border border-indigo-100 dark:border-indigo-800 text-sm font-bold bg-white dark:bg-slate-900"
+                                  />
+                                </div>
+                              </div>
+                            )}
                           </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Height</label>
+
+                          <div className="p-6 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 space-y-4">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase">Quality (JPEG/WebP)</label>
+                              <span className="text-xs font-bold text-slate-400">{Math.round(quality * 100)}%</span>
+                            </div>
                             <input
-                              type="number"
-                              value={convHeight}
-                              onChange={(e) => setConvHeight(e.target.value)}
-                              className="w-full p-3 rounded-xl border-2 border-indigo-100 dark:border-indigo-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm transition-all"
-                              placeholder="Original"
+                              type="range"
+                              min="0.1"
+                              max="1"
+                              step="0.05"
+                              value={quality}
+                              onChange={(e) => setQuality(parseFloat(e.target.value))}
+                              className="w-full accent-indigo-600 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                             />
+
+                            <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
+                              <div className="flex items-center justify-between mb-2">
+                                <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase">Background</label>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={backgroundColor === 'transparent' ? '#ffffff' : backgroundColor}
+                                    onChange={(e) => setBackgroundColor(e.target.value)}
+                                    className="w-8 h-8 rounded-lg border-2 border-slate-200 cursor-pointer p-0.5 bg-white"
+                                    disabled={backgroundColor === 'transparent'}
+                                  />
+                                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={backgroundColor === 'transparent'}
+                                      onChange={(e) => setBackgroundColor(e.target.checked ? 'transparent' : '#ffffff')}
+                                      className="rounded text-indigo-600"
+                                    />
+                                    Transparent
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Unit</label>
-                            <div className="flex bg-white dark:bg-slate-900 rounded-xl border-2 border-indigo-100 dark:border-indigo-800 p-1">
-                              {['px', 'in'].map((u) => (
+                        </div>
+
+                        {/* Right Column: Filters & Preview */}
+                        <div className="space-y-6">
+                          <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-800">
+                            <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase mb-4 block">Filters</label>
+                            <div className="grid grid-cols-2 gap-3">
+                              {Object.keys(activeFilters).map(filter => (
                                 <button
-                                  key={u}
-                                  onClick={() => setConvUnit(u as 'px' | 'in')}
-                                  className={`flex-1 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${convUnit === u
-                                    ? 'bg-indigo-600 text-white shadow-md'
-                                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                                  key={filter}
+                                  onClick={() => setActiveFilters(prev => ({ ...prev, [filter]: !prev[filter as keyof typeof activeFilters] }))}
+                                  className={`p-3 rounded-xl border text-xs font-bold uppercase transition-all ${activeFilters[filter as keyof typeof activeFilters]
+                                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900'
+                                    : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-400'
                                     }`}
                                 >
-                                  {u}
+                                  {filter}
                                 </button>
                               ))}
                             </div>
                           </div>
+
+                          {/* Preview Area */}
+                          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700">
+                            <label className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4 block">Live Output Preview</label>
+                            <div className="aspect-video rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-slate-300 dark:border-slate-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                              {previewUrl ? (
+                                <img src={previewUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Preview" />
+                              ) : (
+                                <div className="text-center text-slate-400">
+                                  <ImageIcon size={32} className="mx-auto mb-2 opacity-50" />
+                                  <span className="text-xs font-bold">Preview will appear here</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {previewSize && files.length > 0 && (() => {
+                              // Safe input size extraction
+                              let rawInputSize = files[0].file.size;
+                              // Handle edge case where file object might be missing
+                              if (!rawInputSize) return null;
+
+                              const sizeDiff = previewSize - rawInputSize;
+                              const diffPercent = ((sizeDiff / rawInputSize) * 100).toFixed(1);
+                              const isSmaller = sizeDiff < 0;
+
+                              // Performance Logic
+                              let score = 100;
+                              let fit = 'Perfect for Web';
+                              let color = 'emerald';
+
+                              if (previewSize > 2 * 1024 * 1024) { score = 20; fit = 'Critical (Too Heavy)'; color = 'rose'; }
+                              else if (previewSize > 500 * 1024) { score = 50; fit = 'Heavy (Desktop High-Res)'; color = 'amber'; }
+                              else if (previewSize > 200 * 1024) { score = 75; fit = 'Good (Desktop)'; color = 'blue'; }
+                              else if (previewSize > 100 * 1024) { score = 90; fit = 'Great (Web & Mobile)'; color = 'emerald'; }
+                              else { score = 99; fit = 'Excellent (Instant Load)'; color = 'emerald'; }
+
+                              // Download Estimates (in seconds)
+                              const speed4G = 15 * 1024 * 1024 / 8; // 15 Mbps
+                              const time4G = (previewSize / speed4G).toFixed(2);
+
+                              const formatSize = (bytes: number) => {
+                                if (bytes === 0) return '0 B';
+                                const k = 1024;
+                                const sizes = ['B', 'KB', 'MB'];
+                                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+                              };
+
+                              return (
+                                <div className="mt-4 space-y-4 animate-in fade-in duration-500">
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                                      <div className="text-[10px] uppercase font-black text-slate-400 tracking-wider">Original</div>
+                                      <div className="font-bold text-slate-700 dark:text-slate-200">{formatSize(rawInputSize)}</div>
+                                    </div>
+                                    <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-right">
+                                      <div className="text-[10px] uppercase font-black text-indigo-400 tracking-wider">Output</div>
+                                      <div className="flex flex-col items-end">
+                                        <div className={`font-black ${isSmaller ? 'text-emerald-500' : 'text-rose-500'}`}>
+                                          {formatSize(previewSize)}
+                                        </div>
+                                        <div className={`text-[9px] font-bold ${isSmaller ? 'text-emerald-600' : 'text-rose-400'}`}>
+                                          {isSmaller ? '↓' : '↑'} {Math.abs(parseFloat(diffPercent))}%
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700">
+                                    <div className="flex items-center justify-between mb-3">
+                                      <div className="text-xs font-black uppercase text-slate-500 tracking-widest">Web Score</div>
+                                      <div className={`px-2 py-0.5 rounded text-[10px] font-black uppercase bg-${color}-100 text-${color}-600 dark:bg-${color}-900/30 dark:text-${color}-400`}>{fit}</div>
+                                    </div>
+
+                                    <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mb-3">
+                                      <div className={`h-full bg-${color}-500 transition-all duration-1000`} style={{ width: `${score}%` }}></div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                                      <span>Est. Load Time (4G):</span>
+                                      <span className={`text-${color}-500 dark:text-${color}-400`}>{time4G}s</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </div>
                         </div>
-                        <p className="text-[10px] font-bold text-slate-400 italic">Leave empty to keep original size. Scale is calculated at 96 DPI.</p>
                       </div>
                     </div>
                   )}
@@ -1182,6 +1452,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
                                 { id: 'webp', label: 'WebP', icon: Zap, color: 'indigo' },
                                 { id: 'svg', label: 'SVG', icon: FileCode, color: 'purple' },
                                 { id: 'pdf', label: 'PDF', icon: FileText, color: 'rose' },
+                                { id: 'ico', label: 'ICO', icon: Images, color: 'emerald' },
                               ].map((fmt) => (
                                 <button
                                   key={fmt.id}
