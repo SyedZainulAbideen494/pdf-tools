@@ -3543,7 +3543,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               {/* Page Status */}
               <div className={`font-mono text-sm whitespace-nowrap flex items-center ${toolbarOrientation === 'vertical' ? 'border-b border-white/20 pb-4 w-full justify-center' : ''
                 }`}>
-                <span className="text-white/50 mr-2">Page</span>
+                <span className="text-white/50 mr-2">{t('Page')}</span>
                 <input
                   type="text"
                   value={pageInput}
@@ -3560,10 +3560,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                     }
                   }}
                   onBlur={() => setPageInput((currentPage + 1).toString())}
-                  className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                  className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-mono font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all tabular-nums"
                 />
                 <span className="text-white/30 mx-2">/</span>
-                <span className="text-white/50">{pages.length}</span>
+                <span className="text-white/50 tabular-nums">{pages.length}</span>
               </div>
 
               {/* View Mode Controls */}
@@ -3888,8 +3888,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
       {
         isScrolling && !readerMode && (
           <div className="absolute right-8 top-1/2 -translate-y-1/2 z-[60] pointer-events-none animate-in fade-in zoom-in duration-200">
-            <div className="bg-slate-900/80 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-xl font-bold text-sm tracking-wide border border-white/10">
-              Page {currentPage + 1} <span className="text-white/40">/ {pages.length}</span>
+            <div className="bg-slate-900/80 backdrop-blur-md text-white px-4 py-2 rounded-lg shadow-xl font-bold text-sm tracking-wide border border-white/10 flex items-center gap-2">
+              <span className="text-white/50">{t('Page')}</span>
+              <span className="font-mono tabular-nums inline-block min-w-[2ch] text-center">{currentPage + 1}</span>
+              <span className="text-white/40">/</span>
+              <span className="text-white/40 font-mono tabular-nums">{pages.length}</span>
             </div>
           </div>
         )
@@ -3903,8 +3906,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
           >
             <div className="absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none">
               <div className="flex items-center gap-3">
-                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center gap-3 text-white/90 text-sm font-bold shadow-2xl">
-                  <span>{t('Page')} {currentPage + 1} / {pages.length}</span>
+                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center gap-2 text-white/90 text-sm font-bold shadow-2xl">
+                  <span className="text-white/50">{t('Page')}</span>
+                  <span key={currentPage} className="font-mono tabular-nums inline-block min-w-[2ch] text-center animate-in fade-in duration-300">
+                    {currentPage + 1}
+                  </span>
+                  <span className="text-white/20">/</span>
+                  <span className="font-mono tabular-nums text-white/50">{pages.length}</span>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto overflow-x-auto max-w-[40vw] sm:max-w-none no-scrollbar">
