@@ -208,7 +208,7 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-slate-100 flex transition-colors duration-200 overflow-hidden">
+    <div className="h-screen w-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-slate-100 flex transition-colors duration-200 overflow-hidden fixed inset-0">
       {/* Sidebar */}
       <Sidebar
         activeTool={activeTool}
