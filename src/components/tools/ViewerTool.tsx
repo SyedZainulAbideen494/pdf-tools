@@ -119,12 +119,17 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const [renderedScale, setRenderedScale] = useState(scale);
   const renderTaskRef = useRef<any>(null);
 
-  // Debounce scale updates to prevent jitter/flashing during rapid zoom
+  // Debounce scale updates for smooth wheel zoom, but update immediately for large leaps (Fit to Width/Page)
   useEffect(() => {
-    const timeout = setTimeout(() => {
+    const diff = Math.abs(scale - renderedScale);
+    if (diff > 0.1) {
       setRenderedScale(scale);
-    }, 150); // Wait 150ms after last zoom event before re-rendering canvas
-    return () => clearTimeout(timeout);
+    } else {
+      const timeout = setTimeout(() => {
+        setRenderedScale(scale);
+      }, 150);
+      return () => clearTimeout(timeout);
+    }
   }, [scale]);
 
   useEffect(() => {
@@ -409,10 +414,12 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         width: page.getViewport({ scale: renderedScale, rotation }).width,
         height: page.getViewport({ scale: renderedScale, rotation }).height,
         filter: `${isGrayscale ? 'grayscale(100%) ' : ''}${isInverted ? 'invert(100%) ' : ''}${isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : ''}`.trim() || 'none',
-        transform: `scale(${scale / renderedScale})`,
-        transformOrigin: 'top left',
-        transition: scale === renderedScale ? 'width 0.5s ease-in-out, height 0.5s ease-in-out' : 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-        willChange: 'transform'
+        transform: `scale(${scale / renderedScale}) translateZ(0)`,
+        transformOrigin: 'center center',
+        transition: 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
+        willChange: 'transform, width, height',
+        backfaceVisibility: 'hidden',
+        transformStyle: 'preserve-3d'
       }}
       onMouseMove={handleMouseMove}
       onMouseUp={stopInteracting}
@@ -420,14 +427,17 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       onClick={handleClick}
     >
       <div
-        className="absolute transition-transform duration-500 ease-in-out"
+        className="absolute transition-transform duration-800"
         style={{
           width: page.getViewport({ scale: renderedScale, rotation: 0 }).width,
           height: page.getViewport({ scale: renderedScale, rotation: 0 }).height,
           left: '50%',
           top: '50%',
-          transform: `translate(-50%, -50%) rotate(${visualRotation}deg)`,
-          transformOrigin: 'center center'
+          transform: `translate(-50%, -50%) rotate(${visualRotation}deg) translateZ(0)`,
+          transformOrigin: 'center center',
+          transitionTimingFunction: 'cubic-bezier(0.19, 1, 0.22, 1)',
+          backfaceVisibility: 'hidden',
+          transformStyle: 'preserve-3d'
         }}
       >
         <canvas
@@ -1502,7 +1512,7 @@ const Thumbnail: React.FC<{
         style={{
           width: displayWidth,
           height: displayHeight,
-          transition: 'width 0.5s ease-in-out, height 0.5s ease-in-out'
+          transition: 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1)'
         }}
       >
         <div
@@ -1510,8 +1520,9 @@ const Thumbnail: React.FC<{
           style={{
             width: baseViewport.width * thumbScale,
             height: baseViewport.height * thumbScale,
-            transform: `rotate(${rotation}deg)`,
+            transform: `rotate(${rotation}deg) translateZ(0)`,
             transformOrigin: 'center center',
+            transition: 'transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)'
           }}
         >
           <canvas
@@ -2774,8 +2785,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <button
                   onClick={() => {
                     if (scrollContainerRef.current && pageDimensions.width > 0) {
-                      const width = scrollContainerRef.current.clientWidth - 80;
-                      setScale(Math.min(3, Math.max(0.2, width / pageDimensions.width)));
+                      const isRotated = (rotation / 90) % 2 !== 0;
+                      const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                      const gap = 80; // 5rem gap
+                      const availableWidth = scrollContainerRef.current.clientWidth - 100 - (gap * (columns - 1));
+                      setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
                     }
                   }}
                   className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
@@ -2786,9 +2800,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <button
                   onClick={() => {
                     if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                      const h = scrollContainerRef.current.clientHeight - 60;
-                      const w = scrollContainerRef.current.clientWidth - 80;
-                      setScale(Math.min(3, Math.max(0.2, Math.min(h / pageDimensions.height, w / pageDimensions.width) * 0.95)));
+                      const isRotated = (rotation / 90) % 2 !== 0;
+                      const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                      const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                      const gap = 80;
+                      const h = scrollContainerRef.current.clientHeight - 80;
+                      const w = scrollContainerRef.current.clientWidth - 100 - (gap * (columns - 1));
+                      const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                      setScale(Math.min(3, Math.max(0.2, targetScale)));
                     }
                   }}
                   className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
