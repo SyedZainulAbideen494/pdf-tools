@@ -54,15 +54,13 @@ export default defineConfig(({ mode }) => {
           ],
           file_handlers: [
             {
-              action: base + '?mode=view',
-              name: 'View PDF',
+              action: base + '?mode=view#view',
               accept: {
                 'application/pdf': ['.pdf']
               }
             },
             {
-              action: base + '?mode=annotate',
-              name: 'Annotate PDF',
+              action: base + '?mode=annotate#annotate',
               accept: {
                 'application/pdf': ['.pdf']
               }

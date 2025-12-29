@@ -28,10 +28,17 @@ export const useFileHandling = (
                     // Detect which tool was requested from the URL
                     const urlParams = new URLSearchParams(window.location.search);
                     const requestedMode = urlParams.get('mode');
+                    const urlHash = window.location.hash.replace('#', '');
 
                     // Determine which tool to activate
+                    // Priority: 1. URL hash, 2. URL query parameter, 3. Default to viewer
                     let targetTool = ToolType.VIEW; // Default to viewer
-                    if (requestedMode === 'annotate') {
+
+                    if (urlHash === 'annotate') {
+                        targetTool = ToolType.ANNOTATE;
+                    } else if (urlHash === 'view') {
+                        targetTool = ToolType.VIEW;
+                    } else if (requestedMode === 'annotate') {
                         targetTool = ToolType.ANNOTATE;
                     } else if (requestedMode === 'view') {
                         targetTool = ToolType.VIEW;
@@ -44,7 +51,7 @@ export const useFileHandling = (
                     localStorage.setItem('pdf-zaf-active-tool', targetTool);
                     window.location.hash = targetTool.toLowerCase();
 
-                    console.log('[FileHandling] File launched:', uploadedFile.name, 'with mode:', requestedMode, 'tool:', targetTool);
+                    console.log('[FileHandling] File launched:', uploadedFile.name, 'with mode:', requestedMode, 'hash:', urlHash, 'tool:', targetTool);
                 } catch (err) {
                     console.error('[FileHandling] Error handling launched file:', err);
                 }

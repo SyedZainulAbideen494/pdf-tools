@@ -190,7 +190,7 @@ export default function App() {
     switch (activeTool) {
       case ToolType.VIEW: return <ViewerTool initialFile={launchedFile} />;
       case ToolType.SIGN: return <SignTool />;
-      case ToolType.ANNOTATE: return <AnnotateTool />;
+      case ToolType.ANNOTATE: return <AnnotateTool initialFile={launchedFile} />;
       case ToolType.MERGE: return <MergeTool />;
       case ToolType.SPLIT: return <SplitTool />;
       case ToolType.REORGANIZE: return <ReorganizeTool />;
