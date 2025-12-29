@@ -58,12 +58,6 @@ export default defineConfig(({ mode }) => {
               accept: {
                 'application/pdf': ['.pdf']
               }
-            },
-            {
-              action: base + '?mode=annotate#annotate',
-              accept: {
-                'application/pdf': ['.pdf']
-              }
             }
           ]
         },
