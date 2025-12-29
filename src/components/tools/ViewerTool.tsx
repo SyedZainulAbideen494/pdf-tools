@@ -2657,7 +2657,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
             </div>
 
             {/* Bottom Row: Controls */}
-            <div className="flex items-center justify-between px-2 sm:px-3 py-2 gap-4">
+            <div className="flex items-center justify-between px-2 sm:px-3 py-2 gap-4 flex-wrap">
               {/* 1. Sidebar & Basic Navigation */}
               <div className="flex items-center bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 gap-1 shadow-sm shrink-0">
                 <button
@@ -2685,7 +2685,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 2. Zoom & Fit Group */}
-              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-2 shadow-sm shrink-0 h-[42px]">
+              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-2 shadow-sm shrink-0 min-h-[42px] flex-wrap">
                 <div className="flex items-center gap-2 px-2">
                   <button
                     onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
@@ -2750,7 +2750,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 3. Pagination (Centered) */}
-              <div className="flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 shrink-0">
+              <div className="flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 shrink-0 flex-wrap">
                 <button
                   disabled={currentPage <= 0}
                   onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
@@ -2778,7 +2778,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 4. Unified View Modes Group */}
-              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-0.5 shadow-sm shrink-0">
+              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-0.5 shadow-sm shrink-0 flex-wrap">
                 <button
                   onClick={() => {
                     setIsPresentationMode(true);
@@ -2859,7 +2859,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 5. Tools & Search */}
-              <div className="flex items-center bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 gap-1 shadow-sm shrink-0">
+              <div className="flex items-center bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 gap-1 shadow-sm shrink-0 flex-wrap">
                 <button
                   onClick={() => setShowSearchBar(!showSearchBar)}
                   className={`p-2 rounded-lg transition-all ${showSearchBar ? 'bg-white dark:bg-slate-700 text-sky-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
@@ -2884,7 +2884,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               </div>
 
               {/* 6. Document Actions & Properties */}
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1 shrink-0 flex-wrap">
                 <button
                   onClick={() => handleSaveDocument(false)}
                   className="p-2.5 bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
@@ -3434,7 +3434,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
               className={`backdrop-blur-xl border border-white/10 text-white shadow-[0_0_50px_rgba(0,0,0,0.5)] ${toolbarOrientation === 'horizontal'
                 ? 'rounded-full px-6 py-3 flex-row'
                 : 'rounded-3xl px-4 py-6 flex-col'
-                } flex items-center gap-6`}
+                } flex items-center gap-4 flex-wrap justify-center`}
               style={{
                 backgroundColor: `${toolbarColor}e6` // e6 = 90% opacity
               }}
