@@ -105,6 +105,15 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const annotationLayerRef = useRef<HTMLDivElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
+  const [visualRotation, setVisualRotation] = useState(rotation);
+
+  useEffect(() => {
+    // Calculate shortest path for rotation to avoid 360-degree snap-backs
+    const currentBase = visualRotation;
+    const targetBase = rotation;
+    let delta = (targetBase - (currentBase % 360) + 540) % 360 - 180;
+    setVisualRotation(currentBase + delta);
+  }, [rotation]);
 
   // Smooth Zoom Logic
   const [renderedScale, setRenderedScale] = useState(scale);
@@ -139,7 +148,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       if (!isCurrent) return;
 
       // Use renderedScale for the actual canvas buffer dimensions (crispness)
-      const viewport = page.getViewport({ scale: renderedScale, rotation });
+      const viewport = page.getViewport({ scale: renderedScale, rotation: 0 });
       const canvas = canvasRef.current;
       if (!canvas) return;
       const context = canvas.getContext('2d');
@@ -275,7 +284,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, renderedScale, rotation, isNightMode, isGrayscale]); // Depend on renderedScale instead of scale
+  }, [page, renderedScale, isNightMode, isGrayscale]); // Depend on renderedScale instead of scale, removed rotation for smooth CSS rotation
 
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -284,26 +293,30 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
+    // Use current rotation to get PDF coordinates correctly
+    const viewport = page.getViewport({ scale, rotation });
+    const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
+
+    // Use 0-rotation viewport for rendering-space coordinates (where our div layers live)
+    const viewport0 = page.getViewport({ scale, rotation: 0 });
+    const [vx, vy] = viewport0.convertToViewportPoint(pdfX, pdfY);
+
     if (isSigningMode || isTextMode) {
-      setMousePos({ x, y });
+      setMousePos({ x: vx, y: vy });
     }
 
     if (isResizing) {
       const sig = pendingSignatures.find(s => s.id === isResizing);
       if (sig) {
-        const viewport = page.getViewport({ scale, rotation });
-        const [pdfX] = viewport.convertToPdfPoint(x, y);
         const newWidth = Math.max(20, pdfX - sig.pdfX);
         const newHeight = newWidth * (sig.pdfHeight / sig.pdfWidth);
         onUpdatePending(sig.id, { pdfWidth: newWidth, pdfHeight: newHeight });
       } else {
         const textAnn = textAnnotations.find(t => t.id === isResizing);
         if (textAnn && onUpdateText) {
-          const viewport = page.getViewport({ scale, rotation });
-          const [pdfX] = viewport.convertToPdfPoint(x, y);
           const [startPdfX] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
 
-          // Use delta-based resizing to avoid sudden jumps and reduce sensitivity
+          // Use delta-based resizing
           const delta = pdfX - startPdfX;
           const newSize = Math.max(8, textAnn.fontSize + (delta * 0.4));
 
@@ -318,25 +331,21 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       // Check if it's a signature being moved
       const sig = pendingSignatures.find(s => s.id === isMoving);
       if (sig) {
-        const viewport = page.getViewport({ scale, rotation });
-        const [currentPdfX, currentPdfY] = viewport.convertToPdfPoint(x, y);
         const [startPdfX, startPdfY] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
         onUpdatePending(sig.id, {
-          pdfX: sig.pdfX + (currentPdfX - startPdfX),
-          pdfY: sig.pdfY + (currentPdfY - startPdfY)
+          pdfX: sig.pdfX + (pdfX - startPdfX),
+          pdfY: sig.pdfY + (pdfY - startPdfY)
         });
         setDragStart({ x, y });
       } else {
         // Check if it's a text annotation being moved
         const textAnn = textAnnotations.find(t => t.id === isMoving);
         if (textAnn && onUpdateText) {
-          const viewport = page.getViewport({ scale, rotation });
-          const [currentPdfX, currentPdfY] = viewport.convertToPdfPoint(x, y);
           const [startPdfX, startPdfY] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
 
           onUpdateText(textAnn.id, {
-            x: textAnn.x + (currentPdfX - startPdfX),
-            y: textAnn.y + (currentPdfY - startPdfY)
+            x: textAnn.x + (pdfX - startPdfX),
+            y: textAnn.y + (pdfY - startPdfY)
           });
           setDragStart({ x, y });
         }
@@ -362,7 +371,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   };
 
   const getOverlayStyles = (sig: PendingSignature) => {
-    const viewport = page.getViewport({ scale, rotation });
+    const viewport = page.getViewport({ scale, rotation: 0 });
     // Use center point for robust rotation handling
     const cx = sig.pdfX + (sig.pdfWidth / 2);
     const cy = sig.pdfY + (sig.pdfHeight / 2);
@@ -380,7 +389,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   };
 
   const getHighlightStyles = (rect: { x: number, y: number, width: number, height: number }) => {
-    const viewport = page.getViewport({ scale, rotation });
+    const viewport = page.getViewport({ scale, rotation: 0 });
     const [vx, vy] = viewport.convertToViewportPoint(rect.x, rect.y);
     return {
       left: vx,
@@ -395,14 +404,14 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       ref={ref}
       id={`pdf-page-${pageIndex}`}
       data-page-index={pageIndex}
-      className={`page relative bg-white transition-all duration-300 rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
+      className={`page relative bg-white transition-all duration-500 ease-in-out rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
       style={{
         width: page.getViewport({ scale: renderedScale, rotation }).width,
         height: page.getViewport({ scale: renderedScale, rotation }).height,
         filter: `${isGrayscale ? 'grayscale(100%) ' : ''}${isInverted ? 'invert(100%) ' : ''}${isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : ''}`.trim() || 'none',
         transform: `scale(${scale / renderedScale})`,
         transformOrigin: 'top left',
-        transition: scale === renderedScale ? 'none' : 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: scale === renderedScale ? 'width 0.5s ease-in-out, height 0.5s ease-in-out' : 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
         willChange: 'transform'
       }}
       onMouseMove={handleMouseMove}
@@ -410,47 +419,275 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       onMouseLeave={() => { setMousePos(null); stopInteracting(); }}
       onClick={handleClick}
     >
-      <canvas
-        ref={canvasRef}
-        className="block origin-top-left backface-hidden absolute inset-0 z-10 transition-opacity duration-200"
-        style={{
-          width: '100%',
-          height: '100%',
-        }}
-      />
-      {/* Placeholder Canvas for Double Buffering */}
-      <canvas
-        ref={placeholderRef}
-        className="block origin-top-left backface-hidden absolute inset-0 z-0 pointer-events-none"
-        style={{
-          width: '100%',
-          height: '100%',
-          opacity: 0,
-        }}
-      />
-
-      {/* PDF.js Text Layer (for selection) */}
-      <div ref={textLayerRef} className="textLayer absolute inset-0" />
-
-      {/* PDF.js Annotation Layer (for form fields) */}
       <div
-        ref={annotationLayerRef}
-        className={`annotationLayer absolute inset-0 ${(isSigningMode || isTextMode) ? 'pointer-events-none' : ''}`}
-      />
+        className="absolute transition-transform duration-500 ease-in-out"
+        style={{
+          width: page.getViewport({ scale: renderedScale, rotation: 0 }).width,
+          height: page.getViewport({ scale: renderedScale, rotation: 0 }).height,
+          left: '50%',
+          top: '50%',
+          transform: `translate(-50%, -50%) rotate(${visualRotation}deg)`,
+          transformOrigin: 'center center'
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          className="block origin-top-left backface-hidden absolute inset-0 z-10 transition-opacity duration-200"
+          style={{
+            width: '100%',
+            height: '100%',
+          }}
+        />
+        {/* Placeholder Canvas for Double Buffering */}
+        <canvas
+          ref={placeholderRef}
+          className="block origin-top-left backface-hidden absolute inset-0 z-0 pointer-events-none"
+          style={{
+            width: '100%',
+            height: '100%',
+            opacity: 0,
+          }}
+        />
+
+        {/* PDF.js Text Layer (for selection) */}
+        <div ref={textLayerRef} className="textLayer absolute inset-0" />
+
+        {/* PDF.js Annotation Layer (for form fields) */}
+        <div
+          ref={annotationLayerRef}
+          className={`annotationLayer absolute inset-0 ${(isSigningMode || isTextMode) ? 'pointer-events-none' : ''}`}
+        />
 
 
-      {/* Search Highlights */}
-      {
-        searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
-          res.rects.map((rect, j) => (
-            <div
-              key={`${i}-${j}`}
-              className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
-              style={getHighlightStyles(rect)}
-            />
+        {/* Search Highlights */}
+        {
+          searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
+            res.rects.map((rect, j) => (
+              <div
+                key={`${i}-${j}`}
+                className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
+                style={getHighlightStyles(rect)}
+              />
+            ))
           ))
-        ))
-      }
+        }
+
+        {
+          isSigningMode && mousePos && signatureData && (
+            <div
+              className="absolute pointer-events-none group"
+              style={{
+                left: mousePos.x,
+                top: mousePos.y,
+                transform: 'translate(-50%, -50%)',
+                zIndex: 40
+              }}
+            >
+              <img
+                src={signatureData}
+                className="opacity-60 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-lg"
+                style={{ width: `${200 * scale}px`, height: 'auto' }}
+              />
+              <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap shadow-xl font-bold animate-pulse">
+                {t('Click to Place')}
+              </div>
+            </div>
+          )
+        }
+
+        {
+          isTextMode && mousePos && (
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                left: mousePos.x,
+                top: mousePos.y,
+                zIndex: 100, // Top of everything
+                pointerEvents: 'none'
+              }}
+            >
+              <div className="w-[2px] h-6 bg-purple-600 animate-pulse absolute left-0 top-0"></div>
+              <div className="absolute left-3 top-0 text-[10px] font-black bg-purple-600 text-white px-2 py-0.5 rounded shadow-lg whitespace-nowrap opacity-80 uppercase tracking-tighter">
+                {t('Type Here')}
+              </div>
+            </div>
+
+          )
+        }
+
+        {
+          pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
+            <div
+              key={sig.id}
+              className="absolute z-40 group select-none transition-shadow"
+              style={{
+                ...getOverlayStyles(sig),
+                cursor: isMoving === sig.id ? 'grabbing' : 'grab',
+                boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5',
+                transformOrigin: 'center center'
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                const rect = canvasRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setIsMoving(sig.id);
+                  setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                }
+              }}
+            >
+              <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
+              <div
+                className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setIsResizing(sig.id);
+                  const rect = canvasRef.current?.getBoundingClientRect();
+                  if (rect) {
+                    setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                  }
+                }}
+              >
+                <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
+              </div>
+              <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm shadow-2xl">
+                <span>{t('Drag to Move • Resize Handle →')}</span>
+                <div className="w-[1px] h-3 bg-slate-700 mx-1" />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemovePending(sig.id);
+                  }}
+                  className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
+                >
+                  <Trash2 size={14} /> {t('Remove')}
+                </button>
+              </div>
+            </div>
+          ))
+        }
+
+        {/* Text Annotations */}
+        {
+          textAnnotations?.filter(t => t.pageIndex === pageIndex).map(textAnn => {
+            const isSelected = selectedTextId === textAnn.id;
+            const isEditing = editingTextId === textAnn.id;
+            const viewport = page.getViewport({ scale, rotation: 0 });
+            const [vx, vy] = viewport.convertToViewportPoint(textAnn.x, textAnn.y);
+
+            // Calculate the approximate height of the text in PDF units
+            // Each line is approximately fontSize * lineHeight
+            const lineCount = textAnn.text.split('\n').length;
+            const textTop = vy;
+
+            return (
+              <div
+                key={textAnn.id}
+                className={`absolute cursor-move group ${isSelected ? 'ring-1 ring-purple-500' : ''}`}
+                style={{
+                  left: vx,
+                  top: textTop,
+                  fontSize: `${textAnn.fontSize * scale}px`,
+                  fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
+                  color: textAnn.color,
+                  letterSpacing: `${textAnn.letterSpacing * scale}px`,
+                  lineHeight: textAnn.lineHeight,
+                  fontWeight: textAnn.isBold ? 'bold' : 'normal',
+                  fontStyle: textAnn.isItalic ? 'italic' : 'normal',
+                  textDecoration: textAnn.isUnderline ? 'underline' : 'none',
+                  textAlign: textAnn.textAlign || 'left',
+                  backgroundColor: textAnn.backgroundColor || 'transparent',
+                  opacity: textAnn.opacity !== undefined ? textAnn.opacity : 1,
+                  padding: `${(textAnn.padding || 0) * scale}px`,
+                  borderRadius: `${(textAnn.borderRadius || 0) * scale}px`,
+                  border: textAnn.borderWidth ? `${textAnn.borderWidth * scale}px solid ${textAnn.borderColor || textAnn.color}` : 'none',
+                  zIndex: isSelected ? 40 : 30,
+                  transform: `rotate(${(textAnn.rotation || 0)}deg)`,
+                  transformOrigin: 'left top',
+                  boxSizing: 'border-box'
+                }}
+                onMouseDown={(e) => {
+                  if (isEditing) return;
+                  e.stopPropagation();
+                  const rect = canvasRef.current?.getBoundingClientRect();
+                  if (rect) {
+                    setIsMoving(textAnn.id);
+                    setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                  }
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onSelectText?.(textAnn.id);
+                  onEditText?.(textAnn.id);
+                }}
+              >
+                {isEditing ? (
+                  <textarea
+                    autoFocus
+                    value={textAnn.text}
+                    onChange={(e) => onUpdateText?.(textAnn.id, { text: e.target.value })}
+                    onBlur={() => onEditText?.(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        onEditText?.(null);
+                      }
+                    }}
+                    placeholder={t('Start typing here...')}
+                    className="bg-transparent border border-purple-500 rounded-none p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700 w-full"
+                    style={{
+                      fontSize: `${textAnn.fontSize * scale}px`,
+                      fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
+                      color: textAnn.color,
+                      letterSpacing: `${textAnn.letterSpacing * scale}px`,
+                      lineHeight: textAnn.lineHeight,
+                      fontWeight: textAnn.isBold ? 'bold' : 'normal',
+                      fontStyle: textAnn.isItalic ? 'italic' : 'normal',
+                      textDecoration: textAnn.isUnderline ? 'underline' : 'none',
+                      textAlign: textAnn.textAlign || 'left',
+                    }}
+                    rows={Math.max(1, textAnn.text.split('\n').length)}
+                  />
+                ) : (
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectText?.(textAnn.id);
+                    }}
+                    className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
+                    style={{ lineHeight: textAnn.lineHeight }}
+                  >
+                    {textAnn.text || t('Start typing here...')}
+                  </div>
+                )}
+                {isSelected && (
+                  <>
+                    <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
+                      <Move size={12} />
+                      Double-click to edit • Drag to move
+                    </div>
+                    {/* Resize Handle for Text */}
+                    <div
+                      className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        setIsResizing(textAnn.id);
+                        const rect = canvasRef.current?.getBoundingClientRect();
+                        if (rect) {
+                          setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+                        }
+                      }}
+                    >
+                      <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })
+        }
+      </div>
+
 
       {
         loading && (
@@ -459,232 +696,6 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
           </div>
         )
       }
-
-      {
-        isSigningMode && mousePos && signatureData && (
-          <div
-            className="absolute pointer-events-none group"
-            style={{
-              left: mousePos.x,
-              top: mousePos.y,
-              transform: 'translate(-50%, -50%)',
-              zIndex: 40
-            }}
-          >
-            <img
-              src={signatureData}
-              className="opacity-60 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-lg"
-              style={{ width: `${200 * scale}px`, height: 'auto' }}
-            />
-            <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap shadow-xl font-bold animate-pulse">
-              {t('Click to Place')}
-            </div>
-          </div>
-        )
-      }
-
-      {
-        isTextMode && mousePos && (
-          <div
-            className="absolute pointer-events-none"
-            style={{
-              left: mousePos.x,
-              top: mousePos.y,
-              zIndex: 100, // Top of everything
-              pointerEvents: 'none'
-            }}
-          >
-            <div className="w-[2px] h-6 bg-purple-600 animate-pulse absolute left-0 top-0"></div>
-            <div className="absolute left-3 top-0 text-[10px] font-black bg-purple-600 text-white px-2 py-0.5 rounded shadow-lg whitespace-nowrap opacity-80 uppercase tracking-tighter">
-              {t('Type Here')}
-            </div>
-          </div>
-
-        )
-      }
-
-      {
-        pendingSignatures.filter(s => s.pageIndex === pageIndex).map(sig => (
-          <div
-            key={sig.id}
-            className="absolute z-40 group select-none transition-shadow"
-            style={{
-              ...getOverlayStyles(sig),
-              cursor: isMoving === sig.id ? 'grabbing' : 'grab',
-              boxShadow: isMoving === sig.id || isResizing === sig.id ? '0 0 0 2px #4f46e5, 0 20px 25px -5px rgb(0 0 0 / 0.1)' : '0 0 0 1px #4f46e5',
-              transform: `rotate(${rotation}deg)`,
-              transformOrigin: 'center center'
-            }}
-            onMouseDown={(e) => {
-              e.stopPropagation();
-              const rect = canvasRef.current?.getBoundingClientRect();
-              if (rect) {
-                setIsMoving(sig.id);
-                setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-              }
-            }}
-          >
-            <img src={sig.dataUrl} className="w-full h-full pointer-events-none" draggable={false} />
-            <div
-              className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-indigo-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform"
-              onMouseDown={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                setIsResizing(sig.id);
-                const rect = canvasRef.current?.getBoundingClientRect();
-                if (rect) {
-                  setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-                }
-              }}
-            >
-              <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full" />
-            </div>
-            <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-[11px] px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-3 border border-slate-700 backdrop-blur-sm shadow-2xl">
-              <span>{t('Drag to Move • Resize Handle →')}</span>
-              <div className="w-[1px] h-3 bg-slate-700 mx-1" />
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemovePending(sig.id);
-                }}
-                className="text-rose-400 hover:text-rose-300 flex items-center gap-1 font-bold"
-              >
-                <Trash2 size={14} /> {t('Remove')}
-              </button>
-            </div>
-          </div>
-        ))
-      }
-
-      {/* Text Annotations */}
-      {
-        textAnnotations?.filter(t => t.pageIndex === pageIndex).map(textAnn => {
-          const isSelected = selectedTextId === textAnn.id;
-          const isEditing = editingTextId === textAnn.id;
-          const viewport = page.getViewport({ scale, rotation });
-          const [vx, vy] = viewport.convertToViewportPoint(textAnn.x, textAnn.y);
-
-          // Calculate the approximate height of the text in PDF units
-          // Each line is approximately fontSize * lineHeight
-          const lineCount = textAnn.text.split('\n').length;
-          const textHeightPdf = textAnn.fontSize * textAnn.lineHeight * lineCount;
-
-          // Position text similar to signatures: account for PDF's bottom-left origin
-          // Position text precisely so the top-left of the first character matches the click point
-          const textTop = vy;
-
-          return (
-            <div
-              key={textAnn.id}
-              className={`absolute cursor-move group ${isSelected ? 'ring-1 ring-purple-500' : ''}`}
-              style={{
-                left: vx,
-                top: textTop,
-                fontSize: `${textAnn.fontSize * scale}px`,
-                fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
-                color: textAnn.color,
-                letterSpacing: `${textAnn.letterSpacing * scale}px`,
-                lineHeight: textAnn.lineHeight,
-                fontWeight: textAnn.isBold ? 'bold' : 'normal',
-                fontStyle: textAnn.isItalic ? 'italic' : 'normal',
-                textDecoration: textAnn.isUnderline ? 'underline' : 'none',
-                textAlign: textAnn.textAlign || 'left',
-                backgroundColor: textAnn.backgroundColor || 'transparent',
-                opacity: textAnn.opacity !== undefined ? textAnn.opacity : 1,
-                padding: `${(textAnn.padding || 0) * scale}px`,
-                borderRadius: `${(textAnn.borderRadius || 0) * scale}px`,
-                border: textAnn.borderWidth ? `${textAnn.borderWidth * scale}px solid ${textAnn.borderColor || textAnn.color}` : 'none',
-                zIndex: isSelected ? 40 : 30,
-                transform: `rotate(${(textAnn.rotation || 0) + rotation}deg)`,
-                transformOrigin: 'left top',
-                boxSizing: 'border-box'
-              }}
-              onMouseDown={(e) => {
-                if (isEditing) return;
-                e.stopPropagation();
-                const rect = canvasRef.current?.getBoundingClientRect();
-                if (rect) {
-                  setIsMoving(textAnn.id);
-                  setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-                }
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                onSelectText?.(textAnn.id);
-                onEditText?.(textAnn.id);
-              }}
-            >
-              {isEditing ? (
-                <textarea
-                  autoFocus
-                  value={textAnn.text}
-                  onChange={(e) => onUpdateText?.(textAnn.id, { text: e.target.value })}
-                  onBlur={() => onEditText?.(null)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      onEditText?.(null);
-                    }
-                  }}
-                  placeholder={t('Start typing here...')}
-                  className="bg-transparent border border-purple-500 rounded-none p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700 w-full"
-                  style={{
-                    fontSize: `${textAnn.fontSize * scale}px`,
-                    fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
-                    color: textAnn.color,
-                    letterSpacing: `${textAnn.letterSpacing * scale}px`,
-                    lineHeight: textAnn.lineHeight,
-                    fontWeight: textAnn.isBold ? 'bold' : 'normal',
-                    fontStyle: textAnn.isItalic ? 'italic' : 'normal',
-                    textDecoration: textAnn.isUnderline ? 'underline' : 'none',
-                    textAlign: textAnn.textAlign || 'left',
-                  }}
-                  rows={Math.max(1, textAnn.text.split('\n').length)}
-                />
-              ) : (
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectText?.(textAnn.id);
-                  }}
-                  className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
-                  style={{ lineHeight: textAnn.lineHeight }}
-                >
-                  {textAnn.text || t('Start typing here...')}
-                </div>
-              )}
-
-
-
-
-              {isSelected && (
-                <>
-                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
-                    <Move size={12} />
-                    Double-click to edit • Drag to move
-                  </div>
-                  {/* Resize Handle for Text */}
-                  <div
-                    className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      setIsResizing(textAnn.id);
-                      const rect = canvasRef.current?.getBoundingClientRect();
-                      if (rect) {
-                        setDragStart({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-                      }
-                    }}
-                  >
-                    <div className="w-1.5 h-1.5 bg-purple-600 rounded-full" />
-                  </div>
-                </>
-              )}
-
-            </div>
-          );
-        })
-      }
-
 
       <div className="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] px-2 py-1 rounded backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity">
         {t('Page')} {pageIndex + 1}
@@ -1418,8 +1429,9 @@ const Thumbnail: React.FC<{
   onClick: (idx: number) => void,
   className?: string,
   showPageNumber?: boolean,
-  targetWidth?: number
-}> = ({ page, pageIndex, isActive, onClick, className, showPageNumber = true, targetWidth }) => {
+  targetWidth?: number;
+  rotation?: number;
+}> = ({ page, pageIndex, isActive, onClick, className, showPageNumber = true, targetWidth, rotation = 0 }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
@@ -1435,14 +1447,18 @@ const Thumbnail: React.FC<{
       }
 
       const baseViewport = page.getViewport({ scale: 1.0 });
-      const scale = targetWidth ? (targetWidth / baseViewport.width) : 0.2;
-      const viewport = page.getViewport({ scale });
+      const rotatedViewport = page.getViewport({ scale: 1.0, rotation });
+      const scale = targetWidth ? (targetWidth / rotatedViewport.width) : 0.3;
+      const viewport = page.getViewport({ scale, rotation: 0 }); // Render at 0 for smooth CSS rotation animation
       const canvas = canvasRef.current;
       const context = canvas.getContext('2d');
       if (!context) return;
 
       canvas.height = viewport.height;
       canvas.width = viewport.width;
+
+      // Clear previous content
+      context.clearRect(0, 0, canvas.width, canvas.height);
 
       if (!isCurrent) return;
 
@@ -1467,15 +1483,42 @@ const Thumbnail: React.FC<{
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, targetWidth]);
+  }, [page, targetWidth, rotation]); // Add rotation to dependencies
+
+  const baseViewport = page.getViewport({ scale: 1.0 });
+  const rotatedViewport = page.getViewport({ scale: 1.0, rotation });
+  const thumbScale = targetWidth ? (targetWidth / rotatedViewport.width) : 0.3; // Slightly larger default for sidebar
+
+  const displayWidth = rotatedViewport.width * thumbScale;
+  const displayHeight = rotatedViewport.height * thumbScale;
 
   return (
     <div
       onClick={() => onClick(pageIndex)}
       className={className || `p-2 cursor-pointer transition-all ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50 border-transparent'} border-l-4 mb-2`}
     >
-      <div className="bg-white shadow-sm border border-slate-200 overflow-hidden rounded-sm flex justify-center">
-        <canvas ref={canvasRef} className="max-w-full" />
+      <div
+        className="bg-white shadow-sm border border-slate-200 overflow-hidden rounded-sm flex items-center justify-center relative mx-auto"
+        style={{
+          width: displayWidth,
+          height: displayHeight,
+          transition: 'width 0.5s ease-in-out, height 0.5s ease-in-out'
+        }}
+      >
+        <div
+          className="absolute transition-transform duration-500 ease-in-out"
+          style={{
+            width: baseViewport.width * thumbScale,
+            height: baseViewport.height * thumbScale,
+            transform: `rotate(${rotation}deg)`,
+            transformOrigin: 'center center',
+          }}
+        >
+          <canvas
+            ref={canvasRef}
+            className="block w-full h-full"
+          />
+        </div>
       </div>
       {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
     </div>
@@ -2669,14 +2712,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                 </button>
                 <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
                 <button
-                  onClick={() => setRotation(r => (r - 90 + 360) % 360)}
+                  onClick={() => setRotation(r => r - 90)}
                   className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-700 hover:text-indigo-600 rounded-lg transition-all"
                   title={t('Rotate Anti-Clockwise')}
                 >
                   <RotateCcw size={18} />
                 </button>
                 <button
-                  onClick={() => setRotation(r => (r + 90) % 360)}
+                  onClick={() => setRotation(r => r + 90)}
                   className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-700 hover:text-indigo-600 rounded-lg transition-all"
                   title={t('Rotate Clockwise')}
                 >
@@ -3009,6 +3052,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                       pageIndex={idx}
                       isActive={currentPage === idx}
                       onClick={scrollToPage}
+                      rotation={rotation}
                     />
                   ))}
                 </div>
