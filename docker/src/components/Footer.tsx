@@ -56,7 +56,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   return (
     <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors relative group/footer">
       {/* Collapse Handle */}
-      <div className="absolute -top-3 left-1/2 -translate-x-1/2 opacity-0 group-hover/footer:opacity-100 transition-all duration-300 z-10">
+      <div className="absolute -top-3 left-1/2 -translate-x-1/2 transition-all duration-300 z-10">
         <button
           onClick={toggleFooter}
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1.5 shadow-sm text-slate-400 hover:text-rose-500 hover:scale-110 transition-all"

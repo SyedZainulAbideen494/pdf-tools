@@ -134,79 +134,81 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     }
   };
 
-  const menuCategories = useMemo(() => {
-    const baseCategories = [
-      {
-        title: t('View & Edit'),
-        headerColor: 'bg-blue-500',
-        items: [
-          { id: ToolType.VIEW, label: t('PDF Viewer & Signer'), icon: Eye, desc: t('View, zoom & print'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
-          { id: ToolType.ANNOTATE, label: t('Annotate'), icon: PenTool, desc: t('Draw, Text & Shapes'), color: 'text-purple-500 bg-purple-50 dark:bg-purple-900/20' },
-        ]
-      },
-      {
-        title: t('Organize'),
-        headerColor: 'bg-orange-500',
-        items: [
-          { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
-          { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
-          { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
-          { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-        ]
-      },
-      {
-        title: t('Enhance'),
-        headerColor: 'bg-emerald-500',
-        items: [
-          { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
-          { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Fix corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-          { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
-          { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add numbering'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
-          { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit file properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
-        ]
-      },
-      {
-        title: t('Security & Conversion'),
-        headerColor: 'bg-rose-500',
-        items: [
-          { id: ToolType.SIGN, label: t('Cert Sign and Verify'), icon: ShieldCheck, desc: t('Digital & e-Signatures'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
-          { id: ToolType.CONVERT, label: t('Convert'), icon: FileText, desc: t('To/From PDF formats'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
-          { id: ToolType.IMAGE_CONVERTER, label: t('Image Converter'), icon: Files, desc: t('Resize & Transform'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-          { id: ToolType.FORM_FILLER, label: t('Automated Form Filler'), icon: RefreshCw, desc: t('AI-Powered Bulk Fill'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
-          { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-          { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
-          { id: ToolType.STEGANOGRAPHY, label: t('Detect Steganography'), icon: ScanEye, desc: t('Find hidden data'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
-          { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('To Text, Word & HTML'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
-        ]
-      },
-      {
-        title: t('Information'),
-        headerColor: 'bg-slate-500',
-        items: [
-          { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
-          { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
-          { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
-          // { id: ToolType.DONATE, label: t('Support Us'), icon: Heart, desc: t('Help keep PDFZaf free'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-        ]
-      }
-    ];
+  const baseCategories = useMemo(() => [
+    {
+      title: t('View & Edit'),
+      headerColor: 'bg-blue-500',
+      items: [
+        { id: ToolType.VIEW, label: t('PDF Viewer & Signer'), icon: Eye, desc: t('View, zoom & print'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
+        { id: ToolType.ANNOTATE, label: t('Annotate'), icon: PenTool, desc: t('Draw, Text & Shapes'), color: 'text-purple-500 bg-purple-50 dark:bg-purple-900/20' },
+      ]
+    },
+    {
+      title: t('Organize'),
+      headerColor: 'bg-orange-500',
+      items: [
+        { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
+        { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
+        { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
+        { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+      ]
+    },
+    {
+      title: t('Enhance'),
+      headerColor: 'bg-emerald-500',
+      items: [
+        { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+        { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Fix corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+        { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+        { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add numbering'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
+        { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit file properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
+      ]
+    },
+    {
+      title: t('Security & Conversion'),
+      headerColor: 'bg-rose-500',
+      items: [
+        { id: ToolType.SIGN, label: t('Cert Sign and Verify'), icon: ShieldCheck, desc: t('Digital & e-Signatures'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
+        { id: ToolType.CONVERT, label: t('Convert'), icon: FileText, desc: t('To/From PDF formats'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
+        { id: ToolType.IMAGE_CONVERTER, label: t('Image Converter'), icon: Files, desc: t('Resize & Transform'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+        { id: ToolType.FORM_FILLER, label: t('Automated Form Filler'), icon: RefreshCw, desc: t('AI-Powered Bulk Fill'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
+        { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure or unprotect'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+        { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+        { id: ToolType.STEGANOGRAPHY, label: t('Detect Steganography'), icon: ScanEye, desc: t('Find hidden data'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
+        { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('To Text, Word & HTML'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
+      ]
+    },
+    {
+      title: t('Information'),
+      headerColor: 'bg-slate-500',
+      items: [
+        { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
+        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+        { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+      ]
+    }
+  ], [t]);
 
+  const allOriginalItems = useMemo(() => baseCategories.flatMap(cat => cat.items), [baseCategories]);
+
+  const menuCategories = useMemo(() => {
     if (favorites.length === 0) return baseCategories;
 
-    const allItemsList = baseCategories.flatMap(cat => cat.items);
     const favoriteItems = favorites
-      .map(favId => allItemsList.find(item => item.id === favId))
-      .filter((item): item is typeof allItemsList[0] => !!item);
+      .map(favId => allOriginalItems.find(item => item.id === favId))
+      .filter((item): item is typeof allOriginalItems[0] => !!item);
 
     return [
       {
         title: t('Favorites'),
         headerColor: 'bg-amber-400',
-        items: favoriteItems
+        items: favoriteItems,
+        isFavoriteCategory: true
       },
       ...baseCategories
     ];
-  }, [t, favorites]);
+  }, [t, favorites, baseCategories, allOriginalItems]);
+
 
 
   const allItems = useMemo(() => menuCategories.flatMap(cat => cat.items), [menuCategories]);
@@ -228,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       {/* Mobile Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/70 z-40 lg:hidden backdrop-blur-sm transition-colors"
+          className="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/70 z-[9999] lg:hidden backdrop-blur-sm transition-colors"
           onClick={onClose}
         />
       )}
@@ -236,7 +238,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       {/* Sidebar Container */}
       <aside
         className={`
-          fixed top-0 left-0 z-50 h-screen bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-[transform,width] duration-300 ease-in-out lg:static lg:h-full lg:min-h-0
+          fixed top-0 left-0 z-[10000] h-screen bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-[transform,width] duration-300 ease-in-out lg:static lg:h-full lg:min-h-0
           ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 overflow-hidden border-none'}
           ${isResizing ? 'transition-none shadow-2xl ring-2 ring-indigo-500/20' : ''}
         `}
@@ -400,7 +402,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                   </div>
                   <div className="space-y-1">
                     {category.items.map((item) => {
-                      const globalIndex = allItems.findIndex(i => i.id === item.id) + 1;
+                      const globalIndex = allOriginalItems.findIndex(i => i.id === item.id) + 1;
                       return (
                         <div key={`${category.title}-${item.id}`} className="group relative">
                           <button
@@ -445,18 +447,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                             }}
                             className={`
                               absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg transition-all duration-200
-                              ${favorites.includes(item.id)
-                                ? 'text-amber-400 opacity-100'
-                                : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100 dark:hover:bg-slate-700'
+                              ${category.isFavoriteCategory
+                                ? 'text-slate-400 hover:text-rose-500 opacity-0 group-hover:opacity-100'
+                                : favorites.includes(item.id)
+                                  ? 'text-amber-400 opacity-100'
+                                  : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100 dark:hover:bg-slate-700'
                               }
                             `}
-                            title={favorites.includes(item.id) ? t('Remove from Favorites') : t('Add to Favorites')}
+                            title={category.isFavoriteCategory ? t('Remove from Favorites') : favorites.includes(item.id) ? t('Remove from Favorites') : t('Add to Favorites')}
                           >
-                            <Star
-                              size={16}
-                              fill={favorites.includes(item.id) ? "currentColor" : "none"}
-                              className={favorites.includes(item.id) ? "animate-wiggle" : ""}
-                            />
+                            {category.isFavoriteCategory ? (
+                              <X size={14} strokeWidth={3} />
+                            ) : (
+                              <Star
+                                size={16}
+                                fill={favorites.includes(item.id) ? "currentColor" : "none"}
+                                className={favorites.includes(item.id) ? "animate-wiggle" : ""}
+                              />
+                            )}
                           </button>
                         </div>
 

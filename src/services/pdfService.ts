@@ -1,6 +1,6 @@
 import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
-import { CompressionLevel, CompressionConfig, CompressionEstimate } from '../types';
+import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
 
 // Set the worker source for PDF.js - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -1613,7 +1613,7 @@ export const watermarkPdf = async (
   // If flattening is requested
   if (flatten) {
     // Create a new Uint8Array to ensure proper ArrayBuffer type for Blob constructor
-    const blob = new Blob([new Uint8Array(savedBytes)], { type: 'application/pdf' });
+    const blob = new Blob([new Uint8Array(savedBytes) as any], { type: 'application/pdf' });
     const flattenedFile = new File([blob], "temp_flatten.pdf", { type: 'application/pdf' });
     return flattenPdf(flattenedFile);
   }
@@ -2934,8 +2934,8 @@ export const applyFullModificationsToPdf = async (
             ctx.font = fontSpec;
             const metrics = ctx.measureText(line);
 
-            const padding = ann.fontSize;
-            canvas.width = metrics.width + (ann.letterSpacing * line.length * 4) + padding;
+            const hPadding = ann.fontSize * 2; // Extra room on left and right
+            canvas.width = (metrics.width + (ann.letterSpacing * line.length * 4)) + (hPadding * 2);
             canvas.height = ann.fontSize * 6;
 
             ctx.font = fontSpec;
@@ -2943,9 +2943,9 @@ export const applyFullModificationsToPdf = async (
             ctx.textBaseline = 'alphabetic';
 
             if (ann.letterSpacing === 0) {
-              ctx.fillText(line, 0, ann.fontSize * 4);
+              ctx.fillText(line, hPadding, ann.fontSize * 4);
             } else {
-              let x = 0;
+              let x = hPadding;
               for (const char of line) {
                 ctx.fillText(char, x, ann.fontSize * 4);
                 x += ctx.measureText(char).width + (ann.letterSpacing * 4);
@@ -2958,11 +2958,9 @@ export const applyFullModificationsToPdf = async (
             const imgHeight = canvas.height / 4;
 
             // Draw the rasterized text line as an image
-            // We need to adjust position because drawImage's origin is different or we need to align baseline
-            // The baseline in canvas was at y = fontSize * 4
-            // So the offset from image top is fontSize
+            // We need to adjust position because we added hPadding
             page.drawImage(image, {
-              x: lineStartX,
+              x: lineStartX - (hPadding / 4),
               y: lineStartY - ann.fontSize,
               width: imgWidth,
               height: imgHeight,
@@ -3586,7 +3584,7 @@ export const universalImageConvert = async (
         const imgBytes = await canvasToBytes(canvas, mimeType, quality);
         results.push({
           name: `${file.name.replace('.pdf', '')}-page-${i}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
-          blob: new Blob([imgBytes], { type: mimeType })
+          blob: new Blob([imgBytes as any], { type: mimeType })
         });
       }
       continue;
@@ -3669,7 +3667,7 @@ export const universalImageConvert = async (
       const pdfBytes = await pdfDoc.save();
       results.push({
         name: `${file.name.split('.')[0]}.pdf`,
-        blob: new Blob([pdfBytes], { type: 'application/pdf' })
+        blob: new Blob([pdfBytes as any], { type: 'application/pdf' })
       });
     } else if (targetFormat === 'ico') {
       // Basic ICO implementation: Wrap PNG in BMP container logic or just serve PNG with .ico extension (works in modern browsers)
@@ -3678,14 +3676,14 @@ export const universalImageConvert = async (
       const imgBytes = await canvasToBytes(canvas, 'image/png', 1);
       results.push({
         name: `${file.name.split('.')[0]}.ico`,
-        blob: new Blob([imgBytes], { type: 'image/x-icon' })
+        blob: new Blob([imgBytes as any], { type: 'image/x-icon' })
       });
     } else {
       const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
       const imgBytes = await canvasToBytes(canvas, mimeType, quality);
       results.push({
         name: `${file.name.split('.')[0]}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
-        blob: new Blob([imgBytes], { type: mimeType })
+        blob: new Blob([imgBytes as any], { type: mimeType })
       });
     }
   }

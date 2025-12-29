@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+html,
+body,
+#root {
+  height: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  max-height: 100% !important;
+  max-width: 100% !important;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -30,35 +42,34 @@
   background: #64748b;
 }
 
-/* Custom Sub-scrollbar for sidebars - Purple and Always Visible */
+/* Custom Sub-scrollbar for sidebars - Modern & Sleek */
 .custom-scrollbar::-webkit-scrollbar {
-  width: 8px !important;
+  width: 6px !important;
+  height: 6px !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(168, 85, 247, 0.2) !important;
-  border-radius: 4px !important;
+  background: transparent !important;
+  border-radius: 10px !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #a855f7 !important;
-  border-radius: 4px !important;
+  background: rgba(168, 85, 247, 0.4) !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background-clip: content-box !important;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #9333ea !important;
-}
-
-.dark .custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(168, 85, 247, 0.25) !important;
+  background: #a855f7 !important;
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #c084fc !important;
+  background: rgba(192, 132, 252, 0.4) !important;
 }
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #a855f7 !important;
+  background: #c084fc !important;
 }
 
 /* Indigo-themed scrollbar for form fields */

@@ -595,8 +595,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                 key={textAnn.id}
                 className={`absolute cursor-move group ${isSelected ? 'ring-1 ring-purple-500' : ''}`}
                 style={{
-                  left: vx,
-                  top: textTop,
+                  left: vx - (textAnn.padding || 0) * scale,
+                  top: textTop - (textAnn.padding || 0) * scale,
                   fontSize: `${textAnn.fontSize * scale}px`,
                   fontFamily: `"${textAnn.fontFamily}", cursive, sans-serif`,
                   color: textAnn.color,
@@ -613,7 +613,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   border: textAnn.borderWidth ? `${textAnn.borderWidth * scale}px solid ${textAnn.borderColor || textAnn.color}` : 'none',
                   zIndex: isSelected ? 40 : 30,
                   transform: `rotate(${(textAnn.rotation || 0)}deg)`,
-                  transformOrigin: 'left top',
+                  transformOrigin: `${(textAnn.padding || 0) * scale}px ${(textAnn.padding || 0) * scale}px`,
                   boxSizing: 'border-box'
                 }}
                 onMouseDown={(e) => {
@@ -1658,8 +1658,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     backgroundColor: 'transparent',
     opacity: 1,
     rotation: 0,
-    padding: 4,
-    borderRadius: 4,
+    padding: 12,
+    borderRadius: 8,
     borderWidth: 0,
     borderColor: '#6366f1'
   });
