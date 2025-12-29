@@ -32,7 +32,7 @@ import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { ToolType } from './types';
-import { Menu, Files, Moon, Sun } from 'lucide-react';
+import { Menu, Files, Moon, Sun, ChevronRight } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
 import { useFileHandling } from './hooks/useFileHandling';
@@ -57,7 +57,9 @@ export default function App() {
     const savedTool = localStorage.getItem('pdf-zaf-active-tool');
     return (savedTool as ToolType) || ToolType.VIEW;
   });
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    return localStorage.getItem('pdf-zaf-sidebar-open') !== 'false';
+  });
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { isInstallable } = usePWA();
@@ -72,8 +74,12 @@ export default function App() {
   const [showEulaDialog, setShowEulaDialog] = useState(() => {
     return localStorage.getItem('pdf-zaf-eula-accepted') !== 'true';
   });
-
   const { t, i18n } = useTranslation();
+
+  // Persist sidebar state
+  useEffect(() => {
+    localStorage.setItem('pdf-zaf-sidebar-open', sidebarOpen.toString());
+  }, [sidebarOpen]);
 
   // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
@@ -257,14 +263,14 @@ export default function App() {
           </div>
         </header>
 
-        {/* Desktop Sidebar Toggle Button (Floating) */}
+        {/* Desktop Sidebar Toggle Button (Side-sticking Chevron) */}
         {!sidebarOpen && (
           <button
             onClick={() => setSidebarOpen(true)}
-            className="hidden lg:flex fixed top-6 left-6 z-[9999] p-3 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 hover:scale-110 active:scale-95 transition-all duration-300 group"
+            className="hidden lg:flex fixed top-24 left-0 z-[9999] w-6 h-12 bg-white dark:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-r-xl shadow-lg border-y border-r border-slate-200 dark:border-slate-700 items-center justify-center hover:w-8 transition-all duration-300 group"
             title="Open Menu"
           >
-            <Menu size={20} className="group-hover:rotate-180 transition-transform duration-500" />
+            <ChevronRight size={18} className="group-hover:translate-x-0.5 transition-transform" />
           </button>
         )}
 
