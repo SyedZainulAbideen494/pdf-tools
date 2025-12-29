@@ -1858,15 +1858,25 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   // Auto-fit reader mode on enter and fullScreen toggle
   useEffect(() => {
-    if (readerMode && containerRef.current) {
-      // Use clientHeight
-      const containerHeight = window.innerHeight - (fullScreen ? 20 : 150);
-      const fitScale = containerHeight / 850;
-      // Aggressive scaling calculation to maximize usage
-      const aggressiveScale = Math.max(0.6, Math.min(fitScale * 1.1, 2.0));
-      setScale(aggressiveScale);
+    if (readerMode && scrollContainerRef.current && maxPageDimensions.height > 0) {
+      const isRotated = (rotation / 90) % 2 !== 0;
+      const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+      const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+
+      const containerWidth = scrollContainerRef.current.clientWidth;
+      const containerHeight = scrollContainerRef.current.clientHeight;
+      const verticalPadding = fullScreen ? 20 : 60;
+      const availableHeight = containerHeight - verticalPadding;
+      const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+
+      // Fit to Height: scale = 1.0 (multiplier for availableHeight)
+      // Fit to Width: scale = (containerWidth - 120) / (2 * aspectRatio * availableHeight)
+      const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+      const idealScale = Math.max(0.4, Math.min(1.0, widthFitScale));
+
+      setScale(Math.min(3, Math.max(0.2, idealScale)));
     }
-  }, [readerMode, fullScreen]);
+  }, [readerMode, fullScreen, rotation, maxPageDimensions]);
 
 
   // Auto-track current page on scroll
@@ -2786,10 +2796,23 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   onClick={() => {
                     if (scrollContainerRef.current && pageDimensions.width > 0) {
                       const isRotated = (rotation / 90) % 2 !== 0;
-                      const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                      const gap = 80; // 5rem gap
-                      const availableWidth = scrollContainerRef.current.clientWidth - 100 - (gap * (columns - 1));
-                      setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                      const containerWidth = scrollContainerRef.current.clientWidth;
+                      const containerHeight = scrollContainerRef.current.clientHeight;
+
+                      if (readerMode) {
+                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                        const verticalPadding = fullScreen ? 20 : 60;
+                        const availableHeight = containerHeight - verticalPadding;
+                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                        const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                      } else {
+                        const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                        const gap = 80;
+                        const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                        setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                      }
                     }
                   }}
                   className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
@@ -2801,13 +2824,27 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   onClick={() => {
                     if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
                       const isRotated = (rotation / 90) % 2 !== 0;
-                      const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                      const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
-                      const gap = 80;
-                      const h = scrollContainerRef.current.clientHeight - 80;
-                      const w = scrollContainerRef.current.clientWidth - 100 - (gap * (columns - 1));
-                      const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
-                      setScale(Math.min(3, Math.max(0.2, targetScale)));
+                      const containerWidth = scrollContainerRef.current.clientWidth;
+                      const containerHeight = scrollContainerRef.current.clientHeight;
+
+                      if (readerMode) {
+                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                        const verticalPadding = fullScreen ? 20 : 60;
+                        const availableHeight = containerHeight - verticalPadding;
+                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                        const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                        const newScale = Math.min(1.0, widthFitScale);
+                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                      } else {
+                        const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                        const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                        const gap = 80;
+                        const h = containerHeight - 80;
+                        const w = containerWidth - 100 - (gap * (columns - 1));
+                        const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                        setScale(Math.min(3, Math.max(0.2, targetScale)));
+                      }
                     }
                   }}
                   className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
@@ -3576,9 +3613,24 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <button
                   onClick={() => {
                     if (scrollContainerRef.current && pageDimensions.width > 0) {
-                      const width = scrollContainerRef.current.clientWidth - 80;
-                      const newScale = width / pageDimensions.width;
-                      setScale(Math.min(3, Math.max(0.2, newScale)));
+                      const isRotated = (rotation / 90) % 2 !== 0;
+                      const containerWidth = scrollContainerRef.current.clientWidth;
+                      const containerHeight = scrollContainerRef.current.clientHeight;
+
+                      if (readerMode) {
+                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                        const verticalPadding = fullScreen ? 20 : 60;
+                        const availableHeight = containerHeight - verticalPadding;
+                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                        const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                      } else {
+                        const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                        const gap = 80;
+                        const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                        setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                      }
                     }
                   }}
                   className="hover:text-indigo-400 transition-colors"
@@ -3589,12 +3641,28 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <button
                   onClick={() => {
                     if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                      const height = scrollContainerRef.current.clientHeight - 60;
-                      const width = scrollContainerRef.current.clientWidth - 80;
-                      const scaleHeight = height / pageDimensions.height;
-                      const scaleWidth = width / pageDimensions.width;
-                      const newScale = Math.min(scaleHeight, scaleWidth);
-                      setScale(Math.min(3, Math.max(0.2, newScale * 0.95)));
+                      const isRotated = (rotation / 90) % 2 !== 0;
+                      const containerWidth = scrollContainerRef.current.clientWidth;
+                      const containerHeight = scrollContainerRef.current.clientHeight;
+
+                      if (readerMode) {
+                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                        const verticalPadding = fullScreen ? 20 : 60;
+                        const availableHeight = containerHeight - verticalPadding;
+                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                        const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                        const newScale = Math.min(1.0, widthFitScale);
+                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                      } else {
+                        const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                        const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                        const gap = 80;
+                        const h = containerHeight - 80;
+                        const w = containerWidth - 100 - (gap * (columns - 1));
+                        const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                        setScale(Math.min(3, Math.max(0.2, targetScale)));
+                      }
                     }
                   }}
                   className="hover:text-indigo-400 transition-colors"
@@ -4178,12 +4246,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   return (
                     <div
                       className="p-10 flex items-center justify-center min-w-full min-h-full"
-                      style={{ transform: `scale(${presentationScale})`, transformOrigin: 'center' }}
+                      style={{ transformOrigin: 'center' }}
                     >
                       <PdfPage
                         page={pages[currentPage]}
                         pageIndex={currentPage}
-                        scale={baseScale * (window.devicePixelRatio || 1)}
+                        scale={baseScale * presentationScale}
                         rotation={rotation}
                         isSigningMode={false}
                         isNightMode={false}
