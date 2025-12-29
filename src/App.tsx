@@ -35,6 +35,7 @@ import { ToolType } from './types';
 import { Menu, Files, Moon, Sun } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
+import { useFileHandling } from './hooks/useFileHandling';
 import zafLogo from './assets/PDFZAF.svg';
 
 export default function App() {
@@ -60,6 +61,7 @@ export default function App() {
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { isInstallable } = usePWA();
+  const { launchedFile } = useFileHandling(setActiveTool);
 
   // Check if user has accepted EULA
   const [eulaAccepted, setEulaAccepted] = useState(() => {
@@ -180,7 +182,7 @@ export default function App() {
 
   const renderTool = () => {
     switch (activeTool) {
-      case ToolType.VIEW: return <ViewerTool />;
+      case ToolType.VIEW: return <ViewerTool initialFile={launchedFile} />;
       case ToolType.SIGN: return <SignTool />;
       case ToolType.ANNOTATE: return <AnnotateTool />;
       case ToolType.MERGE: return <MergeTool />;

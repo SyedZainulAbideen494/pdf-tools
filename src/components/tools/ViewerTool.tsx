@@ -1525,9 +1525,9 @@ const Thumbnail: React.FC<{
   );
 };
 
-export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { initialSigning?: boolean, hideHeader?: boolean }) => {
+export const ViewerTool = ({ initialSigning = false, hideHeader = false, initialFile = null }: { initialSigning?: boolean, hideHeader?: boolean, initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
-  const [file, setFile] = useState<UploadedFile | null>(null);
+  const [file, setFile] = useState<UploadedFile | null>(initialFile);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [pages, setPages] = useState<any[]>([]);
   const [scale, setScale] = useState(1.0);
@@ -2052,7 +2052,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     }
   };
 
-  const loadFile = async (rawFile: File, meta: UploadedFile) => {
+  const loadFile = useCallback(async (rawFile: File, meta: UploadedFile) => {
     setLoading(true);
     setFile(meta);
     setScale(1.0);
@@ -2112,7 +2112,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
     } finally {
       setLoading(false);
     }
-  };
+  }, [initialSigning, signatureData, t]);
+
+  useEffect(() => {
+    if (initialFile && initialFile.file) {
+      loadFile(initialFile.file, initialFile);
+    }
+  }, [initialFile, loadFile]);
 
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {

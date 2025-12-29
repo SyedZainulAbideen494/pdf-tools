@@ -51,6 +51,14 @@ export default defineConfig(({ mode }) => {
               type: 'image/png',
               purpose: 'maskable'
             }
+          ],
+          file_handlers: [
+            {
+              action: base,
+              accept: {
+                'application/pdf': ['.pdf']
+              }
+            }
           ]
         },
         workbox: {
