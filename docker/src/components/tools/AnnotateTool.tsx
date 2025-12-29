@@ -1387,39 +1387,83 @@ export const AnnotateTool: React.FC = () => {
                         opacity: ann.opacity
                     });
                 } else if (ann.type === 'advanced-text') {
-                    let selectedFont;
-                    try {
-                        const isBold = (ann as any).bold;
-                        const isItalic = (ann as any).italic;
-                        if (ann.fontFamily === 'Courier') {
-                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.CourierBoldOblique : isBold ? StandardFonts.CourierBold : isItalic ? StandardFonts.CourierOblique : StandardFonts.Courier);
-                        } else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') {
-                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.TimesRomanBoldItalic : isBold ? StandardFonts.TimesRomanBold : isItalic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman);
-                        } else {
-                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica);
-                        }
-                    } catch {
-                        selectedFont = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
-                    }
+                    if (!ann.text) continue;
+
+                    // Parse color once
+                    const r = parseInt(ann.color.slice(1, 3), 16) / 255;
+                    const g = parseInt(ann.color.slice(3, 5), 16) / 255;
+                    const b = parseInt(ann.color.slice(5, 7), 16) / 255;
 
                     const lines = ann.text.split('\n');
-                    lines.forEach((line, index) => {
+
+                    // Universal rasterization for all fonts
+                    for (let index = 0; index < lines.length; index++) {
+                        const line = lines[index];
+                        if (!line.trim()) continue;
+
                         const lh = (ann as any).lineHeight || 1.2;
-                        const yPos = height - ann.y - (ann.fontSize * 0.8) - (index * ann.fontSize * lh);
-                        if ((ann as any).letterSpacing === 0) {
-                            page.drawText(line, { x: ann.x, y: yPos, size: ann.fontSize, font: selectedFont, color: rgb(r, g, b) });
-                        } else {
-                            let currentX = ann.x;
-                            for (const char of line) {
-                                page.drawText(char, { x: currentX, y: yPos, size: ann.fontSize, font: selectedFont, color: rgb(r, g, b) });
-                                currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + (ann as any).letterSpacing;
+                        const verticalOffset = -(ann.fontSize * 0.82) - (index * ann.fontSize * lh);
+
+                        try {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                                const isBold = (ann as any).bold;
+                                const isItalic = (ann as any).italic;
+                                const letterSpacing = (ann as any).letterSpacing || 0;
+
+                                const fontSpec = `${isItalic ? 'italic ' : ''}${isBold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+                                await document.fonts.load(fontSpec);
+                                ctx.font = fontSpec;
+                                const metrics = ctx.measureText(line);
+
+                                const hPadding = ann.fontSize * 2;
+                                canvas.width = (metrics.width + (letterSpacing * line.length * 4)) + (hPadding * 2);
+                                canvas.height = ann.fontSize * 6;
+
+                                ctx.font = fontSpec;
+                                ctx.fillStyle = ann.color;
+                                ctx.textBaseline = 'alphabetic';
+
+                                if (letterSpacing === 0) {
+                                    ctx.fillText(line, hPadding, ann.fontSize * 4);
+                                } else {
+                                    let x = hPadding;
+                                    for (const char of line) {
+                                        ctx.fillText(char, x, ann.fontSize * 4);
+                                        x += ctx.measureText(char).width + (letterSpacing * 4);
+                                    }
+                                }
+
+                                const imgData = canvas.toDataURL('image/png');
+                                const image = await pdfLibDoc.embedPng(imgData);
+                                const imgWidth = canvas.width / 4;
+                                const imgHeight = canvas.height / 4;
+
+                                // Draw the rasterized text line as an image
+                                page.drawImage(image, {
+                                    x: ann.x - (hPadding / 4),
+                                    y: height - ann.y + verticalOffset - (ann.fontSize * 0.5),
+                                    width: imgWidth,
+                                    height: imgHeight,
+                                });
+
+                                // Handle underline for rasterized text
+                                if ((ann as any).underline && line.trim().length > 0) {
+                                    const uOffset = -ann.fontSize * 0.1;
+                                    const uThick = Math.max(1, ann.fontSize * 0.05);
+                                    page.drawLine({
+                                        start: { x: ann.x, y: height - ann.y + verticalOffset + uOffset },
+                                        end: { x: ann.x + imgWidth, y: height - ann.y + verticalOffset + uOffset },
+                                        thickness: uThick,
+                                        color: rgb(r, g, b)
+                                    });
+                                }
                             }
+                        } catch (e) {
+                            console.error('Failed to rasterize advanced text:', e);
                         }
-                        if ((ann as any).underline) {
-                            const lineWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
-                            page.drawLine({ start: { x: ann.x, y: yPos - 2 }, end: { x: ann.x + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
-                        }
-                    });
+                    }
                 } else if (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') {
                     const angle = Math.atan2(ann.height, ann.width);
                     const headSize = (ann.strokeWidth || 2) * 4;
@@ -1466,11 +1510,11 @@ export const AnnotateTool: React.FC = () => {
                 } else if (ann.type === 'text') {
                     if (!ann.text) continue;
                     const lines = ann.text.split('\n');
-                    let fontToUse = StandardFonts.Helvetica;
-                    if (ann.fontFamily === 'Courier' || ann.fontFamily === 'Courier New') fontToUse = ann.bold && ann.italic ? StandardFonts.CourierBoldOblique : ann.bold ? StandardFonts.CourierBold : ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier;
-                    else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') fontToUse = ann.bold && ann.italic ? StandardFonts.TimesRomanBoldItalic : ann.bold ? StandardFonts.TimesRomanBold : ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman;
-                    else fontToUse = ann.bold && ann.italic ? StandardFonts.HelveticaBoldOblique : ann.bold ? StandardFonts.HelveticaBold : ann.italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
-                    const embeddedFont = await pdfLibDoc.embedFont(fontToUse);
+
+                    // Parse color once
+                    const r = parseInt(ann.color.slice(1, 3), 16) / 255;
+                    const g = parseInt(ann.color.slice(3, 5), 16) / 255;
+                    const b = parseInt(ann.color.slice(5, 7), 16) / 255;
 
                     // Draw Background and Border
                     if (ann.backgroundColor !== 'transparent') {
@@ -1499,26 +1543,72 @@ export const AnnotateTool: React.FC = () => {
                         });
                     }
 
+                    // Universal rasterization for all fonts
                     for (let i = 0; i < lines.length; i++) {
                         const line = lines[i];
-                        const lineWidth = embeddedFont.widthOfTextAtSize(line, ann.fontSize) + (line.length > 0 ? (line.length - 1) * ann.letterSpacing : 0);
-                        let lineX = ann.x;
-                        if (ann.textAlign === 'center') lineX = ann.x + (ann.width - lineWidth) / 2;
-                        else if (ann.textAlign === 'right') lineX = ann.x + (ann.width - lineWidth);
+                        if (!line.trim()) continue;
 
-                        const yPos = height - ann.y - (ann.fontSize * 0.8) - (i * ann.fontSize * ann.lineHeight);
+                        const verticalOffset = -(ann.fontSize * 0.82) - (i * ann.fontSize * ann.lineHeight);
 
-                        if (ann.letterSpacing === 0) {
-                            page.drawText(line, { x: lineX, y: yPos, size: ann.fontSize, font: embeddedFont, color: rgb(r, g, b) });
-                        } else {
-                            let currentX = lineX;
-                            for (const char of line) {
-                                page.drawText(char, { x: currentX, y: yPos, size: ann.fontSize, font: embeddedFont, color: rgb(r, g, b) });
-                                currentX += embeddedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+                        try {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                                const fontSpec = `${ann.italic ? 'italic ' : ''}${ann.bold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+                                await document.fonts.load(fontSpec);
+                                ctx.font = fontSpec;
+                                const metrics = ctx.measureText(line);
+
+                                const hPadding = ann.fontSize * 2;
+                                canvas.width = (metrics.width + (ann.letterSpacing * line.length * 4)) + (hPadding * 2);
+                                canvas.height = ann.fontSize * 6;
+
+                                ctx.font = fontSpec;
+                                ctx.fillStyle = ann.color;
+                                ctx.textBaseline = 'alphabetic';
+
+                                if (ann.letterSpacing === 0) {
+                                    ctx.fillText(line, hPadding, ann.fontSize * 4);
+                                } else {
+                                    let x = hPadding;
+                                    for (const char of line) {
+                                        ctx.fillText(char, x, ann.fontSize * 4);
+                                        x += ctx.measureText(char).width + (ann.letterSpacing * 4);
+                                    }
+                                }
+
+                                const imgData = canvas.toDataURL('image/png');
+                                const image = await pdfLibDoc.embedPng(imgData);
+                                const imgWidth = canvas.width / 4;
+                                const imgHeight = canvas.height / 4;
+
+                                // Calculate line position based on text alignment
+                                let lineX = ann.x;
+                                if (ann.textAlign === 'center') lineX = ann.x + (ann.width - imgWidth) / 2;
+                                else if (ann.textAlign === 'right') lineX = ann.x + (ann.width - imgWidth);
+
+                                // Draw the rasterized text line as an image
+                                page.drawImage(image, {
+                                    x: lineX - (hPadding / 4),
+                                    y: height - ann.y + verticalOffset - (ann.fontSize * 0.5),
+                                    width: imgWidth,
+                                    height: imgHeight,
+                                });
+
+                                // Handle underline for rasterized text
+                                if (ann.underline && line.trim().length > 0) {
+                                    const uOffset = -ann.fontSize * 0.1;
+                                    const uThick = Math.max(1, ann.fontSize * 0.05);
+                                    page.drawLine({
+                                        start: { x: lineX, y: height - ann.y + verticalOffset + uOffset },
+                                        end: { x: lineX + imgWidth, y: height - ann.y + verticalOffset + uOffset },
+                                        thickness: uThick,
+                                        color: rgb(r, g, b)
+                                    });
+                                }
                             }
-                        }
-                        if (ann.underline) {
-                            page.drawLine({ start: { x: lineX, y: yPos - 2 }, end: { x: lineX + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
+                        } catch (e) {
+                            console.error('Failed to rasterize text:', e);
                         }
                     }
                 } else if (ann.type === 'image') {
@@ -3015,6 +3105,33 @@ export const AnnotateTool: React.FC = () => {
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Family')}</label>
                                             <div className="flex flex-col gap-1 h-[120px] overflow-y-auto pr-2 scrollbar-indigo border border-slate-100 dark:border-slate-800 rounded-xl p-1 bg-slate-50/50 dark:bg-slate-900/50">
                                                 {FONTS.map(f => {
+                                                    const isActive = selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
+                                                        ? (annotations.find(a => a.id === selectedId) as TextAnnotation).fontFamily === f
+                                                        : currentFontFamily === f;
+                                                    return (
+                                                        <button
+                                                            key={f}
+                                                            onClick={() => {
+                                                                if (selectedId) updateTextAnnotation(selectedId, { fontFamily: f });
+                                                                else setCurrentFontFamily(f);
+                                                            }}
+                                                            className={`w-full text-left px-2 py-1.5 rounded-lg text-xs transition-all flex items-center justify-between group ${isActive ? 'bg-indigo-600 text-white shadow-md' : 'hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                                                            style={{ fontFamily: f }}
+                                                        >
+                                                            <span>{f}</span>
+                                                            {isActive && <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
+                                                        </button>
+                                                    );
+                                                })}
+
+                                                {/* Cursive/Signature Fonts Separator */}
+                                                <div className="flex items-center gap-2 py-2">
+                                                    <div className="flex-1 h-px bg-gradient-to-r from-transparent via-slate-300 dark:via-slate-700 to-transparent"></div>
+                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Cursive</span>
+                                                    <div className="flex-1 h-px bg-gradient-to-r from-transparent via-slate-300 dark:via-slate-700 to-transparent"></div>
+                                                </div>
+
+                                                {SIGNATURE_FONTS.map(f => {
                                                     const isActive = selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
                                                         ? (annotations.find(a => a.id === selectedId) as TextAnnotation).fontFamily === f
                                                         : currentFontFamily === f;
