@@ -2910,13 +2910,14 @@ export const applyFullModificationsToPdf = async (
       'Alex Brush', 'Cookie', 'Yellowtail', 'Kaushan Script', 'Marck Script',
       'MonteCarlo', 'Pinyon Script', 'Mr De Haviland', 'Arizonia'
     ];
-    const isCursive = CURSIVE_FONTS.includes(ann.fontFamily);
+    // Use canvas rasterization for all fonts to ensure pixel-perfect match with UI
+    const isCursive = true; // CURSIVE_FONTS.includes(ann.fontFamily);
 
     const lines = ann.text.split('\n');
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const lh = ann.lineHeight || 1;
-      const verticalOffset = -(ann.fontSize * 0.75) - (index * ann.fontSize * lh);
+      const verticalOffset = -(ann.fontSize * 0.82) - (index * ann.fontSize * lh);
 
       const lineXOffset = -verticalOffset * sin;
       const lineYOffset = verticalOffset * cos;
@@ -2959,9 +2960,11 @@ export const applyFullModificationsToPdf = async (
 
             // Draw the rasterized text line as an image
             // We need to adjust position because we added hPadding
+            // The baseline in the canvas is at Y = 4*fontSize. Canvas height is 6*fontSize.
+            // When scaled by 4, distance from bottom to baseline is (6-4)/4 * fontSize = 0.5 * fontSize.
             page.drawImage(image, {
               x: lineStartX - (hPadding / 4),
-              y: lineStartY - ann.fontSize,
+              y: lineStartY - (ann.fontSize * 0.5),
               width: imgWidth,
               height: imgHeight,
               opacity: opacity,
