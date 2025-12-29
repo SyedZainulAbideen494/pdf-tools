@@ -5,7 +5,7 @@ import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPd
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
-  Trash2, Loader2, Maximize, Minimize, Columns, FileText,
+  Trash2, Loader2, Maximize, Minimize, Maximize2, Minimize2, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
   Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, LayoutGrid, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
@@ -2897,7 +2897,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   className="p-2.5 bg-sky-500 text-white rounded-xl shadow-lg shadow-sky-500/20 hover:bg-sky-600 hover:-translate-y-0.5 transition-all"
                   title={t('Preview in Browser')}
                 >
-                  <ExternalLink size={18} />
+                  <ExternalLink size={20} />
                 </button>
                 <button
                   onClick={handlePrint}
@@ -2918,7 +2918,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
                   title={t('Fullscreen')}
                 >
-                  {fullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+                  {fullScreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
                 </button>
               </div>
             </div>
@@ -3666,7 +3666,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                   onClick={toggleFullScreen}
                   className="flex items-center gap-2 hover:text-rose-400 transition-colors group"
                 >
-                  <Minimize size={20} className="group-hover:scale-90 transition-transform" />
+                  <Minimize2 size={20} className="group-hover:scale-90 transition-transform" />
                   <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Exit</span>
                 </button>
               </div>
@@ -4016,7 +4016,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false }: { ini
                     className="p-2 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
                     title={t('Toggle Fullscreen')}
                   >
-                    {fullScreen ? <Minimize size={18} /> : <Maximize size={18} />}
+                    {fullScreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
                   </button>
                 </div>
               </div>

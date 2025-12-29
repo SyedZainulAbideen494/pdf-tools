@@ -2289,6 +2289,7 @@ export interface TextAnnotationAddition {
   lineHeight: number;
   isBold?: boolean;
   isItalic?: boolean;
+  isUnderline?: boolean;
   textAlign?: 'left' | 'center' | 'right';
   backgroundColor?: string;
   opacity?: number;
@@ -2341,6 +2342,18 @@ export const addTextAnnotationsToPdf = async (
           font: selectedFont,
           color: rgb(r, g, b),
         });
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const textWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+          page.drawLine({
+            start: { x: ann.x, y: yPos + uOffset },
+            end: { x: ann.x + textWidth, y: yPos + uOffset },
+            thickness: uThick,
+            color: rgb(r, g, b),
+          });
+        }
       } else {
         let currentX = ann.x;
         for (const char of line) {
@@ -2352,6 +2365,18 @@ export const addTextAnnotationsToPdf = async (
             color: rgb(r, g, b),
           });
           currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+        }
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const totalWidth = (currentX - ann.x) - ann.letterSpacing;
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+          page.drawLine({
+            start: { x: ann.x, y: yPos + uOffset },
+            end: { x: ann.x + totalWidth, y: yPos + uOffset },
+            thickness: uThick,
+            color: rgb(r, g, b),
+          });
         }
       }
     });
@@ -2874,33 +2899,170 @@ export const applyFullModificationsToPdf = async (
     const g = parseInt(ann.color.slice(3, 5), 16) / 255;
     const b = parseInt(ann.color.slice(5, 7), 16) / 255;
 
-    const lines = ann.text.split('\n');
-    lines.forEach((line, index) => {
-      const lh = ann.lineHeight || 1;
-      const yPos = ann.y - (ann.fontSize * 0.75) - (index * ann.fontSize * lh);
+    const rotation = ann.rotation || 0;
+    const angleRad = -(rotation * Math.PI / 180);
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
+    const opacity = ann.opacity !== undefined ? ann.opacity : 1;
 
+    const CURSIVE_FONTS = [
+      'Dancing Script', 'Pacifico', 'Satisfy', 'Caveat', 'Great Vibes',
+      'Alex Brush', 'Cookie', 'Yellowtail', 'Kaushan Script', 'Marck Script',
+      'MonteCarlo', 'Pinyon Script', 'Mr De Haviland', 'Arizonia'
+    ];
+    const isCursive = CURSIVE_FONTS.includes(ann.fontFamily);
+
+    const lines = ann.text.split('\n');
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      const lh = ann.lineHeight || 1;
+      const verticalOffset = -(ann.fontSize * 0.75) - (index * ann.fontSize * lh);
+
+      const lineXOffset = -verticalOffset * sin;
+      const lineYOffset = verticalOffset * cos;
+
+      const lineStartX = ann.x + lineXOffset;
+      const lineStartY = ann.y + lineYOffset;
+
+      if (isCursive) {
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            const fontSpec = `${ann.isItalic ? 'italic ' : ''}${ann.isBold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+            await document.fonts.load(fontSpec);
+            ctx.font = fontSpec;
+            const metrics = ctx.measureText(line);
+
+            const padding = ann.fontSize;
+            canvas.width = metrics.width + (ann.letterSpacing * line.length * 4) + padding;
+            canvas.height = ann.fontSize * 6;
+
+            ctx.font = fontSpec;
+            ctx.fillStyle = ann.color;
+            ctx.textBaseline = 'alphabetic';
+
+            if (ann.letterSpacing === 0) {
+              ctx.fillText(line, 0, ann.fontSize * 4);
+            } else {
+              let x = 0;
+              for (const char of line) {
+                ctx.fillText(char, x, ann.fontSize * 4);
+                x += ctx.measureText(char).width + (ann.letterSpacing * 4);
+              }
+            }
+
+            const imgData = canvas.toDataURL('image/png');
+            const image = await pdfDoc.embedPng(imgData);
+            const imgWidth = canvas.width / 4;
+            const imgHeight = canvas.height / 4;
+
+            // Draw the rasterized text line as an image
+            // We need to adjust position because drawImage's origin is different or we need to align baseline
+            // The baseline in canvas was at y = fontSize * 4
+            // So the offset from image top is fontSize
+            page.drawImage(image, {
+              x: lineStartX,
+              y: lineStartY - ann.fontSize,
+              width: imgWidth,
+              height: imgHeight,
+              opacity: opacity,
+              rotate: degrees(-rotation),
+            });
+
+            // Handle underline for rasterized text
+            if (ann.isUnderline && line.trim().length > 0) {
+              const uOffset = -ann.fontSize * 0.1;
+              const uThick = Math.max(1, ann.fontSize * 0.05);
+              const startX = lineStartX + (0 * cos - uOffset * sin);
+              const startY = lineStartY + (0 * sin + uOffset * cos);
+              const endX = lineStartX + (imgWidth * cos - uOffset * sin);
+              const endY = lineStartY + (imgWidth * sin + uOffset * cos);
+              page.drawLine({
+                start: { x: startX, y: startY },
+                end: { x: endX, y: endY },
+                thickness: uThick,
+                color: rgb(r, g, b),
+                opacity: opacity
+              });
+            }
+            continue; // Skip the drawText logic
+          }
+        } catch (e) {
+          console.error("Cursive rasterization failed, falling back to standard font", e);
+        }
+      }
+
+      // Fallback or Normal Font logic
       if (ann.letterSpacing === 0) {
         page.drawText(line, {
-          x: ann.x,
-          y: yPos,
+          x: lineStartX,
+          y: lineStartY,
           size: ann.fontSize,
           font: selectedFont,
           color: rgb(r, g, b),
+          opacity: opacity,
+          rotate: degrees(-rotation)
         });
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const textWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+
+          const startX = lineStartX + (0 * cos - uOffset * sin);
+          const startY = lineStartY + (0 * sin + uOffset * cos);
+
+          const endX = lineStartX + (textWidth * cos - uOffset * sin);
+          const endY = lineStartY + (textWidth * sin + uOffset * cos);
+
+          page.drawLine({
+            start: { x: startX, y: startY },
+            end: { x: endX, y: endY },
+            thickness: uThick,
+            color: rgb(r, g, b),
+            opacity: opacity
+          });
+        }
       } else {
-        let currentX = ann.x;
+        let currentDist = 0;
         for (const char of line) {
+          const charOffsetX = currentDist * cos;
+          const charOffsetY = currentDist * sin;
+
           page.drawText(char, {
-            x: currentX,
-            y: yPos,
+            x: lineStartX + charOffsetX,
+            y: lineStartY + charOffsetY,
             size: ann.fontSize,
             font: selectedFont,
             color: rgb(r, g, b),
+            opacity: opacity,
+            rotate: degrees(-rotation)
           });
-          currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+          currentDist += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+        }
+
+        if (ann.isUnderline && line.trim().length > 0) {
+          const totalWidth = currentDist - ann.letterSpacing;
+          const uOffset = -ann.fontSize * 0.1;
+          const uThick = Math.max(1, ann.fontSize * 0.05);
+
+          const startX = lineStartX + (0 * cos - uOffset * sin);
+          const startY = lineStartY + (0 * sin + uOffset * cos);
+
+          const endX = lineStartX + (totalWidth * cos - uOffset * sin);
+          const endY = lineStartY + (totalWidth * sin + uOffset * cos);
+
+          page.drawLine({
+            start: { x: startX, y: startY },
+            end: { x: endX, y: endY },
+            thickness: uThick,
+            color: rgb(r, g, b),
+            opacity: opacity
+          });
         }
       }
-    });
+    }
   }
 
   // 2. Add Signatures
@@ -3264,4 +3426,269 @@ export const analyzePdfStructure = async (file: File): Promise<PdfAnalysisResult
     headerRaw: headerMatch ? headerMatch[0] : null,
     xrefType
   };
+};
+
+export const universalImageConvert = async (
+  options: ImageConvertOptions
+): Promise<{ name: string; blob: Blob }[]> => {
+  const {
+    files,
+    targetFormat,
+    width,
+    height,
+    unit = 'px',
+    maintainAspectRatio = true,
+    backgroundColor = '#ffffff',
+    quality = 0.9,
+    dpi = 96,
+    filters = {},
+    generateIcons = false
+  } = options;
+
+  const results: { name: string; blob: Blob }[] = [];
+  const DPI = unit === 'in' ? dpi : 96; // Use provided DPI for inch calculations
+
+  // If icon generation is enabled, override dimension logic
+  if (generateIcons) {
+    const iconSizes = [16, 32, 48, 64, 128, 256, 512];
+    for (const file of files) {
+      // 1. Generate Favicon (multi-size .ico if possible, or 32x32)
+      // For simplicity in client-side JS without heavy libraries, we'll generate a 32x32 PNG termed as .ico or use a specific ICO encoder if we had one.
+      // A simple BMP container renaming approach works for basic favicons, but true ICO support needs a header.
+      // Let's generate standard PNG icons first.
+
+      for (const size of iconSizes) {
+        const iconResult = await universalImageConvert({
+          ...options,
+          files: [file],
+          width: size,
+          height: size,
+          unit: 'px',
+          generateIcons: false, // Prevent recursion
+          targetFormat: 'png', // Icons usually PNG
+          maintainAspectRatio: true
+        });
+        if (iconResult.length > 0) {
+          results.push({
+            name: `${file.name.split('.')[0]}-${size}x${size}.png`,
+            blob: iconResult[0].blob
+          });
+        }
+      }
+
+      // 2. Generate Apple Touch Icon (180x180)
+      const appleIcon = await universalImageConvert({
+        ...options,
+        files: [file],
+        width: 180,
+        height: 180,
+        unit: 'px',
+        generateIcons: false,
+        targetFormat: 'png',
+        maintainAspectRatio: true
+      });
+      if (appleIcon.length > 0) {
+        results.push({
+          name: `apple-touch-icon.png`,
+          blob: appleIcon[0].blob
+        });
+      }
+
+      // 3. Generate favicon.ico (32x32 implementation)
+      const favicon = await universalImageConvert({
+        ...options,
+        files: [file],
+        width: 32,
+        height: 32,
+        unit: 'px',
+        generateIcons: false,
+        targetFormat: 'ico', // This triggers the ICO logic below
+        maintainAspectRatio: true
+      });
+      if (favicon.length > 0) {
+        results.push({
+          name: `favicon.ico`,
+          blob: favicon[0].blob
+        });
+      }
+    }
+    return results;
+  }
+
+  // Convert dimensions to pixels if in inches
+  let targetWidthPx = width;
+  let targetHeightPx = height;
+
+  if (unit === 'in') {
+    if (width) targetWidthPx = width * DPI;
+    if (height) targetHeightPx = height * DPI;
+  }
+
+  for (const file of files) {
+    let canvas = document.createElement('canvas');
+    let ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    let imgWidth = 0;
+    let imgHeight = 0;
+    let originalDataUrl = '';
+
+    // Handle Input
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+
+      // Process each page of the PDF
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const viewport = page.getViewport({ scale: 1 });
+
+        // Calculate dimensions maintaining aspect ratio if needed
+        let finalW = targetWidthPx;
+        let finalH = targetHeightPx;
+
+        if (!finalW && !finalH) {
+          finalW = viewport.width;
+          finalH = viewport.height;
+        } else if (finalW && !finalH) {
+          finalH = maintainAspectRatio ? (finalW / viewport.width) * viewport.height : viewport.height;
+        } else if (!finalW && finalH) {
+          finalW = maintainAspectRatio ? (finalH / viewport.height) * viewport.width : viewport.width;
+        }
+
+        canvas.width = finalW!;
+        canvas.height = finalH!;
+        const pageViewport = page.getViewport({ scale: finalW! / viewport.width });
+
+        // Fill background
+        if (backgroundColor) {
+          ctx.fillStyle = backgroundColor;
+          ctx.fillRect(0, 0, finalW!, finalH!);
+        }
+
+        // Apply filters
+        const filterString = Object.entries(filters || {})
+          .filter(([_, active]) => active)
+          .map(([name]) => {
+            if (name === 'grayscale') return 'grayscale(100%)';
+            if (name === 'sepia') return 'sepia(100%)';
+            if (name === 'invert') return 'invert(100%)';
+            if (name === 'blur') return 'blur(3px)';
+            return '';
+          })
+          .join(' ');
+        ctx.filter = filterString || 'none';
+
+        await page.render({ canvasContext: ctx, viewport: pageViewport }).promise;
+
+        const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
+        const imgBytes = await canvasToBytes(canvas, mimeType, quality);
+        results.push({
+          name: `${file.name.replace('.pdf', '')}-page-${i}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
+          blob: new Blob([imgBytes], { type: mimeType })
+        });
+      }
+      continue;
+    } else if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+      const text = await file.text();
+      const svgBlob = new Blob([text], { type: 'image/svg+xml;charset=utf-8' });
+      originalDataUrl = URL.createObjectURL(svgBlob);
+    } else {
+      originalDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target?.result as string);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = originalDataUrl;
+    });
+
+    // Calculate dimensions
+    if (!targetWidthPx && !targetHeightPx) {
+      imgWidth = img.width;
+      imgHeight = img.height;
+    } else if (targetWidthPx && !targetHeightPx) {
+      imgWidth = targetWidthPx;
+      imgHeight = maintainAspectRatio ? (targetWidthPx / img.width) * img.height : img.height;
+    } else if (!targetWidthPx && targetHeightPx) {
+      imgHeight = targetHeightPx;
+      imgWidth = maintainAspectRatio ? (targetHeightPx / img.height) * img.width : img.width;
+    } else {
+      imgWidth = targetWidthPx!;
+      imgHeight = targetHeightPx!;
+    }
+
+    canvas.width = imgWidth;
+    canvas.height = imgHeight;
+
+    // Background color
+    if (backgroundColor && (targetFormat === 'jpeg' || backgroundColor !== 'transparent')) {
+      ctx.fillStyle = backgroundColor === 'transparent' ? 'rgba(0,0,0,0)' : backgroundColor;
+      ctx.fillRect(0, 0, imgWidth, imgHeight);
+    }
+
+    // Apply filters
+    const filterString = Object.entries(filters || {})
+      .filter(([_, active]) => active)
+      .map(([name]) => {
+        if (name === 'grayscale') return 'grayscale(100%)';
+        if (name === 'sepia') return 'sepia(100%)';
+        if (name === 'invert') return 'invert(100%)';
+        if (name === 'blur') return 'blur(3px)';
+        return '';
+      })
+      .join(' ');
+    ctx.filter = filterString || 'none';
+
+    ctx.drawImage(img, 0, 0, imgWidth, imgHeight);
+    if (originalDataUrl.startsWith('blob:')) URL.revokeObjectURL(originalDataUrl);
+
+    // Handle Output
+    if (targetFormat === 'svg') {
+      const dataUrl = canvas.toDataURL('image/png');
+      const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="${imgWidth}" height="${imgHeight}" xmlns="http://www.w3.org/2000/svg">
+  <image width="${imgWidth}" height="${imgHeight}" href="${dataUrl}" />
+</svg>`;
+      results.push({
+        name: `${file.name.split('.')[0]}.svg`,
+        blob: new Blob([svgContent], { type: 'image/svg+xml' })
+      });
+    } else if (targetFormat === 'pdf') {
+      const pdfDoc = await PDFDocument.create();
+      const imgBytes = await canvasToBytes(canvas, 'image/png', 1);
+      const embeddedImage = await pdfDoc.embedPng(imgBytes);
+      const page = pdfDoc.addPage([imgWidth, imgHeight]);
+      page.drawImage(embeddedImage, { x: 0, y: 0, width: imgWidth, height: imgHeight });
+      const pdfBytes = await pdfDoc.save();
+      results.push({
+        name: `${file.name.split('.')[0]}.pdf`,
+        blob: new Blob([pdfBytes], { type: 'application/pdf' })
+      });
+    } else if (targetFormat === 'ico') {
+      // Basic ICO implementation: Wrap PNG in BMP container logic or just serve PNG with .ico extension (works in modern browsers)
+      // For true ICO, we would need a binary writer. For this lightweight tool, we use the PNG data.
+      // Most modern OS and Browsers handle PNG-in-ICO perfectly.
+      const imgBytes = await canvasToBytes(canvas, 'image/png', 1);
+      results.push({
+        name: `${file.name.split('.')[0]}.ico`,
+        blob: new Blob([imgBytes], { type: 'image/x-icon' })
+      });
+    } else {
+      const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
+      const imgBytes = await canvasToBytes(canvas, mimeType, quality);
+      results.push({
+        name: `${file.name.split('.')[0]}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
+        blob: new Blob([imgBytes], { type: mimeType })
+      });
+    }
+  }
+
+  return results;
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
@@ -20,7 +20,8 @@ import {
   imagesToSvg,
   svgToImages,
   setPdfMetadata,
-  PdfMetadata
+  PdfMetadata,
+  universalImageConvert
 } from '../../services/pdfService';
 import {
   Download,
@@ -53,16 +54,31 @@ import {
   Key,
   Type,
   Shield,
-  FileEdit
+  FileEdit,
+  Info,
+  HelpCircle
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
-type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img';
+type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter';
 
-export const ConvertTool = () => {
+interface ConvertToolProps {
+  initialTab?: ConvertTab;
+}
+
+export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-converter' }) => {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<ConvertTab>('img-to-pdf');
+  const [activeTab, setActiveTabInternal] = useState<ConvertTab>(initialTab);
+
+  // Sync tab if prop changes
+  useEffect(() => {
+    setActiveTabInternal(initialTab);
+  }, [initialTab]);
+
+  const setActiveTab = (tab: ConvertTab) => {
+    setActiveTabInternal(tab);
+  };
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -83,6 +99,28 @@ export const ConvertTool = () => {
   const [svgWidth, setSvgWidth] = useState<string>('');
   const [svgHeight, setSvgHeight] = useState<string>('');
   const [generatePwaSet, setGeneratePwaSet] = useState<boolean>(false);
+  const [convWidth, setConvWidth] = useState<string>('');
+  const [convHeight, setConvHeight] = useState<string>('');
+  const [convUnit, setConvUnit] = useState<'px' | 'in'>('px');
+  const [convFormat, setConvFormat] = useState<'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'ico'>('png');
+  // Enhanced Image Converter Settings
+  const [maintainAspect, setMaintainAspect] = useState(true);
+  const [backgroundColor, setBackgroundColor] = useState('#ffffff');
+  const [quality, setQuality] = useState(0.9);
+  const [targetDpi, setTargetDpi] = useState(96);
+  const [activeFilters, setActiveFilters] = useState({
+    grayscale: false,
+    sepia: false,
+    invert: false,
+    blur: false
+  });
+  const [generateIcons, setGenerateIcons] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewSize, setPreviewSize] = useState<number | null>(null);
+  const [originalAspectRatio, setOriginalAspectRatio] = useState<number | null>(null);
+  const [sourceImageUrl, setSourceImageUrl] = useState<string | null>(null);
+  const [sourceDimensions, setSourceDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [targetDimensions, setTargetDimensions] = useState<{ width: number; height: number } | null>(null);
 
   // Metadata sanitization state
   const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
@@ -96,7 +134,7 @@ export const ConvertTool = () => {
 
   const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
-      if (activeTab === 'img-to-pdf' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img') {
+      if (activeTab === 'img-to-pdf' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img' || activeTab === 'image-converter') {
         // Batch mode: allow multiple files
         setFiles(prev => [...prev, ...selectedFiles]);
       } else if (activeTab === 'pdf-diff') {
@@ -131,7 +169,78 @@ export const ConvertTool = () => {
       setDownloadUrl(null);
       setStatus(MergeStatus.IDLE);
     }
+
+    // Capture aspect ratio of first image for converter
+    if (activeTab === 'image-converter' && files.length > 0) {
+      const img = new Image();
+      img.onload = () => {
+        setOriginalAspectRatio(img.width / img.height);
+        // If width/height inputs are empty, initialize them? No, keep empty for "Original".
+        // But if one is set, we might want to set the other.
+      };
+      img.src = URL.createObjectURL(files[0].file);
+    }
   };
+
+  // Live Preview Effect
+  useEffect(() => {
+    if (activeTab !== 'image-converter' || files.length === 0) {
+      setPreviewUrl(null);
+      setPreviewSize(null);
+      setSourceImageUrl(null);
+      setSourceDimensions(null);
+      setTargetDimensions(null);
+      return;
+    }
+
+    // Load source image and capture dimensions
+    const sourceUrl = URL.createObjectURL(files[0].file);
+    setSourceImageUrl(sourceUrl);
+
+    const sourceImg = new Image();
+    sourceImg.onload = () => {
+      setSourceDimensions({ width: sourceImg.width, height: sourceImg.height });
+      setOriginalAspectRatio(sourceImg.width / sourceImg.height);
+    };
+    sourceImg.src = sourceUrl;
+
+    const timer = setTimeout(async () => {
+      try {
+        const results = await universalImageConvert({
+          files: [files[0].file],
+          targetFormat: convFormat,
+          width: convWidth ? parseFloat(convWidth) : undefined,
+          height: convHeight ? parseFloat(convHeight) : undefined,
+          unit: convUnit,
+          maintainAspectRatio: maintainAspect,
+          backgroundColor,
+          quality,
+          dpi: targetDpi,
+          filters: activeFilters,
+          generateIcons
+        });
+        if (results.length > 0) {
+          const url = URL.createObjectURL(results[0].blob);
+          setPreviewUrl(url);
+          setPreviewSize(results[0].blob.size);
+
+          // Load target image to get dimensions
+          const targetImg = new Image();
+          targetImg.onload = () => {
+            setTargetDimensions({ width: targetImg.width, height: targetImg.height });
+          };
+          targetImg.src = url;
+        }
+      } catch (err) {
+        console.error("Preview generation failed", err);
+      }
+    }, 500); // Debounce
+
+    return () => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(sourceUrl);
+    };
+  }, [activeTab, files, convFormat, convWidth, convHeight, convUnit, maintainAspect, backgroundColor, quality, targetDpi, activeFilters, generateIcons]);
 
   // Helper function to apply metadata changes to PDF bytes
   const applyMetadataChanges = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
@@ -396,6 +505,34 @@ export const ConvertTool = () => {
           }
         }
       }
+      else if (activeTab === 'image-converter') {
+        const results = await universalImageConvert({
+          files: files.map(f => f.file),
+          targetFormat: convFormat,
+          width: convWidth ? parseFloat(convWidth) : undefined,
+          height: convHeight ? parseFloat(convHeight) : undefined,
+          unit: convUnit,
+          maintainAspectRatio: maintainAspect,
+          backgroundColor,
+          quality,
+          dpi: targetDpi,
+          filters: activeFilters,
+          generateIcons
+        });
+
+        if (results.length === 1) {
+          setDownloadUrl(URL.createObjectURL(results[0].blob));
+          setDownloadName(results[0].name);
+        } else {
+          const zip = new JSZip();
+          results.forEach(res => {
+            zip.file(res.name, res.blob);
+          });
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          setDownloadUrl(URL.createObjectURL(zipBlob));
+          setDownloadName('converted_images.zip');
+        }
+      }
 
       setStatus(MergeStatus.SUCCESS);
     } catch (err) {
@@ -410,10 +547,19 @@ export const ConvertTool = () => {
     setStatus(MergeStatus.IDLE);
     setDownloadUrl(null);
     setError(null);
-    setDiffStats(null);
-    setSvgWidth('');
     setSvgHeight('');
     setGeneratePwaSet(false);
+    setConvWidth('');
+    setConvHeight('');
+    setConvUnit('px');
+    setPreviewUrl(null);
+    setPreviewSize(null);
+    setMaintainAspect(true);
+    setGenerateIcons(false);
+    setActiveFilters({ grayscale: false, sepia: false, invert: false, blur: false });
+    setSourceImageUrl(null);
+    setSourceDimensions(null);
+    setTargetDimensions(null);
   };
 
   const switchTab = (tab: ConvertTab) => {
@@ -424,6 +570,7 @@ export const ConvertTool = () => {
     else if (tab === 'pdfa-archive') setFormat('pdfa');
     else if (tab === 'text-extract') setFormat('txt');
     else if (tab === 'svg-to-img') setFormat('png');
+    else if (tab === 'image-converter') setConvFormat('png');
   };
 
   return (
@@ -441,6 +588,7 @@ export const ConvertTool = () => {
 
         <div className="flex flex-wrap justify-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
           {[
+            { id: 'image-converter', icon: Zap, label: 'Image Converter' },
             { id: 'img-to-pdf', icon: ImageIcon, label: 'Image to PDF' },
             { id: 'pdf-to-img', icon: Images, label: 'PDF to Image' },
             { id: 'img-to-svg', icon: FileCode, label: 'Image to SVG' },
@@ -487,7 +635,8 @@ export const ConvertTool = () => {
                                   activeTab === 'unscramble-pdf' ? t('Unscramble PDF') :
                                     activeTab === 'img-to-svg' ? 'Convert Image to SVG' :
                                       activeTab === 'svg-to-img' ? 'Convert SVG to Image' :
-                                        t('PDF to Office')}
+                                        activeTab === 'image-converter' ? t('Universal Image Converter') :
+                                          t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
                   ? t('convert_tool.subtitle_img_to_pdf')
                   : activeTab === 'pdf-to-img'
@@ -512,7 +661,9 @@ export const ConvertTool = () => {
                                       ? 'Convert raster images (JPG, PNG) into Scalable Vector Graphics (SVG).'
                                       : activeTab === 'svg-to-img'
                                         ? 'Render SVG files into raster images (PNG, JPG) for universal compatibility.'
-                                        : t('convert_tool.subtitle_office')}
+                                        : activeTab === 'image-converter'
+                                          ? t('convert_tool.subtitle_image_converter')
+                                          : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
                     activeTab === 'pdfa-archive' ? Archive :
@@ -525,16 +676,17 @@ export const ConvertTool = () => {
                                   activeTab === 'unscramble-pdf' ? Unlock :
                                     activeTab === 'img-to-svg' ? FileCode :
                                       activeTab === 'svg-to-img' ? ImageIcon :
-                                        FileText}
+                                        activeTab === 'image-converter' ? Zap :
+                                          FileText}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
                 <FileUploader
                   onFilesSelected={handleFilesSelected}
-                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : t('convert_tool.drop_pdf')}
-                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : t('convert_tool.supports_pdf')}
-                  allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img'}
-                  accept={activeTab === 'img-to-pdf' || activeTab === 'img-to-svg' ? "image/*" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : activeTab === 'svg-to-img' ? "image/svg+xml" : "application/pdf"}
+                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : activeTab === 'image-converter' ? 'Drop images or PDF pages' : t('convert_tool.drop_pdf')}
+                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : activeTab === 'image-converter' ? 'Supports all image formats & PDF' : t('convert_tool.supports_pdf')}
+                  allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img' || activeTab === 'image-converter'}
+                  accept={activeTab === 'img-to-pdf' || activeTab === 'img-to-svg' || activeTab === 'image-converter' ? "image/*,application/pdf" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : activeTab === 'svg-to-img' ? "image/svg+xml" : "application/pdf"}
                 />
               </div>
 
@@ -553,7 +705,8 @@ export const ConvertTool = () => {
                   'img-to-svg': 'convert_tool.img_to_svg_info',
                   'svg-to-img': 'convert_tool.svg_to_img_info',
                   'pdf-to-office': 'convert_tool.to_word_info',
-                  'text-extract': 'convert_tool.extract_text_info'
+                  'text-extract': 'convert_tool.extract_text_info',
+                  'image-converter': 'image_converter_info'
                 };
                 const rootKey = infoMap[activeTab] || 'convert_info';
 
@@ -762,7 +915,7 @@ export const ConvertTool = () => {
                           </div>
                         ))
                       )}
-                      {activeTab === 'img-to-pdf' && (
+                      {(activeTab === 'img-to-pdf' || activeTab === 'image-converter') && (
                         <div className="relative cursor-pointer group">
                           <FileUploader
                             onFilesSelected={handleFilesSelected}
@@ -770,12 +923,574 @@ export const ConvertTool = () => {
                             subtitle=""
                             allowMultiple={true}
                             mini={true}
-                            accept="image/*"
+                            accept="image/*,application/pdf"
                           />
                         </div>
                       )}
                     </div>
                   </div>
+
+
+                  {/* Target Format - Moved before Settings for image-converter */}
+                  {status !== MergeStatus.SUCCESS && activeTab === 'image-converter' && (
+                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                        {(() => {
+                          const formatInfo: Record<string, { description: string; properties: string[]; bestFor: string }> = {
+                            png: {
+                              description: 'Portable Network Graphics - Lossless compression with transparency support.',
+                              properties: ['Lossless quality', 'Transparency (alpha channel)', 'Large file sizes', 'No compression artifacts'],
+                              bestFor: 'Screenshots, logos, graphics with transparency, web images requiring crisp quality'
+                            },
+                            jpeg: {
+                              description: 'Joint Photographic Experts Group - Lossy compression optimized for photographs.',
+                              properties: ['Lossy compression', 'Small file sizes', 'No transparency', 'Best for photos'],
+                              bestFor: 'Photographs, web images, social media, email attachments, camera exports'
+                            },
+                            webp: {
+                              description: 'Modern web format with superior compression and quality balance.',
+                              properties: ['Lossy & lossless modes', 'Transparency support', '30% smaller than JPEG', 'Animation support'],
+                              bestFor: 'Modern websites, web apps, mobile apps, next-gen image optimization'
+                            },
+                            svg: {
+                              description: 'Scalable Vector Graphics - Mathematical shapes that scale infinitely.',
+                              properties: ['Infinitely scalable', 'Tiny file sizes', 'Editable as code', 'Perfect at any size'],
+                              bestFor: 'Logos, icons, illustrations, diagrams, charts, responsive web design'
+                            },
+                            pdf: {
+                              description: 'Portable Document Format - Universal document standard with embedded images.',
+                              properties: ['Universal compatibility', 'Preserves layout', 'Printable', 'Multi-page support'],
+                              bestFor: 'Documents, presentations, forms, printable files, archiving, sharing'
+                            },
+                            ico: {
+                              description: 'Icon format for Windows favicons and application icons.',
+                              properties: ['Multiple sizes in one', 'Windows native', 'Browser favicons', 'Small dimensions'],
+                              bestFor: 'Website favicons, Windows app icons, browser bookmarks, desktop shortcuts'
+                            }
+                          };
+
+                          return [
+                            { id: 'png', label: 'PNG', icon: ImageIcon, color: 'sky' },
+                            { id: 'jpeg', label: 'JPEG', icon: ImageIcon, color: 'amber' },
+                            { id: 'webp', label: 'WebP', icon: Zap, color: 'indigo' },
+                            { id: 'svg', label: 'SVG', icon: FileCode, color: 'purple' },
+                            { id: 'pdf', label: 'PDF', icon: FileText, color: 'rose' },
+                            { id: 'ico', label: 'ICO', icon: Images, color: 'emerald' },
+                          ].map((fmt) => {
+                            const info = formatInfo[fmt.id];
+                            return (
+                              <div key={fmt.id} className="group/format relative">
+                                <button
+                                  onClick={() => setConvFormat(fmt.id as any)}
+                                  className={`w-full p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${convFormat === fmt.id
+                                    ? `border-${fmt.color}-500 bg-${fmt.color}-50/50 dark:bg-${fmt.color}-900/10 text-${fmt.color}-700`
+                                    : `border-slate-100 dark:border-slate-800 hover:border-${fmt.color}-200 text-slate-600 dark:text-slate-400 hover:bg-${fmt.color}-50/30`}`}
+                                >
+                                  <fmt.icon size={24} className={`transition-transform group-hover/format:scale-110 ${convFormat === fmt.id ? `text-${fmt.color}-500` : 'text-slate-300'}`} />
+                                  <div className="font-black text-sm">{fmt.label}</div>
+                                  <Info size={10} className="opacity-50" />
+                                </button>
+
+                                {/* Format Tooltip */}
+                                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/format:opacity-100 group-hover/format:visible transition-all duration-200 z-[100] pointer-events-none">
+                                  <div className={`font-black text-xs mb-2 text-${fmt.color}-400 dark:text-${fmt.color}-600`}>{fmt.label}</div>
+                                  <p className="text-[11px] leading-relaxed mb-3">{info.description}</p>
+
+                                  <div className="pt-2 border-t border-slate-700 dark:border-slate-300 space-y-2">
+                                    <div>
+                                      <div className="text-[10px] font-bold text-indigo-400 dark:text-indigo-600 mb-1">Properties:</div>
+                                      <ul className="text-[10px] leading-relaxed opacity-90 space-y-0.5">
+                                        {info.properties.map((prop, idx) => (
+                                          <li key={idx}>• {prop}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
+
+                                    <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                      <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Best For:</div>
+                                      <p className="text-[10px] leading-relaxed opacity-90">{info.bestFor}</p>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          });
+                        })()}
+                      </div>
+                    </div>
+                  )}
+
+                  {status !== MergeStatus.SUCCESS && activeTab === 'image-converter' && (
+                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Settings</label>
+                        <div className="flex items-center gap-2 group/pwa relative">
+                          <input
+                            type="checkbox"
+                            checked={generateIcons}
+                            onChange={e => setGenerateIcons(e.target.checked)}
+                            className="rounded text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Generate PWA Icons</span>
+                          <HelpCircle size={14} className="text-slate-400 hover:text-indigo-500 transition-colors cursor-help" />
+
+                          {/* PWA Icons Tooltip */}
+                          <div className="absolute right-0 top-full mt-2 w-80 p-5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/pwa:opacity-100 group-hover/pwa:visible transition-all duration-200 z-[100] pointer-events-none">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Zap size={16} className="text-indigo-400 dark:text-indigo-600" />
+                              <div className="font-black text-sm text-indigo-400 dark:text-indigo-600">PWA Icon Set</div>
+                            </div>
+
+                            <p className="text-[11px] leading-relaxed mb-3">
+                              Progressive Web App (PWA) icons are required for installable web applications. This generates a complete icon set optimized for all devices and platforms.
+                            </p>
+
+                            <div className="pt-3 border-t border-slate-700 dark:border-slate-300 space-y-3">
+                              <div>
+                                <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-2">Generated Files:</div>
+                                <div className="space-y-1.5">
+                                  <div className="flex items-start gap-2">
+                                    <div className="w-16 h-6 bg-indigo-500/20 rounded flex items-center justify-center shrink-0">
+                                      <span className="text-[9px] font-black text-indigo-400 dark:text-indigo-600">32×32</span>
+                                    </div>
+                                    <span className="text-[10px] opacity-90 leading-tight">Favicon & browser tabs</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <div className="w-16 h-6 bg-indigo-500/20 rounded flex items-center justify-center shrink-0">
+                                      <span className="text-[9px] font-black text-indigo-400 dark:text-indigo-600">192×192</span>
+                                    </div>
+                                    <span className="text-[10px] opacity-90 leading-tight">Android home screen & splash</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <div className="w-16 h-6 bg-indigo-500/20 rounded flex items-center justify-center shrink-0">
+                                      <span className="text-[9px] font-black text-indigo-400 dark:text-indigo-600">512×512</span>
+                                    </div>
+                                    <span className="text-[10px] opacity-90 leading-tight">iOS & high-res displays</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                <div className="text-[10px] font-bold text-amber-400 dark:text-amber-600 mb-1">Output:</div>
+                                <p className="text-[10px] opacity-90 leading-relaxed">
+                                  All 3 icons will be packaged in a ZIP file ready for your web manifest.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        {/* Left Column: Dimensions & Quality */}
+                        <div className="space-y-6">
+                          <div className="p-6 rounded-2xl bg-indigo-50/30 dark:bg-indigo-900/10 border-2 border-indigo-100 dark:border-indigo-800/50 space-y-4">
+                            <div className="flex items-center justify-between mb-2">
+                              <label className="text-xs font-black text-indigo-900 dark:text-indigo-100 uppercase">Dimensions</label>
+                              <button
+                                onClick={() => setMaintainAspect(!maintainAspect)}
+                                className={`p-1.5 rounded-lg border transition-all ${maintainAspect ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}`}
+                                title="Lock Aspect Ratio"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold uppercase text-indigo-400 tracking-wider">Width</label>
+                                <input
+                                  type="number"
+                                  value={convWidth}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setConvWidth(val);
+                                    if (maintainAspect && originalAspectRatio && val) {
+                                      setConvHeight((parseFloat(val) / originalAspectRatio).toFixed(0));
+                                    }
+                                  }}
+                                  className="w-full p-2.5 rounded-xl border border-indigo-100 dark:border-indigo-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm"
+                                  placeholder="Auto"
+                                  disabled={generateIcons}
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold uppercase text-indigo-400 tracking-wider">Height</label>
+                                <input
+                                  type="number"
+                                  value={convHeight}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setConvHeight(val);
+                                    if (maintainAspect && originalAspectRatio && val) {
+                                      setConvWidth((parseFloat(val) * originalAspectRatio).toFixed(0));
+                                    }
+                                  }}
+                                  className="w-full p-2.5 rounded-xl border border-indigo-100 dark:border-indigo-800 dark:bg-slate-900 focus:border-indigo-500 outline-none font-bold text-sm"
+                                  placeholder="Auto"
+                                  disabled={generateIcons}
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold uppercase text-indigo-400 tracking-wider">Unit</label>
+                                <div className="flex bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-800 p-1">
+                                  {['px', 'in'].map((u) => (
+                                    <button
+                                      key={u}
+                                      onClick={() => setConvUnit(u as 'px' | 'in')}
+                                      className={`flex-1 py-1 rounded-lg text-[10px] font-black uppercase transition-all ${convUnit === u
+                                        ? 'bg-indigo-500 text-white shadow-sm'
+                                        : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                                        }`}
+                                    >
+                                      {u}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+
+                            {convUnit === 'in' && (
+                              <div className="pt-2 border-t border-indigo-100 dark:border-indigo-800/50">
+                                <div className="flex items-center justify-between">
+                                  <label className="text-xs font-bold text-indigo-800 dark:text-indigo-200">Target DPI</label>
+                                  <input
+                                    type="number"
+                                    value={targetDpi}
+                                    onChange={(e) => setTargetDpi(parseInt(e.target.value) || 96)}
+                                    className="w-20 p-1.5 text-right rounded-lg border border-indigo-100 dark:border-indigo-800 text-sm font-bold bg-white dark:bg-slate-900"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-6 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 space-y-4">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase">Quality (JPEG/WebP)</label>
+                              <span className="text-xs font-bold text-slate-400">{Math.round(quality * 100)}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              min="0.1"
+                              max="1"
+                              step="0.05"
+                              value={quality}
+                              onChange={(e) => setQuality(parseFloat(e.target.value))}
+                              className="w-full accent-indigo-600 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                            />
+
+                            <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
+                              <div className="flex items-center justify-between mb-2">
+                                <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase">Background</label>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={backgroundColor === 'transparent' ? '#ffffff' : backgroundColor}
+                                    onChange={(e) => setBackgroundColor(e.target.value)}
+                                    className="w-8 h-8 rounded-lg border-2 border-slate-200 cursor-pointer p-0.5 bg-white"
+                                    disabled={backgroundColor === 'transparent'}
+                                  />
+                                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={backgroundColor === 'transparent'}
+                                      onChange={(e) => setBackgroundColor(e.target.checked ? 'transparent' : '#ffffff')}
+                                      className="rounded text-indigo-600"
+                                    />
+                                    Transparent
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Column: Filters & Preview */}
+                        <div className="space-y-6">
+                          <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-800 space-y-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex-1">
+                                <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase block">Visual Filters</label>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                  Apply artistic effects or optimize for specific use cases like printing, accessibility, or web performance.
+                                </p>
+                              </div>
+                              <div className="group relative">
+                                <HelpCircle size={16} className="text-slate-400 hover:text-indigo-500 transition-colors cursor-help" />
+                                <div className="absolute right-0 top-6 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100] text-xs leading-relaxed">
+                                  <div className="font-bold mb-2">Why Use Filters?</div>
+                                  <ul className="space-y-1 text-[11px]">
+                                    <li>• Reduce file size for faster loading</li>
+                                    <li>• Improve accessibility (high contrast)</li>
+                                    <li>• Create artistic effects</li>
+                                    <li>• Optimize for print (B&W saves ink)</li>
+                                  </ul>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                              {(() => {
+                                const filterInfo: Record<string, { label: string; description: string; useCase: string }> = {
+                                  grayscale: {
+                                    label: 'Grayscale',
+                                    description: 'Removes all color, converting the image to shades of gray (black & white).',
+                                    useCase: 'Perfect for: Printing (saves colored ink), professional documents, reducing file size, or creating a classic monochrome aesthetic.'
+                                  },
+                                  sepia: {
+                                    label: 'Sepia',
+                                    description: 'Applies a warm, brownish tone reminiscent of vintage photographs.',
+                                    useCase: 'Perfect for: Creating nostalgic or antique effects, wedding photos, historical documents, or artistic projects.'
+                                  },
+                                  invert: {
+                                    label: 'Invert',
+                                    description: 'Reverses all colors to their opposites (like a photo negative).',
+                                    useCase: 'Perfect for: High-contrast viewing, accessibility (dark mode images), creating unique artistic effects, or analyzing images.'
+                                  },
+                                  blur: {
+                                    label: 'Blur',
+                                    description: 'Softens the image by reducing sharp edges and fine details.',
+                                    useCase: 'Perfect for: Privacy (obscuring sensitive info), creating depth-of-field effects, reducing noise, or artistic backgrounds.'
+                                  }
+                                };
+
+                                return Object.keys(activeFilters).map(filter => {
+                                  const info = filterInfo[filter];
+                                  return (
+                                    <div key={filter} className="group/filter relative">
+                                      <button
+                                        onClick={() => setActiveFilters(prev => ({ ...prev, [filter]: !prev[filter as keyof typeof activeFilters] }))}
+                                        className={`w-full p-3 rounded-xl border text-xs font-bold uppercase transition-all ${activeFilters[filter as keyof typeof activeFilters]
+                                          ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900'
+                                          : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                                          }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span>{info?.label || filter}</span>
+                                          <Info size={12} className="opacity-50" />
+                                        </div>
+                                      </button>
+
+                                      {/* Tooltip */}
+                                      <div className="absolute left-0 top-full mt-2 w-64 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/filter:opacity-100 group-hover/filter:visible transition-all duration-200 z-[100] pointer-events-none">
+                                        <div className="font-black text-xs mb-2 text-indigo-400 dark:text-indigo-600">{info?.label}</div>
+                                        <p className="text-[11px] leading-relaxed mb-3">{info?.description}</p>
+                                        <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                          <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Use Cases:</div>
+                                          <p className="text-[10px] leading-relaxed opacity-90">{info?.useCase}</p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                });
+                              })()}
+                            </div>
+                          </div>
+
+                          {/* Preview Area - Dual Preview */}
+                          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 space-y-4">
+                            <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">Live Preview Comparison</label>
+                            <div className="grid grid-cols-2 gap-4">
+                              {/* Source Preview */}
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Source</span>
+                                    {(() => {
+                                      const sourceFile = files[0];
+                                      const isVector = sourceFile && (
+                                        sourceFile.name.toLowerCase().endsWith('.svg') ||
+                                        sourceFile.name.toLowerCase().endsWith('.pdf')
+                                      );
+
+                                      if (isVector) {
+                                        return (
+                                          <div className="group/vector relative">
+                                            <div className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700 flex items-center gap-1 cursor-help">
+                                              <Zap size={10} className="text-purple-600 dark:text-purple-400" />
+                                              <span className="text-[8px] font-black text-purple-600 dark:text-purple-400 uppercase">Vector</span>
+                                            </div>
+
+                                            {/* Vector Explanation Tooltip */}
+                                            <div className="absolute left-0 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/vector:opacity-100 group-hover/vector:visible transition-all duration-200 z-[100] pointer-events-none">
+                                              <div className="flex items-center gap-2 mb-2">
+                                                <Zap size={14} className="text-purple-400 dark:text-purple-600" />
+                                                <div className="font-black text-xs text-purple-400 dark:text-purple-600">Vector Image</div>
+                                              </div>
+                                              <p className="text-[11px] leading-relaxed mb-3">
+                                                Vector images use mathematical equations to define shapes, lines, and colors instead of pixels. This means they can be scaled to any size without losing quality.
+                                              </p>
+                                              <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                                <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Benefits:</div>
+                                                <ul className="text-[10px] leading-relaxed opacity-90 space-y-0.5">
+                                                  <li>• Infinitely scalable (no quality loss)</li>
+                                                  <li>• Small file sizes for simple graphics</li>
+                                                  <li>• Perfect for logos, icons, and illustrations</li>
+                                                  <li>• Editable in design software</li>
+                                                </ul>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      }
+                                      return null;
+                                    })()}
+                                  </div>
+                                  {sourceDimensions && (
+                                    <span className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400">
+                                      {sourceDimensions.width} × {sourceDimensions.height}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="aspect-square rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-slate-300 dark:border-slate-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                                  {sourceImageUrl ? (
+                                    <img src={sourceImageUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Source" />
+                                  ) : (
+                                    <div className="text-center text-slate-400">
+                                      <ImageIcon size={24} className="mx-auto mb-1 opacity-50" />
+                                      <span className="text-[10px] font-bold">Original</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Target Preview */}
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-black text-emerald-500 uppercase tracking-wider">Output</span>
+                                    {(() => {
+                                      const isVector = convFormat === 'svg' || convFormat === 'pdf';
+
+                                      if (isVector) {
+                                        return (
+                                          <div className="group/vector relative">
+                                            <div className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700 flex items-center gap-1 cursor-help">
+                                              <Zap size={10} className="text-purple-600 dark:text-purple-400" />
+                                              <span className="text-[8px] font-black text-purple-600 dark:text-purple-400 uppercase">Vector</span>
+                                            </div>
+
+                                            {/* Vector Explanation Tooltip */}
+                                            <div className="absolute right-0 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/vector:opacity-100 group-hover/vector:visible transition-all duration-200 z-[100] pointer-events-none">
+                                              <div className="flex items-center gap-2 mb-2">
+                                                <Zap size={14} className="text-purple-400 dark:text-purple-600" />
+                                                <div className="font-black text-xs text-purple-400 dark:text-purple-600">Vector Image</div>
+                                              </div>
+                                              <p className="text-[11px] leading-relaxed mb-3">
+                                                Vector images use mathematical equations to define shapes, lines, and colors instead of pixels. This means they can be scaled to any size without losing quality.
+                                              </p>
+                                              <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                                <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Benefits:</div>
+                                                <ul className="text-[10px] leading-relaxed opacity-90 space-y-0.5">
+                                                  <li>• Infinitely scalable (no quality loss)</li>
+                                                  <li>• Small file sizes for simple graphics</li>
+                                                  <li>• Perfect for logos, icons, and illustrations</li>
+                                                  <li>• Editable in design software</li>
+                                                </ul>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      }
+                                      return null;
+                                    })()}
+                                  </div>
+                                  {targetDimensions && (
+                                    <span className="text-[9px] font-bold text-emerald-500 dark:text-emerald-400">
+                                      {targetDimensions.width} × {targetDimensions.height}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="aspect-square rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-emerald-300 dark:border-emerald-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                                  {previewUrl ? (
+                                    <img src={previewUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Preview" />
+                                  ) : (
+                                    <div className="text-center text-slate-400">
+                                      <Zap size={24} className="mx-auto mb-1 opacity-50" />
+                                      <span className="text-[10px] font-bold">Converting...</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {previewSize && files.length > 0 && (() => {
+                              // Safe input size extraction
+                              let rawInputSize = files[0].file.size;
+                              // Handle edge case where file object might be missing
+                              if (!rawInputSize) return null;
+
+                              const sizeDiff = previewSize - rawInputSize;
+                              const diffPercent = ((sizeDiff / rawInputSize) * 100).toFixed(1);
+                              const isSmaller = sizeDiff < 0;
+
+                              // Performance Logic
+                              let score = 100;
+                              let fit = 'Perfect for Web';
+                              let color = 'emerald';
+
+                              if (previewSize > 2 * 1024 * 1024) { score = 20; fit = 'Critical (Too Heavy)'; color = 'rose'; }
+                              else if (previewSize > 500 * 1024) { score = 50; fit = 'Heavy (Desktop High-Res)'; color = 'amber'; }
+                              else if (previewSize > 200 * 1024) { score = 75; fit = 'Good (Desktop)'; color = 'blue'; }
+                              else if (previewSize > 100 * 1024) { score = 90; fit = 'Great (Web & Mobile)'; color = 'emerald'; }
+                              else { score = 99; fit = 'Excellent (Instant Load)'; color = 'emerald'; }
+
+                              // Download Estimates (in seconds)
+                              const speed4G = 15 * 1024 * 1024 / 8; // 15 Mbps
+                              const time4G = (previewSize / speed4G).toFixed(2);
+
+                              const formatSize = (bytes: number) => {
+                                if (bytes === 0) return '0 B';
+                                const k = 1024;
+                                const sizes = ['B', 'KB', 'MB'];
+                                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+                              };
+
+                              return (
+                                <div className="mt-4 space-y-4 animate-in fade-in duration-500">
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                                      <div className="text-[10px] uppercase font-black text-slate-400 tracking-wider">Original</div>
+                                      <div className="font-bold text-slate-700 dark:text-slate-200">{formatSize(rawInputSize)}</div>
+                                    </div>
+                                    <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-right">
+                                      <div className="text-[10px] uppercase font-black text-indigo-400 tracking-wider">Output</div>
+                                      <div className="flex flex-col items-end">
+                                        <div className={`font-black ${isSmaller ? 'text-emerald-500' : 'text-rose-500'}`}>
+                                          {formatSize(previewSize)}
+                                        </div>
+                                        <div className={`text-[9px] font-bold ${isSmaller ? 'text-emerald-600' : 'text-rose-400'}`}>
+                                          {isSmaller ? '↓' : '↑'} {Math.abs(parseFloat(diffPercent))}%
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700">
+                                    <div className="flex items-center justify-between mb-3">
+                                      <div className="text-xs font-black uppercase text-slate-500 tracking-widest">Web Score</div>
+                                      <div className={`px-2 py-0.5 rounded text-[10px] font-black uppercase bg-${color}-100 text-${color}-600 dark:bg-${color}-900/30 dark:text-${color}-400`}>{fit}</div>
+                                    </div>
+
+                                    <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden mb-3">
+                                      <div className={`h-full bg-${color}-500 transition-all duration-1000`} style={{ width: `${score}%` }}></div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                                      <span>Est. Load Time (4G):</span>
+                                      <span className={`text-${color}-500 dark:text-${color}-400`}>{time4G}s</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Scramble Options Panel */}
                   {status !== MergeStatus.SUCCESS && activeTab === 'scramble-pdf' && (
@@ -1076,15 +1791,29 @@ export const ConvertTool = () => {
                       <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          {activeTab === 'img-to-pdf' ? (
-                            <div className="p-6 rounded-2xl border-2 border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-700 flex items-center justify-between col-span-2">
-                              <div className="text-left">
-                                <div className="font-black text-lg">{t('convert_tool.fmt_pdf_doc')}</div>
-                                <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_pdf_desc')}</div>
-                              </div>
-                              <FileText size={32} className="text-indigo-500" />
+                          {activeTab === 'image-converter' ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 col-span-2">
+                              {[
+                                { id: 'png', label: 'PNG', icon: ImageIcon, color: 'sky' },
+                                { id: 'jpeg', label: 'JPEG', icon: ImageIcon, color: 'amber' },
+                                { id: 'webp', label: 'WebP', icon: Zap, color: 'indigo' },
+                                { id: 'svg', label: 'SVG', icon: FileCode, color: 'purple' },
+                                { id: 'pdf', label: 'PDF', icon: FileText, color: 'rose' },
+                                { id: 'ico', label: 'ICO', icon: Images, color: 'emerald' },
+                              ].map((fmt) => (
+                                <button
+                                  key={fmt.id}
+                                  onClick={() => setConvFormat(fmt.id as any)}
+                                  className={`p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 group ${convFormat === fmt.id
+                                    ? `border-${fmt.color}-500 bg-${fmt.color}-50/50 dark:bg-${fmt.color}-900/10 text-${fmt.color}-700`
+                                    : `border-slate-100 dark:border-slate-800 hover:border-${fmt.color}-200 text-slate-600 dark:text-slate-400 hover:bg-${fmt.color}-50/30`}`}
+                                >
+                                  <fmt.icon size={24} className={`transition-transform group-hover:scale-110 ${convFormat === fmt.id ? `text-${fmt.color}-500` : 'text-slate-300'}`} />
+                                  <div className="font-black text-sm">{fmt.label}</div>
+                                </button>
+                              ))}
                             </div>
-                          ) : activeTab === 'pdf-to-img' ? (
+                          ) : activeTab === 'img-to-pdf' ? (
                             <>
                               <button
                                 onClick={() => setFormat('jpeg')}
@@ -1402,7 +2131,8 @@ export const ConvertTool = () => {
                             activeTab === 'grayscale-pdf' ? 'bg-slate-700 hover:bg-slate-800 shadow-slate-600/20 text-white' :
                               activeTab === 'scramble-pdf' ? 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/20 text-white' :
                                 activeTab === 'text-extract' ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 text-white' :
-                                  'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 text-white'
+                                  activeTab === 'image-converter' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
+                                    'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 text-white'
                           }`}
                       >
                         {status === MergeStatus.PROCESSING ? (
@@ -1412,17 +2142,18 @@ export const ConvertTool = () => {
                           </>
                         ) : (
                           <>
-                            {activeTab === 'img-to-pdf' ? t('convert_tool.btn_generate_pdf') :
-                              activeTab === 'pdf-to-img' ? t('convert_tool.btn_export_images') :
-                                activeTab === 'pdfa-archive' ? (format === 'pdfa' ? t('convert_tool.btn_convert_pdfa') : t('convert_tool.btn_standardize')) :
-                                  activeTab === 'text-extract' ? t('convert_tool.btn_extract_text') :
-                                    activeTab === 'mirror-pdf' ? t('convert_tool.btn_mirror_pdf') :
-                                      activeTab === 'pdf-diff' ? t('convert_tool.btn_compare_pdf') :
-                                        activeTab === 'flatten-pdf' ? t('convert_tool.btn_flatten_pdf') :
-                                          activeTab === 'grayscale-pdf' ? t('convert_tool.btn_grayscale_pdf') :
-                                            activeTab === 'scramble-pdf' ? (files.length > 1 ? `Scramble ${files.length} PDFs` : 'Scramble PDF') :
-                                              activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
-                                                t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
+                            {activeTab === 'image-converter' ? 'Convert Image(s)' :
+                              activeTab === 'img-to-pdf' ? t('convert_tool.btn_generate_pdf') :
+                                activeTab === 'pdf-to-img' ? t('convert_tool.btn_export_images') :
+                                  activeTab === 'pdfa-archive' ? (format === 'pdfa' ? t('convert_tool.btn_convert_pdfa') : t('convert_tool.btn_standardize')) :
+                                    activeTab === 'text-extract' ? t('convert_tool.btn_extract_text') :
+                                      activeTab === 'mirror-pdf' ? t('convert_tool.btn_mirror_pdf') :
+                                        activeTab === 'pdf-diff' ? t('convert_tool.btn_compare_pdf') :
+                                          activeTab === 'flatten-pdf' ? t('convert_tool.btn_flatten_pdf') :
+                                            activeTab === 'grayscale-pdf' ? t('convert_tool.btn_grayscale_pdf') :
+                                              activeTab === 'scramble-pdf' ? (files.length > 1 ? `Scramble ${files.length} PDFs` : 'Scramble PDF') :
+                                                activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
+                                                  t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
                             <ArrowRightLeft size={22} className="group-hover:translate-x-1 transition-transform" />
                           </>
                         )}
@@ -1444,7 +2175,7 @@ export const ConvertTool = () => {
                     <span className="hidden sm:inline w-1 h-1 bg-slate-200 dark:bg-slate-700 rounded-full"></span>
                     <span className="flex items-center gap-1.5"><ImageIcon size={14} className="text-emerald-500" /> High Res</span>
                   </div>
-                  <span>v1.5.0</span>
+                  <span>v1.6.0</span>
                 </div>
               </div>
             </div>

@@ -98,6 +98,7 @@ export default function App() {
       [ToolType.REPAIR]: t("Repair PDF Title"),
       [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
       [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
+      [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -123,6 +124,7 @@ export default function App() {
       [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
       [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
+      [ToolType.IMAGE_CONVERTER]: t("Convert and resize images between any format including PNG, JPEG, WebP, SVG, and PDF with precision dimensions."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDFZaf`;
@@ -186,6 +188,7 @@ export default function App() {
       case ToolType.REORGANIZE: return <ReorganizeTool />;
       case ToolType.ROTATE: return <RotateTool />;
       case ToolType.CONVERT: return <ConvertTool />;
+      case ToolType.IMAGE_CONVERTER: return <ConvertTool initialTab="image-converter" />;
       case ToolType.COMPRESS: return <CompressTool />;
       case ToolType.NUMBER_PAGES: return <PageNumberTool />;
       case ToolType.WATERMARK: return <WatermarkTool />;

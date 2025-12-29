@@ -154,79 +154,90 @@ export const WatermarkTool = () => {
           </div>
 
           {/* TECHNOLOGY BEHIND THE MAGIC SECTION */}
-          <div className="max-w-4xl mx-auto mt-12 mb-8 animate-in fade-in slide-in-from-bottom-5 duration-700">
-            <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 rounded-[3rem] p-8 sm:p-12 border border-indigo-100 dark:border-slate-700 shadow-xl">
-              <div className="flex items-center gap-4 mb-8">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                  <Stamp className="w-7 h-7 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t('watermark_info.title')}</h3>
-                  <p className="text-sm text-indigo-600 dark:text-indigo-400 font-bold">{t('watermark_info.subtitle')}</p>
-                </div>
+          <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <div className="relative p-8 rounded-[2.5rem] bg-gradient-to-br from-indigo-50/50 to-sky-50/50 dark:from-indigo-900/10 dark:to-sky-900/10 border border-indigo-100 dark:border-indigo-800 overflow-hidden shadow-sm">
+              <div className="absolute -right-8 -bottom-8 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
+                <Stamp size={200} />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
-                {/* What is it? */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <RefreshCw className="w-5 h-5 text-indigo-500" />
-                    <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('watermark_info.what_title')}</h4>
+              <div className="relative z-10 space-y-8">
+                <div className="flex items-center gap-4">
+                  <div className="w-14 h-14 bg-white dark:bg-slate-800 rounded-2xl flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-800">
+                    <Stamp size={28} className="text-indigo-600 dark:text-indigo-400" />
                   </div>
-                  <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
-                    {t('watermark_info.what_desc')}
-                  </p>
-                  <ul className="space-y-2">
-                    {[1, 2, 3, 4].map((i) => (
-                      <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                        {t(`watermark_info.what_item${i}`)}
-                      </li>
-                    ))}
-                  </ul>
+                  <div>
+                    <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">{t('watermark_info.title')}</h2>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none mt-1">{t('watermark_info.subtitle')}</p>
+                  </div>
                 </div>
 
-                {/* Why use it? */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-purple-500" />
-                    <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-sm">{t('watermark_info.why_title')}</h4>
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
-                    {t('watermark_info.why_desc')}
-                  </p>
-                  <ul className="space-y-2">
-                    {[1, 2, 3, 4].map((i) => (
-                      <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                        {t(`watermark_info.why_item${i}`)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Technical breakdown */}
-              <div className="mt-12 pt-12 border-t border-indigo-100 dark:border-slate-700/50">
-                <div className="text-center space-y-2 mb-8">
-                  <h4 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('watermark_info.tech_title')}</h4>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t('watermark_info.tech_subtitle')}</p>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="bg-white/50 dark:bg-slate-900/50 p-4 rounded-2xl border border-indigo-50 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-800 transition-colors shadow-sm group">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                        {t(`watermark_info.tech_item${i}`)}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                  <div className="space-y-5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                        <RefreshCw size={20} />
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
-                        {t(`watermark_info.tech_item${i}_desc`)}
-                      </p>
+                      <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('watermark_info.what_title')}</h3>
                     </div>
-                  ))}
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                      {t('watermark_info.what_desc')}
+                    </p>
+                    <ul className="space-y-3">
+                      {[1, 2, 3, 4].map((i) => (
+                        <li key={i} className="flex items-start gap-3 group">
+                          <div className="mt-1.5 w-2 h-2 rounded-full bg-indigo-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-indigo-500/20" />
+                          <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {t(`watermark_info.what_item${i}`)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                        <CheckCircle2 size={20} />
+                      </div>
+                      <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('watermark_info.why_title')}</h3>
+                    </div>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold">
+                      {t('watermark_info.why_desc')}
+                    </p>
+                    <ul className="space-y-3">
+                      {[1, 2, 3, 4].map((i) => (
+                        <li key={i} className="flex items-start gap-3 group">
+                          <div className="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-emerald-500/20" />
+                          <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                            {t(`watermark_info.why_item${i}`)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-                <p className="mt-8 text-[11px] text-slate-400 dark:text-slate-500 text-center italic">
-                  {t('watermark_info.tech_desc')}
-                </p>
+
+                {/* Tech Deep Dive Section */}
+                <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+                      <Sparkles size={20} />
+                    </div>
+                    <div>
+                      <h3 className="font-black text-xl text-slate-800 dark:text-white">{t('watermark_info.tech_title')}</h3>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{t('watermark_info.tech_subtitle')}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 border border-indigo-50 dark:border-indigo-900/20 hover:border-indigo-200 transition-colors">
+                        <h4 className="font-black text-sm text-indigo-600 dark:text-indigo-400 mb-1">{t(`watermark_info.tech_item${i}`)}</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(`watermark_info.tech_item${i}_desc`)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
