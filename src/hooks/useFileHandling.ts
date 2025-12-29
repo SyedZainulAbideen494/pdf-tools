@@ -25,14 +25,26 @@ export const useFileHandling = (
                         size: formatFileSize(file.size),
                     };
 
+                    // Detect which tool was requested from the URL
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const requestedMode = urlParams.get('mode');
+
+                    // Determine which tool to activate
+                    let targetTool = ToolType.VIEW; // Default to viewer
+                    if (requestedMode === 'annotate') {
+                        targetTool = ToolType.ANNOTATE;
+                    } else if (requestedMode === 'view') {
+                        targetTool = ToolType.VIEW;
+                    }
+
                     setLaunchedFile(uploadedFile);
-                    setActiveTool(ToolType.VIEW);
+                    setActiveTool(targetTool);
 
                     // Update URL and localStorage to match the new tool
-                    localStorage.setItem('pdf-zaf-active-tool', ToolType.VIEW);
-                    window.location.hash = ToolType.VIEW.toLowerCase();
+                    localStorage.setItem('pdf-zaf-active-tool', targetTool);
+                    window.location.hash = targetTool.toLowerCase();
 
-                    console.log('[FileHandling] File launched:', uploadedFile.name);
+                    console.log('[FileHandling] File launched:', uploadedFile.name, 'with mode:', requestedMode, 'tool:', targetTool);
                 } catch (err) {
                     console.error('[FileHandling] Error handling launched file:', err);
                 }
