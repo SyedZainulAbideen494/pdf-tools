@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => {
           ],
           file_handlers: [
             {
-              action: base,
+              action: base + '?mode=view#view',
               accept: {
                 'application/pdf': ['.pdf']
               }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useTransition } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize } from '../../services/pdfService';
@@ -1445,6 +1445,15 @@ const Thumbnail: React.FC<{
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
+  const [visualRotation, setVisualRotation] = useState(rotation);
+
+  // Smooth rotation transition - same as PdfPage
+  useEffect(() => {
+    const currentBase = visualRotation;
+    const targetBase = rotation;
+    let delta = (targetBase - (currentBase % 360) + 540) % 360 - 180;
+    setVisualRotation(currentBase + delta);
+  }, [rotation]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -1493,7 +1502,7 @@ const Thumbnail: React.FC<{
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, targetWidth, rotation]); // Add rotation to dependencies
+  }, [page, targetWidth]); // Removed rotation from dependencies since we use CSS transform
 
   const baseViewport = page.getViewport({ scale: 1.0 });
   const rotatedViewport = page.getViewport({ scale: 1.0, rotation });
@@ -1520,7 +1529,7 @@ const Thumbnail: React.FC<{
           style={{
             width: baseViewport.width * thumbScale,
             height: baseViewport.height * thumbScale,
-            transform: `rotate(${rotation}deg) translateZ(0)`,
+            transform: `rotate(${visualRotation}deg) translateZ(0)`,
             transformOrigin: 'center center',
             transition: 'transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)'
           }}
@@ -1543,6 +1552,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [pages, setPages] = useState<any[]>([]);
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(0);
+  const [pageRotations, setPageRotations] = useState<Record<number, number>>({});
+  const [selectedPages, setSelectedPages] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [outline, setOutline] = useState<any[]>([]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -1551,6 +1562,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [columns, setColumns] = useState(1);
   const [readerMode, setReaderMode] = useState(false);
   const [isGridView, setIsGridView] = useState(false);
+  const [isPending, startTransition] = useTransition();
   const [gridThumbnailSize, setGridThumbnailSize] = useState(200);
   const [isNightMode, setIsNightMode] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
@@ -2078,6 +2090,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setFile(meta);
     setScale(1.0);
     setRotation(0);
+    setPageRotations({});
+    setSelectedPages(new Set());
     setPages([]);
     setOutline([]);
     setSearchResults([]);
@@ -2551,6 +2565,55 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   };
 
 
+  // Page rotation helpers
+  const rotatePages = (pageIndices: number[], degrees: number) => {
+    setPageRotations(prev => {
+      const updated = { ...prev };
+      pageIndices.forEach(idx => {
+        const currentRotation = updated[idx] || 0;
+        updated[idx] = (currentRotation + degrees) % 360;
+      });
+      return updated;
+    });
+  };
+
+  const rotateAllPages = (degrees: number) => {
+    setPageRotations(prev => {
+      const updated = { ...prev };
+      pages.forEach((_, idx) => {
+        const currentRotation = updated[idx] || 0;
+        updated[idx] = (currentRotation + degrees) % 360;
+      });
+      return updated;
+    });
+  };
+
+  const rotateSelectedPages = (degrees: number) => {
+    if (selectedPages.size === 0) return;
+    rotatePages(Array.from(selectedPages), degrees);
+  };
+
+  const togglePageSelection = (pageIndex: number) => {
+    setSelectedPages(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(pageIndex)) {
+        newSet.delete(pageIndex);
+      } else {
+        newSet.add(pageIndex);
+      }
+      return newSet;
+    });
+  };
+
+  const selectAllPages = () => {
+    setSelectedPages(new Set(pages.map((_, idx) => idx)));
+  };
+
+  const clearPageSelection = () => {
+    setSelectedPages(new Set());
+  };
+
+
   // Synchronize displayedPage with currentPage for regular mode (non-presentation)
   useEffect(() => {
     if (!isPresentationMode) {
@@ -2919,7 +2982,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <LayoutGrid size={18} />
                 </button>
                 <button
-                  onClick={() => setReaderMode(!readerMode)}
+                  onClick={() => { setReaderMode(!readerMode); setIsGridView(false); }}
                   className={`p-2 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Reader Mode (Book View)')}
                 >
@@ -2947,14 +3010,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
                 <div className="flex bg-slate-50 dark:bg-slate-800 rounded-lg p-0.5 hidden sm:flex">
                   <button
-                    onClick={() => setColumns(1)}
+                    onClick={() => { setColumns(1); setIsGridView(false); }}
                     className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
                     title={t('Single Page')}
                   >
                     <FileText size={16} />
                   </button>
                   <button
-                    onClick={() => setColumns(2)}
+                    onClick={() => { setColumns(2); setIsGridView(false); }}
                     className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
                     title={t('Two Pages Side-by-Side')}
                   >
@@ -3114,7 +3177,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       pageIndex={idx}
                       isActive={currentPage === idx}
                       onClick={scrollToPage}
-                      rotation={rotation}
+                      rotation={pageRotations[idx] || rotation}
                     />
                   ))}
                 </div>
@@ -3152,36 +3215,79 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             {isGridView ? (
               <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
                 {/* Tile Mode (Grid View) Zoom Controls */}
-                <div className="sticky top-0 z-20 px-6 py-4 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between pointer-events-auto">
+                <div className="sticky top-0 z-20 px-6 py-4 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between pointer-events-auto flex-wrap gap-4">
                   <div className="flex flex-col">
                     <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tighter italic">{t('Thumbnail Organizer')}</h3>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{t('Manage and preview all pages')}</p>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                      {selectedPages.size > 0 ? `${selectedPages.size} ${t('pages selected')}` : t('Manage and preview all pages')}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-3 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-1">
+
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {/* Rotation Controls */}
+                    <div className="flex items-center gap-2 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700">
                       <button
-                        onClick={() => setGridThumbnailSize(prev => Math.max(100, prev - 20))}
-                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all text-slate-500"
+                        onClick={() => selectedPages.size > 0 ? rotateSelectedPages(-90) : rotateAllPages(-90)}
+                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all text-slate-500 hover:text-indigo-600"
+                        title={selectedPages.size > 0 ? t('Rotate Selected Left') : t('Rotate All Left')}
                       >
-                        <MinusIcon size={16} />
+                        <RotateCcw size={16} />
                       </button>
-                      <div className="px-3 min-w-[4rem] text-center">
-                        <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">{gridThumbnailSize}px</span>
-                      </div>
                       <button
-                        onClick={() => setGridThumbnailSize(prev => Math.min(400, prev + 20))}
-                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all text-slate-500"
+                        onClick={() => selectedPages.size > 0 ? rotateSelectedPages(90) : rotateAllPages(90)}
+                        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all text-slate-500 hover:text-indigo-600"
+                        title={selectedPages.size > 0 ? t('Rotate Selected Right') : t('Rotate All Right')}
                       >
-                        <Plus size={16} />
+                        <RotateCw size={16} />
+                      </button>
+
+                      {selectedPages.size > 0 && (
+                        <>
+                          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+                          <button
+                            onClick={clearPageSelection}
+                            className="px-3 py-1.5 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-rose-600 hover:text-white transition-all"
+                          >
+                            {t('Clear')}
+                          </button>
+                        </>
+                      )}
+
+                      <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+                      <button
+                        onClick={selectedPages.size === pages.length ? clearPageSelection : selectAllPages}
+                        className="px-3 py-1.5 bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-sky-600 hover:text-white transition-all"
+                      >
+                        {selectedPages.size === pages.length ? t('Deselect All') : t('Select All')}
                       </button>
                     </div>
-                    <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
-                    <button
-                      onClick={() => setGridThumbnailSize(200)}
-                      className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-indigo-600 hover:text-white transition-all"
-                    >
-                      {t('Reset')}
-                    </button>
+                    {/* Size Controls */}
+                    <div className="flex items-center gap-3 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setGridThumbnailSize(prev => Math.max(100, prev - 20))}
+                          className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all text-slate-500"
+                        >
+                          <MinusIcon size={16} />
+                        </button>
+                        <div className="px-3 min-w-[4rem] text-center">
+                          <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">{gridThumbnailSize}px</span>
+                        </div>
+                        <button
+                          onClick={() => setGridThumbnailSize(prev => Math.min(400, prev + 20))}
+                          className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-all text-slate-500"
+                        >
+                          <Plus size={16} />
+                        </button>
+                      </div>
+                      <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+                      <button
+                        onClick={() => setGridThumbnailSize(200)}
+                        className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-indigo-600 hover:text-white transition-all"
+                      >
+                        {t('Reset')}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -3194,38 +3300,60 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       maxWidth: '100%'
                     }}
                   >
-                    {pages.map((p, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => {
-                          setIsGridView(false);
-                          setTimeout(() => scrollToPage(idx), 100);
-                        }}
-                        className="flex flex-col gap-3 group cursor-pointer"
-                      >
-                        <div className={`relative aspect-[3/4] bg-white dark:bg-slate-800 rounded-xl shadow-sm overflow-hidden border-2 transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-2 ${currentPage === idx ? 'border-indigo-600 ring-4 ring-indigo-500/20' : 'border-transparent group-hover:border-indigo-400'}`}>
-                          <Thumbnail
-                            page={p}
-                            pageIndex={idx}
-                            isActive={currentPage === idx}
-                            onClick={() => { }}
-                            className="p-0 border-none mb-0 bg-transparent"
-                            showPageNumber={false}
-                            targetWidth={gridThumbnailSize}
-                          />
-                          <div className="absolute inset-0 bg-indigo-600/0 group-hover:bg-indigo-600/5 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                            <div className="bg-indigo-600 text-white px-4 py-2 rounded-full text-xs font-black shadow-xl scale-90 group-hover:scale-100 transition-all">
-                              {t('VIEW PAGE')}
+                    {pages.map((p, idx) => {
+                      const pageRotation = pageRotations[idx] || 0;
+                      const isSelected = selectedPages.has(idx);
+
+                      return (
+                        <div
+                          key={idx}
+                          className="flex flex-col gap-3 group"
+                        >
+                          {/* Selection Checkbox */}
+                          <div className="flex items-center justify-end mb-1">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                togglePageSelection(idx);
+                              }}
+                              className="w-4 h-4 text-indigo-600 bg-white border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
+                            />
+                          </div>
+                          <div
+                            onClick={() => {
+                              setIsGridView(false);
+                              requestAnimationFrame(() => scrollToPage(idx));
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <div className={`relative aspect-[3/4] bg-white dark:bg-slate-800 rounded-xl shadow-sm overflow-hidden border-2 transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-2 ${isSelected ? 'border-sky-600 ring-4 ring-sky-500/20' : currentPage === idx ? 'border-indigo-600 ring-4 ring-indigo-500/20' : 'border-transparent group-hover:border-indigo-400'}`}>
+                              <Thumbnail
+                                page={p}
+                                pageIndex={idx}
+                                isActive={currentPage === idx}
+                                onClick={() => { }}
+                                className="p-0 border-none mb-0 bg-transparent"
+                                showPageNumber={false}
+                                targetWidth={gridThumbnailSize}
+                                rotation={pageRotation}
+                              />
+                              <div className="absolute inset-0 bg-indigo-600/0 group-hover:bg-indigo-600/5 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                <div className="bg-indigo-600 text-white px-4 py-2 rounded-full text-xs font-black shadow-xl scale-90 group-hover:scale-100 transition-all">
+                                  {t('VIEW PAGE')}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-center gap-2 mt-2">
+                              <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-md transition-colors ${currentPage === idx ? 'bg-indigo-600 text-white' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200'}`}>
+                                {t('Page')} {idx + 1}
+                              </span>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center justify-center gap-2">
-                          <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-md transition-colors ${currentPage === idx ? 'bg-indigo-600 text-white' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200'}`}>
-                            {t('Page')} {idx + 1}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -3299,7 +3427,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 page={p}
                                 pageIndex={idx}
                                 scale={renderScale}
-                                rotation={rotation}
+                                rotation={pageRotations[idx] || rotation}
                                 isSigningMode={isSigningMode}
                                 isNightMode={isNightMode}
                                 isGrayscale={isGrayscale}
@@ -3355,7 +3483,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           page={p}
                           pageIndex={idx}
                           scale={scale}
-                          rotation={rotation}
+                          rotation={pageRotations[idx] || rotation}
                           isSigningMode={isSigningMode}
                           isNightMode={isNightMode}
                           isGrayscale={isGrayscale}
@@ -3408,7 +3536,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         page={p}
                         pageIndex={idx}
                         scale={scale * 0.8} // Slightly smaller scale for split view
-                        rotation={rotation}
+                        rotation={pageRotations[idx] || rotation}
                         isSigningMode={false}
                         isNightMode={isNightMode}
                         isGrayscale={isGrayscale}
