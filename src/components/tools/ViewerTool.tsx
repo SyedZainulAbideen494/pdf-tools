@@ -3190,6 +3190,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
 
                     {(() => {
+                      const isRotated = (rotation / 90) % 2 !== 0;
+                      const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                      const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+
                       // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
                       const containerHeight = scrollContainerRef.current?.clientHeight || window.innerHeight;
                       // Use most of the available height - adjust for full screen
@@ -3197,12 +3201,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       const availableHeight = containerHeight - verticalPadding;
 
                       // Calculate width based on max page aspect ratio, allowing it to scale larger
-                      const flipbookWidth = Math.round((maxPageDimensions.width / maxPageDimensions.height) * availableHeight * scale);
-                      // Use nearly all available height for better readability
                       const flipbookHeight = Math.round(availableHeight * scale);
-                      // Calculate the scale needed to fit the original page into the flipbook dimensions
-                      // Increase render resolution multiplier for sharper text
-                      const renderScale = Math.min(flipbookWidth / maxPageDimensions.width, flipbookHeight / maxPageDimensions.height) * (window.devicePixelRatio || 1);
+                      const flipbookWidth = Math.round((effectiveMaxWidth / effectiveMaxHeight) * flipbookHeight);
+
+                      const renderScale = Math.min(flipbookWidth / effectiveMaxWidth, flipbookHeight / effectiveMaxHeight);
 
                       return (
                         <HTMLFlipBook
@@ -3236,7 +3238,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           drawShadow={true}
                         >
                           {pages.map((p, idx) => (
-                            <div key={idx} className="bg-white shadow-inner overflow-hidden">
+                            <div key={idx} className="bg-white overflow-hidden flex items-center justify-center">
                               <PdfPage
                                 page={p}
                                 pageIndex={idx}
