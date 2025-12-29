@@ -2035,7 +2035,24 @@
         "tech_item3": "PKCS#7 / CMS",
         "tech_item3_desc": "Unpacks the Cryptographic Message Syntax container to access the signer's public key.",
         "tech_item4": "X.509 Analysis",
-        "tech_item4_desc": "Reads the standard identity fields (CN, O, OU) from the embedded certificate.",
+        "tech_item4_desc": "Reads the standard identity fields (CN, O, OU) from the embedded certificate."
+    },
+    "convert_tool.subtitle_image_converter": "Convert between any image format with advanced controls for dimensions, quality, and filters.",
+    "image_converter_info": {
+        "title": "Universal Image Converter",
+        "subtitle": "Professional-Grade Format Transformation",
+        "what_title": "What Can It Do?",
+        "what_desc": "Transform images between any format with pixel-perfect precision. Resize, optimize, and apply filters—all in one powerful tool.",
+        "what_item1": "Convert between JPG, PNG, WebP, BMP, TIFF, ICO, and more",
+        "what_item2": "Resize images with custom dimensions (pixels or inches)",
+        "what_item3": "Apply visual filters: grayscale, sepia, invert, blur",
+        "what_item4": "Generate PWA icon sets (32x32, 192x192, 512x512)",
+        "why_title": "Why Use This Tool?",
+        "why_desc": "Whether you're optimizing for web performance, preparing print materials, or creating app assets, this tool handles it all with precision.",
+        "why_item1": "Batch convert multiple images at once",
+        "why_item2": "Control quality and file size for web optimization",
+        "why_item3": "Maintain aspect ratio or set custom dimensions",
+        "why_item4": "Live preview shows output before conversion",
         "Black & White": "Black & White"
     }
 }

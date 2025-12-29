@@ -54,7 +54,9 @@ import {
   Key,
   Type,
   Shield,
-  FileEdit
+  FileEdit,
+  Info,
+  HelpCircle
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -65,7 +67,7 @@ interface ConvertToolProps {
   initialTab?: ConvertTab;
 }
 
-export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-pdf' }) => {
+export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-converter' }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTabInternal] = useState<ConvertTab>(initialTab);
 
@@ -116,6 +118,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewSize, setPreviewSize] = useState<number | null>(null);
   const [originalAspectRatio, setOriginalAspectRatio] = useState<number | null>(null);
+  const [sourceImageUrl, setSourceImageUrl] = useState<string | null>(null);
+  const [sourceDimensions, setSourceDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [targetDimensions, setTargetDimensions] = useState<{ width: number; height: number } | null>(null);
 
   // Metadata sanitization state
   const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
@@ -182,8 +187,22 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
     if (activeTab !== 'image-converter' || files.length === 0) {
       setPreviewUrl(null);
       setPreviewSize(null);
+      setSourceImageUrl(null);
+      setSourceDimensions(null);
+      setTargetDimensions(null);
       return;
     }
+
+    // Load source image and capture dimensions
+    const sourceUrl = URL.createObjectURL(files[0].file);
+    setSourceImageUrl(sourceUrl);
+
+    const sourceImg = new Image();
+    sourceImg.onload = () => {
+      setSourceDimensions({ width: sourceImg.width, height: sourceImg.height });
+      setOriginalAspectRatio(sourceImg.width / sourceImg.height);
+    };
+    sourceImg.src = sourceUrl;
 
     const timer = setTimeout(async () => {
       try {
@@ -204,14 +223,23 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
           const url = URL.createObjectURL(results[0].blob);
           setPreviewUrl(url);
           setPreviewSize(results[0].blob.size);
-          // Cleanup old URL? Handled by browser mostly, but good practice
+
+          // Load target image to get dimensions
+          const targetImg = new Image();
+          targetImg.onload = () => {
+            setTargetDimensions({ width: targetImg.width, height: targetImg.height });
+          };
+          targetImg.src = url;
         }
       } catch (err) {
         console.error("Preview generation failed", err);
       }
     }, 500); // Debounce
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(sourceUrl);
+    };
   }, [activeTab, files, convFormat, convWidth, convHeight, convUnit, maintainAspect, backgroundColor, quality, targetDpi, activeFilters, generateIcons]);
 
   // Helper function to apply metadata changes to PDF bytes
@@ -529,6 +557,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
     setMaintainAspect(true);
     setGenerateIcons(false);
     setActiveFilters({ grayscale: false, sepia: false, invert: false, blur: false });
+    setSourceImageUrl(null);
+    setSourceDimensions(null);
+    setTargetDimensions(null);
   };
 
   const switchTab = (tab: ConvertTab) => {
@@ -899,13 +930,155 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
                     </div>
                   </div>
 
+
+                  {/* Target Format - Moved before Settings for image-converter */}
+                  {status !== MergeStatus.SUCCESS && activeTab === 'image-converter' && (
+                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                        {(() => {
+                          const formatInfo: Record<string, { description: string; properties: string[]; bestFor: string }> = {
+                            png: {
+                              description: 'Portable Network Graphics - Lossless compression with transparency support.',
+                              properties: ['Lossless quality', 'Transparency (alpha channel)', 'Large file sizes', 'No compression artifacts'],
+                              bestFor: 'Screenshots, logos, graphics with transparency, web images requiring crisp quality'
+                            },
+                            jpeg: {
+                              description: 'Joint Photographic Experts Group - Lossy compression optimized for photographs.',
+                              properties: ['Lossy compression', 'Small file sizes', 'No transparency', 'Best for photos'],
+                              bestFor: 'Photographs, web images, social media, email attachments, camera exports'
+                            },
+                            webp: {
+                              description: 'Modern web format with superior compression and quality balance.',
+                              properties: ['Lossy & lossless modes', 'Transparency support', '30% smaller than JPEG', 'Animation support'],
+                              bestFor: 'Modern websites, web apps, mobile apps, next-gen image optimization'
+                            },
+                            svg: {
+                              description: 'Scalable Vector Graphics - Mathematical shapes that scale infinitely.',
+                              properties: ['Infinitely scalable', 'Tiny file sizes', 'Editable as code', 'Perfect at any size'],
+                              bestFor: 'Logos, icons, illustrations, diagrams, charts, responsive web design'
+                            },
+                            pdf: {
+                              description: 'Portable Document Format - Universal document standard with embedded images.',
+                              properties: ['Universal compatibility', 'Preserves layout', 'Printable', 'Multi-page support'],
+                              bestFor: 'Documents, presentations, forms, printable files, archiving, sharing'
+                            },
+                            ico: {
+                              description: 'Icon format for Windows favicons and application icons.',
+                              properties: ['Multiple sizes in one', 'Windows native', 'Browser favicons', 'Small dimensions'],
+                              bestFor: 'Website favicons, Windows app icons, browser bookmarks, desktop shortcuts'
+                            }
+                          };
+
+                          return [
+                            { id: 'png', label: 'PNG', icon: ImageIcon, color: 'sky' },
+                            { id: 'jpeg', label: 'JPEG', icon: ImageIcon, color: 'amber' },
+                            { id: 'webp', label: 'WebP', icon: Zap, color: 'indigo' },
+                            { id: 'svg', label: 'SVG', icon: FileCode, color: 'purple' },
+                            { id: 'pdf', label: 'PDF', icon: FileText, color: 'rose' },
+                            { id: 'ico', label: 'ICO', icon: Images, color: 'emerald' },
+                          ].map((fmt) => {
+                            const info = formatInfo[fmt.id];
+                            return (
+                              <div key={fmt.id} className="group/format relative">
+                                <button
+                                  onClick={() => setConvFormat(fmt.id as any)}
+                                  className={`w-full p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2 ${convFormat === fmt.id
+                                    ? `border-${fmt.color}-500 bg-${fmt.color}-50/50 dark:bg-${fmt.color}-900/10 text-${fmt.color}-700`
+                                    : `border-slate-100 dark:border-slate-800 hover:border-${fmt.color}-200 text-slate-600 dark:text-slate-400 hover:bg-${fmt.color}-50/30`}`}
+                                >
+                                  <fmt.icon size={24} className={`transition-transform group-hover/format:scale-110 ${convFormat === fmt.id ? `text-${fmt.color}-500` : 'text-slate-300'}`} />
+                                  <div className="font-black text-sm">{fmt.label}</div>
+                                  <Info size={10} className="opacity-50" />
+                                </button>
+
+                                {/* Format Tooltip */}
+                                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/format:opacity-100 group-hover/format:visible transition-all duration-200 z-[100] pointer-events-none">
+                                  <div className={`font-black text-xs mb-2 text-${fmt.color}-400 dark:text-${fmt.color}-600`}>{fmt.label}</div>
+                                  <p className="text-[11px] leading-relaxed mb-3">{info.description}</p>
+
+                                  <div className="pt-2 border-t border-slate-700 dark:border-slate-300 space-y-2">
+                                    <div>
+                                      <div className="text-[10px] font-bold text-indigo-400 dark:text-indigo-600 mb-1">Properties:</div>
+                                      <ul className="text-[10px] leading-relaxed opacity-90 space-y-0.5">
+                                        {info.properties.map((prop, idx) => (
+                                          <li key={idx}>• {prop}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
+
+                                    <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                      <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Best For:</div>
+                                      <p className="text-[10px] leading-relaxed opacity-90">{info.bestFor}</p>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          });
+                        })()}
+                      </div>
+                    </div>
+                  )}
+
                   {status !== MergeStatus.SUCCESS && activeTab === 'image-converter' && (
                     <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                       <div className="flex items-center justify-between">
                         <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Settings</label>
-                        <div className="flex items-center gap-2">
-                          <input type="checkbox" checked={generateIcons} onChange={e => setGenerateIcons(e.target.checked)} className="rounded text-indigo-600 focus:ring-indigo-500" />
+                        <div className="flex items-center gap-2 group/pwa relative">
+                          <input
+                            type="checkbox"
+                            checked={generateIcons}
+                            onChange={e => setGenerateIcons(e.target.checked)}
+                            className="rounded text-indigo-600 focus:ring-indigo-500"
+                          />
                           <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Generate PWA Icons</span>
+                          <HelpCircle size={14} className="text-slate-400 hover:text-indigo-500 transition-colors cursor-help" />
+
+                          {/* PWA Icons Tooltip */}
+                          <div className="absolute right-0 top-full mt-2 w-80 p-5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/pwa:opacity-100 group-hover/pwa:visible transition-all duration-200 z-[100] pointer-events-none">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Zap size={16} className="text-indigo-400 dark:text-indigo-600" />
+                              <div className="font-black text-sm text-indigo-400 dark:text-indigo-600">PWA Icon Set</div>
+                            </div>
+
+                            <p className="text-[11px] leading-relaxed mb-3">
+                              Progressive Web App (PWA) icons are required for installable web applications. This generates a complete icon set optimized for all devices and platforms.
+                            </p>
+
+                            <div className="pt-3 border-t border-slate-700 dark:border-slate-300 space-y-3">
+                              <div>
+                                <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-2">Generated Files:</div>
+                                <div className="space-y-1.5">
+                                  <div className="flex items-start gap-2">
+                                    <div className="w-16 h-6 bg-indigo-500/20 rounded flex items-center justify-center shrink-0">
+                                      <span className="text-[9px] font-black text-indigo-400 dark:text-indigo-600">32×32</span>
+                                    </div>
+                                    <span className="text-[10px] opacity-90 leading-tight">Favicon & browser tabs</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <div className="w-16 h-6 bg-indigo-500/20 rounded flex items-center justify-center shrink-0">
+                                      <span className="text-[9px] font-black text-indigo-400 dark:text-indigo-600">192×192</span>
+                                    </div>
+                                    <span className="text-[10px] opacity-90 leading-tight">Android home screen & splash</span>
+                                  </div>
+                                  <div className="flex items-start gap-2">
+                                    <div className="w-16 h-6 bg-indigo-500/20 rounded flex items-center justify-center shrink-0">
+                                      <span className="text-[9px] font-black text-indigo-400 dark:text-indigo-600">512×512</span>
+                                    </div>
+                                    <span className="text-[10px] opacity-90 leading-tight">iOS & high-res displays</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                <div className="text-[10px] font-bold text-amber-400 dark:text-amber-600 mb-1">Output:</div>
+                                <p className="text-[10px] opacity-90 leading-relaxed">
+                                  All 3 icons will be packaged in a ZIP file ready for your web manifest.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -1035,36 +1208,211 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
 
                         {/* Right Column: Filters & Preview */}
                         <div className="space-y-6">
-                          <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-800">
-                            <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase mb-4 block">Filters</label>
+                          <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-800 space-y-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex-1">
+                                <label className="text-xs font-black text-slate-700 dark:text-slate-200 uppercase block">Visual Filters</label>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                  Apply artistic effects or optimize for specific use cases like printing, accessibility, or web performance.
+                                </p>
+                              </div>
+                              <div className="group relative">
+                                <HelpCircle size={16} className="text-slate-400 hover:text-indigo-500 transition-colors cursor-help" />
+                                <div className="absolute right-0 top-6 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100] text-xs leading-relaxed">
+                                  <div className="font-bold mb-2">Why Use Filters?</div>
+                                  <ul className="space-y-1 text-[11px]">
+                                    <li>• Reduce file size for faster loading</li>
+                                    <li>• Improve accessibility (high contrast)</li>
+                                    <li>• Create artistic effects</li>
+                                    <li>• Optimize for print (B&W saves ink)</li>
+                                  </ul>
+                                </div>
+                              </div>
+                            </div>
+
                             <div className="grid grid-cols-2 gap-3">
-                              {Object.keys(activeFilters).map(filter => (
-                                <button
-                                  key={filter}
-                                  onClick={() => setActiveFilters(prev => ({ ...prev, [filter]: !prev[filter as keyof typeof activeFilters] }))}
-                                  className={`p-3 rounded-xl border text-xs font-bold uppercase transition-all ${activeFilters[filter as keyof typeof activeFilters]
-                                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900'
-                                    : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-400'
-                                    }`}
-                                >
-                                  {filter}
-                                </button>
-                              ))}
+                              {(() => {
+                                const filterInfo: Record<string, { label: string; description: string; useCase: string }> = {
+                                  grayscale: {
+                                    label: 'Grayscale',
+                                    description: 'Removes all color, converting the image to shades of gray (black & white).',
+                                    useCase: 'Perfect for: Printing (saves colored ink), professional documents, reducing file size, or creating a classic monochrome aesthetic.'
+                                  },
+                                  sepia: {
+                                    label: 'Sepia',
+                                    description: 'Applies a warm, brownish tone reminiscent of vintage photographs.',
+                                    useCase: 'Perfect for: Creating nostalgic or antique effects, wedding photos, historical documents, or artistic projects.'
+                                  },
+                                  invert: {
+                                    label: 'Invert',
+                                    description: 'Reverses all colors to their opposites (like a photo negative).',
+                                    useCase: 'Perfect for: High-contrast viewing, accessibility (dark mode images), creating unique artistic effects, or analyzing images.'
+                                  },
+                                  blur: {
+                                    label: 'Blur',
+                                    description: 'Softens the image by reducing sharp edges and fine details.',
+                                    useCase: 'Perfect for: Privacy (obscuring sensitive info), creating depth-of-field effects, reducing noise, or artistic backgrounds.'
+                                  }
+                                };
+
+                                return Object.keys(activeFilters).map(filter => {
+                                  const info = filterInfo[filter];
+                                  return (
+                                    <div key={filter} className="group/filter relative">
+                                      <button
+                                        onClick={() => setActiveFilters(prev => ({ ...prev, [filter]: !prev[filter as keyof typeof activeFilters] }))}
+                                        className={`w-full p-3 rounded-xl border text-xs font-bold uppercase transition-all ${activeFilters[filter as keyof typeof activeFilters]
+                                          ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900'
+                                          : 'bg-white dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                                          }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span>{info?.label || filter}</span>
+                                          <Info size={12} className="opacity-50" />
+                                        </div>
+                                      </button>
+
+                                      {/* Tooltip */}
+                                      <div className="absolute left-0 top-full mt-2 w-64 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/filter:opacity-100 group-hover/filter:visible transition-all duration-200 z-[100] pointer-events-none">
+                                        <div className="font-black text-xs mb-2 text-indigo-400 dark:text-indigo-600">{info?.label}</div>
+                                        <p className="text-[11px] leading-relaxed mb-3">{info?.description}</p>
+                                        <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                          <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Use Cases:</div>
+                                          <p className="text-[10px] leading-relaxed opacity-90">{info?.useCase}</p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                });
+                              })()}
                             </div>
                           </div>
 
-                          {/* Preview Area */}
-                          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700">
-                            <label className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4 block">Live Output Preview</label>
-                            <div className="aspect-video rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-slate-300 dark:border-slate-600 overflow-hidden flex items-center justify-center relative shadow-inner">
-                              {previewUrl ? (
-                                <img src={previewUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Preview" />
-                              ) : (
-                                <div className="text-center text-slate-400">
-                                  <ImageIcon size={32} className="mx-auto mb-2 opacity-50" />
-                                  <span className="text-xs font-bold">Preview will appear here</span>
+                          {/* Preview Area - Dual Preview */}
+                          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 space-y-4">
+                            <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">Live Preview Comparison</label>
+                            <div className="grid grid-cols-2 gap-4">
+                              {/* Source Preview */}
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Source</span>
+                                    {(() => {
+                                      const sourceFile = files[0];
+                                      const isVector = sourceFile && (
+                                        sourceFile.name.toLowerCase().endsWith('.svg') ||
+                                        sourceFile.name.toLowerCase().endsWith('.pdf')
+                                      );
+
+                                      if (isVector) {
+                                        return (
+                                          <div className="group/vector relative">
+                                            <div className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700 flex items-center gap-1 cursor-help">
+                                              <Zap size={10} className="text-purple-600 dark:text-purple-400" />
+                                              <span className="text-[8px] font-black text-purple-600 dark:text-purple-400 uppercase">Vector</span>
+                                            </div>
+
+                                            {/* Vector Explanation Tooltip */}
+                                            <div className="absolute left-0 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/vector:opacity-100 group-hover/vector:visible transition-all duration-200 z-[100] pointer-events-none">
+                                              <div className="flex items-center gap-2 mb-2">
+                                                <Zap size={14} className="text-purple-400 dark:text-purple-600" />
+                                                <div className="font-black text-xs text-purple-400 dark:text-purple-600">Vector Image</div>
+                                              </div>
+                                              <p className="text-[11px] leading-relaxed mb-3">
+                                                Vector images use mathematical equations to define shapes, lines, and colors instead of pixels. This means they can be scaled to any size without losing quality.
+                                              </p>
+                                              <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                                <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Benefits:</div>
+                                                <ul className="text-[10px] leading-relaxed opacity-90 space-y-0.5">
+                                                  <li>• Infinitely scalable (no quality loss)</li>
+                                                  <li>• Small file sizes for simple graphics</li>
+                                                  <li>• Perfect for logos, icons, and illustrations</li>
+                                                  <li>• Editable in design software</li>
+                                                </ul>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      }
+                                      return null;
+                                    })()}
+                                  </div>
+                                  {sourceDimensions && (
+                                    <span className="text-[9px] font-bold text-indigo-500 dark:text-indigo-400">
+                                      {sourceDimensions.width} × {sourceDimensions.height}
+                                    </span>
+                                  )}
                                 </div>
-                              )}
+                                <div className="aspect-square rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-slate-300 dark:border-slate-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                                  {sourceImageUrl ? (
+                                    <img src={sourceImageUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Source" />
+                                  ) : (
+                                    <div className="text-center text-slate-400">
+                                      <ImageIcon size={24} className="mx-auto mb-1 opacity-50" />
+                                      <span className="text-[10px] font-bold">Original</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Target Preview */}
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-black text-emerald-500 uppercase tracking-wider">Output</span>
+                                    {(() => {
+                                      const isVector = convFormat === 'svg' || convFormat === 'pdf';
+
+                                      if (isVector) {
+                                        return (
+                                          <div className="group/vector relative">
+                                            <div className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700 flex items-center gap-1 cursor-help">
+                                              <Zap size={10} className="text-purple-600 dark:text-purple-400" />
+                                              <span className="text-[8px] font-black text-purple-600 dark:text-purple-400 uppercase">Vector</span>
+                                            </div>
+
+                                            {/* Vector Explanation Tooltip */}
+                                            <div className="absolute right-0 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/vector:opacity-100 group-hover/vector:visible transition-all duration-200 z-[100] pointer-events-none">
+                                              <div className="flex items-center gap-2 mb-2">
+                                                <Zap size={14} className="text-purple-400 dark:text-purple-600" />
+                                                <div className="font-black text-xs text-purple-400 dark:text-purple-600">Vector Image</div>
+                                              </div>
+                                              <p className="text-[11px] leading-relaxed mb-3">
+                                                Vector images use mathematical equations to define shapes, lines, and colors instead of pixels. This means they can be scaled to any size without losing quality.
+                                              </p>
+                                              <div className="pt-2 border-t border-slate-700 dark:border-slate-300">
+                                                <div className="text-[10px] font-bold text-emerald-400 dark:text-emerald-600 mb-1">Benefits:</div>
+                                                <ul className="text-[10px] leading-relaxed opacity-90 space-y-0.5">
+                                                  <li>• Infinitely scalable (no quality loss)</li>
+                                                  <li>• Small file sizes for simple graphics</li>
+                                                  <li>• Perfect for logos, icons, and illustrations</li>
+                                                  <li>• Editable in design software</li>
+                                                </ul>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      }
+                                      return null;
+                                    })()}
+                                  </div>
+                                  {targetDimensions && (
+                                    <span className="text-[9px] font-bold text-emerald-500 dark:text-emerald-400">
+                                      {targetDimensions.width} × {targetDimensions.height}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="aspect-square rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-emerald-300 dark:border-emerald-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                                  {previewUrl ? (
+                                    <img src={previewUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Preview" />
+                                  ) : (
+                                    <div className="text-center text-slate-400">
+                                      <Zap size={24} className="mx-auto mb-1 opacity-50" />
+                                      <span className="text-[10px] font-bold">Converting...</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             </div>
 
                             {previewSize && files.length > 0 && (() => {
@@ -1438,8 +1786,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
                     'pdf-to-img',
                     'pdfa-archive',
                     'text-extract',
-                    'svg-to-img',
-                    'image-converter'
+                    'svg-to-img'
                   ].includes(activeTab) && status !== MergeStatus.SUCCESS && (
                       <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
@@ -1828,7 +2175,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'img-to-p
                     <span className="hidden sm:inline w-1 h-1 bg-slate-200 dark:bg-slate-700 rounded-full"></span>
                     <span className="flex items-center gap-1.5"><ImageIcon size={14} className="text-emerald-500" /> High Res</span>
                   </div>
-                  <span>v1.5.0</span>
+                  <span>v1.6.0</span>
                 </div>
               </div>
             </div>
