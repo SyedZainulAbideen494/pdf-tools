@@ -1633,6 +1633,16 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           // Check for encryption filter name which strongly indicates encryption
           const encryptionFilter = (pdfDoc as any)._pdfInfo?.encryptFilterName;
 
+          // Debug encryption detection
+          console.log("PDF Encryption Debug:", {
+            permFlags,
+            infoIsEncrypted: info?.IsEncrypted,
+            pdfDocIsEncrypted: (pdfDoc as any).isEncrypted,
+            _pdfInfoIsEncrypted: (pdfDoc as any)._pdfInfo?.isEncrypted,
+            encryptFilterName: encryptionFilter,
+            fingerprint: (pdfDoc as any).fingerprint
+          });
+
           // Check if document is encrypted - handle various formats of the flag
           // Using permFlags as a strong indicator if other flags are missing
           const isEncrypted = (permFlags !== undefined && permFlags !== null) ||
@@ -1641,7 +1651,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             info?.IsEncrypted === true ||
             (pdfDoc as any).isEncrypted ||
             (pdfDoc as any)._pdfInfo?.isEncrypted ||
-            !!encryptionFilter;
+            !!encryptionFilter ||
+            // Consider the file encrypted if it was loaded with a password
+            (file as any)._passwordUsedToLoad;
 
           if (isEncrypted) {
             try {
@@ -1659,7 +1671,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   documentAssembly: !!(p & 1024)
                 };
               } else {
-                // If encrypted but permission flags unavailable, assume restricted
+                // If encrypted but permission flags unavailable, usually means we have owner access or no specific restrictions
+                // However, to be safe we often assumed restricted. 
+                // But if the user removed permissions, maybe we should default to allowed?
+                // Let's stick to restricted for now but log it.
+                console.warn("Encrypted but no permissions found. Defaulting to full restrictions.");
+
                 permissions = {
                   printing: 'Not Allowed',
                   modifying: false,
@@ -1696,7 +1713,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           setHealthData(health);
         }).catch(err => console.error("Health check failed", err));
 
-        detectSteganography(file.file).then((stego) => {
+        // Pass the existing unlocked pdfDoc to avoid re-parsing errors with encrypted files
+        detectSteganography(file.file, file.file.name, pdfDoc).then((stego) => {
           setStegoData(stego);
         }).catch(err => console.error("Steganography check failed", err));
       }
@@ -2185,6 +2203,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const loadFile = useCallback(async (rawFile: File, meta: UploadedFile, password?: string) => {
     setLoading(true);
+    // Store password status on the file object for cleaner metadata detection later
+    if (password) {
+      (meta as any)._passwordUsedToLoad = true;
+    }
     setFile(meta);
     setScale(1.0);
     setRotation(0);
@@ -2496,6 +2518,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           rotation: ann.rotation,
           opacity: ann.opacity
         }));
+
+      // Check if document is heavily restricted or encrypted
+      // If encrypted and we can't easily modify it to show preview, just show the original
+      // Or if copying is not allowed, we shouldn't really generate a new modified PDF
+      const isEncrypted = metadata?.info?.IsEncrypted === 'True' || (file as any)._passwordUsedToLoad;
+
+      if (isEncrypted) {
+        // If encrypted, we likely can't use applyFullModificationsToPdf without failing on PDFDocument.load
+        // unless we had the password. Since we don't easily have the password here to pass to pdf-lib,
+        // We should just open the original file blob.
+        const url = URL.createObjectURL(file.file);
+        window.open(url, '_blank');
+        return;
+      }
 
       const newPdfBytes = await applyFullModificationsToPdf(
         file.file,
@@ -3159,9 +3195,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               {/* 6. Document Actions & Properties */}
               <div className="flex items-center gap-1 shrink-0 flex-wrap">
                 <button
+                  disabled={metadata?.permissions?.modifying === false}
                   onClick={() => handleSaveDocument(false)}
-                  className="p-2.5 bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
-                  title={t('Save and View')}
+                  className={`p-2.5 rounded-xl shadow-lg transition-all ${metadata?.permissions?.modifying === false ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 text-white shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5'}`}
+                  title={metadata?.permissions?.modifying === false ? t('Saving is restricted by document permissions') : t('Save and View')}
                 >
                   <Save size={18} />
                 </button>
@@ -3173,9 +3210,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <ExternalLink size={20} />
                 </button>
                 <button
+                  disabled={metadata?.permissions?.printing === 'Not Allowed'}
                   onClick={handlePrint}
-                  className="p-2.5 bg-slate-600 text-white rounded-xl shadow-lg shadow-slate-500/20 hover:bg-slate-700 hover:-translate-y-0.5 transition-all"
-                  title={t('Print')}
+                  className={`p-2.5 rounded-xl shadow-lg transition-all ${metadata?.permissions?.printing === 'Not Allowed' ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-slate-600 text-white shadow-slate-500/20 hover:bg-slate-700 hover:-translate-y-0.5'}`}
+                  title={metadata?.permissions?.printing === 'Not Allowed' ? t('Printing is restricted by document permissions') : t('Print')}
                 >
                   <Printer size={18} />
                 </button>
