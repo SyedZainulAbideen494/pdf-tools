@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useTransition } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize, detectSteganography, SteganographyAnalysisResult } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -12,7 +12,8 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
-  ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play
+  ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
+  Shield, AlertTriangle, Info, Microscope
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1598,21 +1599,47 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [isPresentationMode]);
   const [healthData, setHealthData] = useState<any>(null);
+  const [stegoData, setStegoData] = useState<SteganographyAnalysisResult | null>(null);
+  const [propertiesTab, setPropertiesTab] = useState<'general' | 'technical' | 'security' | 'health' | 'stego'>('general');
 
   // Load metadata when file changes
   useEffect(() => {
     if (file && pdfDoc) {
       if (pdfDoc.getMetadata) {
         pdfDoc.getMetadata().then((data: any) => {
-          setMetadata(data);
+          // Extract permissions using the same logic as pdfService.ts
+          let permissions: any = undefined;
+          try {
+            const permFlags = (pdfDoc as any)._pdfInfo?.permissions;
+            if (permFlags !== undefined) {
+              permissions = {
+                printing: permFlags & 4 ? 'Allowed' : 'Not Allowed',
+                modifying: !!(permFlags & 8),
+                copying: !!(permFlags & 16),
+                annotating: !!(permFlags & 32),
+                formFilling: !!(permFlags & 256),
+                accessibility: !!(permFlags & 512),
+                documentAssembly: !!(permFlags & 1024)
+              };
+            }
+          } catch (e) {
+            console.warn("Could not extract technical permissions", e);
+          }
+
+          setMetadata({ ...data, permissions });
         }).catch((err: any) => console.error("Error loading metadata", err));
       }
 
       // Analyze health
       if (file.file) {
+
         analyzePdfStructure(file.file).then((health) => {
           setHealthData(health);
         }).catch(err => console.error("Health check failed", err));
+
+        detectSteganography(file.file).then((stego) => {
+          setStegoData(stego);
+        }).catch(err => console.error("Steganography check failed", err));
       }
     }
   }, [file, pdfDoc]);
@@ -3960,13 +3987,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       {
         showMetadata && metadata && (
           <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200">
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200">
               {/* Header */}
               <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-700">
-                <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                  <Settings className="text-indigo-500" size={24} />
-                  {t('Document Properties')}
-                </h3>
+                <div className="flex flex-col">
+                  <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                    <Settings className="text-indigo-500" size={24} />
+                    {t('Document Properties')}
+                  </h3>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                    {file?.name}
+                  </p>
+                </div>
                 <button
                   onClick={() => setShowMetadata(false)}
                   className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-500 dark:text-slate-400"
@@ -3975,82 +4007,156 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 </button>
               </div>
 
+              {/* Tabs Navigation */}
+              <div className="flex px-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/20">
+                {[
+                  { id: 'general', label: t('General'), icon: FileText },
+                  { id: 'technical', label: t('Technical'), icon: Layout },
+                  { id: 'security', label: t('Security'), icon: EyeOff },
+                  { id: 'health', label: t('Health'), icon: Activity },
+                  { id: 'stego', label: t('Steganography'), icon: Microscope }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setPropertiesTab(tab.id as any)}
+                    className={`flex items-center gap-2 px-6 py-3.5 text-xs font-black uppercase tracking-widest border-b-2 transition-all ${propertiesTab === tab.id
+                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-800'
+                      : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50'
+                      }`}
+                  >
+                    <tab.icon size={14} />
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
               {/* Content */}
-              <div className="p-6 overflow-y-auto custom-scrollbar space-y-8">
-                {/* Basic Info */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Basic Information')}</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('File Name')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300 break-all">{file?.name}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('File Size')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{file?.size}</span>
-                    </div>
-                    <div className="col-span-1 sm:col-span-2">
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Title')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Title || '-'}</span>
-                    </div>
-                    <div className="col-span-1 sm:col-span-2">
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Author')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Author || '-'}</span>
-                    </div>
-                    <div className="col-span-1 sm:col-span-2">
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Subject')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Subject || '-'}</span>
-                    </div>
-                    <div className="col-span-1 sm:col-span-2">
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Keywords')}</span>
-                      <div className="flex flex-wrap gap-2 mt-1">
-                        {metadata.info?.Keywords ? (
-                          metadata.info.Keywords.split(/[;,]/).map((k: string, i: number) => (
-                            <span key={i} className="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">{k.trim()}</span>
-                          ))
-                        ) : '-'}
+              <div className="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0">
+                {propertiesTab === 'general' && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('File Name')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300 break-all">{file?.name}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('File Size')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{file?.size}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Page Count')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{pages.length}</span>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Title')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Title || '-'}</span>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Author')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Author || '-'}</span>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Subject')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Subject || '-'}</span>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Keywords')}</span>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {metadata.info?.Keywords ? (
+                            metadata.info.Keywords.split(/[;,]/).map((k: string, i: number) => (
+                              <span key={i} className="px-2 py-1 bg-slate-100 dark:bg-slate-700 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">{k.trim()}</span>
+                            ))
+                          ) : '-'}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* Technical Info */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Technical Details')}</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('PDF Version')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.PDFFormatVersion || '1.7'}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Page Count')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{pages.length}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Creator')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Creator || '-'}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Producer')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Producer || '-'}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Created')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.CreationDate ? new Date(metadata.info.CreationDate.substring(2).replace(/'/g, '').replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6')).toLocaleString() : '-'}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Modified')}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.ModDate ? new Date(metadata.info.ModDate.substring(2).replace(/'/g, '').replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6')).toLocaleString() : '-'}</span>
+                {propertiesTab === 'technical' && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('PDF Version')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.PDFFormatVersion || '1.7'}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Linearized')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{(metadata.info as any)?.IsLinearized ? t('Yes') : t('No')}</span>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Creator')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Creator || '-'}</span>
+                      </div>
+                      <div className="col-span-1 sm:col-span-2">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Producer')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.Producer || '-'}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Created')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.CreationDate ? new Date(metadata.info.CreationDate.substring(2).replace(/'/g, '').replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6')).toLocaleString() : '-'}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Modified')}</span>
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{metadata.info?.ModDate ? new Date(metadata.info.ModDate.substring(2).replace(/'/g, '').replace(/(....)(..)(..)(..)(..)(..)/, '$1-$2-$3T$4:$5:$6')).toLocaleString() : '-'}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* Health Info */}
-                {healthData && (
-                  <div className="space-y-6">
-                    <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('File Health Analysis')}</h4>
+                {propertiesTab === 'security' && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    {/* Permissions Section */}
+                    <div className="space-y-4">
+                      <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Document Permissions')}</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {[
+                          { label: t('Printing'), value: metadata.permissions?.printing !== 'none' && metadata.permissions?.printing !== false },
+                          { label: t('Modifying'), value: metadata.permissions?.modifying !== false },
+                          { label: t('Copying'), value: metadata.permissions?.copying !== false },
+                          { label: t('Annotating'), value: metadata.permissions?.annotating !== false },
+                          { label: t('Form Filling'), value: metadata.permissions?.formFilling !== false },
+                          { label: t('Accessibility'), value: metadata.permissions?.contentAccessibility !== false },
+                          { label: t('Document Assembly'), value: metadata.permissions?.documentAssembly !== false }
+                        ].map((perm, idx) => (
+                          <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                            <span className="text-xs font-bold text-slate-600 dark:text-slate-400">{perm.label}</span>
+                            <div className="flex items-center gap-2">
+                              {perm.value ? (
+                                <CheckCircle2 size={16} className="text-emerald-500" />
+                              ) : (
+                                <XCircle size={16} className="text-rose-500" />
+                              )}
+                              <span className={`text-[10px] font-black uppercase tracking-tighter ${perm.value ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                                {perm.value ? t('Allowed') : t('Restricted')}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
 
-                    {/* Top Status Card */}
+                    <div className="space-y-4">
+                      <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Security Method')}</h4>
+                      <div className="flex items-center gap-3 p-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800/50">
+                        <div className={`p-2 rounded-lg ${metadata.info?.IsEncrypted === 'True' ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/30' : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30'}`}>
+                          {metadata.info?.IsEncrypted === 'True' ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-white">
+                            {metadata.info?.IsEncrypted === 'True' ? t('Password Protected') : t('No Security')}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {metadata.info?.IsEncrypted === 'True' ? t('This document is encrypted and may require a password to modify.') : t('This document has no open password or restrictions.')}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {propertiesTab === 'health' && healthData && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                     <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden">
                       <div className={`absolute top-0 right-0 p-8 opacity-10 ${healthData.corruptionLevel === 'Healthy' ? 'text-emerald-500' :
                         healthData.corruptionLevel === 'Minor' ? 'text-amber-500' :
@@ -4062,7 +4168,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       <div className="relative z-10">
                         <div className="flex items-center gap-3 mb-2">
                           <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Diagnosis Report</span>
-                          <span className="text-[10px] text-slate-400">• {file?.name}</span>
                         </div>
                         <div className="flex items-center gap-4 mb-4">
                           <h2 className="text-3xl font-black text-slate-800 dark:text-white">
@@ -4085,7 +4190,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       </div>
                     </div>
 
-                    {/* Stats Cards */}
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">PDF Version</div>
@@ -4115,7 +4219,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       </div>
                     </div>
 
-                    {/* Structural Details */}
                     <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                       <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
                         <h3 className="font-bold text-sm text-slate-800 dark:text-white">Internal Structure Map</h3>
@@ -4167,6 +4270,76 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </div>
                 )}
 
+                {propertiesTab === 'stego' && stegoData && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm relative overflow-hidden">
+                      <div className={`absolute top-0 right-0 p-8 opacity-10 ${stegoData.overallRisk === 'low' ? 'text-emerald-500' :
+                        stegoData.overallRisk === 'medium' ? 'text-amber-500' :
+                          'text-rose-500'
+                        }`}>
+                        <Shield size={100} />
+                      </div>
+
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-3 mb-2">
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Steganography Scan</span>
+                        </div>
+                        <div className="flex items-center gap-4 mb-4">
+                          <h2 className="text-3xl font-black text-slate-800 dark:text-white uppercase">
+                            {stegoData.overallRisk} {t('Risk')}
+                          </h2>
+                          <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${stegoData.overallRisk === 'low' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' :
+                            stegoData.overallRisk === 'medium' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
+                              'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'
+                            }`}>
+                            {stegoData.findings.length === 0 ? t('Clean Scan') : `${stegoData.findings.length} ${t('Findings')}`}
+                          </div>
+                        </div>
+
+                        <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed max-w-lg">
+                          {stegoData.overallRisk === 'low' && "No significant steganographic patterns or hidden data areas were detected in this document."}
+                          {stegoData.overallRisk === 'medium' && "Some suspicious structural anomalies or layout patterns were found that might indicate hidden information."}
+                          {stegoData.overallRisk === 'high' && "Multiple high-confidence steganographic signatures or explicitly hidden data streams were detected."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {stegoData.findings.length > 0 ? (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 pb-1">{t('Detection Details')}</h4>
+                        {stegoData.findings.map((finding, idx) => (
+                          <div key={idx} className="flex gap-4 p-4 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-100 dark:border-slate-700/50">
+                            <div className={`mt-1 ${finding.severity === 'high' ? 'text-rose-500' : finding.severity === 'medium' ? 'text-amber-500' : 'text-blue-500'}`}>
+                              {finding.severity === 'high' ? <AlertCircle size={20} /> : finding.severity === 'medium' ? <AlertTriangle size={20} /> : <Info size={20} />}
+                            </div>
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="text-sm font-black text-slate-800 dark:text-white">{t(finding.description)}</span>
+                                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${finding.severity === 'high' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400' :
+                                  finding.severity === 'medium' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
+                                    'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+                                  }`}>
+                                  {finding.severity}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(finding.details)}</p>
+                              {finding.location && (
+                                <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 mt-2 uppercase tracking-tighter">
+                                  {t('Location')}: {finding.location}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center p-12 bg-slate-50 dark:bg-slate-900/20 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800">
+                        <CheckCircle2 size={48} className="text-emerald-500 mb-4 opacity-50" />
+                        <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">{t('No Hidden Data Detected')}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Footer */}

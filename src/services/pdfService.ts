@@ -3693,3 +3693,204 @@ export const universalImageConvert = async (
 
   return results;
 };
+
+export interface SteganographyFinding {
+  type: string;
+  severity: 'low' | 'medium' | 'high';
+  description: string;
+  details: string;
+  location?: string;
+}
+
+export interface SteganographyAnalysisResult {
+  filename: string;
+  fileSize: number;
+  pageCount: number;
+  findings: SteganographyFinding[];
+  overallRisk: 'low' | 'medium' | 'high';
+}
+
+export const detectSteganography = async (file: File | Uint8Array, fileName?: string): Promise<SteganographyAnalysisResult> => {
+  const arrayBuffer = file instanceof Uint8Array ? file.buffer : await file.arrayBuffer();
+  const uint8 = new Uint8Array(arrayBuffer);
+  const rawText = new TextDecoder('latin1').decode(uint8);
+  const findings: SteganographyFinding[] = [];
+  let pageCount = 0;
+
+  try {
+    // 1. PDF.js Analysis for Structural Components
+    let pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
+    try {
+      const pdfJsBuffer = arrayBuffer.slice(0);
+      pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(pdfJsBuffer) }).promise;
+      pageCount = pdfDoc.numPages;
+    } catch (e) {
+      console.warn('PDF.js parsing failed for stego analysis', e);
+    }
+
+    // --- Detection Functions (Internal helpers) ---
+
+    // a. Embedded Files
+    let embeddedFilesCount = 0;
+    if (pdfDoc) {
+      try {
+        const attachments = await (pdfDoc as any).getAttachments();
+        if (attachments && typeof attachments === 'object') {
+          embeddedFilesCount = Object.keys(attachments).length;
+        }
+      } catch (e) { }
+    }
+    if (embeddedFilesCount === 0) {
+      const embeddedFileMatches = rawText.match(/\/EmbeddedFile/g);
+      const filespecMatches = rawText.match(/\/Filespec/g);
+      embeddedFilesCount = Math.max(embeddedFileMatches?.length || 0, filespecMatches?.length || 0);
+    }
+    if (embeddedFilesCount > 0) {
+      findings.push({
+        type: 'embedded_files',
+        severity: 'high',
+        description: 'Embedded files detected',
+        details: `Found ${embeddedFilesCount} embedded file(s) or file specifications.`,
+        location: 'Document attachments'
+      });
+    }
+
+    // b. Unusual Objects & JavaScript
+    const unusualIssues: string[] = [];
+    if (rawText.includes('/JavaScript') || rawText.includes('/JS')) unusualIssues.push('JavaScript code detected');
+    if (rawText.includes('/Launch')) unusualIssues.push('Launch actions detected');
+    const uriMatches = rawText.match(/\/URI/g);
+    if (uriMatches && uriMatches.length > 10) unusualIssues.push(`Multiple URI references (${uriMatches.length})`);
+    if (rawText.includes('/SubmitForm')) unusualIssues.push('Form submission actions detected');
+
+    if (unusualIssues.length > 0) {
+      findings.push({
+        type: 'unusual_objects',
+        severity: unusualIssues.some(i => i.includes('JavaScript') || i.includes('Launch')) ? 'high' : 'medium',
+        description: 'Unusual PDF objects detected',
+        details: unusualIssues.join(', ')
+      });
+    }
+
+    // c. Suspicious Streams
+    const streamIssues: string[] = [];
+    const encodedStreams = rawText.match(/\/Filter\s*\[/g);
+    if (encodedStreams && encodedStreams.length > 5) streamIssues.push(`Multiple encoded streams (${encodedStreams.length})`);
+    if (rawText.includes('/ASCIIHexDecode') || rawText.includes('/ASCII85Decode')) streamIssues.push('Unusual encoding filters detected');
+    if (rawText.includes('/Crypt')) streamIssues.push('Encrypted streams detected');
+
+    if (streamIssues.length > 0) {
+      findings.push({
+        type: 'suspicious_streams',
+        severity: 'medium',
+        description: 'Suspicious data streams detected',
+        details: streamIssues.join(', ')
+      });
+    }
+
+    // d. EOF Injection
+    const lastEOFIndex = rawText.lastIndexOf('%%EOF');
+    if (lastEOFIndex !== -1) {
+      const dataAfterEOF = rawText.substring(lastEOFIndex + 5).replace(/[\s\r\n]/g, '');
+      if (dataAfterEOF.length > 10) { // Small threshold for normal trailing noise
+        const isReadable = /^[\x20-\x7E]*$/.test(dataAfterEOF.substring(0, 50));
+        findings.push({
+          type: 'eof_injection',
+          severity: 'high',
+          description: 'Data appended after EOF',
+          details: `Found ${dataAfterEOF.length} bytes of ${isReadable ? 'text' : 'binary'} data appended after the EOF marker.`,
+        });
+      }
+    }
+
+    // e. Hidden Text & Text Anomalies (Requires PDF.js)
+    if (pdfDoc) {
+      const zeroWidthPages: number[] = [];
+      const whitespacePages: number[] = [];
+      const smallTextPages: number[] = [];
+
+      for (let i = 1; i <= Math.min(pdfDoc.numPages, 20); i++) { // Sample first 20 pages for performance
+        const page = await pdfDoc.getPage(i);
+        const textContent = await page.getTextContent();
+        let hasZero = false, hasWhite = false, hasSmall = false;
+
+        textContent.items.forEach((item: any) => {
+          if (!item.str) return;
+          if (/[\u200B\u200C\u200D\uFEFF]/.test(item.str)) hasZero = true;
+          if (/[\t ]{10,}$/.test(item.str)) hasWhite = true; // High threshold for stego-like whitespace
+
+          const fontSize = item.transform ? Math.abs(item.transform[3]) : 0;
+          if (fontSize > 0 && fontSize < 1.0) hasSmall = true;
+        });
+
+        if (hasZero) zeroWidthPages.push(i);
+        if (hasWhite) whitespacePages.push(i);
+        if (hasSmall) smallTextPages.push(i);
+      }
+
+      if (zeroWidthPages.length > 0) {
+        findings.push({
+          type: 'invisible_chars',
+          severity: 'high',
+          description: 'Zero-width characters detected',
+          details: `Possible hidden data in invisible Unicode characters on pages: ${zeroWidthPages.join(', ')}`,
+        });
+      }
+      if (whitespacePages.length > 0) {
+        findings.push({
+          type: 'whitespace_stego',
+          severity: 'medium',
+          description: 'Suspicious whitespace patterns',
+          details: `Trailing whitespace patterns detected on pages: ${whitespacePages.join(', ')}`,
+        });
+      }
+      if (smallTextPages.length > 0) {
+        findings.push({
+          type: 'hidden_text',
+          severity: 'medium',
+          description: 'Miniature text detected',
+          details: `Text with near-zero font size found on pages: ${smallTextPages.join(', ')}`,
+        });
+      }
+
+      // f. Metadata Anomalies
+      try {
+        const { info } = await pdfDoc.getMetadata();
+        const meta = info as any;
+        const anomalies: string[] = [];
+        if (meta?.Producer?.includes('Steganography') || meta?.Producer?.includes('[ZW:')) anomalies.push('Steganography tool signature in Producer');
+        if (meta?.Keywords && meta.Keywords.length > 100 && /^[A-Za-z0-9+/]+=*$/.test(meta.Keywords)) anomalies.push('Base64-like data in Keywords');
+
+        if (anomalies.length > 0) {
+          findings.push({
+            type: 'metadata_anomaly',
+            severity: 'medium',
+            description: 'Unusual metadata detected',
+            details: anomalies.join(', ')
+          });
+        }
+      } catch (e) { }
+    }
+
+    const highCount = findings.filter(f => f.severity === 'high').length;
+    const medCount = findings.filter(f => f.severity === 'medium').length;
+    const overallRisk = highCount > 0 ? 'high' : medCount > 0 ? 'medium' : 'low';
+
+    return {
+      filename: fileName || (file instanceof File ? file.name : 'document.pdf'),
+      fileSize: uint8.length,
+      pageCount,
+      findings,
+      overallRisk
+    };
+  } catch (error) {
+    console.error('Steganography detection failed', error);
+    return {
+      filename: fileName || 'unknown',
+      fileSize: uint8.length,
+      pageCount: 0,
+      findings: [],
+      overallRisk: 'low'
+    };
+  }
+};
