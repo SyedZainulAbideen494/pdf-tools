@@ -23,6 +23,7 @@ import { DonateTool } from './components/tools/DonateTool';
 import { RepairTool } from './components/tools/RepairTool';
 import { SteganographyTool } from './components/tools/SteganographyTool';
 import { OCRTool } from './components/tools/OCRTool';
+import { LauncherTool } from './components/tools/LauncherTool';
 import { Footer } from './components/Footer';
 
 
@@ -107,6 +108,7 @@ export default function App() {
       [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
       [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
       [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
+      [ToolType.LAUNCHER]: t("Tool Launcher"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -133,6 +135,7 @@ export default function App() {
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
       [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
       [ToolType.IMAGE_CONVERTER]: t("Convert and resize images between any format including PNG, JPEG, WebP, SVG, and PDF with precision dimensions."),
+      [ToolType.LAUNCHER]: t("Quickly access any PDF tool from the launcher menu."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDFZaf`;
@@ -211,6 +214,9 @@ export default function App() {
       case ToolType.REPAIR: return <RepairTool />;
       case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
       case ToolType.OCR: return <OCRTool />;
+      case ToolType.LAUNCHER: return <LauncherTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
+
+
       default: return <MergeTool />;
     }
   };

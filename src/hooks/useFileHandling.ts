@@ -9,14 +9,30 @@ export const useFileHandling = (
 
     useEffect(() => {
         if ('launchQueue' in window) {
+            let isProcessing = false; // Prevent duplicate launches
+
             (window as any).launchQueue.setConsumer(async (launchParams: any) => {
+                console.log('[FileHandling] Launch queue triggered with', launchParams.files.length, 'file(s)');
+
                 if (!launchParams.files.length) {
+                    console.log('[FileHandling] No files in launch params, ignoring');
                     return;
                 }
 
+                // Prevent duplicate processing
+                if (isProcessing) {
+                    console.warn('[FileHandling] Already processing a file, ignoring duplicate launch');
+                    return;
+                }
+
+                isProcessing = true;
+
                 try {
+                    // Always use the first file only
                     const fileHandle = launchParams.files[0];
                     const file = await fileHandle.getFile();
+
+                    console.log('[FileHandling] Processing file:', file.name, 'size:', file.size);
 
                     const uploadedFile: UploadedFile = {
                         id: Math.random().toString(36).substring(7),
@@ -30,7 +46,7 @@ export const useFileHandling = (
                     const requestedMode = urlParams.get('mode');
                     const urlHash = window.location.hash.replace('#', '');
 
-
+                    console.log('[FileHandling] URL params - mode:', requestedMode, 'hash:', urlHash);
 
                     // Helper to map mode string to ToolType
                     const mapModeToTool = (mode: string | null): ToolType | null => {
@@ -62,8 +78,10 @@ export const useFileHandling = (
                     const toolFromQuery = mapModeToTool(requestedMode);
 
                     // Determine which tool to activate
-                    // Priority: 1. URL hash, 2. URL query parameter, 3. Default to viewer
-                    let targetTool = toolFromHash || toolFromQuery || ToolType.VIEW;
+                    // Priority: 1. URL hash, 2. URL query parameter, 3. Default to launcher
+                    let targetTool = toolFromHash || toolFromQuery || ToolType.LAUNCHER;
+
+                    console.log('[FileHandling] Activating tool:', targetTool);
 
                     setLaunchedFile(uploadedFile);
                     setActiveTool(targetTool);
@@ -72,9 +90,14 @@ export const useFileHandling = (
                     localStorage.setItem('pdf-zaf-active-tool', targetTool);
                     window.location.hash = targetTool.toLowerCase();
 
-                    console.log('[FileHandling] File launched:', uploadedFile.name, 'with mode:', requestedMode, 'hash:', urlHash, 'tool:', targetTool);
+                    console.log('[FileHandling] ✓ File launched successfully:', uploadedFile.name, '→', targetTool);
                 } catch (err) {
-                    console.error('[FileHandling] Error handling launched file:', err);
+                    console.error('[FileHandling] ✗ Error handling launched file:', err);
+                } finally {
+                    // Reset processing flag after a delay to allow for UI updates
+                    setTimeout(() => {
+                        isProcessing = false;
+                    }, 1000);
                 }
             });
         }

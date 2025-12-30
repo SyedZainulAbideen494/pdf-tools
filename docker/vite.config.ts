@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
         injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
         includeAssets: ['favicon.ico', 'favicon.svg', 'PDFZAF.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
+          id: '/pdfzaf',
           name: 'PDFZaf - Free & Secure PDF Tools',
           short_name: 'PDFZaf',
           description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
@@ -54,10 +55,8 @@ export default defineConfig(({ mode }) => {
           ],
           file_handlers: [
             {
-              action: base + '?mode=view#view',
-              accept: {
-                'application/pdf': ['.pdf']
-              }
+              action: base + '?mode=launcher#launcher',
+              accept: { 'application/pdf': ['.pdf'] }
             }
           ]
         },

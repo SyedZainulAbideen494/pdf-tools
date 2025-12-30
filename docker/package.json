@@ -10,7 +10,8 @@
     "build:deploy": "vite build && echo. && echo ✓ Build complete! && echo. && echo 📍 Access your app at: https://localhost/pdf-tools/ && echo. && echo ℹ️  Note: If .htaccess was modified, restart Apache manually",
     "preview": "vite preview",
     "sync-translations": "node scripts/sync-translations.js",
-    "prebuild": "npm run sync-translations"
+    "prebuild": "npm run sync-translations",
+    "pwa:reinstall": "powershell -ExecutionPolicy Bypass -File ./auto-reinstall-pwa.ps1"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.5.3",

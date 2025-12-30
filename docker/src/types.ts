@@ -57,6 +57,7 @@ export enum ToolType {
   REPAIR = 'REPAIR',
   STEGANOGRAPHY = 'STEGANOGRAPHY',
   OCR = 'OCR',
+  LAUNCHER = 'LAUNCHER',
 }
 
 export interface EmailDraftRequest {
