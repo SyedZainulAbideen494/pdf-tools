@@ -633,11 +633,37 @@ export const AnnotateTool: React.FC = () => {
 
     const loadFile = async (uploadedFile: UploadedFile) => {
         setLoading(true);
-        setFile(uploadedFile);
         try {
             const buffer = await uploadedFile.file.arrayBuffer();
             const loadingTask = pdfjsLib.getDocument({ data: buffer });
             const pdf = await loadingTask.promise;
+
+            // CHECK FOR ENCRYPTION / PROTECTION
+            let isEncrypted = false;
+            try {
+                const meta = await pdf.getMetadata();
+                const info = meta.info as any;
+                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+                isEncrypted = info?.IsEncrypted === 'True' ||
+                    info?.IsEncrypted === 'true' ||
+                    info?.IsEncrypted === true ||
+                    (pdf as any).isEncrypted ||
+                    (pdf as any)._pdfInfo?.isEncrypted ||
+                    !!encryptionFilter;
+            } catch (e) {
+                console.warn("Error checking encryption status", e);
+            }
+
+            if (isEncrypted) {
+                alert(t('Protected/Encrypted document. Please unprotect this document first.'));
+                setFile(null);
+                setPdfDoc(null);
+                setLoading(false);
+                return;
+            }
+
+            setFile(uploadedFile);
             setPdfDoc(pdf);
 
             const loadedPages = [];
@@ -648,9 +674,14 @@ export const AnnotateTool: React.FC = () => {
             setAnnotations([]);
             setUndoStack([]);
             setRedoStack([]);
-        } catch (err) {
+        } catch (err: any) {
             console.error(err);
-            alert('Error loading PDF');
+            if (err.name === 'PasswordException' || err.message?.includes('password')) {
+                alert(t('Protected/Encrypted document. Please unprotect this document first.'));
+            } else {
+                alert('Error loading PDF');
+            }
+            setFile(null);
         } finally {
             setLoading(false);
         }
