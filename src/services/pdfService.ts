@@ -1,4 +1,4 @@
-import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
 
@@ -1746,6 +1746,29 @@ export const unprotectPdf = async (
         updateMetadata: true
       });
 
+      // Clear encryption-related metadata strings that might persist in the Info dictionary
+      // These are often added by certain PDF generators and can confuse viewers if not removed
+      try {
+        const title = pdfDoc.getTitle();
+        const author = pdfDoc.getAuthor();
+        const subject = pdfDoc.getSubject();
+        const keywords = pdfDoc.getKeywords();
+        const creator = pdfDoc.getCreator();
+        const producer = pdfDoc.getProducer();
+
+        // Re-saving with pdf-lib should ideally clear encryption, but custom Info fields persist.
+        // We can't easily iterate all keys in pdf-lib without lower-level context access,
+        // but we can ensure the standard ones are handled.
+        // Actually, the most common culprit is 'IsEncrypted' string in the Info dict.
+        const infoDict = pdfDoc.context.lookup(pdfDoc.context.trailerInfo.Info);
+        if (infoDict instanceof PDFDict) {
+          infoDict.delete(PDFName.of('IsEncrypted'));
+          infoDict.delete(PDFName.of('Encrypted'));
+        }
+      } catch (e) {
+        console.debug("Optional metadata cleanup failed:", e);
+      }
+
       // Simply save without encryption - this preserves all PDF features
       const unprotectedBytes = await pdfDoc.save({
         useObjectStreams: true,
@@ -2177,20 +2200,38 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
   }
 
   // Get permissions if encrypted
-  let permissions: any = undefined;
-  if (info.IsEncrypted === 'True') {
+  let permFlags = (pdfDoc as any)._pdfInfo?.permissions;
+  if ((pdfDoc as any).getPermissions) {
     try {
-      const permFlags = (pdfDoc as any)._pdfInfo?.permissions;
-      if (permFlags !== undefined) {
+      const p = await (pdfDoc as any).getPermissions();
+      if (p !== null && p !== undefined) {
+        permFlags = Array.isArray(p) ? p[0] : (typeof p === 'number' ? p : Number(p));
+      }
+    } catch (e) { }
+  }
+
+  const isDocEncrypted = (permFlags !== undefined && permFlags !== null) ||
+    info?.IsEncrypted === 'True' ||
+    info?.IsEncrypted === 'true' ||
+    info?.IsEncrypted === true ||
+    (pdfDoc as any).isEncrypted ||
+    (pdfDoc as any)._pdfInfo?.isEncrypted ||
+    !!(pdfDoc as any)._pdfInfo?.encryptFilterName;
+
+  let permissions: any = undefined;
+  if (isDocEncrypted) {
+    try {
+      if (permFlags !== undefined && permFlags !== null) {
+        const p = Number(permFlags);
         // PDF permission flags
         permissions = {
-          printing: permFlags & 4 ? 'Allowed' : 'Not Allowed',
-          modifying: !!(permFlags & 8),
-          copying: !!(permFlags & 16),
-          annotating: !!(permFlags & 32),
-          formFilling: !!(permFlags & 256),
-          accessibility: !!(permFlags & 512),
-          documentAssembly: !!(permFlags & 1024)
+          printing: (p & 4) ? 'Allowed' : 'Not Allowed',
+          modifying: !!(p & 8),
+          copying: !!(p & 16),
+          annotating: !!(p & 32),
+          formFilling: !!(p & 256),
+          accessibility: !!(p & 512),
+          documentAssembly: !!(p & 1024)
         };
       }
     } catch (e) {
@@ -2236,8 +2277,8 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     fileSize: file.size,
 
     // Security & Permissions
-    isEncrypted: info.IsEncrypted === 'True',
-    encryptionLevel: info.IsEncrypted === 'True' ? 'AES' : undefined,
+    isEncrypted: !!isDocEncrypted,
+    encryptionLevel: isDocEncrypted ? 'AES' : undefined,
     permissions,
 
     // Content Analysis
@@ -3710,7 +3751,11 @@ export interface SteganographyAnalysisResult {
   overallRisk: 'low' | 'medium' | 'high';
 }
 
-export const detectSteganography = async (file: File | Uint8Array, fileName?: string): Promise<SteganographyAnalysisResult> => {
+export const detectSteganography = async (
+  file: File | Uint8Array,
+  fileName?: string,
+  existingPdfDoc?: pdfjsLib.PDFDocumentProxy
+): Promise<SteganographyAnalysisResult> => {
   const arrayBuffer = file instanceof Uint8Array ? file.buffer : await file.arrayBuffer();
   const uint8 = new Uint8Array(arrayBuffer);
   const rawText = new TextDecoder('latin1').decode(uint8);
@@ -3719,13 +3764,19 @@ export const detectSteganography = async (file: File | Uint8Array, fileName?: st
 
   try {
     // 1. PDF.js Analysis for Structural Components
-    let pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
-    try {
-      const pdfJsBuffer = arrayBuffer.slice(0);
-      pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(pdfJsBuffer) }).promise;
+    let pdfDoc: pdfjsLib.PDFDocumentProxy | null = existingPdfDoc || null;
+
+    if (!pdfDoc) {
+      try {
+        const pdfJsBuffer = arrayBuffer.slice(0);
+        pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(pdfJsBuffer) }).promise;
+      } catch (e) {
+        console.warn('PDF.js parsing failed for stego analysis (possibly encrypted)', e);
+      }
+    }
+
+    if (pdfDoc) {
       pageCount = pdfDoc.numPages;
-    } catch (e) {
-      console.warn('PDF.js parsing failed for stego analysis', e);
     }
 
     // --- Detection Functions (Internal helpers) ---

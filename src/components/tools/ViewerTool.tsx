@@ -19,6 +19,7 @@ import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { PasswordPromptModal } from '../PasswordPromptModal';
 
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 
@@ -1574,6 +1575,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [presDirection, setPresDirection] = useState<'next' | 'prev' | 'none'>('none');
   const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse'>('slide');
 
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordReason, setPasswordReason] = useState<'need_password' | 'wrong_password'>('need_password');
+  const [pendingLoadArgs, setPendingLoadArgs] = useState<{ rawFile: File, meta: UploadedFile } | null>(null);
+
   const [isGrayscale, setIsGrayscale] = useState(false);
   const [showMetadata, setShowMetadata] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
@@ -1606,27 +1611,81 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   useEffect(() => {
     if (file && pdfDoc) {
       if (pdfDoc.getMetadata) {
-        pdfDoc.getMetadata().then((data: any) => {
+        pdfDoc.getMetadata().then(async (data: any) => {
           // Extract permissions using the same logic as pdfService.ts
           let permissions: any = undefined;
-          try {
-            const permFlags = (pdfDoc as any)._pdfInfo?.permissions;
-            if (permFlags !== undefined) {
-              permissions = {
-                printing: permFlags & 4 ? 'Allowed' : 'Not Allowed',
-                modifying: !!(permFlags & 8),
-                copying: !!(permFlags & 16),
-                annotating: !!(permFlags & 32),
-                formFilling: !!(permFlags & 256),
-                accessibility: !!(permFlags & 512),
-                documentAssembly: !!(permFlags & 1024)
-              };
+          const info = data.info as any;
+
+          // Try to get permissions from getPermissions() if available (modern PDF.js)
+          let permFlags = (pdfDoc as any)._pdfInfo?.permissions; // Fallback to _pdfInfo
+          if (pdfDoc.getPermissions) {
+            try {
+              const p = await pdfDoc.getPermissions();
+              if (p !== null && p !== undefined) {
+                // p can be a number or an array/typed-array of one or more integers
+                permFlags = Array.isArray(p) ? p[0] : (typeof p === 'number' ? p : Number(p));
+              }
+            } catch (pErr) {
+              console.warn("getPermissions failed", pErr);
             }
-          } catch (e) {
-            console.warn("Could not extract technical permissions", e);
           }
 
-          setMetadata({ ...data, permissions });
+          // Check for encryption filter name which strongly indicates encryption
+          const encryptionFilter = (pdfDoc as any)._pdfInfo?.encryptFilterName;
+
+          // Check if document is encrypted - handle various formats of the flag
+          // Using permFlags as a strong indicator if other flags are missing
+          const isEncrypted = (permFlags !== undefined && permFlags !== null) ||
+            info?.IsEncrypted === 'True' ||
+            info?.IsEncrypted === 'true' ||
+            info?.IsEncrypted === true ||
+            (pdfDoc as any).isEncrypted ||
+            (pdfDoc as any)._pdfInfo?.isEncrypted ||
+            !!encryptionFilter;
+
+          if (isEncrypted) {
+            try {
+              if (permFlags !== undefined && permFlags !== null) {
+                // Ensure we have a number for bitwise operations
+                const p = Number(permFlags);
+
+                permissions = {
+                  printing: (p & 4) ? 'Allowed' : 'Not Allowed',
+                  modifying: !!(p & 8),
+                  copying: !!(p & 16),
+                  annotating: !!(p & 32),
+                  formFilling: !!(p & 256),
+                  accessibility: !!(p & 512),
+                  documentAssembly: !!(p & 1024)
+                };
+              } else {
+                // If encrypted but permission flags unavailable, assume restricted
+                permissions = {
+                  printing: 'Not Allowed',
+                  modifying: false,
+                  copying: false,
+                  annotating: false,
+                  formFilling: false,
+                  accessibility: false,
+                  documentAssembly: false
+                };
+              }
+            } catch (e) {
+              console.warn("Could not extract permissions from encrypted PDF", e);
+              // Assume restricted if we can't read permissions from encrypted PDF
+              permissions = {
+                printing: 'Not Allowed',
+                modifying: false,
+                copying: false,
+                annotating: false,
+                formFilling: false,
+                accessibility: false,
+                documentAssembly: false
+              };
+            }
+          }
+
+          setMetadata({ ...data, permissions, info: { ...info, IsEncrypted: isEncrypted ? 'True' : 'False' } });
         }).catch((err: any) => console.error("Error loading metadata", err));
       }
 
@@ -2112,7 +2171,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
   };
 
-  const loadFile = useCallback(async (rawFile: File, meta: UploadedFile) => {
+  const handlePasswordConfirm = (password: string) => {
+    if (pendingLoadArgs) {
+      loadFile(pendingLoadArgs.rawFile, pendingLoadArgs.meta, password);
+      setShowPasswordModal(false);
+    }
+  };
+
+  const handlePasswordCancel = () => {
+    setShowPasswordModal(false);
+    setPendingLoadArgs(null);
+  };
+
+  const loadFile = useCallback(async (rawFile: File, meta: UploadedFile, password?: string) => {
     setLoading(true);
     setFile(meta);
     setScale(1.0);
@@ -2126,7 +2197,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
     try {
       const arrayBuffer = await rawFile.arrayBuffer();
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, password });
       const pdf = await loadingTask.promise;
       setPdfDoc(pdf);
 
@@ -2168,7 +2239,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         }, 100);
       }
 
-    } catch (error) {
+    } catch (error: any) {
+      if (error.name === 'PasswordException' || error.message?.includes('password')) {
+        setPendingLoadArgs({ rawFile, meta });
+        setPasswordReason(password ? 'wrong_password' : 'need_password');
+        setShowPasswordModal(true);
+        setLoading(false);
+        return;
+      }
       console.error("Error loading PDF:", error);
       alert(t("Could not load PDF. It might be corrupted or encrypted."));
     } finally {
@@ -4111,13 +4189,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700 pb-2">{t('Document Permissions')}</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {[
-                          { label: t('Printing'), value: metadata.permissions?.printing !== 'none' && metadata.permissions?.printing !== false },
-                          { label: t('Modifying'), value: metadata.permissions?.modifying !== false },
-                          { label: t('Copying'), value: metadata.permissions?.copying !== false },
-                          { label: t('Annotating'), value: metadata.permissions?.annotating !== false },
-                          { label: t('Form Filling'), value: metadata.permissions?.formFilling !== false },
-                          { label: t('Accessibility'), value: metadata.permissions?.contentAccessibility !== false },
-                          { label: t('Document Assembly'), value: metadata.permissions?.documentAssembly !== false }
+                          { label: t('Printing'), value: metadata.permissions ? metadata.permissions.printing === 'Allowed' : true },
+                          { label: t('Modifying'), value: metadata.permissions ? metadata.permissions.modifying === true : true },
+                          { label: t('Copying'), value: metadata.permissions ? metadata.permissions.copying === true : true },
+                          { label: t('Annotating'), value: metadata.permissions ? metadata.permissions.annotating === true : true },
+                          { label: t('Form Filling'), value: metadata.permissions ? metadata.permissions.formFilling === true : true },
+                          { label: t('Accessibility'), value: metadata.permissions ? metadata.permissions.accessibility === true : true },
+                          { label: t('Document Assembly'), value: metadata.permissions ? metadata.permissions.documentAssembly === true : true }
                         ].map((perm, idx) => (
                           <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-700/50">
                             <span className="text-xs font-bold text-slate-600 dark:text-slate-400">{perm.label}</span>
@@ -4607,6 +4685,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           </div>
         )
       }
+
+      {showPasswordModal && (
+        <PasswordPromptModal
+          onConfirm={handlePasswordConfirm}
+          onCancel={handlePasswordCancel}
+          reason={passwordReason}
+        />
+      )}
     </div >
   );
 };
