@@ -715,7 +715,6 @@ export const ReorganizeTool = () => {
 
     const loadFile = async (uploadedFile: UploadedFile) => {
         setLoading(true);
-        setFile(uploadedFile);
         setPages([]);
         setSelectedIds([]);
         setPreviewPage(null);
@@ -747,6 +746,7 @@ export const ReorganizeTool = () => {
             if (isEncrypted) {
                 setShowProtectedModal(true);
                 setLoading(false);
+                setFile(null);
                 return;
             }
 
@@ -1030,6 +1030,7 @@ export const ReorganizeTool = () => {
                         </div>
                     )}
                 </div>
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>
         );
     }

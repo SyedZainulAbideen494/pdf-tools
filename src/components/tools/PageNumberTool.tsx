@@ -6,10 +6,17 @@ import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat
 import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw, Eraser, Plus, Files, File as FileIcon, CheckCircle2, Sparkles } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
+import * as pdfjsLib from 'pdfjs-dist';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+
+// Set worker
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 export const PageNumberTool = () => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
+  const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -27,8 +34,27 @@ export const PageNumberTool = () => {
   const [color, setColor] = useState<string>('#0f172a');
   const [mode, setMode] = useState<'add' | 'remove'>('add');
 
-  const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
+  const handleFilesSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
+      // Check for encryption
+      for (const uploadedFile of selectedFiles) {
+        try {
+          const arrayBuffer = await uploadedFile.file.arrayBuffer();
+          const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+          const pdf = await loadingTask.promise;
+          const metadata = await pdf.getMetadata();
+          if ((metadata.info as any)?.IsEncrypted || (pdf as any)._pdfInfo?.encryptFilterName) {
+            setShowProtectedModal(true);
+            return;
+          }
+        } catch (e: any) {
+          if (e.name === 'PasswordException' || e.message?.includes('password')) {
+            setShowProtectedModal(true);
+            return;
+          }
+        }
+      }
+
       if (activeTab === 'single') {
         setFiles([selectedFiles[0]]);
       } else {
@@ -240,6 +266,7 @@ export const PageNumberTool = () => {
             </div>
           </div>
         </div>
+        {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
       </div>
     );
   }
@@ -542,6 +569,7 @@ export const PageNumberTool = () => {
           </div>
         </div>
       </div>
+      {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
     </div>
   );
 };

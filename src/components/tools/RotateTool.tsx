@@ -923,7 +923,6 @@ export const RotateTool = () => {
 
   const loadFile = async (uploadedFile: UploadedFile) => {
     setLoading(true);
-    setFile(uploadedFile);
     setPages([]);
     setSelectedIds([]);
     setPreviewPage(null);
@@ -955,6 +954,7 @@ export const RotateTool = () => {
       if (isEncrypted) {
         setShowProtectedModal(true);
         setLoading(false);
+        setFile(null);
         return;
       }
 

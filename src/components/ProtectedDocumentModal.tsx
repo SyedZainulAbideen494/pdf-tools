@@ -9,6 +9,14 @@ interface ProtectedDocumentModalProps {
 export const ProtectedDocumentModal: React.FC<ProtectedDocumentModalProps> = ({ onClose }) => {
     const { t } = useTranslation();
 
+    React.useEffect(() => {
+        const handleEsc = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, [onClose]);
+
     return (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
             <div
