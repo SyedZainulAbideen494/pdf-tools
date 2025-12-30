@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import {
   Download,
   Loader2,
@@ -191,6 +192,7 @@ export const SplitTool = () => {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zipResult, setZipResult] = useState(false);
+  const [showProtectedModal, setShowProtectedModal] = useState(false);
 
   // Reset status when any relevant option changes to prevent stale download URLs
   useEffect(() => {
@@ -214,6 +216,31 @@ export const SplitTool = () => {
       const arrayBuffer = await file.file.arrayBuffer();
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       const pdf = await loadingTask.promise;
+
+      // Check for encryption
+      let isEncrypted = false;
+      try {
+        const meta = await pdf.getMetadata();
+        const info = meta.info as any;
+        const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+        isEncrypted = info?.IsEncrypted === 'True' ||
+          info?.IsEncrypted === 'true' ||
+          info?.IsEncrypted === true ||
+          (pdf as any).isEncrypted ||
+          (pdf as any)._pdfInfo?.isEncrypted ||
+          !!encryptionFilter;
+      } catch (e) {
+        console.warn("Encryption check failed", e);
+      }
+
+      if (isEncrypted) {
+        setShowProtectedModal(true);
+        setFile(null);
+        setLoadingThumbnails(false);
+        return;
+      }
+
       setTotalPages(pdf.numPages);
 
       // Only load a subset of thumbnails if the file is huge, for Split tool maybe just first and last of selected ranges?
@@ -244,8 +271,12 @@ export const SplitTool = () => {
       if (customRanges.length === 1 && customRanges[0].to === 1 && pdf.numPages > 1) {
         setCustomRanges([{ from: 1, to: pdf.numPages }]);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error loading thumbnails:", err);
+      if (err.name === 'PasswordException' || err.message?.includes('password')) {
+        setShowProtectedModal(true);
+        setFile(null);
+      }
     } finally {
       setLoadingThumbnails(false);
     }
@@ -583,6 +614,7 @@ export const SplitTool = () => {
             <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
           </div>
         )}
+        {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
       </div>
     );
   }
@@ -1020,6 +1052,7 @@ export const SplitTool = () => {
         </div>
 
       </div>
+      {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
     </div>
   );
 };

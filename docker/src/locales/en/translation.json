@@ -2053,6 +2053,9 @@
         "why_item2": "Control quality and file size for web optimization",
         "why_item3": "Maintain aspect ratio or set custom dimensions",
         "why_item4": "Live preview shows output before conversion",
-        "Black & White": "Black & White"
+        "Black & White": "Black & White",
+        "Protected Document": "Protected Document",
+        "Protected/Encrypted document. Please unprotect this document first.": "Protected/Encrypted document. Please unprotect this document first.",
+        "Close": "Close"
     }
 }

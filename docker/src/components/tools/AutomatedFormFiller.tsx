@@ -8,6 +8,12 @@ import { analyzeFieldsWithAI, AIFieldMapping, RECOMMENDED_MODELS, detectFieldCoo
 import { Wand2, Key, Save, Play, Download, CheckCircle2, AlertCircle, Loader2, RefreshCw, Sparkles, FolderArchive, BrainCircuit, Zap, ShieldCheck, XCircle, Eye, EyeOff, Edit3, MapPin } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ShareButtons } from '../ShareButtons';
+import * as pdfjsLib from 'pdfjs-dist';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+
+// Set up PDF.js worker - use local worker for PWA support
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 import JSZip from 'jszip';
 
@@ -22,6 +28,7 @@ export const AutomatedFormFiller = () => {
     const [formData, setFormData] = useState<Record<string, string>>({});
     const [enabledFields, setEnabledFields] = useState<Record<string, boolean>>({});
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [showProtectedModal, setShowProtectedModal] = useState(false);
     const [downloadUrls, setDownloadUrls] = useState<{ name: string, url: string, blob: Blob }[]>([]);
 
     const handleFilesSelected = async (newFiles: UploadedFile[]) => {
@@ -31,14 +38,38 @@ export const AutomatedFormFiller = () => {
 
         for (const file of newFiles) {
             try {
+                // ENCRYPTION CHECK
+                const buffer = await file.file.arrayBuffer();
+                const loadingTask = pdfjsLib.getDocument({ data: buffer });
+                const pdf = await loadingTask.promise;
+                const meta = await pdf.getMetadata();
+                const info = meta.info as any;
+                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+                const isEncrypted = info?.IsEncrypted === 'True' ||
+                    info?.IsEncrypted === 'true' ||
+                    info?.IsEncrypted === true ||
+                    (pdf as any).isEncrypted ||
+                    (pdf as any)._pdfInfo?.isEncrypted ||
+                    !!encryptionFilter;
+
+                if (isEncrypted) {
+                    setShowProtectedModal(true);
+                    return;
+                }
+
                 const fields = await getPdfFormFields(file.file);
                 if (fields.length > 0) {
                     validFiles.push(file);
                 } else {
                     rejectedFiles.push(file.name);
                 }
-            } catch (error) {
+            } catch (error: any) {
                 console.error(`Error checking fields in ${file.name}:`, error);
+                if (error.name === 'PasswordException' || error.message?.includes('password')) {
+                    setShowProtectedModal(true);
+                    return;
+                }
                 rejectedFiles.push(file.name);
             }
         }
@@ -544,6 +575,7 @@ export const AutomatedFormFiller = () => {
                         </div>
                     </div>
                 </div>
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>
         );
     }

@@ -8,6 +8,12 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import * as pdfjsLib from 'pdfjs-dist';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+
+// Set up PDF.js worker - use local worker for PWA support
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 /**
  * DigitalCertSignTool allows users to cryptographically sign a PDF 
@@ -25,8 +31,37 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
     const [progress, setProgress] = useState(0);
     const [status, setStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
     const [errorMessage, setErrorMessage] = useState('');
+    const [showProtectedModal, setShowProtectedModal] = useState(false);
 
-    const handlePdfSelected = (files: UploadedFile[]) => {
+    const handlePdfSelected = async (files: UploadedFile[]) => {
+        // ENCRYPTION CHECK
+        for (const uploadedFile of files) {
+            try {
+                const buffer = await uploadedFile.file.arrayBuffer();
+                const loadingTask = pdfjsLib.getDocument({ data: buffer });
+                const pdf = await loadingTask.promise;
+                const meta = await pdf.getMetadata();
+                const info = meta.info as any;
+                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+                const isEncrypted = info?.IsEncrypted === 'True' ||
+                    info?.IsEncrypted === 'true' ||
+                    info?.IsEncrypted === true ||
+                    (pdf as any).isEncrypted ||
+                    (pdf as any)._pdfInfo?.isEncrypted ||
+                    !!encryptionFilter;
+
+                if (isEncrypted) {
+                    setShowProtectedModal(true);
+                    return;
+                }
+            } catch (e: any) {
+                if (e.name === 'PasswordException' || e.message?.includes('password')) {
+                    setShowProtectedModal(true);
+                    return;
+                }
+            }
+        }
         setPdfFiles(prev => [...prev, ...files]);
     };
 
@@ -266,6 +301,7 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
                         </div>
                     )}
                 </div>
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>
         );
     }

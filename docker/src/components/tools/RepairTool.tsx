@@ -10,12 +10,19 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
+import * as pdfjsLib from 'pdfjs-dist';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+
+// Set worker
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 type Tab = 'repair' | 'analyze' | 'corrupt';
 
 export const RepairTool = () => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<Tab>('repair');
+    const [showProtectedModal, setShowProtectedModal] = useState(false);
     const [files, setFiles] = useState<UploadedFile[]>([]);
 
     // Repair State
@@ -62,7 +69,26 @@ export const RepairTool = () => {
         }
     }, [activeTab, files]);
 
-    const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
+    const handleFilesSelected = async (selectedFiles: UploadedFile[]) => {
+        // Check for encryption
+        for (const uploadedFile of selectedFiles) {
+            try {
+                const arrayBuffer = await uploadedFile.file.arrayBuffer();
+                const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+                const pdf = await loadingTask.promise;
+                const metadata = await pdf.getMetadata();
+                if ((metadata.info as any)?.IsEncrypted || (pdf as any)._pdfInfo?.encryptFilterName) {
+                    setShowProtectedModal(true);
+                    return;
+                }
+            } catch (e: any) {
+                if (e.name === 'PasswordException' || e.message?.includes('password')) {
+                    setShowProtectedModal(true);
+                    return;
+                }
+            }
+        }
+
         setFiles(prev => [...prev, ...selectedFiles]);
 
         if (activeTab === 'analyze') {
@@ -629,6 +655,7 @@ export const RepairTool = () => {
                         </div>
                     )}
                 </div>
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>
         );
     }
@@ -942,6 +969,7 @@ export const RepairTool = () => {
                     </div>
                 </div>
             </div>
+            {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         </div>
     );
 };

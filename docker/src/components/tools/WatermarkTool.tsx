@@ -6,9 +6,16 @@ import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, Shiel
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
+import * as pdfjsLib from 'pdfjs-dist';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+
+// Set worker
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 export const WatermarkTool = () => {
   const { t } = useTranslation();
+  const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -46,8 +53,27 @@ export const WatermarkTool = () => {
     { value: 'diagonal' as WatermarkStyle, label: t('Banner'), icon: Slash, desc: t('Diagonal overlay') },
   ];
 
-  const handleFileSelected = (uploadedFiles: UploadedFile[]) => {
+  const handleFileSelected = async (uploadedFiles: UploadedFile[]) => {
     if (uploadedFiles.length > 0) {
+      // Check for encryption
+      for (const uploadedFile of uploadedFiles) {
+        try {
+          const arrayBuffer = await uploadedFile.file.arrayBuffer();
+          const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+          const pdf = await loadingTask.promise;
+          const metadata = await pdf.getMetadata();
+          if ((metadata.info as any)?.IsEncrypted || (pdf as any)._pdfInfo?.encryptFilterName) {
+            setShowProtectedModal(true);
+            return;
+          }
+        } catch (e: any) {
+          if (e.name === 'PasswordException' || e.message?.includes('password')) {
+            setShowProtectedModal(true);
+            return;
+          }
+        }
+      }
+
       setFiles(uploadedFiles);
       setStatus(MergeStatus.IDLE);
       setDownloadUrl(null);
@@ -242,6 +268,7 @@ export const WatermarkTool = () => {
             </div>
           </div>
         </div>
+        {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
       </div>
     );
   }
@@ -585,6 +612,7 @@ export const WatermarkTool = () => {
           </div>
         </div>
       </div>
+      {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
     </div>
   );
 };

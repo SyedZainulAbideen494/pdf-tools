@@ -60,6 +60,12 @@ import {
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import * as pdfjsLib from 'pdfjs-dist';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+
+// Set up PDF.js worker - use local worker for PWA support
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter';
 
@@ -80,6 +86,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
     setActiveTabInternal(tab);
   };
   const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadName, setDownloadName] = useState<string>('');
@@ -132,8 +139,39 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
   const [metaCreator, setMetaCreator] = useState<string>('');
   const [metaProducer, setMetaProducer] = useState<string>('');
 
-  const handleFilesSelected = (selectedFiles: UploadedFile[]) => {
+  const handleFilesSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
+      // ENCRYPTION CHECK for PDF inputs
+      for (const uploadedFile of selectedFiles) {
+        if (uploadedFile.name.toLowerCase().endsWith('.pdf')) {
+          try {
+            const buffer = await uploadedFile.file.arrayBuffer();
+            const loadingTask = pdfjsLib.getDocument({ data: buffer });
+            const pdf = await loadingTask.promise;
+            const meta = await pdf.getMetadata();
+            const info = meta.info as any;
+            const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+            const isEncrypted = info?.IsEncrypted === 'True' ||
+              info?.IsEncrypted === 'true' ||
+              info?.IsEncrypted === true ||
+              (pdf as any).isEncrypted ||
+              (pdf as any)._pdfInfo?.isEncrypted ||
+              !!encryptionFilter;
+
+            if (isEncrypted) {
+              setShowProtectedModal(true);
+              return;
+            }
+          } catch (e: any) {
+            if (e.name === 'PasswordException' || e.message?.includes('password')) {
+              setShowProtectedModal(true);
+              return;
+            }
+          }
+        }
+      }
+
       if (activeTab === 'img-to-pdf' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img' || activeTab === 'image-converter') {
         // Batch mode: allow multiple files
         setFiles(prev => [...prev, ...selectedFiles]);
@@ -2184,7 +2222,12 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
 
         </div>
       </div>
-    </div >
+      {showProtectedModal && (
+        <ProtectedDocumentModal
+          onClose={() => setShowProtectedModal(false)}
+        />
+      )}
+    </div>
   );
 };
 

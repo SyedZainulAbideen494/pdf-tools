@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { preprocessCanvasAdvanced } from './OCRPreprocessing';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 
 // Set worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -124,6 +125,7 @@ export const OCRTool = () => {
     const [pageResults, setPageResults] = useState<PageResult[]>([]);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const cancelRef = useRef(false);
+    const [showProtectedModal, setShowProtectedModal] = useState(false);
 
     // Time estimation tracking
     const [startTime, setStartTime] = useState<number | null>(null);
@@ -189,6 +191,25 @@ export const OCRTool = () => {
                 const arrayBuffer = await uploadedFile.file.arrayBuffer();
                 const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
                 const pdf = await loadingTask.promise;
+
+                // ENCRYPTION CHECK
+                const meta = await pdf.getMetadata();
+                const info = meta.info as any;
+                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+                const isEncrypted = info?.IsEncrypted === 'True' ||
+                    info?.IsEncrypted === 'true' ||
+                    info?.IsEncrypted === true ||
+                    (pdf as any).isEncrypted ||
+                    (pdf as any)._pdfInfo?.isEncrypted ||
+                    !!encryptionFilter;
+
+                if (isEncrypted) {
+                    setShowProtectedModal(true);
+                    setFile(null); // Clear file
+                    return;
+                }
+
                 const numPages = pdf.numPages;
                 setTotalPages(numPages);
 
@@ -226,8 +247,13 @@ export const OCRTool = () => {
                 }
 
                 setPageResults(results);
-            } catch (error) {
+            } catch (error: any) {
                 console.error("Error loading PDF:", error);
+                if (error.name === 'PasswordException' || error.message?.includes('password')) {
+                    setShowProtectedModal(true);
+                    setFile(null);
+                    return;
+                }
                 alert("Failed to load PDF.");
             }
         }
@@ -1169,6 +1195,7 @@ export const OCRTool = () => {
                 .dark .ocr-content b, .dark .ocr-content strong { color: #f1f5f9; }
                 .ocr_line { line-height: 1.8; }
             ` }} />
+            {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         </div>
     );
 };

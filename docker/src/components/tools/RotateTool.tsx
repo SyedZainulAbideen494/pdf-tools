@@ -57,6 +57,7 @@ import {
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 
 // Set worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -847,6 +848,7 @@ export const RotateTool = () => {
   const [ocrDPI, setOcrDPI] = useState<number>(2.0); // 1.0 = normal, 2.0 = high, 3.0 = ultra
   const [ocrPreprocessing, setOcrPreprocessing] = useState<'normal' | 'aggressive'>('normal');
   const [useCharacterWhitelist, setUseCharacterWhitelist] = useState(true);
+  const [showProtectedModal, setShowProtectedModal] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -921,7 +923,6 @@ export const RotateTool = () => {
 
   const loadFile = async (uploadedFile: UploadedFile) => {
     setLoading(true);
-    setFile(uploadedFile);
     setPages([]);
     setSelectedIds([]);
     setPreviewPage(null);
@@ -932,6 +933,32 @@ export const RotateTool = () => {
       const arrayBuffer = await uploadedFile.file.arrayBuffer();
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       const pdf = await loadingTask.promise;
+
+      // ENCRYPTION CHECK
+      let isEncrypted = false;
+      try {
+        const meta = await pdf.getMetadata();
+        const info = meta.info as any;
+        const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+        isEncrypted = info?.IsEncrypted === 'True' ||
+          info?.IsEncrypted === 'true' ||
+          info?.IsEncrypted === true ||
+          (pdf as any).isEncrypted ||
+          (pdf as any)._pdfInfo?.isEncrypted ||
+          !!encryptionFilter;
+      } catch (e) {
+        console.warn("Error checking encryption:", e);
+      }
+
+      if (isEncrypted) {
+        setShowProtectedModal(true);
+        setLoading(false);
+        setFile(null);
+        return;
+      }
+
+      setFile(uploadedFile);
 
       const pageItems: PageItem[] = [];
 
@@ -962,9 +989,14 @@ export const RotateTool = () => {
       }
 
       setPages(pageItems);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error loading PDF:", error);
-      alert("Failed to load PDF.");
+      if (error.name === 'PasswordException' || error.message?.includes('password')) {
+        setShowProtectedModal(true);
+      } else {
+        alert("Failed to load PDF.");
+      }
+      setFile(null);
     } finally {
       setLoading(false);
     }
@@ -2006,6 +2038,7 @@ export const RotateTool = () => {
             </div>
           )}
         </div>
+        {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
       </div>
     );
   }
@@ -3007,6 +3040,7 @@ Click the settings button to adjust thresholds.`}
           </div>
         </>
       )}
+      {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
     </div>
   );
 };
