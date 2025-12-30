@@ -13,7 +13,7 @@ import {
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
-  Shield, AlertTriangle, Info, Microscope
+  Shield, AlertTriangle, Info, Microscope, Zap
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1573,7 +1573,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [presentationScale, setPresentationScale] = useState(1.0);
   const [isPresTransitioning, setIsPresTransitioning] = useState(false);
   const [presDirection, setPresDirection] = useState<'next' | 'prev' | 'none'>('none');
-  const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse'>('slide');
+  const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse' | 'wipe' | 'door' | 'iris' | 'prism' | 'scatter' | 'ghost' | 'pixelate' | 'dissolve' | 'flash' | 'vortex' | 'ripple' | 'curtain' | 'unfold' | 'shrink' | 'expand' | 'swing' | 'wobble' | 'heartbeat' | 'jello' | 'tada'>('slide');
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordReason, setPasswordReason] = useState<'need_password' | 'wrong_password'>('need_password');
@@ -1951,6 +1951,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     // Update displayed page with a significant delay to ensure stability (as requested by USER)
     setTimeout(() => {
       setDisplayedPage(nextIdx);
+      setPageInput((nextIdx + 1).toString());
     }, 2000);
 
     setTimeout(() => {
@@ -4700,31 +4701,57 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         isPresentationMode && (
           <div
             ref={presentationContainerRef}
-            className="fixed inset-0 z-[200] bg-black flex flex-col items-center justify-center animate-in fade-in zoom-in-95 duration-500 overflow-hidden select-none cursor-none"
+            onMouseMove={handleMouseMove}
+            className={`fixed inset-0 z-[200] bg-black flex flex-col items-center justify-center animate-in fade-in zoom-in-95 duration-500 overflow-hidden select-none ${showControls ? 'cursor-default' : 'cursor-none'}`}
           >
-            <div className="absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none">
+            <div className={`absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none transition-all duration-500 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-8'}`}>
               <div className="flex items-center gap-3">
-                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[140px]">
+                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[140px] pointer-events-auto">
                   <span className="text-white/50 mr-2">{t('Page')}</span>
-                  <div className="relative flex items-center justify-center w-[3ch] font-mono tabular-nums">
-                    <span key={displayedPage} className="animate-in fade-in slide-in-from-bottom-1 duration-300">
-                      {displayedPage + 1}
-                    </span>
+                  <div className="relative flex items-center justify-center">
+                    <input
+                      type="text"
+                      value={pageInput}
+                      onChange={(e) => setPageInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const targetPage = parseInt(pageInput) - 1;
+                          if (!isNaN(targetPage) && targetPage >= 0 && targetPage < pages.length) {
+                            handlePresPageChange('none', targetPage);
+                          }
+                        }
+                        e.stopPropagation();
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      className="w-10 bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-center font-mono tabular-nums text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all text-sm"
+                    />
                   </div>
                   <span className="text-white/20 mx-2">/</span>
                   <span className="font-mono tabular-nums text-white/50 w-[3ch] text-center">{pages.length}</span>
                 </div>
 
-                <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto overflow-x-auto max-w-[40vw] sm:max-w-none no-scrollbar">
-                  {(['fade', 'slide', 'zoom', 'flip', 'cube', 'shuffle', 'spin', 'bounce', 'reveal', 'glitch', 'skew', 'perspective', 'fly', 'stack', 'blur', 'spiral', 'elastic', 'fan', 'pulse'] as const).map((effect) => (
-                    <button
-                      key={effect}
-                      onClick={() => setPresTransition(effect)}
-                      className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-tighter transition-all whitespace-nowrap ${presTransition === effect ? 'bg-indigo-600 text-white shadow-lg' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
+                <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-2 shadow-2xl pointer-events-auto">
+                  <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-full">
+                    <Zap size={14} className="text-indigo-400" />
+                    <select
+                      value={presTransition}
+                      onChange={(e) => setPresTransition(e.target.value as any)}
+                      className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none cursor-pointer pr-4 hover:text-indigo-300 transition-colors appearance-none"
                     >
-                      {effect}
-                    </button>
-                  ))}
+                      <optgroup label="Standard" className="bg-slate-900 text-white">
+                        {['fade', 'slide', 'zoom', 'flip', 'cube'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                      <optgroup label="Dynamic" className="bg-slate-900 text-white">
+                        {['shuffle', 'spin', 'bounce', 'reveal', 'glitch', 'skew'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                      <optgroup label="3D & Space" className="bg-slate-900 text-white">
+                        {['perspective', 'fly', 'stack', 'blur', 'spiral', 'elastic', 'fan', 'pulse'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                      <optgroup label="New Effects" className="bg-slate-900 text-white">
+                        {['wipe', 'door', 'iris', 'prism', 'scatter', 'ghost', 'pixelate', 'dissolve', 'flash', 'vortex', 'ripple', 'curtain', 'unfold', 'shrink', 'expand', 'swing', 'wobble', 'heartbeat', 'jello', 'tada'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
@@ -4852,14 +4879,37 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                                   presTransition === 'elastic' ? 'scale(1.2) translateY(30px)' :
                                                     presTransition === 'fan' ? `rotate(${presDirection === 'next' ? '90deg' : '-90deg'})` :
                                                       presTransition === 'pulse' ? 'scale(1.1) rotate(2deg)' :
-                                                        'scale(0.95)')
+                                                        presTransition === 'wipe' ? `translateX(${presDirection === 'next' ? '100%' : '-100%'}) scale(0.95)` :
+                                                          presTransition === 'door' ? 'rotateY(90deg) scale(0.5)' :
+                                                            presTransition === 'iris' ? 'scale(0) perspective(1000px) rotateX(20deg)' :
+                                                              presTransition === 'prism' ? `rotateY(${presDirection === 'next' ? '45deg' : '-45deg'}) translateZ(400px) scale(0.6)` :
+                                                                presTransition === 'scatter' ? 'translate(100px, 100px) rotate(45deg) scale(0)' :
+                                                                  presTransition === 'ghost' ? 'translateY(-50px) scale(0.9) brightness(2)' :
+                                                                    presTransition === 'pixelate' ? 'blur(40px) contrast(0.5) scale(0.8)' :
+                                                                      presTransition === 'dissolve' ? 'scale(1.1) blur(10px) contrast(0)' :
+                                                                        presTransition === 'flash' ? 'brightness(5) scale(1.05)' :
+                                                                          presTransition === 'vortex' ? 'rotate(-1080deg) scale(0)' :
+                                                                            presTransition === 'ripple' ? 'scale(1.2) translateY(20px) rotate(2deg)' :
+                                                                              presTransition === 'curtain' ? 'scaleX(0) scaleY(1.1)' :
+                                                                                presTransition === 'unfold' ? 'rotateX(-90deg) translateZ(200px)' :
+                                                                                  presTransition === 'shrink' ? 'scale(0.1)' :
+                                                                                    presTransition === 'expand' ? 'scale(2)' :
+                                                                                      presTransition === 'swing' ? 'rotate(15deg)' :
+                                                                                        presTransition === 'wobble' ? 'translateX(-25%) rotate(-5deg)' :
+                                                                                          presTransition === 'heartbeat' ? 'scale(1.15)' :
+                                                                                            presTransition === 'jello' ? 'skewX(-12deg) skewY(-12deg)' :
+                                                                                              presTransition === 'tada' ? 'scale(1.1) rotate(3deg)' :
+                                                                                                'scale(0.95)')
                     : 'translateX(0) scale(1) rotate(0deg) rotateY(0deg) translateY(0) rotateX(0deg) translateZ(0) skew(0)',
                   filter: isPresTransitioning
                     ? (presTransition === 'glitch' ? 'hue-rotate(90deg) contrast(200%) saturate(200%)' :
                       presTransition === 'reveal' ? 'blur(30px) grayscale(100%)' :
                         presTransition === 'blur' ? 'blur(50px) brightness(1.5)' :
                           presTransition === 'spiral' ? 'hue-rotate(180deg) blur(20px)' :
-                            'blur(15px)')
+                            presTransition === 'flash' ? 'brightness(10)' :
+                              presTransition === 'pixelate' ? 'blur(20px) contrast(200%)' :
+                                presTransition === 'dissolve' ? 'opacity(0) blur(20px)' :
+                                  'blur(15px)')
                     : 'blur(0) hue-rotate(0deg) contrast(100%) saturate(100%)',
                   transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
