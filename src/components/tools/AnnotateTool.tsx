@@ -58,8 +58,11 @@ import {
     PanelRight,
     Sparkles,
     RefreshCw,
+    RefreshCcw,
     EyeOff,
-    Layers
+    Layers,
+    StretchHorizontal,
+    Scan
 } from 'lucide-react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -1994,7 +1997,7 @@ export const AnnotateTool: React.FC = () => {
                                 className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all"
                                 title="Zoom Out"
                             >
-                                <ZoomOut size={16} />
+                                <ZoomOut size={14} />
                             </button>
                             <div className="flex items-center gap-2 min-w-[100px]">
                                 <input
@@ -2008,25 +2011,38 @@ export const AnnotateTool: React.FC = () => {
                                 className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all"
                                 title="Zoom In"
                             >
-                                <ZoomIn size={16} />
+                                <ZoomIn size={14} />
                             </button>
+                            <div className="flex items-center px-1 min-w-[3rem] justify-center">
+                                <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 tabular-nums uppercase tracking-tighter">
+                                    {Math.round(scale * 100)}%
+                                </span>
+                            </div>
                             <div className="h-4 w-[1px] bg-slate-100 dark:bg-slate-700 mx-1" />
                             <div className="flex items-center gap-1">
                                 <button
+                                    onClick={() => setScale(1.0)}
+                                    className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all"
+                                    title={t('Reset Zoom')}
+                                >
+                                    <RefreshCcw size={16} />
+                                </button>
+                                <div className="h-4 w-[1px] bg-slate-100 dark:bg-slate-700 mx-1" />
+                                <button
                                     onClick={fitToWidth}
                                     className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all flex items-center gap-1"
-                                    title="Fit to Width"
+                                    title={t('Fit to Width')}
                                 >
-                                    <Maximize size={14} />
-                                    <span className="text-[10px] font-black uppercase tracking-tighter hidden xl:inline">Width</span>
+                                    <StretchHorizontal size={16} />
+                                    <span className="text-[10px] font-black uppercase tracking-tighter hidden xl:inline">{t('Width')}</span>
                                 </button>
                                 <button
                                     onClick={fitToPage}
                                     className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all flex items-center gap-1"
-                                    title="Fit to Page"
+                                    title={t('Fit to Page')}
                                 >
-                                    <Minimize size={14} />
-                                    <span className="text-[10px] font-black uppercase tracking-tighter hidden xl:inline">Page</span>
+                                    <Scan size={16} />
+                                    <span className="text-[10px] font-black uppercase tracking-tighter hidden xl:inline">{t('Page')}</span>
                                 </button>
                                 <button
                                     onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)}
@@ -2037,9 +2053,6 @@ export const AnnotateTool: React.FC = () => {
                                     <span className="text-[10px] font-black uppercase tracking-tighter hidden xl:inline">Props</span>
                                 </button>
                             </div>
-                            <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 w-10 text-center uppercase tracking-tighter">
-                                {Math.round(scale * 100)}%
-                            </span>
                         </div>
 
                         <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
