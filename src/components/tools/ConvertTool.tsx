@@ -310,17 +310,53 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
         });
         if (results.length > 0 && !isCancelled) {
           const url = URL.createObjectURL(results[0].blob);
-          setPreviewUrl(url);
           setPreviewSize(results[0].blob.size);
 
-          // Load target image to get dimensions
-          const targetImg = new Image();
-          targetImg.onload = () => {
-            if (!isCancelled) {
-              setTargetDimensions({ width: targetImg.width, height: targetImg.height });
+          // Handle PDF output format differently
+          if (convFormat === 'pdf') {
+            try {
+              const arrayBuffer = await results[0].blob.arrayBuffer();
+              const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+              const pdf = await loadingTask.promise;
+              const page = await pdf.getPage(1);
+
+              const viewport = page.getViewport({ scale: 2 });
+              const canvas = document.createElement('canvas');
+              const context = canvas.getContext('2d');
+
+              if (!context) return;
+
+              canvas.width = viewport.width;
+              canvas.height = viewport.height;
+
+              await page.render({
+                canvasContext: context,
+                viewport: viewport
+              }).promise;
+
+              if (isCancelled) return;
+
+              canvas.toBlob((blob) => {
+                if (blob && !isCancelled) {
+                  const previewBlobUrl = URL.createObjectURL(blob);
+                  setPreviewUrl(previewBlobUrl);
+                  setTargetDimensions({ width: viewport.width / 2, height: viewport.height / 2 });
+                }
+              }, 'image/png');
+            } catch (err) {
+              console.error("Failed to render PDF output preview", err);
             }
-          };
-          targetImg.src = url;
+          } else {
+            // For image formats, load as Image
+            setPreviewUrl(url);
+            const targetImg = new Image();
+            targetImg.onload = () => {
+              if (!isCancelled) {
+                setTargetDimensions({ width: targetImg.width, height: targetImg.height });
+              }
+            };
+            targetImg.src = url;
+          }
         }
       } catch (err) {
         console.error("Preview generation failed", err);
@@ -1073,18 +1109,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                             { id: 'ico', label: 'ICO', icon: Images, color: 'emerald' },
                           ].map((fmt, index) => {
                             const info = formatInfo[fmt.id];
-                            // Determine tooltip position based on index and responsive breakpoints
-                            // Grid: 2-col (sm), 3-col (md), 5-col (lg)
-                            // Always right-align: PDF (4), ICO (5)
-                            // Always left-align: PNG (0), JPEG (1)
-                            // Context-aware: WebP (2), SVG (3)
-                            const isAlwaysRight = index >= 4; // PDF, ICO
-                            const isAlwaysLeft = index <= 1;  // PNG, JPEG
-                            const tooltipPositionClass = isAlwaysRight
-                              ? 'right-0'
-                              : isAlwaysLeft
-                                ? 'left-0'
-                                : 'left-1/2 -translate-x-1/2'; // WebP, SVG - centered
+                            // Use left-aligned tooltips for all formats to prevent overflow
+                            const tooltipPositionClass = 'left-0';
 
 
                             return (
@@ -1101,7 +1127,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                                 </button>
 
                                 {/* Format Tooltip */}
-                                <div className={`absolute ${tooltipPositionClass} top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/format:opacity-100 group-hover/format:visible transition-all duration-200 z-[9999] pointer-events-none`}>
+                                <div className={`absolute ${tooltipPositionClass} top-full mt-2 min-w-64 max-w-xs p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/format:opacity-100 group-hover/format:visible transition-all duration-200 z-[9999] pointer-events-none`}>
                                   <div className={`font-black text-xs mb-2 text-${fmt.color}-400 dark:text-${fmt.color}-600`}>{fmt.label}</div>
                                   <p className="text-[11px] leading-relaxed mb-3">{info.description}</p>
 
