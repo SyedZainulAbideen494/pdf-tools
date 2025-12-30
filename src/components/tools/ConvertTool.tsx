@@ -1029,7 +1029,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                   {status !== MergeStatus.SUCCESS && activeTab === 'image-converter' && (
                     <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                       <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('convert_tool.target_format')}</label>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 overflow-visible">
                         {(() => {
                           const formatInfo: Record<string, { description: string; properties: string[]; bestFor: string }> = {
                             png: {
@@ -1071,8 +1071,22 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                             { id: 'svg', label: 'SVG', icon: FileCode, color: 'purple' },
                             { id: 'pdf', label: 'PDF', icon: FileText, color: 'rose' },
                             { id: 'ico', label: 'ICO', icon: Images, color: 'emerald' },
-                          ].map((fmt) => {
+                          ].map((fmt, index) => {
                             const info = formatInfo[fmt.id];
+                            // Determine tooltip position based on index and responsive breakpoints
+                            // Grid: 2-col (sm), 3-col (md), 5-col (lg)
+                            // Always right-align: PDF (4), ICO (5)
+                            // Always left-align: PNG (0), JPEG (1)
+                            // Context-aware: WebP (2), SVG (3)
+                            const isAlwaysRight = index >= 4; // PDF, ICO
+                            const isAlwaysLeft = index <= 1;  // PNG, JPEG
+                            const tooltipPositionClass = isAlwaysRight
+                              ? 'right-0'
+                              : isAlwaysLeft
+                                ? 'left-0'
+                                : 'left-1/2 -translate-x-1/2'; // WebP, SVG - centered
+
+
                             return (
                               <div key={fmt.id} className="group/format relative">
                                 <button
@@ -1087,7 +1101,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                                 </button>
 
                                 {/* Format Tooltip */}
-                                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/format:opacity-100 group-hover/format:visible transition-all duration-200 z-[100] pointer-events-none">
+                                <div className={`absolute ${tooltipPositionClass} top-full mt-2 w-72 p-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-2xl opacity-0 invisible group-hover/format:opacity-100 group-hover/format:visible transition-all duration-200 z-[9999] pointer-events-none`}>
                                   <div className={`font-black text-xs mb-2 text-${fmt.color}-400 dark:text-${fmt.color}-600`}>{fmt.label}</div>
                                   <p className="text-[11px] leading-relaxed mb-3">{info.description}</p>
 
@@ -2307,13 +2321,13 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
 
 
         </div>
-      </div>
+      </div >
       {showProtectedModal && (
         <ProtectedDocumentModal
           onClose={() => setShowProtectedModal(false)}
         />
       )}
-    </div>
+    </div >
   );
 };
 
