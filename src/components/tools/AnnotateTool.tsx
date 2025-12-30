@@ -70,6 +70,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 
 // Set up PDF.js worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -517,6 +518,7 @@ export const AnnotateTool: React.FC = () => {
     const [searchHighlights, setSearchHighlights] = useState<SearchHighlight[]>([]);
     const [currentSearchIndex, setCurrentSearchIndex] = useState(-1);
     const [isSearching, setIsSearching] = useState(false);
+    const [showProtectedModal, setShowProtectedModal] = useState(false);
 
     const rgbToHex = (r: number, g: number, b: number) => {
         return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
@@ -656,7 +658,7 @@ export const AnnotateTool: React.FC = () => {
             }
 
             if (isEncrypted) {
-                alert(t('Protected/Encrypted document. Please unprotect this document first.'));
+                setShowProtectedModal(true);
                 setFile(null);
                 setPdfDoc(null);
                 setLoading(false);
@@ -677,7 +679,7 @@ export const AnnotateTool: React.FC = () => {
         } catch (err: any) {
             console.error(err);
             if (err.name === 'PasswordException' || err.message?.includes('password')) {
-                alert(t('Protected/Encrypted document. Please unprotect this document first.'));
+                setShowProtectedModal(true);
             } else {
                 alert('Error loading PDF');
             }
@@ -2074,6 +2076,7 @@ export const AnnotateTool: React.FC = () => {
                         </div>
                     )}
                 </div>
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>
         );
     }
@@ -3836,6 +3839,7 @@ export const AnnotateTool: React.FC = () => {
                         </div>
                     )
                 }
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div >
         </>
     );
@@ -4101,6 +4105,7 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                     </button>
                 </div>
             </div>
+
         </div>
     );
 };

@@ -56,6 +56,7 @@ import {
 } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 
 
 // Set worker - use local worker for PWA support
@@ -303,6 +304,7 @@ export const ReorganizeTool = () => {
     const [previewPage, setPreviewPage] = useState<PageItem | null>(null);
     const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
     const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
+    const [showProtectedModal, setShowProtectedModal] = useState(false);
 
     // SmartExtract™ State
     const [ocrProcessing, setOcrProcessing] = useState(false);
@@ -725,6 +727,31 @@ export const ReorganizeTool = () => {
             const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
             const pdf = await loadingTask.promise;
 
+            // ENCRYPTION CHECK
+            let isEncrypted = false;
+            try {
+                const meta = await pdf.getMetadata();
+                const info = meta.info as any;
+                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+                isEncrypted = info?.IsEncrypted === 'True' ||
+                    info?.IsEncrypted === 'true' ||
+                    info?.IsEncrypted === true ||
+                    (pdf as any).isEncrypted ||
+                    (pdf as any)._pdfInfo?.isEncrypted ||
+                    !!encryptionFilter;
+            } catch (e) {
+                console.warn("Error checking encryption:", e);
+            }
+
+            if (isEncrypted) {
+                setShowProtectedModal(true);
+                setLoading(false);
+                return;
+            }
+
+            setFile(uploadedFile);
+
             const pageItems: PageItem[] = [];
 
             for (let i = 1; i <= pdf.numPages; i++) {
@@ -751,9 +778,14 @@ export const ReorganizeTool = () => {
             }
 
             setPages(pageItems);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error loading PDF:", error);
-            alert("Failed to load PDF.");
+            if (error.name === 'PasswordException' || error.message?.includes('password')) {
+                setShowProtectedModal(true);
+            } else {
+                alert("Failed to load PDF.");
+            }
+            setFile(null);
         } finally {
             setLoading(false);
         }
@@ -1576,6 +1608,7 @@ export const ReorganizeTool = () => {
                     </div>
                 </div>
             )}
+            {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         </div>
     );
 };

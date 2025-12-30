@@ -11,6 +11,13 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 
 
+import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+// Initialize worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+
 export const MergeTool = () => {
   const { t } = useTranslation();
   const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -19,13 +26,63 @@ export const MergeTool = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [压缩, setCompression] = useState<CompressionLevel>(CompressionLevel.NONE);
   const [finalSize, setFinalSize] = useState<string | null>(null);
+  const [showProtectedModal, setShowProtectedModal] = useState(false);
 
   const totalInputSize = useMemo(() => files.reduce((acc, f) => acc + f.file.size, 0), [files]);
 
-  const handleFilesSelected = (newFiles: UploadedFile[]) => {
-    setFiles((prev) => [...prev, ...newFiles]);
-    if (status === MergeStatus.SUCCESS) {
-      resetMergeState();
+  const handleFilesSelected = async (newFiles: UploadedFile[]) => {
+    const safeFiles: UploadedFile[] = [];
+    let hasEncrypted = false;
+
+    for (const uploadedFile of newFiles) {
+      try {
+        const buffer = await uploadedFile.file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: buffer });
+        const pdf = await loadingTask.promise;
+
+        let isEncrypted = false;
+        try {
+          const meta = await pdf.getMetadata();
+          const info = meta.info as any;
+          const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+
+          isEncrypted = info?.IsEncrypted === 'True' ||
+            info?.IsEncrypted === 'true' ||
+            info?.IsEncrypted === true ||
+            (pdf as any).isEncrypted ||
+            (pdf as any)._pdfInfo?.isEncrypted ||
+            !!encryptionFilter;
+        } catch (e) {
+          console.warn("Error checking encryption status", e);
+        }
+
+        if (isEncrypted) {
+          hasEncrypted = true;
+        } else {
+          safeFiles.push(uploadedFile);
+        }
+      } catch (error: any) {
+        console.error("Error checking PDF security:", error);
+        if (error.name === 'PasswordException' || error.message?.includes('password')) {
+          hasEncrypted = true;
+        } else {
+          // If it fails to load, maybe adding it is risky or it's just broken. 
+          // Let's assume safe if it's just a general error, or maybe skip?
+          // The viewer skips. Let's start with skipping if error.
+          // Actually if it's a PasswordException it IS encrypted.
+        }
+      }
+    }
+
+    if (hasEncrypted) {
+      setShowProtectedModal(true);
+    }
+
+    if (safeFiles.length > 0) {
+      setFiles((prev) => [...prev, ...safeFiles]);
+      if (status === MergeStatus.SUCCESS) {
+        resetMergeState();
+      }
     }
   };
 
@@ -239,13 +296,13 @@ export const MergeTool = () => {
               </div>
             </div>
           </div>
-
           {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
             <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
               <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
             </div>
           )}
         </div>
+        {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
       </div>
     );
   }
@@ -413,6 +470,7 @@ export const MergeTool = () => {
           </div>
         </div>
       </div>
+      {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
     </div>
   );
 };
