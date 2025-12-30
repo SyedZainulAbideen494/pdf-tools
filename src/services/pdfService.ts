@@ -3667,12 +3667,39 @@ export const universalImageConvert = async (
 
         await page.render({ canvasContext: ctx, viewport: pageViewport }).promise;
 
-        const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
-        const imgBytes = await canvasToBytes(canvas, mimeType, quality);
-        results.push({
-          name: `${file.name.replace('.pdf', '')}-page-${i}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
-          blob: new Blob([imgBytes as any], { type: mimeType })
-        });
+        // Handle different output formats
+        if (targetFormat === 'svg') {
+          // Convert canvas to SVG
+          const dataUrl = canvas.toDataURL('image/png');
+          const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="${finalW}" height="${finalH}" xmlns="http://www.w3.org/2000/svg">
+  <image width="${finalW}" height="${finalH}" href="${dataUrl}" />
+</svg>`;
+          results.push({
+            name: `${file.name.replace('.pdf', '')}-page-${i}.svg`,
+            blob: new Blob([svgContent], { type: 'image/svg+xml' })
+          });
+        } else if (targetFormat === 'pdf') {
+          // Convert canvas back to PDF (useful for rasterizing)
+          const pdfDoc = await PDFDocument.create();
+          const imgBytes = await canvasToBytes(canvas, 'image/png', 1);
+          const embeddedImage = await pdfDoc.embedPng(imgBytes);
+          const pdfPage = pdfDoc.addPage([finalW!, finalH!]);
+          pdfPage.drawImage(embeddedImage, { x: 0, y: 0, width: finalW!, height: finalH! });
+          const pdfBytes = await pdfDoc.save();
+          results.push({
+            name: `${file.name.replace('.pdf', '')}-page-${i}.pdf`,
+            blob: new Blob([pdfBytes as any], { type: 'application/pdf' })
+          });
+        } else {
+          // Raster formats (JPEG, PNG, WebP)
+          const mimeType = targetFormat === 'jpeg' ? 'image/jpeg' : targetFormat === 'webp' ? 'image/webp' : 'image/png';
+          const imgBytes = await canvasToBytes(canvas, mimeType, quality);
+          results.push({
+            name: `${file.name.replace('.pdf', '')}-page-${i}.${targetFormat === 'jpeg' ? 'jpg' : targetFormat}`,
+            blob: new Blob([imgBytes as any], { type: mimeType })
+          });
+        }
       }
       continue;
     } else if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
