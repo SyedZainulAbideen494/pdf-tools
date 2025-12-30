@@ -13,7 +13,7 @@ import {
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
-  Shield, AlertTriangle, Info, Microscope, Zap
+  Shield, AlertTriangle, Info, Microscope, Zap, Bell
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1581,6 +1581,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const [isGrayscale, setIsGrayscale] = useState(false);
   const [showMetadata, setShowMetadata] = useState(false);
+  const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
   const presentationContainerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -1744,6 +1745,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         // Pass the existing unlocked pdfDoc to avoid re-parsing errors with encrypted files
         detectSteganography(file.file, file.file.name, pdfDoc).then((stego) => {
           setStegoData(stego);
+          if (stego.findings.length > 0) {
+            setShowStegoAlert(true);
+          }
         }).catch(err => console.error("Steganography check failed", err));
       }
     }
@@ -2292,6 +2296,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const loadFile = useCallback(async (rawFile: File, meta: UploadedFile, password?: string) => {
     setLoading(true);
+    setShowStegoAlert(false);
     // Store password status on the file object for cleaner metadata detection later
     if (password) {
       (meta as any)._passwordUsedToLoad = true;
@@ -3357,10 +3362,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 </button>
                 <button
                   onClick={() => setShowMetadata(true)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all relative group"
                   title={t('Document Properties')}
                 >
-                  <Settings size={18} />
+                  <Settings size={18} className="group-hover:rotate-90 transition-transform duration-500" />
+                  {stegoData && stegoData.findings.length > 0 && (
+                    <div className="absolute top-0 right-0 p-0.5">
+                      <Bell size={10} className="text-rose-500 fill-current animate-bounce" />
+                    </div>
+                  )}
                 </button>
                 <button
                   onClick={toggleFullScreen}
@@ -3393,6 +3403,46 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
           </div>
         </>
+      )}
+
+      {/* Steganography Attention Alert */}
+      {showStegoAlert && stegoData && stegoData.findings.length > 0 && !fullScreen && (
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-top-4 duration-500 max-w-lg w-full px-4">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-rose-100 dark:border-rose-900/30 rounded-2xl shadow-[0_20px_50px_rgba(225,29,72,0.15)] p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-rose-50 dark:bg-rose-900/20 rounded-xl flex items-center justify-center shrink-0">
+                <AlertTriangle className="text-rose-600 animate-pulse" size={24} />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">
+                  {t('Steganography Detected')}
+                </h4>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">
+                  {t('Potential hidden data or structural anomalies found')}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setPropertiesTab('stego');
+                  setShowMetadata(true);
+                  setShowStegoAlert(false);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-widest rounded-lg transition-all shadow-lg shadow-rose-600/20"
+              >
+                {t('View Findings')}
+              </button>
+              <button
+                onClick={() => setShowStegoAlert(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                title={t('Dismiss')}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Floating Search Bar */}
@@ -4246,7 +4296,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-700">
                 <div className="flex flex-col">
                   <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                    <Settings className="text-indigo-500" size={24} />
+                    <div className="relative">
+                      <Settings className="text-indigo-500" size={24} />
+                      {stegoData && stegoData.findings.length > 0 && (
+                        <Bell size={12} className="absolute -top-1 -right-1 text-rose-500 fill-current animate-bounce" />
+                      )}
+                    </div>
                     {t('Document Properties')}
                   </h3>
                   <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
@@ -4279,7 +4334,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50'
                       }`}
                   >
-                    <tab.icon size={14} />
+                    <div className="relative">
+                      <tab.icon size={14} />
+                      {tab.id === 'stego' && stegoData && stegoData.findings.length > 0 && (
+                        <Bell size={10} className="absolute -top-2 -right-2 text-rose-500 fill-current animate-pulse" />
+                      )}
+                    </div>
                     {tab.label}
                   </button>
                 ))}
