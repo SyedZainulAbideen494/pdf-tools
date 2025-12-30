@@ -262,6 +262,7 @@ const FONTS = [
     'Poppins',
     'Inter',
     'Nunito',
+    'Proxima Nova',
 
     // Serif Fonts
     'TimesRoman',
@@ -293,6 +294,72 @@ const FONTS = [
     'Bebas Neue',
     'Righteous',
     'Anton',
+
+    // Cursive/Script Fonts (from ViewerTool)
+    'Rochester',
+    'Allura',
+    'Qwigley',
+    'Parisienne',
+    'Petit Formal Script',
+    'Bad Script',
+    'Calligraffitti',
+    'Homemade Apple',
+    'Reenie Beanie',
+    'La Belle Aurore',
+    'Mrs Saint Delafield',
+    'Monsieur La Doulaise',
+    'Herr Von Muellerhoff',
+    'Dancing Script',
+    'Pacifico',
+    'Satisfy',
+    'Caveat',
+    'Great Vibes',
+    'Alex Brush',
+    'Cookie',
+    'Yellowtail',
+    'Kaushan Script',
+    'Marck Script',
+    'MonteCarlo',
+    'Pinyon Script',
+    'Mr De Haviland',
+    'Arizonia',
+    'Tangerine',
+    'Courgette',
+    'Sacramento',
+    'Damion',
+    'Lobster Two',
+    'Shadows Into Light',
+    'Indie Flower',
+    'Permanent Marker',
+    'Architects Daughter',
+    'Patrick Hand',
+    'Amatic SC',
+    'Gloria Hallelujah',
+    'Handlee',
+    'Covered By Your Grace',
+    'Kalam',
+    'Gochi Hand',
+    'Neucha',
+    'Schoolbell',
+    'Italianno',
+    'Euphoria Script',
+    'Meddon',
+    'Norican',
+    'Rouge Script',
+    'Stalemate',
+    'Waiting for the Sunrise',
+    'Zeyada',
+    'Bilbo',
+    'Bilbo Swash Caps',
+    'Engagement',
+    'Mea Culpa',
+    'Send Flowers',
+    'Luxurious Script',
+    'Petemoss',
+    'Updock',
+    'Whisper',
+    'Kolker Brush',
+    'Fuzzy Bubbles',
 
     // Symbol Fonts
     'Symbol',
@@ -382,16 +449,18 @@ const SIGNATURE_COLORS = [
 const FontLoader = () => (
     <style dangerouslySetInnerHTML={{
         __html: `
-        @import url('https://fonts.googleapis.com/css2?family=Rochester&family=Allura&family=Qwigley&family=Parisienne&family=Petit+Formal+Script&family=Bad+Script&family=Calligraffitti&family=Homemade+Apple&family=Reenie+Beanie&family=La+Belle+Aurore&family=Mrs+Saint+Delafield&family=Monsieur+La+Doulaise&family=Herr+Von+Muellerhoff&family=Dancing+Script&family=Pacifico&family=Satisfy&family=Caveat&family=Great+Vibes&family=Alex+Brush&family=Cookie&family=Yellowtail&family=Kaushan+Script&family=Marck+Script&family=MonteCarlo&family=Pinyon+Script&family=Mr+De+Haviland&family=Arizonia&family=Tangerine&family=Courgette&family=Sacramento&family=Damion&family=Lobster+Two&family=Shadows+Into+Light&family=Indie+Flower&family=Permanent+Marker&family=Architects+Daughter&family=Patrick+Hand&family=Amatic+SC&family=Gloria+Hallelujah&family=Handlee&family=Covered+By+Your+Grace&family=Kalam&family=Gochi+Hand&family=Neucha&family=Schoolbell&family=Italianno&family=Euphoria+Script&family=Meddon&family=Norican&family=Rouge+Script&family=Stalemate&family=Waiting+for+the+Sunrise&family=Zeyada&family=Bilbo&family=Bilbo+Swash+Caps&family=Engagement&family=Mea+Culpa&family=Send+Flowers&family=Luxurious+Script&family=Petemoss&family=Updock&family=Whisper&family=Kolker+Brush&family=Fuzzy+Bubbles&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amatic+SC&family=Architects+Daughter&family=Arizonia&family=Bad+Script&family=Bilbo&family=Bilbo+Swash+Caps&family=Calligraffitti&family=Caveat&family=Cookie&family=Courgette&family=Covered+By+Your+Grace&family=Crimson+Text&family=Damion&family=Dancing+Script&family=Engagement&family=Euphoria+Script&family=Fira+Code&family=Fuzzy+Bubbles&family=Gloria+Hallelujah&family=Gochi+Hand&family=Great+Vibes&family=Handlee&family=Herr+Von+Muellerhoff&family=Homemade+Apple&family=Indie+Flower&family=Inter&family=Italianno&family=JetBrains+Mono&family=Kalam&family=Kaushan+Script&family=Kolker+Brush&family=La+Belle+Aurore&family=Lato&family=Libre+Baskerville&family=Lobster+Two&family=Luxurious+Script&family=Marck+Script&family=Mea+Culpa&family=Meddon&family=Merriweather&family=Monsieur+La+Doulaise&family=MonteCarlo&family=Montserrat&family=Mr+De+Haviland&family=Mrs+Saint+Delafield&family=Neucha&family=Norican&family=Nunito&family=Open+Sans&family=Oswald&family=Pacifico&family=Parisienne&family=Patrick+Hand&family=Permanent+Marker&family=Petemoss&family=Petit+Formal+Script&family=Pinyon+Script&family=Playfair+Display&family=Poppins&family=Qwigley&family=Reenie+Beanie&family=Righteous&family=Rochester&family=Rouge+Script&family=Sacramento&family=Satisfy&family=Schoolbell&family=Send+Flowers&family=Shadows+Into+Light&family=Source+Code+Pro&family=Stalemate&family=Tangerine&family=Updock&family=Waiting+for+the+Sunrise&family=Whisper&family=Yellowtail&family=Zeyada&display=swap');
+      @font-face {
+        font-family: 'Proxima Nova';
+        src: local('Proxima Nova'), local('ProximaNova-Regular'), local('Arial');
+        font-weight: 400;
+        font-style: normal;
+      }
     `}} />
 );
 // --- END SIGNATURE CLONE ---
 
-interface AnnotateToolProps {
-    initialFile?: UploadedFile | null;
-}
-
-export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
+export const AnnotateTool: React.FC = () => {
     const { t } = useTranslation();
     const [file, setFile] = useState<UploadedFile | null>(null);
     const [pdfDoc, setPdfDoc] = useState<any>(null);
@@ -424,6 +493,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
     const [numberingShape, setNumberingShape] = useState<'circle' | 'square'>('circle');
     const [selectedEmoji, setSelectedEmoji] = useState('😊');
     const [activeEmojiTab, setActiveEmojiTab] = useState('smiles');
+    const [fontSearchQuery, setFontSearchQuery] = useState('');
 
     // Advanced Text Tool (Cloned from ViewerTool)
     const [selectedAdvancedTextId, setSelectedAdvancedTextId] = useState<string | null>(null);
@@ -510,19 +580,12 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
 
     // Helper function to get cursor style based on active tool
     const getCursorStyle = (): string => {
+        if (isPanning) return 'grabbing';
+        if (isCtrlPressed && activeTool === 'select') return 'grab';
+
         switch (activeTool) {
             case 'pen':
             case 'highlighter':
-                return 'cursor-crosshair';
-            case 'text':
-            case 'advanced-text':
-                return 'cursor-text';
-            case 'select':
-                return 'cursor-default';
-            case 'eraser':
-                return 'cursor-not-allowed';
-            case 'color-picker':
-                return 'cursor-crosshair';
             case 'rect':
             case 'rect-filled':
             case 'circle':
@@ -530,16 +593,36 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
             case 'arrow':
             case 'double-arrow':
             case 'line':
+            case 'blur':
+                return 'none'; // Hide default cursor, we'll show custom overlay
+            case 'text':
+            case 'advanced-text':
+                return 'text';
+            case 'select':
+                return 'move';
+            case 'eraser':
+                return 'pointer';
+            case 'color-picker':
+                return 'crosshair';
             case 'checkmark':
             case 'cross':
+                return 'pointer';
             case 'numbering':
+                return 'pointer';
             case 'emoji':
+                return 'pointer';
             case 'sign':
-            case 'blur':
-                return 'cursor-crosshair';
+                return 'pointer';
+            case 'image':
+                return 'pointer';
             default:
-                return 'cursor-default';
+                return 'default';
         }
+    };
+
+    // Check if we should show custom cursor overlay
+    const shouldShowCustomCursor = () => {
+        return ['pen', 'highlighter', 'rect', 'rect-filled', 'circle', 'circle-filled', 'arrow', 'double-arrow', 'line', 'blur'].includes(activeTool);
     };
 
     const handleFileSelected = async (files: UploadedFile[]) => {
@@ -572,13 +655,6 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
             setLoading(false);
         }
     };
-
-    // Load initial file if provided (from PWA file handler)
-    useEffect(() => {
-        if (initialFile && !file) {
-            loadFile(initialFile);
-        }
-    }, [initialFile]);
 
     const toggleFullScreen = () => {
         if (!document.fullscreenElement) {
@@ -678,7 +754,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                 setCurrentSearchIndex(0);
                 const firstResult = results[0];
                 setCurrentPage(firstResult.pageIndex);
-                document.getElementById(`ann- page - ${firstResult.pageIndex}`)?.scrollIntoView({ behavior: 'smooth' });
+                document.getElementById(`ann-page-${firstResult.pageIndex}`)?.scrollIntoView({ behavior: 'smooth' });
             } else {
                 setCurrentSearchIndex(-1);
             }
@@ -702,7 +778,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
         setCurrentSearchIndex(nextIndex);
         const result = searchResults[nextIndex];
         setCurrentPage(result.pageIndex);
-        document.getElementById(`ann-page - ${result.pageIndex} `)?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(`ann-page-${result.pageIndex}`)?.scrollIntoView({ behavior: 'smooth' });
     };
 
     const prevSearchResult = () => {
@@ -711,7 +787,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
         setCurrentSearchIndex(prevIndex);
         const result = searchResults[prevIndex];
         setCurrentPage(result.pageIndex);
-        document.getElementById(`ann - page - ${result.pageIndex} `)?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(`ann-page-${result.pageIndex}`)?.scrollIntoView({ behavior: 'smooth' });
     };
 
     // Ctrl+Mouse Wheel Zoom
@@ -1398,42 +1474,35 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                         opacity: ann.opacity
                     });
                 } else if (ann.type === 'advanced-text') {
-                    if (!ann.text) continue;
-
-                    // Parse color once
-                    const r = parseInt(ann.color.slice(1, 3), 16) / 255;
-                    const g = parseInt(ann.color.slice(3, 5), 16) / 255;
-                    const b = parseInt(ann.color.slice(5, 7), 16) / 255;
-
                     const lines = ann.text.split('\n');
-
-                    // Universal rasterization for all fonts
                     for (let index = 0; index < lines.length; index++) {
                         const line = lines[index];
-                        if (!line.trim()) continue;
-
                         const lh = (ann as any).lineHeight || 1.2;
-                        const verticalOffset = -(ann.fontSize * 0.82) - (index * ann.fontSize * lh);
+                        // Match SVG preview: y + (fontSize * 0.1) for first line, then add lineHeight spacing
+                        const baselineOffset = ann.fontSize * 0.8; // Standard baseline from top (matches SVG dy="0.8em")
+                        const yPos = height - ann.y - (ann.fontSize * 0.1) - baselineOffset - (index * ann.fontSize * lh);
 
                         try {
                             const canvas = document.createElement('canvas');
                             const ctx = canvas.getContext('2d');
                             if (ctx) {
-                                const isBold = (ann as any).bold;
+                                // Match ViewerTool font spec
                                 const isItalic = (ann as any).italic;
-                                const letterSpacing = (ann as any).letterSpacing || 0;
-
+                                const isBold = (ann as any).bold;
                                 const fontSpec = `${isItalic ? 'italic ' : ''}${isBold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+
                                 await document.fonts.load(fontSpec);
                                 ctx.font = fontSpec;
                                 const metrics = ctx.measureText(line);
 
                                 const hPadding = ann.fontSize * 2;
+                                const letterSpacing = (ann as any).letterSpacing || 0;
                                 canvas.width = (metrics.width + (letterSpacing * line.length * 4)) + (hPadding * 2);
                                 canvas.height = ann.fontSize * 6;
 
                                 ctx.font = fontSpec;
                                 ctx.fillStyle = ann.color;
+                                // ViewerTool uses 'alphabetic' baseline at 4*fontSize
                                 ctx.textBaseline = 'alphabetic';
 
                                 if (letterSpacing === 0) {
@@ -1451,28 +1520,38 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                 const imgWidth = canvas.width / 4;
                                 const imgHeight = canvas.height / 4;
 
-                                // Draw the rasterized text line as an image
+                                // Match SVG preview: x + (fontSize * 0.1) offset
                                 page.drawImage(image, {
-                                    x: ann.x - (hPadding / 4),
-                                    y: height - ann.y + verticalOffset - (ann.fontSize * 0.5),
+                                    x: ann.x + (ann.fontSize * 0.1) - (hPadding / 4),
+                                    y: yPos - (ann.fontSize * 0.5),
                                     width: imgWidth,
                                     height: imgHeight,
+                                    opacity: 1, // advanced-text usually doesn't have opacity prop in AnnotateTool?
                                 });
 
-                                // Handle underline for rasterized text
-                                if ((ann as any).underline && line.trim().length > 0) {
+                                if ((ann as any).underline) {
                                     const uOffset = -ann.fontSize * 0.1;
                                     const uThick = Math.max(1, ann.fontSize * 0.05);
+                                    // We can just draw line relative to ann.x
+                                    // ViewerTool: startX = lineStartX ... 
+                                    // lineStartX is ann.x here
+                                    const startX = ann.x;
+                                    const endX = ann.x + imgWidth - (hPadding * 2 / 4); // simplistic, ViewerTool calculates strictly
+                                    // Let's use ViewerTool underline logic if possible, or just standard drawLine
+                                    // Re-calc text width for underline
+                                    let lineWidth = imgWidth - (hPadding / 2); // approximate
+
                                     page.drawLine({
-                                        start: { x: ann.x, y: height - ann.y + verticalOffset + uOffset },
-                                        end: { x: ann.x + imgWidth, y: height - ann.y + verticalOffset + uOffset },
-                                        thickness: uThick,
+                                        start: { x: ann.x, y: yPos - 2 },
+                                        end: { x: ann.x + lineWidth, y: yPos - 2 },
+                                        thickness: 1,
                                         color: rgb(r, g, b)
                                     });
                                 }
                             }
                         } catch (e) {
-                            console.error('Failed to rasterize advanced text:', e);
+                            console.error("Rasterization failed", e);
+                            // Fallback?
                         }
                     }
                 } else if (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') {
@@ -1520,12 +1599,9 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                     } catch (e) { console.error('Failed to embed emoji:', e); }
                 } else if (ann.type === 'text') {
                     if (!ann.text) continue;
+                    if (!ann.text) continue;
                     const lines = ann.text.split('\n');
-
-                    // Parse color once
-                    const r = parseInt(ann.color.slice(1, 3), 16) / 255;
-                    const g = parseInt(ann.color.slice(3, 5), 16) / 255;
-                    const b = parseInt(ann.color.slice(5, 7), 16) / 255;
+                    // Removed StandardFonts embedding since we use canvas rasterization
 
                     // Draw Background and Border
                     if (ann.backgroundColor !== 'transparent') {
@@ -1554,13 +1630,32 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                         });
                     }
 
-                    // Universal rasterization for all fonts
                     for (let i = 0; i < lines.length; i++) {
                         const line = lines[i];
-                        if (!line.trim()) continue;
 
-                        const verticalOffset = -(ann.fontSize * 0.82) - (i * ann.fontSize * ann.lineHeight);
+                        // Calculate line position for standard fonts to get alignment
+                        // We still need to estimate width for center/right alignment
+                        // We can use canvas to measure for alignment too
+                        const tempCanvas = document.createElement('canvas');
+                        const tempCtx = tempCanvas.getContext('2d');
+                        let lineWidth = 0;
+                        if (tempCtx) {
+                            const fontSpec = `${ann.bold ? 'bold ' : ''}${ann.italic ? 'italic ' : ''}${ann.fontSize}px "${ann.fontFamily}"`;
+                            tempCtx.font = fontSpec;
+                            lineWidth = tempCtx.measureText(line).width + (line.length > 0 ? (line.length - 1) * ann.letterSpacing : 0);
+                        }
 
+                        let lineX = ann.x;
+                        if (ann.textAlign === 'center') lineX = ann.x + (ann.width - lineWidth) / 2;
+                        else if (ann.textAlign === 'right') lineX = ann.x + (ann.width - lineWidth);
+
+                        const lh = ann.lineHeight || 1.2;
+                        // Match SVG preview: y + (fontSize * 0.1) for first line, then add lineHeight spacing
+                        // In PDF coords (flipped): height - (ann.y + fontSize * 0.1) - baseline offset
+                        const baselineOffset = ann.fontSize * 0.8; // Standard baseline from top (matches SVG dy="0.8em")
+                        const yPos = height - ann.y - (ann.fontSize * 0.1) - baselineOffset - (i * ann.fontSize * lh);
+
+                        // Rasterize
                         try {
                             const canvas = document.createElement('canvas');
                             const ctx = canvas.getContext('2d');
@@ -1575,7 +1670,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                 canvas.height = ann.fontSize * 6;
 
                                 ctx.font = fontSpec;
-                                ctx.fillStyle = ann.color;
+                                ctx.fillStyle = ann.color; // text color, not bg color
                                 ctx.textBaseline = 'alphabetic';
 
                                 if (ann.letterSpacing === 0) {
@@ -1593,33 +1688,19 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                 const imgWidth = canvas.width / 4;
                                 const imgHeight = canvas.height / 4;
 
-                                // Calculate line position based on text alignment
-                                let lineX = ann.x;
-                                if (ann.textAlign === 'center') lineX = ann.x + (ann.width - imgWidth) / 2;
-                                else if (ann.textAlign === 'right') lineX = ann.x + (ann.width - imgWidth);
-
-                                // Draw the rasterized text line as an image
                                 page.drawImage(image, {
-                                    x: lineX - (hPadding / 4),
-                                    y: height - ann.y + verticalOffset - (ann.fontSize * 0.5),
+                                    x: lineX + (ann.fontSize * 0.1) - (hPadding / 4),
+                                    y: yPos - (ann.fontSize * 0.5),
                                     width: imgWidth,
                                     height: imgHeight,
                                 });
 
-                                // Handle underline for rasterized text
-                                if (ann.underline && line.trim().length > 0) {
-                                    const uOffset = -ann.fontSize * 0.1;
-                                    const uThick = Math.max(1, ann.fontSize * 0.05);
-                                    page.drawLine({
-                                        start: { x: lineX, y: height - ann.y + verticalOffset + uOffset },
-                                        end: { x: lineX + imgWidth, y: height - ann.y + verticalOffset + uOffset },
-                                        thickness: uThick,
-                                        color: rgb(r, g, b)
-                                    });
+                                if (ann.underline) {
+                                    page.drawLine({ start: { x: lineX, y: yPos - 2 }, end: { x: lineX + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
                                 }
                             }
                         } catch (e) {
-                            console.error('Failed to rasterize text:', e);
+                            console.error("Rasterization failed", e);
                         }
                     }
                 } else if (ann.type === 'image') {
@@ -1750,7 +1831,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = isSaveAs ? `edited_${file.name} ` : file.name;
+            link.download = isSaveAs ? `edited_${file.name}` : file.name;
             link.click();
             URL.revokeObjectURL(url);
 
@@ -1901,7 +1982,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                 <li key={i} className="flex items-start gap-3 group">
                                                     <div className="mt-1.5 w-2 h-2 rounded-full bg-indigo-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-indigo-500/20" />
                                                     <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                                                        {t(`annotate_info.what_item${i} `)}
+                                                        {t(`annotate_info.what_item${i}`)}
                                                     </span>
                                                 </li>
                                             ))}
@@ -1923,7 +2004,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                 <li key={i} className="flex items-start gap-3 group">
                                                     <div className="mt-1.5 w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-125 transition-transform shrink-0 shadow-sm shadow-emerald-500/20" />
                                                     <span className="text-sm text-slate-600 dark:text-slate-400 font-bold group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                                                        {t(`annotate_info.why_item${i} `)}
+                                                        {t(`annotate_info.why_item${i}`)}
                                                     </span>
                                                 </li>
                                             ))}
@@ -1946,8 +2027,8 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         {[1, 2, 3, 4].map((i) => (
                                             <div key={i} className="p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 border border-indigo-50 dark:border-indigo-900/20 hover:border-indigo-200 transition-colors">
-                                                <h4 className="font-black text-sm text-indigo-600 dark:text-indigo-400 mb-1">{t(`annotate_info.tech_item${i} `)}</h4>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(`annotate_info.tech_item${i} _desc`)}</p>
+                                                <h4 className="font-black text-sm text-indigo-600 dark:text-indigo-400 mb-1">{t(`annotate_info.tech_item${i}`)}</h4>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(`annotate_info.tech_item${i}_desc`)}</p>
                                             </div>
                                         ))}
                                     </div>
@@ -2010,12 +2091,11 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
     return (
         <>
             <style>{`
-@keyframes shimmer {
-    0 % { background- position: -200 % 0;
-}
-100 % { background- position: 200 % 0; }
+                @keyframes shimmer {
+                    0% { background-position: -200% 0; }
+                    100% { background-position: 200% 0; }
                 }
-`}</style>
+            `}</style>
             <FontLoader />
             <div ref={containerRef} className="flex flex-col h-full min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
                 <input
@@ -2038,7 +2118,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                         <div className="h-6 sm:h-8 w-[1px] bg-slate-200 dark:bg-slate-800 hidden sm:block" />
                         <button
                             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className={`p - 1.5 sm: p - 2 rounded - xl transition - all ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'} `}
+                            className={`p-1.5 sm:p-2 rounded-xl transition-all ${isSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                             title={t('Toggle Thumbnails')}
                         >
                             <Columns size={20} />
@@ -2047,6 +2127,52 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                         <div className="min-w-0">
                             <h2 className="text-base sm:text-lg font-black leading-tight truncate max-w-[100px] sm:max-w-[150px] md:max-w-[200px]">{file.name}</h2>
                             <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest hidden sm:block">{pages.length} Pages • {file.size}</p>
+                        </div>
+
+                        {/* Page Navigation Controls */}
+                        <div className="h-6 sm:h-8 w-[1px] bg-slate-200 dark:bg-slate-800 hidden lg:block" />
+                        <div className="hidden lg:flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <button
+                                onClick={() => {
+                                    const newPage = Math.max(0, currentPage - 1);
+                                    setCurrentPage(newPage);
+                                    document.getElementById(`ann-page-${newPage}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }}
+                                disabled={currentPage === 0}
+                                className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="Previous Page"
+                            >
+                                <ChevronLeft size={16} />
+                            </button>
+                            <div className="flex items-center gap-1 px-2">
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max={pages.length}
+                                    value={currentPage + 1}
+                                    onChange={(e) => {
+                                        const page = parseInt(e.target.value) - 1;
+                                        if (page >= 0 && page < pages.length) {
+                                            setCurrentPage(page);
+                                            document.getElementById(`ann-page-${page}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }
+                                    }}
+                                    className="w-12 text-center text-xs font-black bg-transparent border-none outline-none text-indigo-600 dark:text-indigo-400"
+                                />
+                                <span className="text-[10px] font-bold text-slate-400">/ {pages.length}</span>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    const newPage = Math.min(pages.length - 1, currentPage + 1);
+                                    setCurrentPage(newPage);
+                                    document.getElementById(`ann-page-${newPage}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }}
+                                disabled={currentPage === pages.length - 1}
+                                className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="Next Page"
+                            >
+                                <ChevronRight size={16} />
+                            </button>
                         </div>
                     </div>
 
@@ -2148,7 +2274,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                 </button>
                                 <button
                                     onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)}
-                                    className={`p - 1.5 rounded - lg transition - all flex items - center gap - 1 ${isRightSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'} `}
+                                    className={`p-1.5 rounded-lg transition-all flex items-center gap-1 ${isRightSidebarOpen ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
                                     title={t('Toggle Properties')}
                                 >
                                     <PanelRight size={14} />
@@ -2236,14 +2362,14 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                         key={idx}
                                         onClick={() => {
                                             setCurrentPage(idx);
-                                            const el = document.getElementById(`ann - page - ${idx} `);
+                                            const el = document.getElementById(`ann-page-${idx}`);
                                             el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                         }}
-                                        className={`group cursor - pointer rounded - 2xl border - 2 transition - all duration - 300 overflow - hidden ${currentPage === idx ? 'border-indigo-500 shadow-xl scale-[1.02]' : 'border-transparent hover:border-slate-200 dark:hover:border-slate-700'} `}
+                                        className={`group cursor-pointer rounded-2xl border-2 transition-all duration-300 overflow-hidden ${currentPage === idx ? 'border-indigo-500 shadow-xl scale-[1.02]' : 'border-transparent hover:border-slate-200 dark:hover:border-slate-700'}`}
                                     >
                                         <div className="relative">
                                             <ThumbnailCanvas page={page} />
-                                            <div className={`absolute inset - 0 bg - indigo - 600 / 10 opacity - 0 group - hover: opacity - 100 transition - opacity flex items - center justify - center ${currentPage === idx ? 'opacity-100' : ''} `}>
+                                            <div className={`absolute inset-0 bg-indigo-600/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center ${currentPage === idx ? 'opacity-100' : ''}`}>
                                                 <div className="bg-white dark:bg-slate-800 p-1.5 rounded-lg shadow-lg">
                                                     <Layout size={14} className="text-indigo-600" />
                                                 </div>
@@ -2290,7 +2416,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                             setActiveTool(tool.id as AnnotationType);
                                         }
                                     }}
-                                    className={`w - 10 h - 10 flex items - center justify - center rounded - xl transition - all ${activeTool === tool.id ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'} `}
+                                    className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${activeTool === tool.id ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
                                     title={tool.label}
                                 >
                                     <tool.icon size={20} fill={(tool as any).fill ? 'currentColor' : 'none'} />
@@ -2312,7 +2438,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                             }
                                         }}
                                         title={c.name}
-                                        className={`w - 6 h - 6 rounded - full border - 2 transition - all ${currentColor === c.hex ? 'border-indigo-600 scale-125 shadow-md flex items-center justify-center' : 'border-white/50 dark:border-slate-800 opacity-60'} `}
+                                        className={`w-6 h-6 rounded-full border-2 transition-all ${currentColor === c.hex ? 'border-indigo-600 scale-125 shadow-md flex items-center justify-center' : 'border-white/50 dark:border-slate-800 opacity-60'}`}
                                         style={{ backgroundColor: c.hex }}
                                     />
                                 ))}
@@ -2332,8 +2458,9 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                             {pages.map((page, idx) => (
                                 <div
                                     key={idx}
-                                    id={`ann - page - ${idx} `}
-                                    className={`relative shadow - 2xl bg - white mb - 6 rounded - sm transition - all duration - 500 scale -in select - none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''} ${getCursorStyle()} `}
+                                    id={`ann-page-${idx}`}
+                                    className={`relative shadow-2xl bg-white mb-6 rounded-sm transition-all duration-500 scale-in select-none ${currentPage === idx ? 'ring-4 ring-indigo-500 ring-offset-8 dark:ring-offset-slate-950 shadow-indigo-500/10' : ''}`}
+                                    style={{ cursor: getCursorStyle() }}
                                     onMouseDown={(e) => { setCurrentPage(idx); handleMouseDown(e, idx); }}
                                     onMouseMove={handleMouseMove}
                                     onMouseUp={() => handleMouseUp(idx)}
@@ -2348,7 +2475,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                     {/* Annotation SVG Overlay */}
                                     <svg
                                         className="absolute inset-0 w-full h-full pointer-events-none"
-                                        viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])} `}
+                                        viewBox={`0 0 ${(page.view[2] - page.view[0])} ${(page.view[3] - page.view[1])}`}
                                     >
                                         <defs>
                                             <filter id="ann-blur-filter">
@@ -2363,7 +2490,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                         {/* Search Highlights */}
                                         {searchHighlights.filter(h => h.pageIndex === idx).map((h, i) => (
                                             <rect
-                                                key={`highlight - ${i} `}
+                                                key={`highlight-${i}`}
                                                 x={h.x}
                                                 y={h.y}
                                                 width={h.width}
@@ -2378,7 +2505,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                             <g key={ann.id} className={(activeTool === 'select' || activeTool === 'eraser') ? 'pointer-events-auto cursor-pointer group' : ''} onClick={() => setSelectedId(ann.id)}>
                                                 {ann.type === 'pen' || ann.type === 'highlighter' ? (
                                                     <polyline
-                                                        points={ann.points.map(p => `${p.x},${p.y} `).join(' ')}
+                                                        points={ann.points.map(p => `${p.x},${p.y}`).join(' ')}
                                                         fill="none"
                                                         stroke={ann.color}
                                                         strokeWidth={ann.width}
@@ -2420,7 +2547,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                             const yHead2 = y2 - headSize * Math.sin(angle + Math.PI / 6);
                                                             return (
                                                                 <polygon
-                                                                    points={`${x2},${y2} ${xHead1},${yHead1} ${xHead2},${yHead2} `}
+                                                                    points={`${x2},${y2} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
                                                                     fill={ann.color}
                                                                 />
                                                             );
@@ -2434,7 +2561,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                             const yHead2 = ann.y + headSize * Math.sin(angle + Math.PI / 6);
                                                             return (
                                                                 <polygon
-                                                                    points={`${ann.x},${ann.y} ${xHead1},${yHead1} ${xHead2},${yHead2} `}
+                                                                    points={`${ann.x},${ann.y} ${xHead1},${yHead1} ${xHead2},${yHead2}`}
                                                                     fill={ann.color}
                                                                 />
                                                             );
@@ -2442,7 +2569,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                     </g>
                                                 ) : ann.type === 'checkmark' ? (
                                                     <polyline
-                                                        points={`${ann.x + ann.width * 0.2},${ann.y + ann.height * 0.5} ${ann.x + ann.width * 0.45},${ann.y + ann.height * 0.8} ${ann.x + ann.width * 0.9},${ann.y + ann.height * 0.2} `}
+                                                        points={`${ann.x + ann.width * 0.2},${ann.y + ann.height * 0.5} ${ann.x + ann.width * 0.45},${ann.y + ann.height * 0.8} ${ann.x + ann.width * 0.9},${ann.y + ann.height * 0.2}`}
                                                         fill="none" stroke={ann.color} strokeWidth={ann.strokeWidth}
                                                         strokeLinecap="round" strokeLinejoin="round" opacity={ann.opacity}
                                                     />
@@ -2489,6 +2616,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 setEditingTextId(ann.id);
                                                                 setSelectedId(ann.id);
                                                             }}
+                                                            style={{ overflow: 'visible' }}
                                                         >
                                                             {/* Background and Border */}
                                                             {(ann.backgroundColor !== 'transparent' || (ann.borderColor !== 'transparent' && ann.borderWidth > 0)) && (
@@ -2501,8 +2629,8 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 />
                                                             )}
                                                             <text
-                                                                x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x}
-                                                                y={ann.y}
+                                                                x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x + (ann.fontSize * 0.1)}
+                                                                y={ann.y + (ann.fontSize * 0.1)}
                                                                 fill={ann.text === '' ? 'rgba(0,0,0,0.3)' : ann.color}
                                                                 fontSize={ann.fontSize}
                                                                 fontFamily={ann.fontFamily}
@@ -2511,15 +2639,16 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 textDecoration={ann.underline ? 'underline' : 'none'}
                                                                 textAnchor={ann.textAlign === 'center' ? 'middle' : ann.textAlign === 'right' ? 'end' : 'start'}
                                                                 style={{
-                                                                    letterSpacing: `${ann.letterSpacing} px`,
-                                                                    lineHeight: ann.lineHeight
+                                                                    letterSpacing: `${ann.letterSpacing}px`,
+                                                                    lineHeight: ann.lineHeight,
+                                                                    overflow: 'visible'
                                                                 }}
                                                             >
                                                                 {(ann.text === '' ? 'Type something...' : ann.text).split('\n').map((line, i) => (
                                                                     <tspan
                                                                         key={i}
-                                                                        x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x}
-                                                                        dy={i === 0 ? '0.8em' : `${ann.lineHeight} em`}
+                                                                        x={ann.textAlign === 'center' ? ann.x + ann.width / 2 : ann.textAlign === 'right' ? ann.x + ann.width : ann.x + (ann.fontSize * 0.1)}
+                                                                        dy={i === 0 ? '0.8em' : `${ann.lineHeight}em`}
                                                                     >
                                                                         {line}
                                                                     </tspan>
@@ -2532,6 +2661,39 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         href={ann.dataUrl}
                                                         x={ann.x} y={ann.y} width={ann.width} height={ann.height}
                                                     />
+                                                ) : ann.type === 'advanced-text' ? (
+                                                    <g style={{ overflow: 'visible' }}>
+                                                        <text
+                                                            x={ann.x + (ann.fontSize * 0.1)}
+                                                            y={ann.y + (ann.fontSize * 0.1)}
+                                                            fill={ann.text === '' ? 'rgba(0,0,0,0.3)' : ann.color}
+                                                            fontSize={ann.fontSize}
+                                                            fontFamily={ann.fontFamily}
+                                                            fontWeight={ann.bold ? 'bold' : 'normal'}
+                                                            fontStyle={ann.text === '' ? 'italic' : (ann.italic ? 'italic' : 'normal')}
+                                                            textDecoration={ann.underline ? 'underline' : 'none'}
+                                                            textAnchor="start"
+                                                            style={{
+                                                                letterSpacing: `${ann.letterSpacing}px`,
+                                                                lineHeight: ann.lineHeight,
+                                                                overflow: 'visible'
+                                                            }}
+                                                            onDoubleClick={() => {
+                                                                setEditingAdvancedTextId(ann.id);
+                                                                setSelectedId(ann.id);
+                                                            }}
+                                                        >
+                                                            {(ann.text === '' ? 'Type something...' : ann.text).split('\n').map((line, i) => (
+                                                                <tspan
+                                                                    key={i}
+                                                                    x={ann.x + (ann.fontSize * 0.1)}
+                                                                    dy={i === 0 ? '0.8em' : `${ann.lineHeight}em`}
+                                                                >
+                                                                    {line}
+                                                                </tspan>
+                                                            ))}
+                                                        </text>
+                                                    </g>
                                                 ) : null}
                                             </g>
                                         ))}
@@ -2539,7 +2701,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                         {/* Live Drawing Path */}
                                         {isDrawing && currentPage === idx && (
                                             <polyline
-                                                points={currentPath.map(p => `${p.x},${p.y} `).join(' ')}
+                                                points={currentPath.map(p => `${p.x},${p.y}`).join(' ')}
                                                 fill="none"
                                                 stroke={currentColor}
                                                 strokeWidth={brushWidth}
@@ -2560,7 +2722,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                     e.stopPropagation();
                                                     setSelectedId(ann.id);
                                                 }}
-                                                className={`absolute pointer - events - auto transition - all duration - 300 ${selectedId === ann.id ? 'ring-2 ring-indigo-500 shadow-2xl z-20' : 'hover:ring-1 hover:ring-indigo-300/50 z-10'} `}
+                                                className={`absolute pointer-events-auto transition-all duration-300 ${selectedId === ann.id ? 'ring-2 ring-indigo-500 shadow-2xl z-20' : 'hover:ring-1 hover:ring-indigo-300/50 z-10'}`}
                                                 style={{
                                                     left: ann.x * scale,
                                                     top: ann.y * scale,
@@ -2568,8 +2730,8 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                     height: ann.height * scale,
                                                     borderRadius: '2px',
                                                     overflow: 'hidden',
-                                                    backdropFilter: `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`} `,
-                                                    WebkitBackdropFilter: `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`} `,
+                                                    backdropFilter: `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`,
+                                                    WebkitBackdropFilter: `${(ann as BlurAnnotation).style === 'pixel' ? 'blur(4px) contrast(150%) brightness(0.9)' : `blur(${((ann as BlurAnnotation).blurAmount || 20)}px)`}`,
                                                     background: (ann as BlurAnnotation).style === 'pixel' ? 'rgba(0,0,0,0.1)' : ((ann as BlurAnnotation).style === 'frosted' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.2)'),
                                                     border: '1px solid rgba(255,255,255,0.1)',
                                                     boxShadow: 'none'
@@ -2622,20 +2784,20 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                             onBlur={() => setEditingTextId(null)}
                                                             className="border-2 border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
                                                             style={{
-                                                                fontSize: `${textAnn.fontSize * scale} px`,
+                                                                fontSize: `${textAnn.fontSize * scale}px`,
                                                                 fontFamily: textAnn.fontFamily,
                                                                 color: textAnn.color,
                                                                 textAlign: textAnn.textAlign,
-                                                                letterSpacing: `${textAnn.letterSpacing * scale} px`,
+                                                                letterSpacing: `${textAnn.letterSpacing * scale}px`,
                                                                 lineHeight: textAnn.lineHeight,
                                                                 fontWeight: textAnn.bold ? 'bold' : 'normal',
                                                                 fontStyle: textAnn.italic ? 'italic' : 'normal',
                                                                 textDecoration: textAnn.underline ? 'underline' : 'none',
                                                                 backgroundColor: textAnn.backgroundColor,
                                                                 borderColor: textAnn.borderColor,
-                                                                borderWidth: `${textAnn.borderWidth * scale} px`,
-                                                                width: `${Math.max(100, textAnn.width * scale)} px`,
-                                                                height: `${Math.max(40, textAnn.height * scale)} px`,
+                                                                borderWidth: `${textAnn.borderWidth * scale}px`,
+                                                                width: `${Math.max(100, textAnn.width * scale)}px`,
+                                                                height: `${Math.max(40, textAnn.height * scale)}px`,
                                                                 pointerEvents: 'auto'
                                                             }}
                                                             onKeyDown={(e) => {
@@ -2681,13 +2843,13 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                             onBlur={() => setEditingAdvancedTextId(null)}
                                                             className="bg-white/90 dark:bg-slate-900/90 border border-indigo-500/50 outline-none resize-none overflow-hidden p-1 m-0 leading-tight rounded shadow-sm select-text"
                                                             style={{
-                                                                fontSize: `${advancedAnn.fontSize * scale} px`,
+                                                                fontSize: `${advancedAnn.fontSize * scale}px`,
                                                                 fontFamily: advancedAnn.fontFamily,
                                                                 color: advancedAnn.color,
-                                                                letterSpacing: `${advancedAnn.letterSpacing * scale} px`,
+                                                                letterSpacing: `${advancedAnn.letterSpacing * scale}px`,
                                                                 lineHeight: advancedAnn.lineHeight,
-                                                                width: `${Math.max(100, advancedAnn.width * scale)} px`,
-                                                                height: `${Math.max(40, advancedAnn.height * scale)} px`,
+                                                                width: `${Math.max(100, advancedAnn.width * scale)}px`,
+                                                                height: `${Math.max(40, advancedAnn.height * scale)}px`,
                                                                 pointerEvents: 'auto'
                                                             }}
                                                             onKeyDown={(e) => {
@@ -2716,7 +2878,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                             <img
                                                 src={signatureData}
                                                 className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/10 shadow-2xl"
-                                                style={{ width: `${200 * scale} px`, height: 'auto' }}
+                                                style={{ width: `${200 * scale}px`, height: 'auto' }}
                                             />
                                             <div className="absolute -top-12 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] px-4 py-1.5 rounded-full font-black uppercase tracking-widest whitespace-nowrap shadow-xl animate-bounce">
                                                 Place Signature
@@ -2737,9 +2899,9 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                 className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre text-left"
                                                 style={{
                                                     color: advancedTextToolConfig.color,
-                                                    fontSize: `${advancedTextToolConfig.fontSize * scale} px`,
+                                                    fontSize: `${advancedTextToolConfig.fontSize * scale}px`,
                                                     fontFamily: advancedTextToolConfig.fontFamily,
-                                                    letterSpacing: `${advancedTextToolConfig.letterSpacing * scale} px`,
+                                                    letterSpacing: `${advancedTextToolConfig.letterSpacing * scale}px`,
                                                     lineHeight: advancedTextToolConfig.lineHeight
                                                 }}
                                             >
@@ -2764,17 +2926,17 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                 className="opacity-50 border-2 border-indigo-500 border-dashed bg-indigo-50/20 p-2 rounded shadow-2xl flex items-center justify-center whitespace-pre"
                                                 style={{
                                                     color: currentText === '' ? 'rgba(0,0,0,0.3)' : currentColor,
-                                                    fontSize: `${fontSize * scale} px`,
+                                                    fontSize: `${fontSize * scale}px`,
                                                     fontFamily: currentFontFamily,
                                                     fontWeight: isBold ? 'bold' : 'normal',
                                                     fontStyle: currentText === '' ? 'italic' : (isItalic ? 'italic' : 'normal'),
                                                     textDecoration: isUnderline ? 'underline' : 'none',
-                                                    letterSpacing: `${letterSpacing * scale} px`,
+                                                    letterSpacing: `${letterSpacing * scale}px`,
                                                     lineHeight: lineHeight,
                                                     textAlign: textAlign,
                                                     backgroundColor: textBackgroundColor,
                                                     borderColor: textBorderColor,
-                                                    borderWidth: `${textBorderWidth * scale} px`,
+                                                    borderWidth: `${textBorderWidth * scale}px`,
                                                     borderStyle: 'solid'
                                                 }}
                                             >
@@ -2817,6 +2979,69 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                         </div>
                                     )}
 
+                                    {/* Custom Cursor Overlay for Drawing Tools */}
+                                    {shouldShowCustomCursor() && mousePos && currentPage === idx && !isDrawing && (
+                                        <div
+                                            className="absolute pointer-events-none z-[60]"
+                                            style={{
+                                                left: mousePos.x,
+                                                top: mousePos.y,
+                                                transform: 'translate(-50%, -50%)'
+                                            }}
+                                        >
+                                            {/* Outer ring for visibility */}
+                                            <div
+                                                className="absolute inset-0 rounded-full border-2 border-white shadow-lg"
+                                                style={{
+                                                    width: activeTool === 'pen' || activeTool === 'highlighter' ? `${brushWidth * scale + 8}px` : '24px',
+                                                    height: activeTool === 'pen' || activeTool === 'highlighter' ? `${brushWidth * scale + 8}px` : '24px',
+                                                    transform: 'translate(-50%, -50%)',
+                                                    left: '50%',
+                                                    top: '50%'
+                                                }}
+                                            />
+                                            {/* Inner colored circle */}
+                                            <div
+                                                className="absolute inset-0 rounded-full"
+                                                style={{
+                                                    width: activeTool === 'pen' || activeTool === 'highlighter' ? `${brushWidth * scale}px` : '16px',
+                                                    height: activeTool === 'pen' || activeTool === 'highlighter' ? `${brushWidth * scale}px` : '16px',
+                                                    backgroundColor: currentColor,
+                                                    opacity: activeTool === 'highlighter' ? 0.5 : 0.7,
+                                                    transform: 'translate(-50%, -50%)',
+                                                    left: '50%',
+                                                    top: '50%',
+                                                    boxShadow: '0 0 0 1px rgba(0,0,0,0.2)'
+                                                }}
+                                            />
+                                            {/* Crosshair lines for precision */}
+                                            <div className="absolute" style={{ left: '50%', top: '50%' }}>
+                                                {/* Vertical line */}
+                                                <div
+                                                    className="absolute bg-slate-700"
+                                                    style={{
+                                                        width: '1px',
+                                                        height: '16px',
+                                                        left: '-0.5px',
+                                                        top: '-8px',
+                                                        opacity: 0.6
+                                                    }}
+                                                />
+                                                {/* Horizontal line */}
+                                                <div
+                                                    className="absolute bg-slate-700"
+                                                    style={{
+                                                        width: '16px',
+                                                        height: '1px',
+                                                        left: '-8px',
+                                                        top: '-0.5px',
+                                                        opacity: 0.6
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Interactive Handles for Selected Elements */}
                                     {annotations.filter(a => a.pageIndex === idx && a.id === selectedId).map(ann => {
                                         if (!('x' in ann) || !('width' in ann)) return null;
@@ -2826,7 +3051,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
 
                                         return (
                                             <div
-                                                key={`ui - ${ann.id} `}
+                                                key={`ui-${ann.id}`}
                                                 className="absolute pointer-events-none"
                                                 style={{
                                                     left: ann.x * scale,
@@ -2848,8 +3073,8 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         <div
                                                             className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
                                                             style={{
-                                                                left: `${-6} px`,
-                                                                top: `${-6} px`
+                                                                left: `${-6}px`,
+                                                                top: `${-6}px`
                                                             }}
                                                             onMouseDown={(e) => {
                                                                 e.stopPropagation();
@@ -2865,8 +3090,8 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         <div
                                                             className="absolute w-3 h-3 bg-white border-2 border-black cursor-move pointer-events-auto shadow-lg hover:scale-150 transition-transform"
                                                             style={{
-                                                                left: `${ann.width * scale - 6} px`,
-                                                                top: `${ann.height * scale - 6} px`
+                                                                left: `${ann.width * scale - 6}px`,
+                                                                top: `${ann.height * scale - 6}px`
                                                             }}
                                                             onMouseDown={(e) => {
                                                                 e.stopPropagation();
@@ -3025,7 +3250,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         onClick={() => {
                                                             if (selectedId) setAnnotations(prev => prev.map(ann => ann.id === selectedId ? { ...ann, style: s } : ann) as any);
                                                         }}
-                                                        className={`py - 1 text - [10px] font - bold rounded - lg border capitalize ${(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.style === s) ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500'} `}
+                                                        className={`py-1 text-[10px] font-bold rounded-lg border capitalize ${(selectedId && (annotations.find(a => a.id === selectedId) as BlurAnnotation)?.style === s) ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500'}`}
                                                     >
                                                         {s}
                                                     </button>
@@ -3115,8 +3340,29 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
 
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('Font Family')}</label>
+
+                                            {/* Font Search Input */}
+                                            <div className="relative">
+                                                <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+                                                <input
+                                                    type="text"
+                                                    placeholder="Search fonts..."
+                                                    value={fontSearchQuery}
+                                                    onChange={(e) => setFontSearchQuery(e.target.value)}
+                                                    className="w-full pl-7 pr-7 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:ring-1 ring-indigo-500"
+                                                />
+                                                {fontSearchQuery && (
+                                                    <button
+                                                        onClick={() => setFontSearchQuery('')}
+                                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 transition-colors"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                )}
+                                            </div>
+
                                             <div className="flex flex-col gap-1 h-[120px] overflow-y-auto pr-2 scrollbar-indigo border border-slate-100 dark:border-slate-800 rounded-xl p-1 bg-slate-50/50 dark:bg-slate-900/50">
-                                                {FONTS.map(f => {
+                                                {FONTS.filter(f => f.toLowerCase().includes(fontSearchQuery.toLowerCase())).map(f => {
                                                     const isActive = selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
                                                         ? (annotations.find(a => a.id === selectedId) as TextAnnotation).fontFamily === f
                                                         : currentFontFamily === f;
@@ -3127,7 +3373,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 if (selectedId) updateTextAnnotation(selectedId, { fontFamily: f });
                                                                 else setCurrentFontFamily(f);
                                                             }}
-                                                            className={`w - full text - left px - 2 py - 1.5 rounded - lg text - xs transition - all flex items - center justify - between group ${isActive ? 'bg-indigo-600 text-white shadow-md' : 'hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'} `}
+                                                            className={`w-full text-left px-2 py-1.5 rounded-lg text-xs transition-all flex items-center justify-between group ${isActive ? 'bg-indigo-600 text-white shadow-md' : 'hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
                                                             style={{ fontFamily: f }}
                                                         >
                                                             <span>{f}</span>
@@ -3135,33 +3381,11 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         </button>
                                                     );
                                                 })}
-
-                                                {/* Cursive/Signature Fonts Separator */}
-                                                <div className="flex items-center gap-2 py-2">
-                                                    <div className="flex-1 h-px bg-gradient-to-r from-transparent via-slate-300 dark:via-slate-700 to-transparent"></div>
-                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Cursive</span>
-                                                    <div className="flex-1 h-px bg-gradient-to-r from-transparent via-slate-300 dark:via-slate-700 to-transparent"></div>
-                                                </div>
-
-                                                {SIGNATURE_FONTS.map(f => {
-                                                    const isActive = selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
-                                                        ? (annotations.find(a => a.id === selectedId) as TextAnnotation).fontFamily === f
-                                                        : currentFontFamily === f;
-                                                    return (
-                                                        <button
-                                                            key={f}
-                                                            onClick={() => {
-                                                                if (selectedId) updateTextAnnotation(selectedId, { fontFamily: f });
-                                                                else setCurrentFontFamily(f);
-                                                            }}
-                                                            className={`w - full text - left px - 2 py - 1.5 rounded - lg text - xs transition - all flex items - center justify - between group ${isActive ? 'bg-indigo-600 text-white shadow-md' : 'hover:bg-white dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'} `}
-                                                            style={{ fontFamily: f }}
-                                                        >
-                                                            <span>{f}</span>
-                                                            {isActive && <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
-                                                        </button>
-                                                    );
-                                                })}
+                                                {FONTS.filter(f => f.toLowerCase().includes(fontSearchQuery.toLowerCase())).length === 0 && (
+                                                    <div className="text-center py-4 text-xs text-slate-400">
+                                                        No fonts found
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -3241,7 +3465,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 if (selectedId) updateTextAnnotation(selectedId, { textAlign: opt.id as any });
                                                                 else setTextAlign(opt.id as any);
                                                             }}
-                                                            className={`p - 2 rounded - lg border transition - all ${isActive ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'} `}
+                                                            className={`p-2 rounded-lg border transition-all ${isActive ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'}`}
                                                         >
                                                             <opt.icon size={14} />
                                                         </button>
@@ -3258,7 +3482,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         if (selectedId) updateTextAnnotation(selectedId, { backgroundColor: 'transparent' });
                                                         else setTextBackgroundColor('transparent');
                                                     }}
-                                                    className={`w - 5 h - 5 rounded - full border border - slate - 200 dark: border - slate - 800 flex items - center justify - center relative ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text' ? (annotations.find(a => a.id === selectedId) as TextAnnotation).backgroundColor : textBackgroundColor) === 'transparent' ? 'ring-2 ring-indigo-500 ring-offset-2' : ''} `}
+                                                    className={`w-5 h-5 rounded-full border border-slate-200 dark:border-slate-800 flex items-center justify-center relative ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text' ? (annotations.find(a => a.id === selectedId) as TextAnnotation).backgroundColor : textBackgroundColor) === 'transparent' ? 'ring-2 ring-indigo-500 ring-offset-2' : ''}`}
                                                 >
                                                     <X size={10} className="text-slate-400" />
                                                 </button>
@@ -3273,7 +3497,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 if (selectedId) updateTextAnnotation(selectedId, { backgroundColor: c.hex });
                                                                 else setTextBackgroundColor(c.hex);
                                                             }}
-                                                            className={`w - 5 h - 5 rounded - full border border - slate - 200 dark: border - slate - 800 transition - all ${currentBg === c.hex ? 'ring-2 ring-indigo-500 ring-offset-2 scale-110' : 'hover:scale-110'} `}
+                                                            className={`w-5 h-5 rounded-full border border-slate-200 dark:border-slate-800 transition-all ${currentBg === c.hex ? 'ring-2 ring-indigo-500 ring-offset-2 scale-110' : 'hover:scale-110'}`}
                                                             style={{ backgroundColor: c.hex }}
                                                             title={c.name}
                                                         />
@@ -3290,7 +3514,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                         if (selectedId) updateTextAnnotation(selectedId, { borderColor: 'transparent' });
                                                         else setTextBorderColor('transparent');
                                                     }}
-                                                    className={`w - 5 h - 5 rounded - full border border - slate - 200 dark: border - slate - 800 flex items - center justify - center relative ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text' ? (annotations.find(a => a.id === selectedId) as TextAnnotation).borderColor : textBorderColor) === 'transparent' ? 'ring-2 ring-indigo-500 ring-offset-2' : ''} `}
+                                                    className={`w-5 h-5 rounded-full border border-slate-200 dark:border-slate-800 flex items-center justify-center relative ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text' ? (annotations.find(a => a.id === selectedId) as TextAnnotation).borderColor : textBorderColor) === 'transparent' ? 'ring-2 ring-indigo-500 ring-offset-2' : ''}`}
                                                 >
                                                     <X size={10} className="text-slate-400" />
                                                 </button>
@@ -3305,7 +3529,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 if (selectedId) updateTextAnnotation(selectedId, { borderColor: c.hex });
                                                                 else setTextBorderColor(c.hex);
                                                             }}
-                                                            className={`w - 5 h - 5 rounded - full border border - slate - 200 dark: border - slate - 800 transition - all ${currentBorder === c.hex ? 'ring-2 ring-indigo-500 ring-offset-2 scale-110' : 'hover:scale-110'} `}
+                                                            className={`w-5 h-5 rounded-full border border-slate-200 dark:border-slate-800 transition-all ${currentBorder === c.hex ? 'ring-2 ring-indigo-500 ring-offset-2 scale-110' : 'hover:scale-110'}`}
                                                             style={{ backgroundColor: c.hex }}
                                                             title={c.name}
                                                         />
@@ -3353,12 +3577,12 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 if (style.id === 'underline') setIsUnderline(!isUnderline);
                                                             }
                                                         }}
-                                                        className={`p - 2 rounded - lg border transition - all ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
-                                                                ? (annotations.find(a => a.id === selectedId) as any)[style.id]
-                                                                : (style.id === 'bold' ? isBold : style.id === 'italic' ? isItalic : isUnderline))
-                                                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
-                                                                : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'
-                                                            } `}
+                                                        className={`p-2 rounded-lg border transition-all ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'text'
+                                                            ? (annotations.find(a => a.id === selectedId) as any)[style.id]
+                                                            : (style.id === 'bold' ? isBold : style.id === 'italic' ? isItalic : isUnderline))
+                                                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
+                                                            : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'
+                                                            }`}
                                                     >
                                                         <style.icon size={14} />
                                                     </button>
@@ -3410,12 +3634,12 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                                 setAdvancedTextToolConfig(prev => ({ ...prev, [prop]: !prev[prop] }));
                                                             }
                                                         }}
-                                                        className={`p - 2 rounded - lg border transition - all ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text'
-                                                                ? (annotations.find(a => a.id === selectedId) as any)[style.id]
-                                                                : (advancedTextToolConfig as any)[style.id])
-                                                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
-                                                                : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'
-                                                            } `}
+                                                        className={`p-2 rounded-lg border transition-all ${(selectedId && annotations.find(a => a.id === selectedId)?.type === 'advanced-text'
+                                                            ? (annotations.find(a => a.id === selectedId) as any)[style.id]
+                                                            : (advancedTextToolConfig as any)[style.id])
+                                                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
+                                                            : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'
+                                                            }`}
                                                     >
                                                         <style.icon size={14} />
                                                     </button>
@@ -3501,13 +3725,13 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                             <div className="grid grid-cols-2 gap-2">
                                                 <button
                                                     onClick={() => setNumberingShape('circle')}
-                                                    className={`p - 2 rounded - xl border - 2 transition - all flex items - center justify - center gap - 2 text - [10px] font - black uppercase tracking - widest ${numberingShape === 'circle' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200'} `}
+                                                    className={`p-2 rounded-xl border-2 transition-all flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest ${numberingShape === 'circle' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200'}`}
                                                 >
                                                     <Circle size={14} fill={numberingShape === 'circle' ? 'currentColor' : 'none'} /> Circle
                                                 </button>
                                                 <button
                                                     onClick={() => setNumberingShape('square')}
-                                                    className={`p - 2 rounded - xl border - 2 transition - all flex items - center justify - center gap - 2 text - [10px] font - black uppercase tracking - widest ${numberingShape === 'square' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200'} `}
+                                                    className={`p-2 rounded-xl border-2 transition-all flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest ${numberingShape === 'square' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600' : 'border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200'}`}
                                                 >
                                                     <Square size={14} fill={numberingShape === 'square' ? 'currentColor' : 'none'} /> Square
                                                 </button>
@@ -3530,7 +3754,7 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                                 <button
                                                     key={cat.id}
                                                     onClick={() => setActiveEmojiTab(cat.id)}
-                                                    className={`px - 3.5 py - 2.5 rounded - xl text - xl transition - all shrink - 0 flex items - center justify - center ${activeEmojiTab === cat.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none scale-105' : 'bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900 hover:bg-slate-50 dark:hover:bg-slate-800/80'} `}
+                                                    className={`px-3.5 py-2.5 rounded-xl text-xl transition-all shrink-0 flex items-center justify-center ${activeEmojiTab === cat.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none scale-105' : 'bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900 hover:bg-slate-50 dark:hover:bg-slate-800/80'}`}
                                                     title={cat.label}
                                                 >
                                                     {cat.icon}
@@ -3541,9 +3765,9 @@ export const AnnotateTool: React.FC<AnnotateToolProps> = ({ initialFile }) => {
                                         <div className="grid grid-cols-5 gap-1 h-[300px] overflow-y-auto p-1 custom-scrollbar pr-2">
                                             {EMOJI_CATEGORIES.find(c => c.id === activeEmojiTab)?.emojis.map((emoji, i) => (
                                                 <button
-                                                    key={`${emoji} -${i} `}
+                                                    key={`${emoji}-${i}`}
                                                     onClick={() => setSelectedEmoji(emoji)}
-                                                    className={`w - 9 h - 9 flex items - center justify - center rounded - lg transition - all hover: bg - white dark: hover: bg - slate - 700 hover: shadow - sm text - xl ${selectedEmoji === emoji ? 'bg-indigo-600 text-white shadow-md scale-110' : 'hover:scale-110'} `}
+                                                    className={`w-9 h-9 flex items-center justify-center rounded-lg transition-all hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm text-xl ${selectedEmoji === emoji ? 'bg-indigo-600 text-white shadow-md scale-110' : 'hover:scale-110'}`}
                                                 >
                                                     {emoji}
                                                 </button>
@@ -3722,7 +3946,7 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                                     key={color.value}
                                     onClick={() => setSelectedColor(color.value)}
                                     title={color.name}
-                                    className={`w - 8 h - 8 rounded - full border - 2 transition - all ${selectedColor === color.value ? 'scale-110 border-white shadow-lg z-10' : 'border-transparent opacity-60 hover:opacity-100'} `}
+                                    className={`w-8 h-8 rounded-full border-2 transition-all ${selectedColor === color.value ? 'scale-110 border-white shadow-lg z-10' : 'border-transparent opacity-60 hover:opacity-100'}`}
                                     style={{ backgroundColor: color.value }}
                                 />
                             ))}
@@ -3741,19 +3965,19 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                     <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl mb-8">
                         <button
                             onClick={() => setTab('draw')}
-                            className={`flex - 1 flex items - center justify - center gap - 2 py - 3 text - xs font - black uppercase tracking - widest rounded - xl transition - all ${tab === 'draw' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'} `}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black uppercase tracking-widest rounded-xl transition-all ${tab === 'draw' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'}`}
                         >
                             <PenTool size={18} /> Draw
                         </button>
                         <button
                             onClick={() => setTab('type')}
-                            className={`flex - 1 flex items - center justify - center gap - 2 py - 3 text - xs font - black uppercase tracking - widest rounded - xl transition - all ${tab === 'type' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'} `}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black uppercase tracking-widest rounded-xl transition-all ${tab === 'type' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'}`}
                         >
                             <FileText size={18} /> Type
                         </button>
                         <button
                             onClick={() => setTab('upload')}
-                            className={`flex - 1 flex items - center justify - center gap - 2 py - 3 text - xs font - black uppercase tracking - widest rounded - xl transition - all ${tab === 'upload' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'} `}
+                            className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black uppercase tracking-widest rounded-xl transition-all ${tab === 'upload' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'}`}
                         >
                             <Download size={18} /> Upload
                         </button>
@@ -3808,7 +4032,7 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                                             <button
                                                 key={font}
                                                 onClick={() => setSelectedFont(font)}
-                                                className={`p - 4 rounded - 2xl border - 2 transition - all text - left flex items - center justify - between ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200'} `}
+                                                className={`p-4 rounded-2xl border-2 transition-all text-left flex items-center justify-between ${selectedFont === font ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300' : 'border-slate-100 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200'}`}
                                             >
                                                 <span style={{ fontFamily: font }} className="text-2xl">{typedName || "Signature"}</span>
                                                 <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{font}</span>
@@ -3932,8 +4156,8 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
                 // Render Text Layer
                 if (textLayerRef.current) {
                     textLayerRef.current.innerHTML = '';
-                    textLayerRef.current.style.width = `${viewport.width} px`;
-                    textLayerRef.current.style.height = `${viewport.height} px`;
+                    textLayerRef.current.style.width = `${viewport.width}px`;
+                    textLayerRef.current.style.height = `${viewport.height}px`;
 
                     const textContent = await page.getTextContent();
                     const textLayer = new pdfjsLib.TextLayer({
@@ -3949,8 +4173,8 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
                 // Render Annotation Layer
                 if (annotationLayerRef.current) {
                     annotationLayerRef.current.innerHTML = '';
-                    annotationLayerRef.current.style.width = `${viewport.width} px`;
-                    annotationLayerRef.current.style.height = `${viewport.height} px`;
+                    annotationLayerRef.current.style.width = `${viewport.width}px`;
+                    annotationLayerRef.current.style.height = `${viewport.height}px`;
 
                     const [annotations, fieldObjects] = await Promise.all([
                         page.getAnnotations(),
@@ -4018,7 +4242,7 @@ const PageCanvas: React.FC<{ page: any; scale: number; pdfDoc: any; activeTool: 
             <div ref={textLayerRef} className="textLayer absolute inset-0 pointer-events-none" />
             <div
                 ref={annotationLayerRef}
-                className={`annotationLayer absolute inset - 0 ${activeTool !== 'select' ? 'pointer-events-none' : ''} `}
+                className={`annotationLayer absolute inset-0 ${activeTool !== 'select' ? 'pointer-events-none' : ''}`}
             />
         </>
     );
