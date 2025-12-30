@@ -231,16 +231,67 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
       return;
     }
 
-    // Load source image and capture dimensions
-    const sourceUrl = URL.createObjectURL(files[0].file);
-    setSourceImageUrl(sourceUrl);
+    let sourceUrl: string | null = null;
+    let isCancelled = false;
 
-    const sourceImg = new Image();
-    sourceImg.onload = () => {
-      setSourceDimensions({ width: sourceImg.width, height: sourceImg.height });
-      setOriginalAspectRatio(sourceImg.width / sourceImg.height);
+    // Handle source preview - check if it's a PDF or regular image
+    const loadSourcePreview = async () => {
+      const file = files[0].file;
+      const isPdf = file.name.toLowerCase().endsWith('.pdf');
+
+      if (isPdf) {
+        // For PDF files, render first page to canvas
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+          const pdf = await loadingTask.promise;
+          const page = await pdf.getPage(1);
+
+          const viewport = page.getViewport({ scale: 2 }); // 2x for better quality
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+
+          if (!context) return;
+
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+
+          await page.render({
+            canvasContext: context,
+            viewport: viewport
+          }).promise;
+
+          if (isCancelled) return;
+
+          // Convert canvas to blob URL
+          canvas.toBlob((blob) => {
+            if (blob && !isCancelled) {
+              sourceUrl = URL.createObjectURL(blob);
+              setSourceImageUrl(sourceUrl);
+              setSourceDimensions({ width: viewport.width / 2, height: viewport.height / 2 }); // Actual dimensions
+              setOriginalAspectRatio(viewport.width / viewport.height);
+            }
+          }, 'image/png');
+        } catch (err) {
+          console.error("Failed to render PDF preview", err);
+        }
+      } else {
+        // For regular images, use direct URL
+        sourceUrl = URL.createObjectURL(file);
+        setSourceImageUrl(sourceUrl);
+
+        const sourceImg = new Image();
+        sourceImg.onload = () => {
+          if (!isCancelled) {
+            setSourceDimensions({ width: sourceImg.width, height: sourceImg.height });
+            setOriginalAspectRatio(sourceImg.width / sourceImg.height);
+          }
+        };
+        sourceImg.src = sourceUrl;
+      }
     };
-    sourceImg.src = sourceUrl;
+
+    loadSourcePreview();
 
     const timer = setTimeout(async () => {
       try {
@@ -257,7 +308,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
           filters: activeFilters,
           generateIcons
         });
-        if (results.length > 0) {
+        if (results.length > 0 && !isCancelled) {
           const url = URL.createObjectURL(results[0].blob);
           setPreviewUrl(url);
           setPreviewSize(results[0].blob.size);
@@ -265,7 +316,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
           // Load target image to get dimensions
           const targetImg = new Image();
           targetImg.onload = () => {
-            setTargetDimensions({ width: targetImg.width, height: targetImg.height });
+            if (!isCancelled) {
+              setTargetDimensions({ width: targetImg.width, height: targetImg.height });
+            }
           };
           targetImg.src = url;
         }
@@ -275,8 +328,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
     }, 500); // Debounce
 
     return () => {
+      isCancelled = true;
       clearTimeout(timer);
-      URL.revokeObjectURL(sourceUrl);
+      if (sourceUrl) {
+        URL.revokeObjectURL(sourceUrl);
+      }
     };
   }, [activeTab, files, convFormat, convWidth, convHeight, convUnit, maintainAspect, backgroundColor, quality, targetDpi, activeFilters, generateIcons]);
 
@@ -1381,7 +1437,17 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                                     </span>
                                   )}
                                 </div>
-                                <div className="aspect-square rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-slate-300 dark:border-slate-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                                <div className="aspect-square rounded-xl border border-slate-300 dark:border-slate-600 overflow-hidden flex items-center justify-center relative shadow-inner" style={{
+                                  backgroundImage: `
+                                    linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+                                    linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+                                    linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+                                    linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)
+                                  `,
+                                  backgroundSize: '20px 20px',
+                                  backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
+                                  backgroundColor: '#f9fafb'
+                                }}>
                                   {sourceImageUrl ? (
                                     <img src={sourceImageUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Source" />
                                   ) : (
@@ -1440,7 +1506,17 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                                     </span>
                                   )}
                                 </div>
-                                <div className="aspect-square rounded-xl bg-[url('https://media.istockphoto.com/id/1145610857/vector/transparent-background-pattern-gray-and-white.jpg?s=612x612&w=0&k=20&c=L_Q0F5d-p_5k2c1rYc_0_0_0_0_0_0_0')] bg-cover border border-emerald-300 dark:border-emerald-600 overflow-hidden flex items-center justify-center relative shadow-inner">
+                                <div className="aspect-square rounded-xl border border-emerald-300 dark:border-emerald-600 overflow-hidden flex items-center justify-center relative shadow-inner" style={{
+                                  backgroundImage: `
+                                    linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+                                    linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+                                    linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+                                    linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)
+                                  `,
+                                  backgroundSize: '20px 20px',
+                                  backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
+                                  backgroundColor: '#f9fafb'
+                                }}>
                                   {previewUrl ? (
                                     <img src={previewUrl} className="max-w-full max-h-full object-contain shadow-lg" alt="Preview" />
                                   ) : (
@@ -1852,32 +1928,13 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                               ))}
                             </div>
                           ) : activeTab === 'img-to-pdf' ? (
-                            <>
-                              <button
-                                onClick={() => setFormat('jpeg')}
-                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'jpeg'
-                                  ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-900/10 text-amber-700'
-                                  : 'border-slate-100 dark:border-slate-800 hover:border-amber-200 text-slate-600 dark:text-slate-400 hover:bg-amber-50/30'}`}
-                              >
-                                <div className="text-left">
-                                  <div className="font-black text-lg">{t('convert_tool.fmt_jpg')}</div>
-                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_jpg_desc')}</div>
-                                </div>
-                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'jpeg' ? 'text-amber-500' : 'text-slate-300'}`} />
-                              </button>
-                              <button
-                                onClick={() => setFormat('png')}
-                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'png'
-                                  ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/10 text-sky-700'
-                                  : 'border-slate-100 dark:border-slate-800 hover:border-sky-200 text-slate-600 dark:text-slate-400 hover:bg-sky-50/30'}`}
-                              >
-                                <div className="text-left">
-                                  <div className="font-black text-lg">{t('convert_tool.fmt_png')}</div>
-                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_png_desc')}</div>
-                                </div>
-                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'png' ? 'text-sky-500' : 'text-slate-300'}`} />
-                              </button>
-                            </>
+                            <div className="p-6 rounded-2xl border-2 border-rose-500 bg-rose-50/50 dark:bg-rose-900/10 text-rose-700 flex items-center justify-between col-span-2">
+                              <div className="text-left">
+                                <div className="font-black text-lg">PDF Document</div>
+                                <div className="text-xs font-bold opacity-60">Portable Document Format - Universal standard for documents</div>
+                              </div>
+                              <FileText size={32} className="text-rose-500" />
+                            </div>
                           ) : activeTab === 'pdfa-archive' ? (
                             <>
                               <button
@@ -1914,6 +1971,33 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                               <AlignLeft size={32} className="text-emerald-500" />
                             </div>
                           ) : activeTab === 'svg-to-img' ? (
+                            <>
+                              <button
+                                onClick={() => setFormat('jpeg')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'jpeg'
+                                  ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-900/10 text-amber-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-amber-200 text-slate-600 dark:text-slate-400 hover:bg-amber-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_jpg')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_jpg_desc')}</div>
+                                </div>
+                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'jpeg' ? 'text-amber-500' : 'text-slate-300'}`} />
+                              </button>
+                              <button
+                                onClick={() => setFormat('png')}
+                                className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between group ${format === 'png'
+                                  ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/10 text-sky-700'
+                                  : 'border-slate-100 dark:border-slate-800 hover:border-sky-200 text-slate-600 dark:text-slate-400 hover:bg-sky-50/30'}`}
+                              >
+                                <div className="text-left">
+                                  <div className="font-black text-lg">{t('convert_tool.fmt_png')}</div>
+                                  <div className="text-xs font-bold opacity-60">{t('convert_tool.fmt_png_desc')}</div>
+                                </div>
+                                <ImageIcon size={32} className={`transition-transform group-hover:scale-110 ${format === 'png' ? 'text-sky-500' : 'text-slate-300'}`} />
+                              </button>
+                            </>
+                          ) : activeTab === 'pdf-to-img' ? (
                             <>
                               <button
                                 onClick={() => setFormat('jpeg')}
@@ -2183,15 +2267,17 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                             {activeTab === 'image-converter' ? 'Convert Image(s)' :
                               activeTab === 'img-to-pdf' ? t('convert_tool.btn_generate_pdf') :
                                 activeTab === 'pdf-to-img' ? t('convert_tool.btn_export_images') :
-                                  activeTab === 'pdfa-archive' ? (format === 'pdfa' ? t('convert_tool.btn_convert_pdfa') : t('convert_tool.btn_standardize')) :
-                                    activeTab === 'text-extract' ? t('convert_tool.btn_extract_text') :
-                                      activeTab === 'mirror-pdf' ? t('convert_tool.btn_mirror_pdf') :
-                                        activeTab === 'pdf-diff' ? t('convert_tool.btn_compare_pdf') :
-                                          activeTab === 'flatten-pdf' ? t('convert_tool.btn_flatten_pdf') :
-                                            activeTab === 'grayscale-pdf' ? t('convert_tool.btn_grayscale_pdf') :
-                                              activeTab === 'scramble-pdf' ? (files.length > 1 ? `Scramble ${files.length} PDFs` : 'Scramble PDF') :
-                                                activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
-                                                  t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
+                                  activeTab === 'img-to-svg' ? 'Convert to SVG' :
+                                    activeTab === 'svg-to-img' ? (format === 'png' ? 'Convert to PNG' : 'Convert to JPEG') :
+                                      activeTab === 'pdfa-archive' ? (format === 'pdfa' ? t('convert_tool.btn_convert_pdfa') : t('convert_tool.btn_standardize')) :
+                                        activeTab === 'text-extract' ? t('convert_tool.btn_extract_text') :
+                                          activeTab === 'mirror-pdf' ? t('convert_tool.btn_mirror_pdf') :
+                                            activeTab === 'pdf-diff' ? t('convert_tool.btn_compare_pdf') :
+                                              activeTab === 'flatten-pdf' ? t('convert_tool.btn_flatten_pdf') :
+                                                activeTab === 'grayscale-pdf' ? t('convert_tool.btn_grayscale_pdf') :
+                                                  activeTab === 'scramble-pdf' ? (files.length > 1 ? `Scramble ${files.length} PDFs` : 'Scramble PDF') :
+                                                    activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
+                                                      t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
                             <ArrowRightLeft size={22} className="group-hover:translate-x-1 transition-transform" />
                           </>
                         )}
