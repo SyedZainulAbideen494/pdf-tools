@@ -13,7 +13,7 @@ import {
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
-  Shield, AlertTriangle, Info, Microscope
+  Shield, AlertTriangle, Info, Microscope, Zap, Bell
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1573,7 +1573,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [presentationScale, setPresentationScale] = useState(1.0);
   const [isPresTransitioning, setIsPresTransitioning] = useState(false);
   const [presDirection, setPresDirection] = useState<'next' | 'prev' | 'none'>('none');
-  const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse'>('slide');
+  const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse' | 'wipe' | 'door' | 'iris' | 'prism' | 'scatter' | 'ghost' | 'pixelate' | 'dissolve' | 'flash' | 'vortex' | 'ripple' | 'curtain' | 'unfold' | 'shrink' | 'expand' | 'swing' | 'wobble' | 'heartbeat' | 'jello' | 'tada'>('slide');
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordReason, setPasswordReason] = useState<'need_password' | 'wrong_password'>('need_password');
@@ -1581,6 +1581,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const [isGrayscale, setIsGrayscale] = useState(false);
   const [showMetadata, setShowMetadata] = useState(false);
+  const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
   const presentationContainerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -1703,11 +1704,34 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             }
           }
 
+          // Detect PDF/A (Archiving) from XMP or Producer fallback
+          let pdfFormat = 'Standard PDF';
+          if (info?.Producer?.includes('Archive Engine')) {
+            pdfFormat = 'PDF/A-1b';
+          }
+
+          if (data.metadata) {
+            try {
+              let xmpString = '';
+              if (typeof data.metadata.getRaw === 'function') xmpString = data.metadata.getRaw();
+              else if (typeof (data.metadata as any).getString === 'function') xmpString = (data.metadata as any).getString();
+              else xmpString = String(data.metadata);
+
+              const pdfaPart = xmpString.match(/<pdfaid:part>(.*?)<\/pdfaid:part>/i);
+              const pdfaConf = xmpString.match(/<pdfaid:conformance>(.*?)<\/pdfaid:conformance>/i);
+              if (pdfaPart && pdfaPart[1]) {
+                const part = pdfaPart[1].trim();
+                const conf = pdfaConf ? pdfaConf[1].trim() : '';
+                pdfFormat = `PDF/A-${part}${conf}`;
+              }
+            } catch (e) { }
+          }
+
           if (isEncrypted) {
             setIsSigningMode(false);
             setIsTextMode(false);
           }
-          setMetadata({ ...data, permissions, info: { ...info, IsEncrypted: isEncrypted ? 'True' : 'False' } });
+          setMetadata({ ...data, permissions, pdfFormat, info: { ...info, IsEncrypted: isEncrypted ? 'True' : 'False' } });
         }).catch((err: any) => console.error("Error loading metadata", err));
       }
 
@@ -1721,6 +1745,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         // Pass the existing unlocked pdfDoc to avoid re-parsing errors with encrypted files
         detectSteganography(file.file, file.file.name, pdfDoc).then((stego) => {
           setStegoData(stego);
+          if (stego.findings.length > 0) {
+            setShowStegoAlert(true);
+          }
         }).catch(err => console.error("Steganography check failed", err));
       }
     }
@@ -1928,6 +1955,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     // Update displayed page with a significant delay to ensure stability (as requested by USER)
     setTimeout(() => {
       setDisplayedPage(nextIdx);
+      setPageInput((nextIdx + 1).toString());
     }, 2000);
 
     setTimeout(() => {
@@ -2268,6 +2296,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const loadFile = useCallback(async (rawFile: File, meta: UploadedFile, password?: string) => {
     setLoading(true);
+    setShowStegoAlert(false);
     // Store password status on the file object for cleaner metadata detection later
     if (password) {
       (meta as any)._passwordUsedToLoad = true;
@@ -3163,8 +3192,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   onClick={() => {
                     setIsPresentationMode(true);
                     setPresentationScale(1.0);
+                    setIsGridView(false);
+                    setReaderMode(false);
+                    setIsSplitView(false);
                   }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600 rounded-lg transition-all"
+                  className={`p-2 rounded-lg transition-all ${isPresentationMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
                   title={`${t('Presentation Mode')}: ${t('Presentation Mode Desc')}`}
                 >
                   <Presentation size={18} />
@@ -3177,7 +3209,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Contrast size={18} />
                 </button>
                 <button
-                  onClick={() => setIsSplitView(!isSplitView)}
+                  onClick={() => {
+                    const nextValue = !isSplitView;
+                    setIsSplitView(nextValue);
+                    if (nextValue) {
+                      setIsGridView(false);
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                    }
+                  }}
                   className={`p-2 rounded-lg transition-all ${isSplitView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={`${t('Split View')}: ${t('Split View Desc')}`}
                 >
@@ -3187,14 +3227,30 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
                 <button
-                  onClick={() => setIsGridView(!isGridView)}
+                  onClick={() => {
+                    const nextValue = !isGridView;
+                    setIsGridView(nextValue);
+                    if (nextValue) {
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }
+                  }}
                   className={`p-2 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Thumbnail Grid View')}
                 >
                   <LayoutGrid size={18} />
                 </button>
                 <button
-                  onClick={() => { setReaderMode(!readerMode); setIsGridView(false); }}
+                  onClick={() => {
+                    const nextValue = !readerMode;
+                    setReaderMode(nextValue);
+                    if (nextValue) {
+                      setIsGridView(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }
+                  }}
                   className={`p-2 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Reader Mode (Book View)')}
                 >
@@ -3222,15 +3278,27 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
                 <div className="flex bg-slate-50 dark:bg-slate-800 rounded-lg p-0.5 hidden sm:flex">
                   <button
-                    onClick={() => { setColumns(1); setIsGridView(false); }}
-                    className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                    onClick={() => {
+                      setColumns(1);
+                      setIsGridView(false);
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }}
+                    className={`p-1.5 rounded-md transition-all ${(columns === 1 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
                     title={t('Single Page')}
                   >
                     <FileText size={16} />
                   </button>
                   <button
-                    onClick={() => { setColumns(2); setIsGridView(false); }}
-                    className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                    onClick={() => {
+                      setColumns(2);
+                      setIsGridView(false);
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }}
+                    className={`p-1.5 rounded-md transition-all ${(columns === 2 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
                     title={t('Two Pages Side-by-Side')}
                   >
                     <Columns size={16} />
@@ -3294,10 +3362,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 </button>
                 <button
                   onClick={() => setShowMetadata(true)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all relative group"
                   title={t('Document Properties')}
                 >
-                  <Settings size={18} />
+                  <Settings size={18} className="group-hover:rotate-90 transition-transform duration-500" />
+                  {stegoData && stegoData.findings.length > 0 && (
+                    <div className="absolute top-0 right-0 p-0.5">
+                      <Bell size={10} className="text-rose-500 fill-current animate-bounce" />
+                    </div>
+                  )}
                 </button>
                 <button
                   onClick={toggleFullScreen}
@@ -3330,6 +3403,46 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
           </div>
         </>
+      )}
+
+      {/* Steganography Attention Alert */}
+      {showStegoAlert && stegoData && stegoData.findings.length > 0 && !fullScreen && (
+        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-top-4 duration-500 max-w-lg w-full px-4">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-rose-100 dark:border-rose-900/30 rounded-2xl shadow-[0_20px_50px_rgba(225,29,72,0.15)] p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-rose-50 dark:bg-rose-900/20 rounded-xl flex items-center justify-center shrink-0">
+                <AlertTriangle className="text-rose-600 animate-pulse" size={24} />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">
+                  {t('Steganography Detected')}
+                </h4>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">
+                  {t('Potential hidden data or structural anomalies found')}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setPropertiesTab('stego');
+                  setShowMetadata(true);
+                  setShowStegoAlert(false);
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-widest rounded-lg transition-all shadow-lg shadow-rose-600/20"
+              >
+                {t('View Findings')}
+              </button>
+              <button
+                onClick={() => setShowStegoAlert(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                title={t('Dismiss')}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Floating Search Bar */}
@@ -4183,7 +4296,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-700">
                 <div className="flex flex-col">
                   <h3 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                    <Settings className="text-indigo-500" size={24} />
+                    <div className="relative">
+                      <Settings className="text-indigo-500" size={24} />
+                      {stegoData && stegoData.findings.length > 0 && (
+                        <Bell size={12} className="absolute -top-1 -right-1 text-rose-500 fill-current animate-bounce" />
+                      )}
+                    </div>
                     {t('Document Properties')}
                   </h3>
                   <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
@@ -4216,7 +4334,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50'
                       }`}
                   >
-                    <tab.icon size={14} />
+                    <div className="relative">
+                      <tab.icon size={14} />
+                      {tab.id === 'stego' && stegoData && stegoData.findings.length > 0 && (
+                        <Bell size={10} className="absolute -top-2 -right-2 text-rose-500 fill-current animate-pulse" />
+                      )}
+                    </div>
                     {tab.label}
                   </button>
                 ))}
@@ -4275,6 +4398,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       <div>
                         <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Linearized')}</span>
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{(metadata.info as any)?.IsLinearized ? t('Yes') : t('No')}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Document Format')}</span>
+                        <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{metadata.pdfFormat || t('Standard PDF')}</span>
                       </div>
                       <div className="col-span-1 sm:col-span-2">
                         <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Creator')}</span>
@@ -4634,31 +4761,57 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         isPresentationMode && (
           <div
             ref={presentationContainerRef}
-            className="fixed inset-0 z-[200] bg-black flex flex-col items-center justify-center animate-in fade-in zoom-in-95 duration-500 overflow-hidden select-none cursor-none"
+            onMouseMove={handleMouseMove}
+            className={`fixed inset-0 z-[200] bg-black flex flex-col items-center justify-center animate-in fade-in zoom-in-95 duration-500 overflow-hidden select-none ${showControls ? 'cursor-default' : 'cursor-none'}`}
           >
-            <div className="absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none">
+            <div className={`absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none transition-all duration-500 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-8'}`}>
               <div className="flex items-center gap-3">
-                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[140px]">
+                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[140px] pointer-events-auto">
                   <span className="text-white/50 mr-2">{t('Page')}</span>
-                  <div className="relative flex items-center justify-center w-[3ch] font-mono tabular-nums">
-                    <span key={displayedPage} className="animate-in fade-in slide-in-from-bottom-1 duration-300">
-                      {displayedPage + 1}
-                    </span>
+                  <div className="relative flex items-center justify-center">
+                    <input
+                      type="text"
+                      value={pageInput}
+                      onChange={(e) => setPageInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const targetPage = parseInt(pageInput) - 1;
+                          if (!isNaN(targetPage) && targetPage >= 0 && targetPage < pages.length) {
+                            handlePresPageChange('none', targetPage);
+                          }
+                        }
+                        e.stopPropagation();
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      className="w-10 bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-center font-mono tabular-nums text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all text-sm"
+                    />
                   </div>
                   <span className="text-white/20 mx-2">/</span>
                   <span className="font-mono tabular-nums text-white/50 w-[3ch] text-center">{pages.length}</span>
                 </div>
 
-                <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto overflow-x-auto max-w-[40vw] sm:max-w-none no-scrollbar">
-                  {(['fade', 'slide', 'zoom', 'flip', 'cube', 'shuffle', 'spin', 'bounce', 'reveal', 'glitch', 'skew', 'perspective', 'fly', 'stack', 'blur', 'spiral', 'elastic', 'fan', 'pulse'] as const).map((effect) => (
-                    <button
-                      key={effect}
-                      onClick={() => setPresTransition(effect)}
-                      className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-tighter transition-all whitespace-nowrap ${presTransition === effect ? 'bg-indigo-600 text-white shadow-lg' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
+                <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-2 shadow-2xl pointer-events-auto">
+                  <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-full">
+                    <Zap size={14} className="text-indigo-400" />
+                    <select
+                      value={presTransition}
+                      onChange={(e) => setPresTransition(e.target.value as any)}
+                      className="bg-transparent text-white text-[10px] font-black uppercase tracking-widest outline-none cursor-pointer pr-4 hover:text-indigo-300 transition-colors appearance-none"
                     >
-                      {effect}
-                    </button>
-                  ))}
+                      <optgroup label="Standard" className="bg-slate-900 text-white">
+                        {['fade', 'slide', 'zoom', 'flip', 'cube'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                      <optgroup label="Dynamic" className="bg-slate-900 text-white">
+                        {['shuffle', 'spin', 'bounce', 'reveal', 'glitch', 'skew'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                      <optgroup label="3D & Space" className="bg-slate-900 text-white">
+                        {['perspective', 'fly', 'stack', 'blur', 'spiral', 'elastic', 'fan', 'pulse'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                      <optgroup label="New Effects" className="bg-slate-900 text-white">
+                        {['wipe', 'door', 'iris', 'prism', 'scatter', 'ghost', 'pixelate', 'dissolve', 'flash', 'vortex', 'ripple', 'curtain', 'unfold', 'shrink', 'expand', 'swing', 'wobble', 'heartbeat', 'jello', 'tada'].map(e => <option key={e} value={e}>{e}</option>)}
+                      </optgroup>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
@@ -4786,14 +4939,37 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                                   presTransition === 'elastic' ? 'scale(1.2) translateY(30px)' :
                                                     presTransition === 'fan' ? `rotate(${presDirection === 'next' ? '90deg' : '-90deg'})` :
                                                       presTransition === 'pulse' ? 'scale(1.1) rotate(2deg)' :
-                                                        'scale(0.95)')
+                                                        presTransition === 'wipe' ? `translateX(${presDirection === 'next' ? '100%' : '-100%'}) scale(0.95)` :
+                                                          presTransition === 'door' ? 'rotateY(90deg) scale(0.5)' :
+                                                            presTransition === 'iris' ? 'scale(0) perspective(1000px) rotateX(20deg)' :
+                                                              presTransition === 'prism' ? `rotateY(${presDirection === 'next' ? '45deg' : '-45deg'}) translateZ(400px) scale(0.6)` :
+                                                                presTransition === 'scatter' ? 'translate(100px, 100px) rotate(45deg) scale(0)' :
+                                                                  presTransition === 'ghost' ? 'translateY(-50px) scale(0.9) brightness(2)' :
+                                                                    presTransition === 'pixelate' ? 'blur(40px) contrast(0.5) scale(0.8)' :
+                                                                      presTransition === 'dissolve' ? 'scale(1.1) blur(10px) contrast(0)' :
+                                                                        presTransition === 'flash' ? 'brightness(5) scale(1.05)' :
+                                                                          presTransition === 'vortex' ? 'rotate(-1080deg) scale(0)' :
+                                                                            presTransition === 'ripple' ? 'scale(1.2) translateY(20px) rotate(2deg)' :
+                                                                              presTransition === 'curtain' ? 'scaleX(0) scaleY(1.1)' :
+                                                                                presTransition === 'unfold' ? 'rotateX(-90deg) translateZ(200px)' :
+                                                                                  presTransition === 'shrink' ? 'scale(0.1)' :
+                                                                                    presTransition === 'expand' ? 'scale(2)' :
+                                                                                      presTransition === 'swing' ? 'rotate(15deg)' :
+                                                                                        presTransition === 'wobble' ? 'translateX(-25%) rotate(-5deg)' :
+                                                                                          presTransition === 'heartbeat' ? 'scale(1.15)' :
+                                                                                            presTransition === 'jello' ? 'skewX(-12deg) skewY(-12deg)' :
+                                                                                              presTransition === 'tada' ? 'scale(1.1) rotate(3deg)' :
+                                                                                                'scale(0.95)')
                     : 'translateX(0) scale(1) rotate(0deg) rotateY(0deg) translateY(0) rotateX(0deg) translateZ(0) skew(0)',
                   filter: isPresTransitioning
                     ? (presTransition === 'glitch' ? 'hue-rotate(90deg) contrast(200%) saturate(200%)' :
                       presTransition === 'reveal' ? 'blur(30px) grayscale(100%)' :
                         presTransition === 'blur' ? 'blur(50px) brightness(1.5)' :
                           presTransition === 'spiral' ? 'hue-rotate(180deg) blur(20px)' :
-                            'blur(15px)')
+                            presTransition === 'flash' ? 'brightness(10)' :
+                              presTransition === 'pixelate' ? 'blur(20px) contrast(200%)' :
+                                presTransition === 'dissolve' ? 'opacity(0) blur(20px)' :
+                                  'blur(15px)')
                     : 'blur(0) hue-rotate(0deg) contrast(100%) saturate(100%)',
                   transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)'
                 }}

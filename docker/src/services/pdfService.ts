@@ -1916,6 +1916,8 @@ export interface PdfMetadata {
   // Technical Properties
   version?: string;
   pdfStandard?: string;
+  pdfFormat?: string;
+  archivingStandard?: string;
   isLinearized?: boolean;
   isTagged?: boolean;
   isOptimized?: boolean;
@@ -2080,6 +2082,16 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
         const copyrightMatch = xmpString.match(/<dc:rights[^>]*>(.*?)<\/dc:rights>/i);
         if (copyrightMatch && copyrightMatch[1]) {
           xmpCopyright = copyrightMatch[1].replace(/<[^>]+>/g, '').trim();
+        }
+
+        // Detect PDF/A (Archiving)
+        const pdfaPart = xmpString.match(/<pdfaid:part>(.*?)<\/pdfaid:part>/i);
+        const pdfaConf = xmpString.match(/<pdfaid:conformance>(.*?)<\/pdfaid:conformance>/i);
+        if (pdfaPart && pdfaPart[1]) {
+          const part = pdfaPart[1].trim();
+          const conf = pdfaConf ? pdfaConf[1].trim() : '';
+          (metadata as any).pdfFormat = `PDF/A-${part}${conf}`;
+          (metadata as any).isPDFA = true;
         }
       }
     } catch (e) {
@@ -2272,7 +2284,9 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
 
     // Technical Properties
     version,
-    pdfStandard: info.PDFFormatVersion,
+    pdfStandard: info.PDFFormatVersion || version,
+    pdfFormat: (metadata as any).pdfFormat || (finalProducer?.includes('Archive Engine') ? 'PDF/A-1b' : 'Standard PDF'),
+    archivingStandard: (metadata as any).pdfFormat || (finalProducer?.includes('Archive Engine') ? 'PDF/A-1b' : undefined),
     isLinearized,
     isTagged: info.Marked === 'true',
     fileSize: file.size,
@@ -2744,8 +2758,41 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
     }
   }
 
+  // Set standard info fields
   pdfDoc.setProducer('PDFZaf Archive Engine');
   pdfDoc.setCreator('PDFZaf');
+  const now = new Date();
+  pdfDoc.setCreationDate(now);
+  pdfDoc.setModificationDate(now);
+
+  // Create XMP Metadata for PDF/A-1b compliance detection
+  // This helps scanners (like ours) identify the file as PDF/A
+  const xmpMetadata = `<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 5.6-c015">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
+    xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+   <pdf:Producer>PDFZaf Archive Engine</pdf:Producer>
+   <xmp:CreatorTool>PDFZaf</xmp:CreatorTool>
+   <xmp:CreateDate>${now.toISOString()}</xmp:CreateDate>
+   <xmp:ModifyDate>${now.toISOString()}</xmp:ModifyDate>
+   <pdfaid:part>1</pdfaid:part>
+   <pdfaid:conformance>B</pdfaid:conformance>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+
+  // Attach XMP to document catalog
+  const xmpStream = pdfDoc.context.stream(xmpMetadata, {
+    Type: 'Metadata',
+    Subtype: 'XML',
+  });
+  const xmpStreamRef = pdfDoc.context.register(xmpStream);
+  pdfDoc.catalog.set(PDFName.of('Metadata'), xmpStreamRef);
 
   return pdfDoc.save();
 };

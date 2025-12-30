@@ -269,6 +269,7 @@ export const MetadataTool = () => {
     text += `--- TECHNICAL PROPERTIES ---\n`;
     text += `PDF Version: ${originalMeta.version || 'N/A'}\n`;
     text += `PDF Standard: ${originalMeta.pdfStandard || 'N/A'}\n`;
+    text += `Document Format: ${originalMeta.pdfFormat || 'Standard PDF'}\n`;
     text += `Linearized (Fast Web View): ${originalMeta.isLinearized ? 'Yes' : 'No'}\n`;
     text += `Tagged PDF (Accessible): ${originalMeta.isTagged ? 'Yes' : 'No'}\n`;
     text += `File Size: ${(originalMeta.fileSize || 0)} bytes\n`;
@@ -1125,6 +1126,12 @@ export const MetadataTool = () => {
                                 </div>
                               </div>
                               <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
+                                <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Document Format")}</div>
+                                <div className="text-slate-800 dark:text-slate-100 font-bold text-lg truncate">
+                                  {originalMeta?.pdfFormat || t('Standard PDF')}
+                                </div>
+                              </div>
+                              <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
                                 <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Fast Web View")}</div>
                                 <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-lg">
                                   {originalMeta?.isLinearized ? (
@@ -1134,10 +1141,10 @@ export const MetadataTool = () => {
                                   )}
                                 </div>
                               </div>
-                              <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors col-span-2">
+                              <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
                                 <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Unit System")}</div>
                                 <div className="text-slate-800 dark:text-slate-100 font-bold text-lg">
-                                  {originalMeta?.pageSize?.unit === 'pt' ? 'Points (Desktop Publishing)' : originalMeta?.pageSize?.unit || 'Points'}
+                                  {originalMeta?.pageSize?.unit === 'pt' ? 'Points' : originalMeta?.pageSize?.unit || 'Points'}
                                 </div>
                               </div>
                             </div>
