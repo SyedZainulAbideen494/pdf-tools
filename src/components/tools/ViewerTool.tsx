@@ -1703,11 +1703,34 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             }
           }
 
+          // Detect PDF/A (Archiving) from XMP or Producer fallback
+          let pdfFormat = 'Standard PDF';
+          if (info?.Producer?.includes('Archive Engine')) {
+            pdfFormat = 'PDF/A-1b';
+          }
+
+          if (data.metadata) {
+            try {
+              let xmpString = '';
+              if (typeof data.metadata.getRaw === 'function') xmpString = data.metadata.getRaw();
+              else if (typeof (data.metadata as any).getString === 'function') xmpString = (data.metadata as any).getString();
+              else xmpString = String(data.metadata);
+
+              const pdfaPart = xmpString.match(/<pdfaid:part>(.*?)<\/pdfaid:part>/i);
+              const pdfaConf = xmpString.match(/<pdfaid:conformance>(.*?)<\/pdfaid:conformance>/i);
+              if (pdfaPart && pdfaPart[1]) {
+                const part = pdfaPart[1].trim();
+                const conf = pdfaConf ? pdfaConf[1].trim() : '';
+                pdfFormat = `PDF/A-${part}${conf}`;
+              }
+            } catch (e) { }
+          }
+
           if (isEncrypted) {
             setIsSigningMode(false);
             setIsTextMode(false);
           }
-          setMetadata({ ...data, permissions, info: { ...info, IsEncrypted: isEncrypted ? 'True' : 'False' } });
+          setMetadata({ ...data, permissions, pdfFormat, info: { ...info, IsEncrypted: isEncrypted ? 'True' : 'False' } });
         }).catch((err: any) => console.error("Error loading metadata", err));
       }
 
@@ -3163,8 +3186,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   onClick={() => {
                     setIsPresentationMode(true);
                     setPresentationScale(1.0);
+                    setIsGridView(false);
+                    setReaderMode(false);
+                    setIsSplitView(false);
                   }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600 rounded-lg transition-all"
+                  className={`p-2 rounded-lg transition-all ${isPresentationMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
                   title={`${t('Presentation Mode')}: ${t('Presentation Mode Desc')}`}
                 >
                   <Presentation size={18} />
@@ -3177,7 +3203,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Contrast size={18} />
                 </button>
                 <button
-                  onClick={() => setIsSplitView(!isSplitView)}
+                  onClick={() => {
+                    const nextValue = !isSplitView;
+                    setIsSplitView(nextValue);
+                    if (nextValue) {
+                      setIsGridView(false);
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                    }
+                  }}
                   className={`p-2 rounded-lg transition-all ${isSplitView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={`${t('Split View')}: ${t('Split View Desc')}`}
                 >
@@ -3187,14 +3221,30 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
                 <button
-                  onClick={() => setIsGridView(!isGridView)}
+                  onClick={() => {
+                    const nextValue = !isGridView;
+                    setIsGridView(nextValue);
+                    if (nextValue) {
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }
+                  }}
                   className={`p-2 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Thumbnail Grid View')}
                 >
                   <LayoutGrid size={18} />
                 </button>
                 <button
-                  onClick={() => { setReaderMode(!readerMode); setIsGridView(false); }}
+                  onClick={() => {
+                    const nextValue = !readerMode;
+                    setReaderMode(nextValue);
+                    if (nextValue) {
+                      setIsGridView(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }
+                  }}
                   className={`p-2 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Reader Mode (Book View)')}
                 >
@@ -3222,15 +3272,27 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
                 <div className="flex bg-slate-50 dark:bg-slate-800 rounded-lg p-0.5 hidden sm:flex">
                   <button
-                    onClick={() => { setColumns(1); setIsGridView(false); }}
-                    className={`p-1.5 rounded-md transition-all ${columns === 1 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                    onClick={() => {
+                      setColumns(1);
+                      setIsGridView(false);
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }}
+                    className={`p-1.5 rounded-md transition-all ${(columns === 1 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
                     title={t('Single Page')}
                   >
                     <FileText size={16} />
                   </button>
                   <button
-                    onClick={() => { setColumns(2); setIsGridView(false); }}
-                    className={`p-1.5 rounded-md transition-all ${columns === 2 ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                    onClick={() => {
+                      setColumns(2);
+                      setIsGridView(false);
+                      setReaderMode(false);
+                      setIsPresentationMode(false);
+                      setIsSplitView(false);
+                    }}
+                    className={`p-1.5 rounded-md transition-all ${(columns === 2 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
                     title={t('Two Pages Side-by-Side')}
                   >
                     <Columns size={16} />
@@ -4275,6 +4337,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       <div>
                         <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Linearized')}</span>
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{(metadata.info as any)?.IsLinearized ? t('Yes') : t('No')}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Document Format')}</span>
+                        <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{metadata.pdfFormat || t('Standard PDF')}</span>
                       </div>
                       <div className="col-span-1 sm:col-span-2">
                         <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Creator')}</span>
