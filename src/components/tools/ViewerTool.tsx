@@ -1605,7 +1605,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   }, [isPresentationMode]);
   const [healthData, setHealthData] = useState<any>(null);
   const [stegoData, setStegoData] = useState<SteganographyAnalysisResult | null>(null);
-  const [propertiesTab, setPropertiesTab] = useState<'general' | 'technical' | 'security' | 'health' | 'stego'>('general');
+  const [statsData, setStatsData] = useState<any>(null);
+  const [propertiesTab, setPropertiesTab] = useState<'general' | 'technical' | 'security' | 'health' | 'stego' | 'stats'>('general');
 
   // Load metadata when file changes
   useEffect(() => {
@@ -1702,6 +1703,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             }
           }
 
+          if (isEncrypted) {
+            setIsSigningMode(false);
+            setIsTextMode(false);
+          }
           setMetadata({ ...data, permissions, info: { ...info, IsEncrypted: isEncrypted ? 'True' : 'False' } });
         }).catch((err: any) => console.error("Error loading metadata", err));
       }
@@ -1720,6 +1725,66 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       }
     }
   }, [file, pdfDoc]);
+
+  // Calculate stats when tab is visited
+  useEffect(() => {
+    if (propertiesTab === 'stats' && !statsData && pages.length > 0) {
+      const calculateStats = async () => {
+        try {
+          let rasterCount = 0;
+          let minArea = Infinity;
+          let maxArea = 0;
+          let minPage = { width: 0, height: 0, pageIndex: 0 };
+          let maxPage = { width: 0, height: 0, pageIndex: 0 };
+          const sizes: Record<string, number> = {};
+
+          for (let i = 0; i < pages.length; i++) {
+            const page = pages[i];
+            const viewport = page.getViewport({ scale: 1.0 });
+            const { width, height } = viewport;
+            const area = width * height;
+
+            // Size stats
+            if (area < minArea) {
+              minArea = area;
+              minPage = { width, height, pageIndex: i };
+            }
+            if (area > maxArea) {
+              maxArea = area;
+              maxPage = { width, height, pageIndex: i };
+            }
+
+            const wMm = Math.round(width * 0.352778);
+            const hMm = Math.round(height * 0.352778);
+            const sizeKey = `${Math.round(width)} x ${Math.round(height)} pt (${wMm} x ${hMm} mm)`;
+            sizes[sizeKey] = (sizes[sizeKey] || 0) + 1;
+
+            // Raster check (no text content)
+            // Use a timeout to not block UI thread too much
+            const textContent = await page.getTextContent();
+            if (textContent.items.length === 0) {
+              rasterCount++;
+            }
+          }
+
+          setStatsData({
+            totalPages: pages.length,
+            rasterizedPages: rasterCount,
+            rasterizedPercentage: ((rasterCount / pages.length) * 100).toFixed(1),
+            pageSizes: sizes,
+            minSize: minPage,
+            maxSize: maxPage,
+            fileSize: file?.size || 'Unknown'
+          });
+
+        } catch (e) {
+          console.error("Stats calculation failed", e);
+        }
+      };
+
+      calculateStats();
+    }
+  }, [propertiesTab, pages, statsData]);
 
   useEffect(() => {
     if (readerMode || fullScreen || isGridView) {
@@ -2253,10 +2318,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
       if (initialSigning) {
         setTimeout(() => {
-          if (!signatureData) {
-            setShowSignaturePad(true);
-          } else {
-            setIsSigningMode(true);
+          // Check for encryption to prevent auto-enabling signing on protected files
+          const isEnc = (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || (meta as any)._passwordUsedToLoad;
+          if (!isEnc) {
+            if (!signatureData) {
+              setShowSignaturePad(true);
+            } else {
+              setIsSigningMode(true);
+            }
           }
         }, 100);
       }
@@ -2904,6 +2973,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     );
   }
 
+  const isDocumentProtected = metadata?.info?.IsEncrypted === 'True' || (file as any)._passwordUsedToLoad;
+
   return (
     <div ref={containerRef} onMouseMove={handleMouseMove} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
       <FontLoader />
@@ -3177,15 +3248,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Search size={18} />
                 </button>
                 <button
-                  onClick={initiateSigning}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                  onClick={() => !isDocumentProtected && initiateSigning()}
+                  disabled={isDocumentProtected}
+                  title={isDocumentProtected ? t('Signing is disabled for protected documents') : t('Sign')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <PenTool size={16} />
                   <span className="hidden xl:inline">{t('Sign')}</span>
                 </button>
                 <button
-                  onClick={() => setIsTextMode(!isTextMode)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                  onClick={() => !isDocumentProtected && setIsTextMode(!isTextMode)}
+                  disabled={isDocumentProtected}
+                  title={isDocumentProtected ? t('Text annotation is disabled for protected documents') : t('Text')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <Type size={16} />
                   <span className="hidden xl:inline">{t('Text')}</span>
@@ -4103,7 +4178,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       {
         showMetadata && metadata && (
           <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200">
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-7xl w-full max-h-[90vh] min-h-[600px] overflow-hidden flex flex-col border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200 resize-x" style={{ resize: 'horizontal' }}>
               {/* Header */}
               <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-700">
                 <div className="flex flex-col">
@@ -4129,6 +4204,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   { id: 'general', label: t('General'), icon: FileText },
                   { id: 'technical', label: t('Technical'), icon: Layout },
                   { id: 'security', label: t('Security'), icon: EyeOff },
+                  { id: 'stats', label: t('Statistics'), icon: Activity },
                   { id: 'health', label: t('Health'), icon: Activity },
                   { id: 'stego', label: t('Steganography'), icon: Microscope }
                 ].map((tab) => (
@@ -4453,6 +4529,74 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         <CheckCircle2 size={48} className="text-emerald-500 mb-4 opacity-50" />
                         <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">{t('No Hidden Data Detected')}</p>
                       </div>
+                    )}
+                  </div>
+                )}
+
+                {propertiesTab === 'stats' && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    {!statsData ? (
+                      <div className="flex flex-col items-center justify-center p-12">
+                        <Loader2 className="animate-spin text-indigo-500 mb-4" size={32} />
+                        <p className="text-sm font-semibold text-slate-500">{t('Analyzing Document Statistics...')}</p>
+                        <p className="text-xs text-slate-400 mt-1">{t('Scanning page content and dimensions')}</p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">{t('Total Pages')}</div>
+                            <div className="text-2xl font-black text-slate-800 dark:text-white tabular-nums">{statsData.totalPages}</div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">{t('Flattened / Rasterized')}</div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums">{statsData.rasterizedPages}</span>
+                              <span className="text-xs font-bold text-slate-400">({statsData.rasterizedPercentage}%)</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1">{t('Pages with no selectable text')}</div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">{t('Smallest Page')}</div>
+                            <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                              {Math.round(statsData.minSize.width)} x {Math.round(statsData.minSize.height)} pt
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1">Page {statsData.minSize.pageIndex + 1}</div>
+                          </div>
+
+                          <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">{t('Largest Page')}</div>
+                            <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                              {Math.round(statsData.maxSize.width)} x {Math.round(statsData.maxSize.height)} pt
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1">Page {statsData.maxSize.pageIndex + 1}</div>
+                          </div>
+                        </div>
+
+                        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+                          <div className="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50">
+                            <h4 className="font-bold text-sm text-slate-800 dark:text-white uppercase tracking-wider">{t('Page Size Distribution')}</h4>
+                          </div>
+                          <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                            {Object.entries(statsData.pageSizes).map(([size, count], idx) => (
+                              <div key={idx} className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                <span className="text-sm font-mono text-slate-600 dark:text-slate-300">{size}</span>
+                                <div className="flex items-center gap-3">
+                                  <div className="h-1.5 bg-slate-100 dark:bg-slate-700 w-24 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full bg-indigo-500 rounded-full"
+                                      style={{ width: `${((count as number) / statsData.totalPages) * 100}%` }}
+                                    />
+                                  </div>
+                                  <span className="text-sm font-bold text-slate-800 dark:text-white w-8 text-right tabular-nums">{count as number}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </>
                     )}
                   </div>
                 )}

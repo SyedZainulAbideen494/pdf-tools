@@ -1,6 +1,7 @@
 import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
+import forge from 'node-forge';
 
 // Set the worker source for PDF.js - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -3167,13 +3168,55 @@ export const generatePdfHash = async (
   const arrayBuffer = await file.arrayBuffer();
   const hashes: { [algorithm: string]: string } = {};
 
+  // Cache for the expensive ArrayBuffer -> Binary String conversion
+  let forgeBinaryString: string | null = null;
+
   // Generate hash for each requested algorithm
   for (const algorithm of algorithms) {
     try {
-      const hashBuffer = await crypto.subtle.digest(algorithm, arrayBuffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-      hashes[algorithm] = hashHex;
+      // Try using the native Web Crypto API if available (Secured Contexts only)
+      // Note: MD5 is not supported by Web Crypto API, so we skip native check for MD5
+      if (algorithm.toUpperCase() !== 'MD5' && crypto && crypto.subtle && crypto.subtle.digest) {
+        const hashBuffer = await crypto.subtle.digest(algorithm, arrayBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        hashes[algorithm] = hashHex;
+      } else {
+        // Fallback to node-forge (Works in all contexts, including HTTP/IP)
+        // console.debug(`Web Crypto API unavailable for ${algorithm}, falling back to node-forge.`);
+
+        let md: forge.md.MessageDigest;
+
+        // Map Web Crypto algorithm names to node-forge names
+        switch (algorithm.toUpperCase()) {
+          case 'SHA-1':
+            md = forge.md.sha1.create();
+            break;
+          case 'SHA-256':
+            md = forge.md.sha256.create();
+            break;
+          case 'SHA-384':
+            md = forge.md.sha384.create();
+            break;
+          case 'SHA-512':
+            md = forge.md.sha512.create();
+            break;
+          case 'MD5':
+            md = forge.md.md5.create();
+            break;
+          default:
+            // Default to SHA-256 if unknown
+            md = forge.md.sha256.create();
+        }
+
+        // Efficiently convert ArrayBuffer to forge buffer (ONCE)
+        if (!forgeBinaryString) {
+          forgeBinaryString = forge.util.createBuffer(arrayBuffer).getBytes();
+        }
+
+        md.update(forgeBinaryString);
+        hashes[algorithm] = md.digest().toHex();
+      }
     } catch (error) {
       console.error(`Failed to generate ${algorithm} hash:`, error);
       hashes[algorithm] = 'Error generating hash';

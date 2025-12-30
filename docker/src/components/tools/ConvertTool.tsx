@@ -2222,7 +2222,12 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
 
         </div>
       </div>
-    </div >
+      {showProtectedModal && (
+        <ProtectedDocumentModal
+          onClose={() => setShowProtectedModal(false)}
+        />
+      )}
+    </div>
   );
 };
 
