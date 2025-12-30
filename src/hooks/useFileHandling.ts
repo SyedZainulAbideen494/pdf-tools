@@ -30,19 +30,40 @@ export const useFileHandling = (
                     const requestedMode = urlParams.get('mode');
                     const urlHash = window.location.hash.replace('#', '');
 
+
+
+                    // Helper to map mode string to ToolType
+                    const mapModeToTool = (mode: string | null): ToolType | null => {
+                        if (!mode) return null;
+                        const normalized = mode.toLowerCase();
+                        switch (normalized) {
+                            case 'view': return ToolType.VIEW;
+                            case 'annotate': return ToolType.ANNOTATE;
+                            case 'sign': return ToolType.SIGN;
+                            case 'compress': return ToolType.COMPRESS;
+                            case 'convert': return ToolType.CONVERT;
+                            case 'split': return ToolType.SPLIT;
+                            case 'merge': return ToolType.MERGE;
+                            case 'encrypt': return ToolType.ENCRYPT;
+                            case 'watermark': return ToolType.WATERMARK;
+                            case 'reorganize': return ToolType.REORGANIZE;
+                            case 'number_pages': return ToolType.NUMBER_PAGES;
+                            case 'metadata': return ToolType.METADATA;
+                            case 'hash': return ToolType.HASH;
+                            case 'repair': return ToolType.REPAIR;
+                            case 'ocr': return ToolType.OCR;
+                            case 'steganography': return ToolType.STEGANOGRAPHY;
+                            case 'launcher': return ToolType.LAUNCHER;
+                            default: return null;
+                        }
+                    };
+
+                    const toolFromHash = mapModeToTool(urlHash);
+                    const toolFromQuery = mapModeToTool(requestedMode);
+
                     // Determine which tool to activate
                     // Priority: 1. URL hash, 2. URL query parameter, 3. Default to viewer
-                    let targetTool = ToolType.VIEW; // Default to viewer
-
-                    if (urlHash === 'annotate') {
-                        targetTool = ToolType.ANNOTATE;
-                    } else if (urlHash === 'view') {
-                        targetTool = ToolType.VIEW;
-                    } else if (requestedMode === 'annotate') {
-                        targetTool = ToolType.ANNOTATE;
-                    } else if (requestedMode === 'view') {
-                        targetTool = ToolType.VIEW;
-                    }
+                    let targetTool = toolFromHash || toolFromQuery || ToolType.VIEW;
 
                     setLaunchedFile(uploadedFile);
                     setActiveTool(targetTool);
