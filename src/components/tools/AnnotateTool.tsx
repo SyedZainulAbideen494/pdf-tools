@@ -1387,39 +1387,86 @@ export const AnnotateTool: React.FC = () => {
                         opacity: ann.opacity
                     });
                 } else if (ann.type === 'advanced-text') {
-                    let selectedFont;
-                    try {
-                        const isBold = (ann as any).bold;
-                        const isItalic = (ann as any).italic;
-                        if (ann.fontFamily === 'Courier') {
-                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.CourierBoldOblique : isBold ? StandardFonts.CourierBold : isItalic ? StandardFonts.CourierOblique : StandardFonts.Courier);
-                        } else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') {
-                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.TimesRomanBoldItalic : isBold ? StandardFonts.TimesRomanBold : isItalic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman);
-                        } else {
-                            selectedFont = await pdfLibDoc.embedFont(isBold && isItalic ? StandardFonts.HelveticaBoldOblique : isBold ? StandardFonts.HelveticaBold : isItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica);
-                        }
-                    } catch {
-                        selectedFont = await pdfLibDoc.embedFont(StandardFonts.Helvetica);
-                    }
-
                     const lines = ann.text.split('\n');
-                    lines.forEach((line, index) => {
+                    for (let index = 0; index < lines.length; index++) {
+                        const line = lines[index];
                         const lh = (ann as any).lineHeight || 1.2;
-                        const yPos = height - ann.y - (ann.fontSize * 0.8) - (index * ann.fontSize * lh);
-                        if ((ann as any).letterSpacing === 0) {
-                            page.drawText(line, { x: ann.x, y: yPos, size: ann.fontSize, font: selectedFont, color: rgb(r, g, b) });
-                        } else {
-                            let currentX = ann.x;
-                            for (const char of line) {
-                                page.drawText(char, { x: currentX, y: yPos, size: ann.fontSize, font: selectedFont, color: rgb(r, g, b) });
-                                currentX += selectedFont.widthOfTextAtSize(char, ann.fontSize) + (ann as any).letterSpacing;
+                        // Calculate baseline Y position
+                        // Match ViewerTool logic: 0.82 offset factor
+                        const yPos = height - ann.y - (ann.fontSize * 0.82) - (index * ann.fontSize * lh);
+
+                        try {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                                // Match ViewerTool font spec
+                                const isItalic = (ann as any).italic;
+                                const isBold = (ann as any).bold;
+                                const fontSpec = `${isItalic ? 'italic ' : ''}${isBold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+
+                                await document.fonts.load(fontSpec);
+                                ctx.font = fontSpec;
+                                const metrics = ctx.measureText(line);
+
+                                const hPadding = ann.fontSize * 2;
+                                const letterSpacing = (ann as any).letterSpacing || 0;
+                                canvas.width = (metrics.width + (letterSpacing * line.length * 4)) + (hPadding * 2);
+                                canvas.height = ann.fontSize * 6;
+
+                                ctx.font = fontSpec;
+                                ctx.fillStyle = ann.color;
+                                // ViewerTool uses 'alphabetic' baseline at 4*fontSize
+                                ctx.textBaseline = 'alphabetic';
+
+                                if (letterSpacing === 0) {
+                                    ctx.fillText(line, hPadding, ann.fontSize * 4);
+                                } else {
+                                    let x = hPadding;
+                                    for (const char of line) {
+                                        ctx.fillText(char, x, ann.fontSize * 4);
+                                        x += ctx.measureText(char).width + (letterSpacing * 4);
+                                    }
+                                }
+
+                                const imgData = canvas.toDataURL('image/png');
+                                const image = await pdfLibDoc.embedPng(imgData);
+                                const imgWidth = canvas.width / 4;
+                                const imgHeight = canvas.height / 4;
+
+                                // ViewerTool logic: y = baselineY - (fontSize * 0.5)
+                                page.drawImage(image, {
+                                    x: ann.x - (hPadding / 4),
+                                    y: yPos - (ann.fontSize * 0.5),
+                                    width: imgWidth,
+                                    height: imgHeight,
+                                    opacity: 1, // advanced-text usually doesn't have opacity prop in AnnotateTool?
+                                });
+
+                                if ((ann as any).underline) {
+                                    const uOffset = -ann.fontSize * 0.1;
+                                    const uThick = Math.max(1, ann.fontSize * 0.05);
+                                    // We can just draw line relative to ann.x
+                                    // ViewerTool: startX = lineStartX ... 
+                                    // lineStartX is ann.x here
+                                    const startX = ann.x;
+                                    const endX = ann.x + imgWidth - (hPadding * 2 / 4); // simplistic, ViewerTool calculates strictly
+                                    // Let's use ViewerTool underline logic if possible, or just standard drawLine
+                                    // Re-calc text width for underline
+                                    let lineWidth = imgWidth - (hPadding / 2); // approximate
+
+                                    page.drawLine({
+                                        start: { x: ann.x, y: yPos - 2 },
+                                        end: { x: ann.x + lineWidth, y: yPos - 2 },
+                                        thickness: 1,
+                                        color: rgb(r, g, b)
+                                    });
+                                }
                             }
+                        } catch (e) {
+                            console.error("Rasterization failed", e);
+                            // Fallback?
                         }
-                        if ((ann as any).underline) {
-                            const lineWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
-                            page.drawLine({ start: { x: ann.x, y: yPos - 2 }, end: { x: ann.x + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
-                        }
-                    });
+                    }
                 } else if (ann.type === 'arrow' || ann.type === 'double-arrow' || ann.type === 'line') {
                     const angle = Math.atan2(ann.height, ann.width);
                     const headSize = (ann.strokeWidth || 2) * 4;
@@ -1465,12 +1512,9 @@ export const AnnotateTool: React.FC = () => {
                     } catch (e) { console.error('Failed to embed emoji:', e); }
                 } else if (ann.type === 'text') {
                     if (!ann.text) continue;
+                    if (!ann.text) continue;
                     const lines = ann.text.split('\n');
-                    let fontToUse = StandardFonts.Helvetica;
-                    if (ann.fontFamily === 'Courier' || ann.fontFamily === 'Courier New') fontToUse = ann.bold && ann.italic ? StandardFonts.CourierBoldOblique : ann.bold ? StandardFonts.CourierBold : ann.italic ? StandardFonts.CourierOblique : StandardFonts.Courier;
-                    else if (ann.fontFamily === 'Times Roman' || ann.fontFamily === 'TimesRoman') fontToUse = ann.bold && ann.italic ? StandardFonts.TimesRomanBoldItalic : ann.bold ? StandardFonts.TimesRomanBold : ann.italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman;
-                    else fontToUse = ann.bold && ann.italic ? StandardFonts.HelveticaBoldOblique : ann.bold ? StandardFonts.HelveticaBold : ann.italic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
-                    const embeddedFont = await pdfLibDoc.embedFont(fontToUse);
+                    // Removed StandardFonts embedding since we use canvas rasterization
 
                     // Draw Background and Border
                     if (ann.backgroundColor !== 'transparent') {
@@ -1501,24 +1545,73 @@ export const AnnotateTool: React.FC = () => {
 
                     for (let i = 0; i < lines.length; i++) {
                         const line = lines[i];
-                        const lineWidth = embeddedFont.widthOfTextAtSize(line, ann.fontSize) + (line.length > 0 ? (line.length - 1) * ann.letterSpacing : 0);
+
+                        // Calculate line position for standard fonts to get alignment
+                        // We still need to estimate width for center/right alignment
+                        // We can use canvas to measure for alignment too
+                        const tempCanvas = document.createElement('canvas');
+                        const tempCtx = tempCanvas.getContext('2d');
+                        let lineWidth = 0;
+                        if (tempCtx) {
+                            const fontSpec = `${ann.bold ? 'bold ' : ''}${ann.italic ? 'italic ' : ''}${ann.fontSize}px "${ann.fontFamily}"`;
+                            tempCtx.font = fontSpec;
+                            lineWidth = tempCtx.measureText(line).width + (line.length > 0 ? (line.length - 1) * ann.letterSpacing : 0);
+                        }
+
                         let lineX = ann.x;
                         if (ann.textAlign === 'center') lineX = ann.x + (ann.width - lineWidth) / 2;
                         else if (ann.textAlign === 'right') lineX = ann.x + (ann.width - lineWidth);
 
-                        const yPos = height - ann.y - (ann.fontSize * 0.8) - (i * ann.fontSize * ann.lineHeight);
+                        const lh = ann.lineHeight || 1.2;
+                        // Use 0.82 factor
+                        const yPos = height - ann.y - (ann.fontSize * 0.82) - (i * ann.fontSize * lh);
 
-                        if (ann.letterSpacing === 0) {
-                            page.drawText(line, { x: lineX, y: yPos, size: ann.fontSize, font: embeddedFont, color: rgb(r, g, b) });
-                        } else {
-                            let currentX = lineX;
-                            for (const char of line) {
-                                page.drawText(char, { x: currentX, y: yPos, size: ann.fontSize, font: embeddedFont, color: rgb(r, g, b) });
-                                currentX += embeddedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+                        // Rasterize
+                        try {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                                const fontSpec = `${ann.italic ? 'italic ' : ''}${ann.bold ? 'bold ' : ''}${ann.fontSize * 4}px "${ann.fontFamily}"`;
+                                await document.fonts.load(fontSpec);
+                                ctx.font = fontSpec;
+                                const metrics = ctx.measureText(line);
+
+                                const hPadding = ann.fontSize * 2;
+                                canvas.width = (metrics.width + (ann.letterSpacing * line.length * 4)) + (hPadding * 2);
+                                canvas.height = ann.fontSize * 6;
+
+                                ctx.font = fontSpec;
+                                ctx.fillStyle = ann.color; // text color, not bg color
+                                ctx.textBaseline = 'alphabetic';
+
+                                if (ann.letterSpacing === 0) {
+                                    ctx.fillText(line, hPadding, ann.fontSize * 4);
+                                } else {
+                                    let x = hPadding;
+                                    for (const char of line) {
+                                        ctx.fillText(char, x, ann.fontSize * 4);
+                                        x += ctx.measureText(char).width + (ann.letterSpacing * 4);
+                                    }
+                                }
+
+                                const imgData = canvas.toDataURL('image/png');
+                                const image = await pdfLibDoc.embedPng(imgData);
+                                const imgWidth = canvas.width / 4;
+                                const imgHeight = canvas.height / 4;
+
+                                page.drawImage(image, {
+                                    x: lineX - (hPadding / 4),
+                                    y: yPos - (ann.fontSize * 0.5),
+                                    width: imgWidth,
+                                    height: imgHeight,
+                                });
+
+                                if (ann.underline) {
+                                    page.drawLine({ start: { x: lineX, y: yPos - 2 }, end: { x: lineX + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
+                                }
                             }
-                        }
-                        if (ann.underline) {
-                            page.drawLine({ start: { x: lineX, y: yPos - 2 }, end: { x: lineX + lineWidth, y: yPos - 2 }, thickness: 1, color: rgb(r, g, b) });
+                        } catch (e) {
+                            console.error("Rasterization failed", e);
                         }
                     }
                 } else if (ann.type === 'image') {
