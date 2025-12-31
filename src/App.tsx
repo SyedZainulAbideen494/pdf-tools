@@ -214,7 +214,7 @@ export default function App() {
       case ToolType.REPAIR: return <RepairTool />;
       case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
       case ToolType.OCR: return <OCRTool />;
-      case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
+      case ToolType.LAUNCHER: return <HomeTool onSelectTool={handleToolChange} />;
 
 
       default: return <MergeTool initialFile={launchedFile} />;

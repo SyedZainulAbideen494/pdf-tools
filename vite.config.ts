@@ -55,7 +55,7 @@ export default defineConfig(({ mode }) => {
           ],
           file_handlers: [
             {
-              action: base + '?mode=launcher#launcher',
+              action: base + '?mode=view#view',
               accept: { 'application/pdf': ['.pdf'] }
             }
           ]
