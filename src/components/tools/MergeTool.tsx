@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
 import { EmailGenerator } from '../EmailGenerator';
@@ -18,15 +18,28 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 // Initialize worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const MergeTool = () => {
+export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
-  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [files, setFiles] = useState<UploadedFile[]>(initialFile ? [initialFile] : []);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [压缩, setCompression] = useState<CompressionLevel>(CompressionLevel.NONE);
   const [finalSize, setFinalSize] = useState<string | null>(null);
   const [showProtectedModal, setShowProtectedModal] = useState(false);
+
+  // Handle initialFile changes
+  useEffect(() => {
+    if (initialFile) {
+      setFiles(prev => {
+        // Only add if not already in the list
+        if (prev.some(f => f.id === initialFile.id || (f.file.name === initialFile.file.name && f.file.size === initialFile.file.size))) {
+          return prev;
+        }
+        return [...prev, initialFile];
+      });
+    }
+  }, [initialFile]);
 
   const totalInputSize = useMemo(() => files.reduce((acc, f) => acc + f.file.size, 0), [files]);
 

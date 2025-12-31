@@ -194,8 +194,8 @@ export default function App() {
       case ToolType.VIEW: return <ViewerTool initialFile={launchedFile} />;
       case ToolType.SIGN: return <SignTool />;
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={launchedFile} />;
-      case ToolType.MERGE: return <MergeTool />;
-      case ToolType.SPLIT: return <SplitTool />;
+      case ToolType.MERGE: return <MergeTool initialFile={launchedFile} />;
+      case ToolType.SPLIT: return <SplitTool initialFile={launchedFile} />;
       case ToolType.REORGANIZE: return <ReorganizeTool />;
       case ToolType.ROTATE: return <RotateTool />;
       case ToolType.CONVERT: return <ConvertTool />;
@@ -217,7 +217,7 @@ export default function App() {
       case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
 
 
-      default: return <MergeTool />;
+      default: return <MergeTool initialFile={launchedFile} />;
     }
   };
 
