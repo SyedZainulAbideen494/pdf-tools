@@ -1574,6 +1574,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [isPresTransitioning, setIsPresTransitioning] = useState(false);
   const [presDirection, setPresDirection] = useState<'next' | 'prev' | 'none'>('none');
   const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse' | 'wipe' | 'door' | 'iris' | 'prism' | 'scatter' | 'ghost' | 'pixelate' | 'dissolve' | 'flash' | 'vortex' | 'ripple' | 'curtain' | 'unfold' | 'shrink' | 'expand' | 'swing' | 'wobble' | 'heartbeat' | 'jello' | 'tada'>('slide');
+  const [preFullScreenScale, setPreFullScreenScale] = useState<number | null>(null);
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordReason, setPasswordReason] = useState<'need_password' | 'wrong_password'>('need_password');
@@ -2068,23 +2069,44 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Auto-fit reader mode on enter and fullScreen toggle
   useEffect(() => {
     if (readerMode && scrollContainerRef.current && maxPageDimensions.height > 0) {
+      // If exiting fullscreen, restore previous scale if it exists
+      if (!fullScreen && preFullScreenScale !== null) {
+        setScale(preFullScreenScale);
+        setPreFullScreenScale(null);
+        return;
+      }
+
+      // If entering fullscreen, save current scale if we haven't already
+      if (fullScreen && preFullScreenScale === null) {
+        setPreFullScreenScale(scale);
+      }
+
       const isRotated = (rotation / 90) % 2 !== 0;
       const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
       const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
 
+      // In fullScreen, we want to stay stabilized. The container height might fluctuate
+      // slightly when the floating controls appear/disappear if the browser handles it that way.
+      // We use a fixed padding and potentially window.innerHeight as a fallback for stability.
       const containerWidth = scrollContainerRef.current.clientWidth;
-      const containerHeight = scrollContainerRef.current.clientHeight;
+      const containerHeight = fullScreen ? window.innerHeight : scrollContainerRef.current.clientHeight;
+
       const verticalPadding = fullScreen ? 20 : 60;
       const availableHeight = containerHeight - verticalPadding;
       const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
 
-      // Fit to Height: scale = 1.0 (multiplier for availableHeight)
-      // Fit to Width: scale = (containerWidth - 120) / (2 * aspectRatio * availableHeight)
       const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-      const idealScale = Math.max(0.4, Math.min(1.0, widthFitScale));
+      let idealScale = Math.max(0.4, Math.min(1.0, widthFitScale));
+
+      // Trigger one zoom out (0.1) if in fullScreen to give slightly more breathing room
+      if (fullScreen) {
+        idealScale = Math.max(0.2, idealScale - 0.1);
+      }
 
       setScale(Math.min(3, Math.max(0.2, idealScale)));
     }
+    // We explicitly exclude 'scale' itself from dependencies to avoid loops,
+    // and we focus on structural changes. 
   }, [readerMode, fullScreen, rotation, maxPageDimensions]);
 
 
@@ -2382,6 +2404,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
+      if (readerMode) {
+        setPreFullScreenScale(scale);
+      }
       containerRef.current?.requestFullscreen();
       setFullScreen(true);
     } else {
@@ -3691,7 +3716,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             ) : (
               <div className="w-full min-w-fit pb-12 flex items-center justify-center min-h-full">
                 {readerMode ? (
-                  <div className="flex items-center justify-center h-full w-full animate-fade-in relative px-12 group">
+                  <div className={`flex items-center justify-center h-full w-full animate-fade-in relative group ${fullScreen ? 'px-4' : 'px-12'}`}>
                     <div className="absolute inset-0 bg-indigo-500/5 dark:bg-indigo-500/10 blur-[100px] rounded-full pointer-events-none"></div>
 
                     {/* Floating Nav: Left */}
@@ -3711,13 +3736,24 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
                       // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
                       const containerHeight = scrollContainerRef.current?.clientHeight || window.innerHeight;
+                      const containerWidth = scrollContainerRef.current?.clientWidth || window.innerWidth;
+
                       // Use most of the available height - adjust for full screen
                       const verticalPadding = fullScreen ? 20 : 60;
+                      const horizontalPadding = fullScreen ? 40 : 120;
                       const availableHeight = containerHeight - verticalPadding;
+                      const availableWidth = containerWidth - horizontalPadding;
 
                       // Calculate width based on max page aspect ratio, allowing it to scale larger
-                      const flipbookHeight = Math.round(availableHeight * scale);
-                      const flipbookWidth = Math.round((effectiveMaxWidth / effectiveMaxHeight) * flipbookHeight);
+                      let flipbookHeight = Math.round(availableHeight * scale);
+                      let flipbookWidth = Math.round((effectiveMaxWidth / effectiveMaxHeight) * flipbookHeight);
+
+                      // Safety check: if width is too large for container, scale down
+                      if (flipbookWidth * 2 > availableWidth) {
+                        const ratio = (availableWidth / 2) / flipbookWidth;
+                        flipbookWidth = Math.floor(availableWidth / 2);
+                        flipbookHeight = Math.floor(flipbookHeight * ratio);
+                      }
 
                       const renderScale = Math.min(flipbookWidth / effectiveMaxWidth, flipbookHeight / effectiveMaxHeight);
 
@@ -3751,6 +3787,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           disableFlipByClick={false}
                           flippingTime={800}
                           drawShadow={true}
+                          startPage={currentPage}
                         >
                           {pages.map((p, idx) => (
                             <div key={idx} className="bg-white overflow-hidden flex items-center justify-center">
