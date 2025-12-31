@@ -461,13 +461,20 @@ const FontLoader = () => (
 );
 // --- END SIGNATURE CLONE ---
 
-export const AnnotateTool: React.FC = () => {
+export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ initialFile = null }) => {
     const { t } = useTranslation();
     const [file, setFile] = useState<UploadedFile | null>(null);
     const [pdfDoc, setPdfDoc] = useState<any>(null);
     const [pages, setPages] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [activeTool, setActiveTool] = useState<AnnotationType>('select');
+
+    // Load initialFile when provided
+    useEffect(() => {
+        if (initialFile) {
+            loadFile(initialFile);
+        }
+    }, [initialFile]);
     const [annotations, setAnnotations] = useState<Annotation[]>([]);
     const [undoStack, setUndoStack] = useState<Annotation[][]>([]);
     const [redoStack, setRedoStack] = useState<Annotation[][]>([]);

@@ -162,9 +162,9 @@ const PreviewModal: React.FC<{ file: File; pageIndex: number; onClose: () => voi
   );
 };
 
-export const SplitTool = () => {
+export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
-  const [file, setFile] = useState<UploadedFile | null>(null);
+  const [file, setFile] = useState<UploadedFile | null>(initialFile);
   const [totalPages, setTotalPages] = useState(0);
   const [pages, setPages] = useState<PageItem[]>([]);
   const [loadingThumbnails, setLoadingThumbnails] = useState(false);

@@ -26,7 +26,7 @@ import { GoogleAd } from '../GoogleAd';
 
 type SignTab = 'digital' | 'verify';
 
-export const SignTool = () => {
+export const SignTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<SignTab>('digital');
     const [verificationFile, setVerificationFile] = useState<UploadedFile | null>(null);
@@ -239,7 +239,7 @@ export const SignTool = () => {
 
                     {activeTab === 'digital' && (
                         <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-xl border border-slate-100 dark:border-slate-700 overflow-hidden">
-                            <DigitalCertSignTool hideHeader={true} />
+                            <DigitalCertSignTool hideHeader={true} initialFile={initialFile} />
                         </div>
                     )}
 

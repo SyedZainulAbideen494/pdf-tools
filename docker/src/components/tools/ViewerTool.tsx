@@ -1588,6 +1588,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const flipBookRef = useRef<any>(null);
+  const lastAutoFitDocRef = useRef<any>(null);
 
 
 
@@ -2109,6 +2110,38 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     // and we focus on structural changes. 
   }, [readerMode, fullScreen, rotation, maxPageDimensions]);
 
+  // Initial Fit to Page on Document Load
+  useEffect(() => {
+    if (pdfDoc && pdfDoc !== lastAutoFitDocRef.current && pages.length > 0 && pageDimensions.width > 0 && scrollContainerRef.current) {
+      const containerWidth = scrollContainerRef.current.clientWidth;
+      const containerHeight = scrollContainerRef.current.clientHeight;
+
+      if (containerWidth > 0 && containerHeight > 0) {
+        const isRotated = (rotation / 90) % 2 !== 0;
+
+        if (readerMode) {
+          const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+          const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+          const verticalPadding = fullScreen ? 20 : 60;
+          const availableHeight = containerHeight - verticalPadding;
+          const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+          const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+          const newScale = Math.min(1.0, widthFitScale);
+          setScale(Math.min(3, Math.max(0.2, newScale)));
+        } else {
+          const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+          const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+          const gap = 80;
+          const h = containerHeight - 80;
+          const w = containerWidth - 100 - (gap * (columns - 1));
+          const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+          setScale(Math.min(3, Math.max(0.2, targetScale)));
+        }
+        lastAutoFitDocRef.current = pdfDoc;
+      }
+    }
+  }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation]);
+
 
   // Auto-track current page on scroll
   useEffect(() => {
@@ -2162,26 +2195,44 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         return;
       }
 
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
+        if (e.ctrlKey && e.key === 'PageDown') {
+          e.preventDefault();
+          if (isPresentationMode) {
+            handlePresPageChange('none', pages.length - 1);
+          } else {
+            scrollToPage(pages.length - 1);
+          }
+          return;
+        }
         if (isPresentationMode) {
           e.preventDefault();
           handlePresPageChange('next');
         } else if (currentPage < pages.length - 1) {
-          scrollToPage(currentPage + columns);
+          scrollToPage(currentPage + (e.key === 'PageDown' ? 1 : columns));
         }
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+        if (e.ctrlKey && e.key === 'PageUp') {
+          e.preventDefault();
+          if (isPresentationMode) {
+            handlePresPageChange('none', 0);
+          } else {
+            scrollToPage(0);
+          }
+          return;
+        }
         if (isPresentationMode) {
           e.preventDefault();
           handlePresPageChange('prev');
         } else if (currentPage > 0) {
-          scrollToPage(currentPage - columns);
+          scrollToPage(currentPage - (e.key === 'PageUp' ? 1 : columns));
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentPage, pages.length, readerMode, isPresentationMode, handlePresPageChange]);
+  }, [currentPage, pages.length, readerMode, isPresentationMode, handlePresPageChange, columns]);
 
   // Ctrl Key Detection for Pan Mode
   useEffect(() => {
@@ -2324,7 +2375,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       (meta as any)._passwordUsedToLoad = true;
     }
     setFile(meta);
-    setScale(1.0);
     setRotation(0);
     setPageRotations({});
     setSelectedPages(new Set());
@@ -4208,29 +4258,49 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               </div>
 
               {/* Page Status */}
-              <div className={`font-mono text-sm whitespace-nowrap flex items-center ${toolbarOrientation === 'vertical' ? 'border-b border-white/20 pb-4 w-full justify-center' : ''
+              <div className={`font-mono text-sm whitespace-nowrap flex items-center gap-1 ${toolbarOrientation === 'vertical' ? 'border-b border-white/20 pb-4 w-full justify-center' : ''
                 }`}>
-                <span className="text-white/50 mr-2">{t('Page')}</span>
-                <input
-                  type="text"
-                  value={pageInput}
-                  onChange={(e) => setPageInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const pageNum = parseInt(pageInput);
-                      if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pages.length) {
-                        scrollToPage(pageNum - 1);
-                        (e.target as HTMLInputElement).blur();
-                      } else {
-                        setPageInput((currentPage + 1).toString());
+                <button
+                  disabled={currentPage <= 0}
+                  onClick={() => scrollToPage(Math.max(0, currentPage - 1))}
+                  className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all"
+                  title={t('Previous Page')}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <div className="flex items-center">
+                  <span className="text-white/50 mr-2">{t('Page')}</span>
+                  <input
+                    type="text"
+                    value={pageInput}
+                    onChange={(e) => setPageInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        const pageNum = parseInt(pageInput);
+                        if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pages.length) {
+                          scrollToPage(pageNum - 1);
+                          (e.target as HTMLInputElement).blur();
+                        } else {
+                          setPageInput((currentPage + 1).toString());
+                        }
                       }
-                    }
-                  }}
-                  onBlur={() => setPageInput((currentPage + 1).toString())}
-                  className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-mono font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all tabular-nums"
-                />
-                <span className="text-white/30 mx-2">/</span>
-                <span className="text-white/50 tabular-nums">{pages.length}</span>
+                    }}
+                    onBlur={() => setPageInput((currentPage + 1).toString())}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onFocus={(e) => e.target.select()}
+                    className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-mono font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 hover:bg-white/20 hover:border-white/40 transition-all tabular-nums cursor-text"
+                  />
+                  <span className="text-white/30 mx-2">/</span>
+                  <span className="text-white/50 tabular-nums">{pages.length}</span>
+                </div>
+                <button
+                  disabled={currentPage >= pages.length - 1}
+                  onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + 1))}
+                  className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all"
+                  title={t('Next Page')}
+                >
+                  <ChevronRight size={16} />
+                </button>
               </div>
 
               {/* View Mode Controls */}
@@ -4803,28 +4873,47 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           >
             <div className={`absolute top-6 left-6 right-6 z-[210] flex justify-between items-center pointer-events-none transition-all duration-500 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-8'}`}>
               <div className="flex items-center gap-3">
-                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[140px] pointer-events-auto">
-                  <span className="text-white/50 mr-2">{t('Page')}</span>
-                  <div className="relative flex items-center justify-center">
-                    <input
-                      type="text"
-                      value={pageInput}
-                      onChange={(e) => setPageInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          const targetPage = parseInt(pageInput) - 1;
-                          if (!isNaN(targetPage) && targetPage >= 0 && targetPage < pages.length) {
-                            handlePresPageChange('none', targetPage);
+                <div className="bg-white/10 backdrop-blur-md px-6 py-2 rounded-full border border-white/10 flex items-center justify-center text-white/90 text-sm font-bold shadow-2xl min-w-[200px] pointer-events-auto gap-2">
+                  <button
+                    disabled={currentPage <= 0}
+                    onClick={() => handlePresPageChange('prev')}
+                    className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all text-white/50 hover:text-white"
+                    title={t('Previous Page')}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <div className="flex items-center">
+                    <span className="text-white/50 mr-2">{t('Page')}</span>
+                    <div className="relative flex items-center justify-center">
+                      <input
+                        type="text"
+                        value={pageInput}
+                        onChange={(e) => setPageInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const targetPage = parseInt(pageInput) - 1;
+                            if (!isNaN(targetPage) && targetPage >= 0 && targetPage < pages.length) {
+                              handlePresPageChange('none', targetPage);
+                            }
                           }
-                        }
-                        e.stopPropagation();
-                      }}
-                      onFocus={(e) => e.target.select()}
-                      className="w-10 bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-center font-mono tabular-nums text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all text-sm"
-                    />
+                          e.stopPropagation();
+                        }}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onFocus={(e) => e.target.select()}
+                        className="w-10 bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-center font-mono tabular-nums text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 hover:bg-white/20 hover:border-white/40 transition-all text-sm cursor-text"
+                      />
+                    </div>
+                    <span className="text-white/20 mx-2">/</span>
+                    <span className="font-mono tabular-nums text-white/50 w-[3ch] text-center">{pages.length}</span>
                   </div>
-                  <span className="text-white/20 mx-2">/</span>
-                  <span className="font-mono tabular-nums text-white/50 w-[3ch] text-center">{pages.length}</span>
+                  <button
+                    disabled={currentPage >= pages.length - 1}
+                    onClick={() => handlePresPageChange('next')}
+                    className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all text-white/50 hover:text-white"
+                    title={t('Next Page')}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-2 shadow-2xl pointer-events-auto">

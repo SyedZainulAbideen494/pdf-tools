@@ -78,7 +78,7 @@ export const useFileHandling = (
                     const toolFromQuery = mapModeToTool(requestedMode);
 
                     // Determine which tool to activate
-                    // Priority: 1. URL hash, 2. URL query parameter, 3. Default to launcher
+                    // Priority: 1. URL hash, 2. URL query parameter, 3. Default to LAUNCHER to show tool selection
                     let targetTool = toolFromHash || toolFromQuery || ToolType.LAUNCHER;
 
                     console.log('[FileHandling] Activating tool:', targetTool);

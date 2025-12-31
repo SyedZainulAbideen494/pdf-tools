@@ -64,7 +64,10 @@ export default function App() {
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { isInstallable } = usePWA();
-  const { launchedFile } = useFileHandling(setActiveTool);
+  const { launchedFile, setLaunchedFile } = useFileHandling(setActiveTool);
+
+  // Track which tool should receive the launched file (to prevent it from appearing in all tools)
+  const [initialToolForFile, setInitialToolForFile] = useState<ToolType | null>(null);
 
   // Check if user has accepted EULA
   const [eulaAccepted, setEulaAccepted] = useState(() => {
@@ -178,10 +181,19 @@ export default function App() {
   }, [activeTool]);
 
   // Save active tool to localStorage whenever it changes
-  const handleToolChange = (tool: ToolType) => {
+  const handleToolChange = (tool: ToolType, preserveFile: boolean = false) => {
     setActiveTool(tool);
     localStorage.setItem('pdf-zaf-active-tool', tool);
     window.location.hash = tool.toLowerCase();
+
+    // Clear the launched file tracking when manually switching tools (but not from router dialog)
+    if (!preserveFile) {
+      setInitialToolForFile(null);
+      setLaunchedFile(null); // Clear the launched file itself
+    } else {
+      // When preserving file (from router dialog), set which tool should receive it
+      setInitialToolForFile(tool);
+    }
 
     // Auto-close sidebar on mobile after selection
     if (window.innerWidth < 1024) {
@@ -190,12 +202,15 @@ export default function App() {
   };
 
   const renderTool = () => {
+    // Only pass the file to the tool that was active when the file was launched
+    const fileForTool = (tool: ToolType) => (initialToolForFile === tool ? launchedFile : null);
+
     switch (activeTool) {
-      case ToolType.VIEW: return <ViewerTool initialFile={launchedFile} />;
-      case ToolType.SIGN: return <SignTool />;
-      case ToolType.ANNOTATE: return <AnnotateTool initialFile={launchedFile} />;
-      case ToolType.MERGE: return <MergeTool />;
-      case ToolType.SPLIT: return <SplitTool />;
+      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} />;
+      case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} />;
+      case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
+      case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
+      case ToolType.SPLIT: return <SplitTool initialFile={fileForTool(ToolType.SPLIT)} />;
       case ToolType.REORGANIZE: return <ReorganizeTool />;
       case ToolType.ROTATE: return <RotateTool />;
       case ToolType.CONVERT: return <ConvertTool />;
@@ -217,7 +232,7 @@ export default function App() {
       case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
 
 
-      default: return <MergeTool />;
+      default: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
     }
   };
 

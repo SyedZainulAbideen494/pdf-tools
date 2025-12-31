@@ -11,13 +11,21 @@ import {
 import zafLogo from '../../assets/PDFZAF.svg';
 
 interface HomeToolProps {
-    onSelectTool: (tool: ToolType) => void;
+    onSelectTool: (tool: ToolType, preserveFile?: boolean) => void;
     initialFile?: UploadedFile | null;
 }
 
 export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile }) => {
     const { t } = useTranslation();
     const [searchQuery, setSearchQuery] = useState('');
+    const [showRouterDialog, setShowRouterDialog] = useState(false);
+
+    // Show router dialog when a file is opened
+    React.useEffect(() => {
+        if (initialFile) {
+            setShowRouterDialog(true);
+        }
+    }, [initialFile]);
 
     // Categories and tools data
     const categories = useMemo(() => [
@@ -65,6 +73,16 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                 { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('Convert scans to editable text'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
                 { id: ToolType.STEGANOGRAPHY, label: t('Steganography'), icon: ScanEye, desc: t('Find hidden data in PDF files'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
                 { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity with SHA-256'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+            ]
+        },
+        {
+            title: t('Information'),
+            description: t('Learn more about PDFZaf and get support'),
+            color: 'slate',
+            items: [
+                { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs and user guides for all tools'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
+                { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('Our mission and security principles'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+                { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Best practices for secure PDF handling'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
             ]
         }
     ], [t]);
@@ -253,6 +271,121 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
 
             {/* Spacer for Footer */}
             <div className="h-20" />
+
+            {/* Router Dialog - Choose Tool */}
+            {showRouterDialog && initialFile && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-4 animate-in fade-in duration-300">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border-2 border-indigo-500/20 animate-in zoom-in-95 duration-300">
+                        {/* Header */}
+                        <div className="p-8 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border-b border-indigo-100 dark:border-indigo-800">
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="w-16 h-16 bg-white dark:bg-slate-800 rounded-2xl shadow-lg flex items-center justify-center border border-indigo-100 dark:border-indigo-800">
+                                    <FileText size={32} className="text-indigo-600 dark:text-indigo-400" />
+                                </div>
+                                <div className="flex-1">
+                                    <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-1">
+                                        {t('Open File with')}
+                                    </h2>
+                                    <p className="text-sm font-medium text-slate-600 dark:text-slate-400 truncate">
+                                        {initialFile.name}
+                                    </p>
+                                </div>
+                            </div>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 font-medium">
+                                {t('Select a tool below to process your file. Everything happens securely on your device.')}
+                            </p>
+                        </div>
+
+                        {/* Tool Options */}
+                        <div className="p-8 space-y-4">
+                            <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4">
+                                {t('Choose a Tool')}
+                            </h3>
+
+                            <div className="grid grid-cols-1 gap-3">
+                                {/* View Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.VIEW, true);
+                                    }}
+                                    className="group flex items-center gap-4 p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all text-left"
+                                >
+                                    <div className="w-14 h-14 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Eye size={28} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">
+                                            {t('PDF Viewer & Signer')}
+                                        </h4>
+                                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                                            {t('View, zoom & print documents securely')}
+                                        </p>
+                                    </div>
+                                    <ArrowRight size={20} className="text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-1 transition-all" />
+                                </button>
+
+                                {/* Annotate Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.ANNOTATE, true);
+                                    }}
+                                    className="group flex items-center gap-4 p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-all text-left"
+                                >
+                                    <div className="w-14 h-14 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <PenTool size={28} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">
+                                            {t('Annotate')}
+                                        </h4>
+                                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                                            {t('Draw, add text, and shapes to PDF')}
+                                        </p>
+                                    </div>
+                                    <ArrowRight size={20} className="text-slate-400 group-hover:text-purple-600 dark:group-hover:text-purple-400 group-hover:translate-x-1 transition-all" />
+                                </button>
+
+                                {/* Sign Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.SIGN, true);
+                                    }}
+                                    className="group flex items-center gap-4 p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all text-left"
+                                >
+                                    <div className="w-14 h-14 rounded-xl bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <ShieldCheck size={28} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">
+                                            {t('Cert Sign & Verify')}
+                                        </h4>
+                                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                                            {t('Add digital signatures and verify authenticity')}
+                                        </p>
+                                    </div>
+                                    <ArrowRight size={20} className="text-slate-400 group-hover:text-green-600 dark:group-hover:text-green-400 group-hover:translate-x-1 transition-all" />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div className="p-6 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                            <button
+                                onClick={() => setShowRouterDialog(false)}
+                                className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                            >
+                                {t('Browse All Tools')}
+                            </button>
+                            <div className="text-xs text-slate-400 dark:text-slate-500">
+                                {t('Your file stays on your device')} 🔒
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

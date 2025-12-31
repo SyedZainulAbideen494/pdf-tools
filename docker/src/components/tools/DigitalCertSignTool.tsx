@@ -19,9 +19,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
  * DigitalCertSignTool allows users to cryptographically sign a PDF 
  * using an X.509 certificate (SSL/Digital ID) from a .p12 or .pfx file.
  */
-export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boolean }) => {
+export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: { hideHeader?: boolean, initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
-    const [pdfFiles, setPdfFiles] = useState<UploadedFile[]>([]);
+    const [pdfFiles, setPdfFiles] = useState<UploadedFile[]>(initialFile ? [initialFile] : []);
     const [certFile, setCertFile] = useState<File | null>(null);
     const [password, setPassword] = useState('');
     const [reason, setReason] = useState('I am the author of this document');
@@ -32,6 +32,19 @@ export const DigitalCertSignTool = ({ hideHeader = false }: { hideHeader?: boole
     const [status, setStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
     const [errorMessage, setErrorMessage] = useState('');
     const [showProtectedModal, setShowProtectedModal] = useState(false);
+
+    // Handle initialFile changes
+    React.useEffect(() => {
+        if (initialFile) {
+            setPdfFiles(prev => {
+                // Only add if not already in the list
+                if (prev.some(f => f.id === initialFile.id || (f.file.name === initialFile.file.name && f.file.size === initialFile.file.size))) {
+                    return prev;
+                }
+                return [...prev, initialFile];
+            });
+        }
+    }, [initialFile]);
 
     const handlePdfSelected = async (files: UploadedFile[]) => {
         // ENCRYPTION CHECK
