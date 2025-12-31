@@ -3442,10 +3442,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               {/* 6. Document Actions & Properties */}
               <div className="flex items-center gap-1 shrink-0 flex-wrap">
                 <button
-                  disabled={metadata?.permissions?.modifying === false}
+                  disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
                   onClick={() => handleSaveDocument(false)}
-                  className={`p-2.5 rounded-xl shadow-lg transition-all ${metadata?.permissions?.modifying === false ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 text-white shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5'}`}
-                  title={metadata?.permissions?.modifying === false ? t('Saving is restricted by document permissions') : t('Save and View')}
+                  className={`p-2.5 rounded-xl shadow-lg transition-all ${metadata?.permissions?.modifying === false || isDocumentProtected ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 text-white shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5'}`}
+                  title={metadata?.permissions?.modifying === false || isDocumentProtected ? t('Saving is restricted by document permissions') : t('Save and View')}
                 >
                   <Save size={18} />
                 </button>

@@ -280,6 +280,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
               {/* Controls Row */}
               <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/40 p-1 rounded-xl border border-slate-100 dark:border-slate-700/50">
                 <div className="flex items-center gap-0.5">
+                  {/* Home Button */}
+                  <button
+                    onClick={() => onSelectTool(ToolType.LAUNCHER)}
+                    className={`p-2 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all duration-200 ${activeTool === ToolType.LAUNCHER
+                        ? 'text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-700 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    aria-label="Home"
+                    title={t('Home')}
+                  >
+                    <Home size={18} />
+                  </button>
+
                   {/* Theme Toggle Button */}
                   <button
                     onClick={toggleTheme}

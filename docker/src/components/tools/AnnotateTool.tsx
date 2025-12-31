@@ -529,6 +529,8 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
     const [currentSearchIndex, setCurrentSearchIndex] = useState(-1);
     const [isSearching, setIsSearching] = useState(false);
     const [showProtectedModal, setShowProtectedModal] = useState(false);
+    const [metadata, setMetadata] = useState<any>(null);
+    const [isDocumentProtected, setIsDocumentProtected] = useState(false);
 
     // New Encryption Modal State
     const [showEncryptedModal, setShowEncryptedModal] = useState(false);
@@ -704,22 +706,47 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
             const pdf = await loadingTask.promise;
 
-            if (!isEncrypted) {
-                try {
-                    const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
-                    const info = meta.info as any;
+            let meta = { info: {} } as any;
+            try {
+                meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+                const info = meta.info as any;
 
-                    if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
-                        (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
-                        isEncrypted = true;
-                        encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
-                    }
-                } catch (e) {
-                    console.warn("PDF.js metadata check warning:", e);
+                if (!isEncrypted && (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+                    (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName)) {
+                    isEncrypted = true;
+                    encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
                 }
+
+                // Extract permissions
+                let permFlags = (pdf as any)._pdfInfo?.permissions;
+                if (pdf.getPermissions) {
+                    try {
+                        const p = await pdf.getPermissions();
+                        if (p !== null && p !== undefined) {
+                            permFlags = Array.isArray(p) ? p.reduce((acc: number, val: number) => acc | val, 0) : (typeof p === 'number' ? p : Number(p));
+                        }
+                    } catch (pErr) {
+                        console.warn("getPermissions failed", pErr);
+                    }
+                }
+
+                if (permFlags !== undefined) {
+                    meta.permissions = {
+                        printing: (permFlags & (1 << 2)) ? 'Allowed' : 'Not Allowed',
+                        modifying: !!(permFlags & (1 << 3)),
+                        copying: !!(permFlags & (1 << 4)),
+                        annotating: !!(permFlags & (1 << 5)),
+                        fillForms: !!(permFlags & (1 << 8)),
+                        accessibility: !!(permFlags & (1 << 9)),
+                        assemble: !!(permFlags & (1 << 10)),
+                        highResPrint: !!(permFlags & (1 << 11)),
+                    };
+                }
+            } catch (e) {
+                console.warn("Metadata check warning:", e);
             }
 
-            console.log("Encryption check result:", { isEncrypted, encryptionMethod });
+            console.log("Encryption check result:", { isEncrypted, encryptionMethod, permissions: meta.permissions });
 
             if (isEncrypted) {
                 console.log("Blocking encrypted file:", uploadedFile.name, { encryptionMethod });
@@ -735,6 +762,8 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
 
             setFile(uploadedFile);
             setPdfDoc(pdf);
+            setMetadata(meta);
+            setIsDocumentProtected(false); // If we reached here, it's not encrypted OR we unlocked it
 
             const loadedPages = [];
             for (let i = 1; i <= pdf.numPages; i++) {
@@ -2418,9 +2447,11 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
 
                             <button
                                 onClick={() => handleSaveDocument(false)}
-                                className="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
-                                title={t('Save and View')}>
+                                disabled={loading || metadata?.permissions?.modifying === false || isDocumentProtected}
+                                className={`flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${metadata?.permissions?.modifying === false || isDocumentProtected ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-700 hover:-translate-y-0.5'}`}
+                                title={metadata?.permissions?.modifying === false || isDocumentProtected ? t('Saving is restricted by document permissions') : t('Save and View')}>
                                 <Save size={18} />
+                                <span className="hidden sm:inline">{t('Save and View')}</span>
                             </button>
                             <button
                                 onClick={() => handleSaveDocument(true)}
