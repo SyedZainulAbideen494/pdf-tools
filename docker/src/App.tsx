@@ -23,7 +23,7 @@ import { DonateTool } from './components/tools/DonateTool';
 import { RepairTool } from './components/tools/RepairTool';
 import { SteganographyTool } from './components/tools/SteganographyTool';
 import { OCRTool } from './components/tools/OCRTool';
-import { LauncherTool } from './components/tools/LauncherTool';
+import { HomeTool } from './components/tools/HomeTool';
 import { Footer } from './components/Footer';
 
 
@@ -56,7 +56,7 @@ export default function App() {
     }
 
     const savedTool = localStorage.getItem('pdf-zaf-active-tool');
-    return (savedTool as ToolType) || ToolType.VIEW;
+    return (savedTool as ToolType) || ToolType.LAUNCHER;
   });
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     return localStorage.getItem('pdf-zaf-sidebar-open') !== 'false';
@@ -214,7 +214,7 @@ export default function App() {
       case ToolType.REPAIR: return <RepairTool />;
       case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
       case ToolType.OCR: return <OCRTool />;
-      case ToolType.LAUNCHER: return <LauncherTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
+      case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
 
 
       default: return <MergeTool />;
@@ -287,7 +287,7 @@ export default function App() {
             </div>
           )}
 
-          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}

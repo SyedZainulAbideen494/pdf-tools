@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus, Star } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus, Star, Home } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
@@ -135,6 +135,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
   };
 
   const baseCategories = useMemo(() => [
+    {
+      title: t('Dashboard'),
+      headerColor: 'bg-indigo-600',
+      items: [
+        { id: ToolType.LAUNCHER, label: t('Home'), icon: Home, desc: t('All tools overview'), color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
+      ]
+    },
     {
       title: t('View & Edit'),
       headerColor: 'bg-blue-500',
