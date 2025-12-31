@@ -338,7 +338,7 @@
     "encrypt_tool.btn_unlocking": "Unlocking...",
     "encrypt_tool.btn_encrypt_protect": "Encrypt & Protect PDF",
     "encrypt_tool.btn_unlock_save": "Unlock & Save PDF",
-    "encrypt_tool.remove_doc": "Remove Security",
+    "encrypt_tool.remove_doc": "Manage Permissions",
     "encrypt_tool.remove_doc_desc": "Permanently remove passwords and restrictions.",
     "encrypt_tool.how_it_works": "How Removal Works",
     "encrypt_tool.how_it_works_desc": "We create a new version of the document with all ownership restrictions stripped away.",
