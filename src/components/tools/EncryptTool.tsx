@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { encryptPdf, unprotectPdf, getPdfMetadata, PdfMetadata } from '../../services/pdfService';
+import { encryptPdf, unprotectPdf, getPdfMetadata, getRawPdfPermissions, PdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -95,11 +95,24 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
         setCurrentPermissions(metadata.permissions);
         setIsFileEncrypted(!!metadata.isEncrypted);
 
-        // If file is encrypted, clear any previous password input to avoid confusion
-        // Unless it's the same file... simplified here:
+        // If file is encrypted, clear any previous password input
         if (!metadata.isEncrypted) {
           setUnlockPassword('');
         }
+
+        // Apply detected permissions to the checkbox states for "Manage Permissions"
+        // This sets the defaults to MATCH the current file state, so the user sees what's actually allowed currently
+        if (metadata.permissions) {
+          const p = metadata.permissions;
+          setAllowPrinting(p.printing !== 'none');
+          // p.copying is boolean
+          setAllowCopying(p.copying);
+          setAllowModifying(p.modifying);
+          setAllowAnnotating(p.annotating);
+          setAllowFilling(p.formFilling);
+          setAllowAccessibility(p.accessibility);
+        }
+
       } catch (e) {
         console.warn('Failed to read permissions', e);
         setCurrentPermissions(null);
@@ -1037,7 +1050,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                   )}
 
                   {/* Current Permissions Block */}
-                  {currentPermissions && (
+                  {/* Current Permissions Block - Always show in Manage mode, fallback to defaults if not detected */}
+                  {(currentPermissions || !isFileEncrypted) && (
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-700 space-y-6 opacity-75">
                       <div className="flex items-center gap-4 mb-2">
                         <div className="w-10 h-10 bg-slate-100 dark:bg-slate-700 rounded-xl flex items-center justify-center shadow-sm text-slate-500">
@@ -1051,12 +1065,12 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {[
-                          { state: currentPermissions.printing !== 'none', label: t('encrypt_tool.perm_print') },
-                          { state: currentPermissions.copying, label: t('encrypt_tool.perm_copy') },
-                          { state: currentPermissions.modifying, label: t('encrypt_tool.perm_modify') },
-                          { state: currentPermissions.annotating, label: t('encrypt_tool.perm_annotating') },
-                          { state: currentPermissions.formFilling, label: t('encrypt_tool.perm_filling') },
-                          { state: currentPermissions.accessibility, label: t('encrypt_tool.perm_accessibility') }
+                          { state: currentPermissions ? currentPermissions.printing !== 'none' : true, label: t('encrypt_tool.perm_print') },
+                          { state: currentPermissions ? currentPermissions.copying : true, label: t('encrypt_tool.perm_copy') },
+                          { state: currentPermissions ? currentPermissions.modifying : true, label: t('encrypt_tool.perm_modify') },
+                          { state: currentPermissions ? currentPermissions.annotating : true, label: t('encrypt_tool.perm_annotating') },
+                          { state: currentPermissions ? currentPermissions.formFilling : true, label: t('encrypt_tool.perm_filling') },
+                          { state: currentPermissions ? currentPermissions.accessibility : true, label: t('encrypt_tool.perm_accessibility') }
                         ].map((perm, i) => (
                           <div
                             key={i}

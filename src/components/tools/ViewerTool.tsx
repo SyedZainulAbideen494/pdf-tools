@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useTransition } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize, detectSteganography, SteganographyAnalysisResult } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, SteganographyAnalysisResult } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -1642,10 +1642,24 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               const p = await pdfDoc.getPermissions();
               if (p !== null && p !== undefined) {
                 // p can be a number or an array/typed-array of one or more integers
-                permFlags = Array.isArray(p) ? p[0] : (typeof p === 'number' ? p : Number(p));
+                permFlags = Array.isArray(p) ? p.reduce((acc, val) => acc | val, 0) : (typeof p === 'number' ? p : Number(p));
               }
             } catch (pErr) {
               console.warn("getPermissions failed", pErr);
+            }
+          }
+
+          // Fallback to raw PDF structure reading (most reliable)
+          if (permFlags === undefined || permFlags === null) {
+            try {
+              // We need the file object. Using 'file.file' from the state.
+              const rawPerms = await getRawPdfPermissions(file.file);
+              if (rawPerms !== null) {
+                permFlags = rawPerms;
+                console.log("Using raw PDF permissions from structure:", rawPerms);
+              }
+            } catch (e) {
+              console.warn("Raw permission read failed", e);
             }
           }
 

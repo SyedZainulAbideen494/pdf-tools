@@ -1,7 +1,36 @@
-import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict, PDFNumber } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
 import forge from 'node-forge';
+
+/**
+ * Reads the raw "P" (Permissions) value directly from the PDF Encryption Dictionary.
+ * This provides the most accurate ground-truth for permissions as defined in ISO 32000-1.
+ */
+export const getRawPdfPermissions = async (file: File): Promise<number | null> => {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    // Load without decryption to access structure
+    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+
+    // Access Trailer -> Encrypt dict
+    const encryptRef = pdfDoc.context.trailerInfo.Encrypt;
+    if (!encryptRef) return null;
+
+    const encryptDict = pdfDoc.context.lookup(encryptRef);
+    if (!encryptDict || !(encryptDict instanceof PDFDict)) return null;
+
+    const pEntry = encryptDict.get(PDFName.of('P'));
+    if (pEntry instanceof PDFNumber) {
+      return pEntry.asNumber();
+    }
+    return null;
+  } catch (e) {
+    console.warn('Error reading raw PDF permissions:', e);
+    return null;
+  }
+};
+
 
 // Set the worker source for PDF.js - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -2297,17 +2326,6 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     // No layers
   }
 
-  // Get permissions if encrypted
-  let permFlags = (pdfDoc as any)._pdfInfo?.permissions;
-  if ((pdfDoc as any).getPermissions) {
-    try {
-      const p = await (pdfDoc as any).getPermissions();
-      if (p !== null && p !== undefined) {
-        permFlags = Array.isArray(p) ? p[0] : (typeof p === 'number' ? p : Number(p));
-      }
-    } catch (e) { }
-  }
-
   let isDocEncrypted =
     info?.IsEncrypted === 'True' ||
     info?.IsEncrypted === 'true' ||
@@ -2327,6 +2345,34 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
       // ignore
     }
   }
+
+  // Get permissions if encrypted
+  let permFlags = (pdfDoc as any)._pdfInfo?.permissions;
+  if ((pdfDoc as any).getPermissions) {
+    try {
+      const p = await (pdfDoc as any).getPermissions();
+      if (p !== null && p !== undefined) {
+        // PDF.js v4+ returns an array of individual permission bits (e.g. [4, 16, 32])
+        // We need to combine them to get the full flags integer
+        permFlags = Array.isArray(p) ? p.reduce((acc, val) => acc | val, 0) : (typeof p === 'number' ? p : Number(p));
+      }
+    } catch (e) { }
+
+    // Double-check with raw pdf-lib inspection if encrypted
+    if (isDocEncrypted && (permFlags === undefined || permFlags === null)) {
+      try {
+        const rawPerms = await getRawPdfPermissions(file);
+        if (rawPerms !== null) {
+          permFlags = rawPerms;
+        }
+      } catch (e) {
+        console.warn('Failed to read raw permissions with pdf-lib', e);
+      }
+    }
+
+  }
+
+
 
   let permissions: any = undefined;
 
