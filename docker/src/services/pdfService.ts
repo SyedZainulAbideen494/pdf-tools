@@ -1880,6 +1880,30 @@ export const unprotectPdf = async (
         updateMetadata: true
       });
 
+      // --- STRICT OWNER VERIFICATION ---
+      // Distinguish between User password and Owner password. 
+      // If we are in 'owner' mode, we MUST ensure the password used was the Owner password.
+      try {
+        const checkLoadingTask = pdfjsLib.getDocument({
+          data: arrayBuffer,
+          password: password,
+          stopAtErrors: false
+        });
+        const checkPdf = await checkLoadingTask.promise;
+        const perms = await checkPdf.getPermissions();
+
+        // In PDF.js, getPermissions() returns null if you have FULL permissions (Owner).
+        if (perms !== null) {
+          const metadata = await getPdfMetadata(file);
+          if (metadata.isEncrypted) {
+            throw new Error("Owner password is required to manage permissions. The provided password only grants viewing access.");
+          }
+        }
+      } catch (err: any) {
+        if (err.message?.includes("Owner password is required")) throw err;
+        console.debug("Owner verification check failed:", err.message);
+      }
+
       // Clear encryption-related metadata strings that might persist in the Info dictionary
       // These are often added by certain PDF generators and can confuse viewers if not removed
       try {
@@ -1957,8 +1981,17 @@ export const unprotectPdf = async (
 
       return unprotectedBytes;
     } catch (error: any) {
-      // If pdf-lib fails, fall back to rasterization method
-      console.warn('pdf-lib decryption with owner password failed, falling back to rasterization:', error.message);
+      // If decryption failed, only fall back to rasterization if it WASN'T a password error.
+      // This ensures that owner protection cannot be easily bypassed by the "Manage Permissions" tool
+      // without providing the correct password for already protected files.
+      const isPasswordError = error.message?.toLowerCase().includes('password') ||
+        error.name === 'PasswordException';
+
+      if (isPasswordError) {
+        throw error;
+      }
+
+      console.warn('pdf-lib decryption failed for non-password reason, falling back to rasterization:', error.message);
     }
   }
 

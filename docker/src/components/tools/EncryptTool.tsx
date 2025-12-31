@@ -206,8 +206,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
 
   const handleEncrypt = async () => {
     if (files.length === 0) return;
-    if (!userPassword) {
-      setError("Please set at least a user password.");
+    if (!userPassword && !ownerPassword) {
+      setError(t('encrypt_tool.error_set_pass'));
       return;
     }
 
@@ -285,8 +285,16 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
 
     // Determine strategy based on mode
     // Unlock Mode: Defaults to 'owner' (clean decrypt), but user can toggle.
-    // Remove Mode: Defaults to 'user' (rasterize/force), which is safer for stripping restrictions.
+    // Remove Mode: Defaults to 'owner' (clean decrypt), which is the intended secure path.
     const effectiveType = mode === 'remove' ? 'owner' : passwordType;
+
+    // Validation: If in 'remove' (Manage Permissions) mode and the file is encrypted, we MUST have a password.
+    // This prevents bypassing the owner protection via rasterization without the owner's consent.
+    if (mode === 'remove' && isFileEncrypted && !unlockPassword) {
+      setError("Owner password is required to modify or remove permissions for this protected file.");
+      setStatus(MergeStatus.IDLE);
+      return;
+    }
 
     for (const file of files) {
       try {
@@ -710,7 +718,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           </div>
                           <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
                             <Key size={12} className="mt-0.5 shrink-0" />
-                            <span>Required to open the PDF. When unlocking, this password will <strong>force rasterization</strong> to ensure all restrictions are removed.</span>
+                            <span>Optional. Required to <strong>open</strong> the PDF. Leave empty to allow the PDF to be readable by everyone while still enforcing permissions below.</span>
                           </p>
                         </div>
 
@@ -754,7 +762,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           </div>
                           <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
                             <ShieldCheck size={12} className="mt-0.5 shrink-0" />
-                            <span>Full administrative access. When unlocking, this password <strong>preserves original PDF quality</strong> (no rasterization).</span>
+                            <span>Required to <strong>change permissions</strong> or remove protection later. If set without a User Password, the PDF will be readable but restricted.</span>
                           </p>
                         </div>
 
@@ -1238,7 +1246,12 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
             ) : (
               <button
                 onClick={mode === 'protect' ? handleEncrypt : handleUnlock}
-                disabled={status === MergeStatus.PROCESSING || (mode === 'protect' && !userPassword)}
+                disabled={
+                  status === MergeStatus.PROCESSING ||
+                  (mode === 'protect' && !userPassword && !ownerPassword) ||
+                  (mode === 'unlock' && !unlockPassword) ||
+                  (mode === 'remove' && isFileEncrypted && !unlockPassword)
+                }
                 className={`w-full flex items-center justify-center gap-3 text-white px-8 py-5 rounded-2xl font-black text-xl shadow-2xl transition-all hover:scale-[1.01] active:scale-95 group ${mode === 'protect'
                   ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 disabled:bg-indigo-200 dark:disabled:bg-slate-700'
                   : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 disabled:bg-emerald-200 dark:disabled:bg-slate-700'
