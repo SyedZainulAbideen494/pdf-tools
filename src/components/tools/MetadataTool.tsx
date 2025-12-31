@@ -6,11 +6,21 @@ import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfS
 import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag, FileText, FileJson, Files, X, Plus, Sparkles, CheckCircle2, Lock } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
+import { EncryptionWarningModal } from '../EncryptionWarningModal';
+import { PDFDocument } from 'pdf-lib';
+import * as pdfjsLib from 'pdfjs-dist';
+
+// Set worker
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'edit' | 'view' | 'batch'>('edit');
   const [file, setFile] = useState<UploadedFile | null>(null);
+  const [showEncryptedModal, setShowEncryptedModal] = useState(false);
+  const [encryptedFileName, setEncryptedFileName] = useState('');
+  const [encryptedFileType, setEncryptedFileType] = useState('');
   const [batchFiles, setBatchFiles] = useState<UploadedFile[]>([]);
 
   // Load initialFile when provided
@@ -34,27 +44,85 @@ export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFil
 
   const [originalMeta, setOriginalMeta] = useState<PdfMetadata | null>(null);
 
-  const handleFileSelected = async (files: UploadedFile[]) => {
-    if (files.length > 0) {
-      const selectedFile = files[0];
-      setFile(selectedFile);
+  const handleFileSelected = async (selectedFiles: UploadedFile[]) => {
+    if (selectedFiles.length > 0) {
+      const safeFiles: UploadedFile[] = [];
+
+      // Check for encryption
+      for (const uploadedFile of selectedFiles) {
+        console.log("Checking encryption for metadata:", uploadedFile.name);
+        try {
+          const buffer = await uploadedFile.file.arrayBuffer();
+
+          // 1. Structural encryption check (pdf-lib) - DO THIS FIRST
+          let isEncrypted = false;
+          let encryptionMethod = 'Unknown';
+
+          try {
+            const pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+            if (pdfLibDoc.isEncrypted || !!pdfLibDoc.context.trailerInfo.Encrypt) {
+              isEncrypted = true;
+              encryptionMethod = 'Restricted Permissions';
+            }
+          } catch (libErr) {
+            console.warn("Structural check failed/skipped:", libErr);
+          }
+
+          // 2. Browser-level check (PDF.js)
+          const bufferForPdfJs = buffer.slice(0);
+          const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
+          const pdf = await loadingTask.promise;
+
+          if (!isEncrypted) {
+            try {
+              const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+              const info = meta.info as any;
+
+              if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+                (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
+                isEncrypted = true;
+                encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
+              }
+            } catch (e) {
+              console.warn("PDF.js metadata check warning:", e);
+            }
+          }
+
+          if (isEncrypted) {
+            console.log("Blocking encrypted file for metadata:", uploadedFile.name, { encryptionMethod });
+            setEncryptedFileName(uploadedFile.name);
+            setEncryptedFileType(encryptionMethod);
+            setShowEncryptedModal(true);
+          } else {
+            safeFiles.push(uploadedFile);
+          }
+        } catch (error: any) {
+          console.error("Error checking PDF security:", error);
+          if (error.name === 'PasswordException' || error.message?.includes('password')) {
+            setEncryptedFileName(uploadedFile.name);
+            setEncryptedFileType('Password Protected');
+            setShowEncryptedModal(true);
+          }
+        }
+      }
+
+      if (safeFiles.length === 0) return;
+
+      const firstFile = safeFiles[0];
+      setFile(firstFile);
       setStatus(MergeStatus.IDLE);
       setDownloadUrl(null);
       setError(null);
 
       // Handle Batch vs Single logic
-      if (files.length > 1) {
-        setBatchFiles(files);
+      if (safeFiles.length > 1) {
+        setBatchFiles(safeFiles);
         setActiveTab('batch');
         setLoadingMetadata(false);
-        // We could load metadata for all files here if we wanted to show aggregate stats,
-        // but for now we might skip it to stay fast.
-        // However, if we want to show "Smallest/Largest" for the *single* view of a file from batch list,
-        // we need to load it when that file is clicked.
       } else {
         setBatchFiles([]);
         setActiveTab('edit');
-        loadMetadataForFile(selectedFile);
+        loadMetadataForFile(firstFile);
       }
     }
   };
@@ -448,6 +516,12 @@ export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFil
             </div>
           </div>
         </div>
+        <EncryptionWarningModal
+          isOpen={showEncryptedModal}
+          onClose={() => setShowEncryptedModal(false)}
+          fileName={encryptedFileName}
+          encryptionType={encryptedFileType}
+        />
       </div>
     );
   }
@@ -1336,6 +1410,12 @@ export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFil
           </div>
         </div>
       </div>
+      <EncryptionWarningModal
+        isOpen={showEncryptedModal}
+        onClose={() => setShowEncryptedModal(false)}
+        fileName={encryptedFileName}
+        encryptionType={encryptedFileType}
+      />
     </div>
   );
 };

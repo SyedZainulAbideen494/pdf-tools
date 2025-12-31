@@ -12,6 +12,8 @@ import { useTranslation } from 'react-i18next';
 
 
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { EncryptionWarningModal } from '../EncryptionWarningModal';
+import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -27,6 +29,9 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
   const [压缩, setCompression] = useState<CompressionLevel>(CompressionLevel.NONE);
   const [finalSize, setFinalSize] = useState<string | null>(null);
   const [showProtectedModal, setShowProtectedModal] = useState(false);
+  const [showEncryptedModal, setShowEncryptedModal] = useState(false);
+  const [encryptedFileName, setEncryptedFileName] = useState('');
+  const [encryptedFileType, setEncryptedFileType] = useState('');
 
   // Handle initialFile changes
   useEffect(() => {
@@ -48,28 +53,49 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
     let hasEncrypted = false;
 
     for (const uploadedFile of newFiles) {
+      console.log("Checking encryption for:", uploadedFile.name);
       try {
         const buffer = await uploadedFile.file.arrayBuffer();
-        const loadingTask = pdfjsLib.getDocument({ data: buffer });
+
+        // 1. Structural encryption check (pdf-lib) - DO THIS FIRST
+        let isEncrypted = false;
+        let encryptionMethod = 'Unknown';
+
+        try {
+          const pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+          if (pdfLibDoc.isEncrypted || !!pdfLibDoc.context.trailerInfo.Encrypt) {
+            isEncrypted = true;
+            encryptionMethod = 'Restricted Permissions';
+          }
+        } catch (libErr) {
+          console.warn("Structural check failed/skipped:", libErr);
+        }
+
+        // 2. Browser-level check (PDF.js)
+        const bufferForPdfJs = buffer.slice(0);
+        const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
         const pdf = await loadingTask.promise;
 
-        let isEncrypted = false;
-        try {
-          const meta = await pdf.getMetadata();
-          const info = meta.info as any;
-          const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+        if (!isEncrypted) {
+          try {
+            const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+            const info = meta.info as any;
 
-          isEncrypted = info?.IsEncrypted === 'True' ||
-            info?.IsEncrypted === 'true' ||
-            info?.IsEncrypted === true ||
-            (pdf as any).isEncrypted ||
-            (pdf as any)._pdfInfo?.isEncrypted ||
-            !!encryptionFilter;
-        } catch (e) {
-          console.warn("Error checking encryption status", e);
+            if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+              (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
+              isEncrypted = true;
+              encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
+            }
+          } catch (e) {
+            console.warn("PDF.js metadata check warning:", e);
+          }
         }
 
         if (isEncrypted) {
+          console.log("Blocking encrypted file:", uploadedFile.name, { encryptionMethod });
+          setEncryptedFileName(uploadedFile.name);
+          setEncryptedFileType(encryptionMethod);
+          setShowEncryptedModal(true);
           hasEncrypted = true;
         } else {
           safeFiles.push(uploadedFile);
@@ -77,18 +103,12 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
       } catch (error: any) {
         console.error("Error checking PDF security:", error);
         if (error.name === 'PasswordException' || error.message?.includes('password')) {
+          setEncryptedFileName(uploadedFile.name);
+          setEncryptedFileType('Password Protected');
+          setShowEncryptedModal(true);
           hasEncrypted = true;
-        } else {
-          // If it fails to load, maybe adding it is risky or it's just broken. 
-          // Let's assume safe if it's just a general error, or maybe skip?
-          // The viewer skips. Let's start with skipping if error.
-          // Actually if it's a PasswordException it IS encrypted.
         }
       }
-    }
-
-    if (hasEncrypted) {
-      setShowProtectedModal(true);
     }
 
     if (safeFiles.length > 0) {
@@ -316,6 +336,12 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
           )}
         </div>
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+        <EncryptionWarningModal
+          isOpen={showEncryptedModal}
+          onClose={() => setShowEncryptedModal(false)}
+          fileName={encryptedFileName}
+          encryptionType={encryptedFileType}
+        />
       </div>
     );
   }
@@ -484,6 +510,12 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
         </div>
       </div>
       {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+      <EncryptionWarningModal
+        isOpen={showEncryptedModal}
+        onClose={() => setShowEncryptedModal(false)}
+        fileName={encryptedFileName}
+        encryptionType={encryptedFileType}
+      />
     </div>
   );
 };

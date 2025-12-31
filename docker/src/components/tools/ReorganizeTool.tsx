@@ -57,6 +57,8 @@ import {
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { EncryptionWarningModal } from '../EncryptionWarningModal';
+import { PDFDocument } from 'pdf-lib';
 
 
 // Set worker - use local worker for PWA support
@@ -312,6 +314,9 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
     const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
     const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
     const [showProtectedModal, setShowProtectedModal] = useState(false);
+    const [showEncryptedModal, setShowEncryptedModal] = useState(false);
+    const [encryptedFileName, setEncryptedFileName] = useState('');
+    const [encryptedFileType, setEncryptedFileType] = useState('');
 
     // SmartExtract™ State
     const [ocrProcessing, setOcrProcessing] = useState(false);
@@ -721,6 +726,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
     };
 
     const loadFile = async (uploadedFile: UploadedFile) => {
+        console.log("Loading file into ReorganizeTool:", uploadedFile.name);
         setLoading(true);
         setPages([]);
         setSelectedIds([]);
@@ -729,31 +735,52 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
         setStatus(MergeStatus.IDLE);
 
         try {
-            const arrayBuffer = await uploadedFile.file.arrayBuffer();
-            const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-            const pdf = await loadingTask.promise;
+            const buffer = await uploadedFile.file.arrayBuffer();
 
-            // ENCRYPTION CHECK
+            // 1. Structural encryption check (pdf-lib) - DO THIS FIRST
             let isEncrypted = false;
-            try {
-                const meta = await pdf.getMetadata();
-                const info = meta.info as any;
-                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+            let encryptionMethod = 'Unknown';
 
-                isEncrypted = info?.IsEncrypted === 'True' ||
-                    info?.IsEncrypted === 'true' ||
-                    info?.IsEncrypted === true ||
-                    (pdf as any).isEncrypted ||
-                    (pdf as any)._pdfInfo?.isEncrypted ||
-                    !!encryptionFilter;
-            } catch (e) {
-                console.warn("Error checking encryption:", e);
+            try {
+                const pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+                if (pdfLibDoc.isEncrypted || !!pdfLibDoc.context.trailerInfo.Encrypt) {
+                    isEncrypted = true;
+                    encryptionMethod = 'Restricted Permissions';
+                }
+            } catch (libErr) {
+                console.warn("Structural check failed/skipped:", libErr);
             }
 
+            // 2. Browser-level check (PDF.js)
+            const bufferForPdfJs = buffer.slice(0);
+            const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
+            const pdf = await loadingTask.promise;
+
+            if (!isEncrypted) {
+                try {
+                    const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+                    const info = meta.info as any;
+
+                    if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+                        (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
+                        isEncrypted = true;
+                        encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
+                    }
+                } catch (e) {
+                    console.warn("PDF.js metadata check warning:", e);
+                }
+            }
+
+            console.log("Encryption check result:", { isEncrypted, encryptionMethod });
+
             if (isEncrypted) {
-                setShowProtectedModal(true);
-                setLoading(false);
+                console.log("Blocking encrypted file:", uploadedFile.name, { encryptionMethod });
+                setEncryptedFileName(uploadedFile.name);
+                setEncryptedFileType(encryptionMethod);
+                setShowEncryptedModal(true);
+
                 setFile(null);
+                setLoading(false);
                 return;
             }
 
@@ -788,7 +815,9 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
         } catch (error: any) {
             console.error("Error loading PDF:", error);
             if (error.name === 'PasswordException' || error.message?.includes('password')) {
-                setShowProtectedModal(true);
+                setEncryptedFileName(uploadedFile.name);
+                setEncryptedFileType('Password Protected');
+                setShowEncryptedModal(true);
             } else {
                 alert("Failed to load PDF.");
             }
@@ -1038,6 +1067,16 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                     )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+                <EncryptionWarningModal
+                    isOpen={showEncryptedModal}
+                    onClose={() => setShowEncryptedModal(false)}
+                    fileName={encryptedFileName}
+                    encryptionType={encryptedFileType}
+                    onUnlockClick={() => {
+                        setShowEncryptedModal(false);
+                        setFile(null);
+                    }}
+                />
             </div>
         );
     }
@@ -1617,6 +1656,16 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                 </div>
             )}
             {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+            <EncryptionWarningModal
+                isOpen={showEncryptedModal}
+                onClose={() => setShowEncryptedModal(false)}
+                fileName={encryptedFileName}
+                encryptionType={encryptedFileType}
+                onUnlockClick={() => {
+                    setShowEncryptedModal(false);
+                    setFile(null);
+                }}
+            />
         </div>
     );
 };

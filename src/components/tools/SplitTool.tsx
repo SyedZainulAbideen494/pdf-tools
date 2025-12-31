@@ -9,6 +9,8 @@ import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { EncryptionWarningModal } from '../EncryptionWarningModal';
+import { PDFDocument } from 'pdf-lib';
 import {
   Download,
   Loader2,
@@ -193,6 +195,9 @@ export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile |
   const [error, setError] = useState<string | null>(null);
   const [zipResult, setZipResult] = useState(false);
   const [showProtectedModal, setShowProtectedModal] = useState(false);
+  const [showEncryptedModal, setShowEncryptedModal] = useState(false);
+  const [encryptedFileName, setEncryptedFileName] = useState('');
+  const [encryptedFileType, setEncryptedFileType] = useState('');
 
   // Reset status when any relevant option changes to prevent stale download URLs
   useEffect(() => {
@@ -213,29 +218,50 @@ export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile |
     if (!file) return;
     setLoadingThumbnails(true);
     try {
-      const arrayBuffer = await file.file.arrayBuffer();
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-      const pdf = await loadingTask.promise;
+      const buffer = await file.file.arrayBuffer();
 
-      // Check for encryption
+      // 1. Structural encryption check (pdf-lib) - DO THIS FIRST
       let isEncrypted = false;
-      try {
-        const meta = await pdf.getMetadata();
-        const info = meta.info as any;
-        const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+      let encryptionMethod = 'Unknown';
 
-        isEncrypted = info?.IsEncrypted === 'True' ||
-          info?.IsEncrypted === 'true' ||
-          info?.IsEncrypted === true ||
-          (pdf as any).isEncrypted ||
-          (pdf as any)._pdfInfo?.isEncrypted ||
-          !!encryptionFilter;
-      } catch (e) {
-        console.warn("Encryption check failed", e);
+      try {
+        const pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+        if (pdfLibDoc.isEncrypted || !!pdfLibDoc.context.trailerInfo.Encrypt) {
+          isEncrypted = true;
+          encryptionMethod = 'Restricted Permissions';
+        }
+      } catch (libErr) {
+        console.warn("Structural check failed/skipped:", libErr);
       }
 
+      // 2. Browser-level check (PDF.js)
+      const bufferForPdfJs = buffer.slice(0);
+      const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
+      const pdf = await loadingTask.promise;
+
+      if (!isEncrypted) {
+        try {
+          const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+          const info = meta.info as any;
+
+          if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+            (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
+            isEncrypted = true;
+            encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
+          }
+        } catch (e) {
+          console.warn("PDF.js metadata check warning:", e);
+        }
+      }
+
+      console.log("Encryption check result:", { isEncrypted, encryptionMethod });
+
       if (isEncrypted) {
-        setShowProtectedModal(true);
+        console.log("Blocking encrypted file:", file.name, { encryptionMethod });
+        setEncryptedFileName(file.name);
+        setEncryptedFileType(encryptionMethod);
+        setShowEncryptedModal(true);
+
         setFile(null);
         setLoadingThumbnails(false);
         return;
@@ -274,7 +300,9 @@ export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile |
     } catch (err: any) {
       console.error("Error loading thumbnails:", err);
       if (err.name === 'PasswordException' || err.message?.includes('password')) {
-        setShowProtectedModal(true);
+        setEncryptedFileName(file.name);
+        setEncryptedFileType('Password Protected');
+        setShowEncryptedModal(true);
         setFile(null);
       }
     } finally {
@@ -615,6 +643,12 @@ export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile |
           </div>
         )}
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+        <EncryptionWarningModal
+          isOpen={showEncryptedModal}
+          onClose={() => setShowEncryptedModal(false)}
+          fileName={encryptedFileName}
+          encryptionType={encryptedFileType}
+        />
       </div>
     );
   }
@@ -1053,6 +1087,12 @@ export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile |
 
       </div>
       {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+      <EncryptionWarningModal
+        isOpen={showEncryptedModal}
+        onClose={() => setShowEncryptedModal(false)}
+        fileName={encryptedFileName}
+        encryptionType={encryptedFileType}
+      />
     </div>
   );
 };

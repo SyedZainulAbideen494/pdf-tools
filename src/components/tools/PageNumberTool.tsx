@@ -8,6 +8,8 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { EncryptionWarningModal } from '../EncryptionWarningModal';
+import { PDFDocument } from 'pdf-lib';
 
 // Set worker
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -17,6 +19,9 @@ export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedF
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
   const [showProtectedModal, setShowProtectedModal] = useState(false);
+  const [showEncryptedModal, setShowEncryptedModal] = useState(false);
+  const [encryptedFileName, setEncryptedFileName] = useState('');
+  const [encryptedFileType, setEncryptedFileType] = useState('');
   const [files, setFiles] = useState<UploadedFile[]>([]);
 
   // Load initialFile when provided
@@ -43,29 +48,72 @@ export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedF
 
   const handleFilesSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
+      const safeFiles: UploadedFile[] = [];
+
       // Check for encryption
       for (const uploadedFile of selectedFiles) {
+        console.log("Checking encryption for page numbers:", uploadedFile.name);
         try {
-          const arrayBuffer = await uploadedFile.file.arrayBuffer();
-          const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-          const pdf = await loadingTask.promise;
-          const metadata = await pdf.getMetadata();
-          if ((metadata.info as any)?.IsEncrypted || (pdf as any)._pdfInfo?.encryptFilterName) {
-            setShowProtectedModal(true);
-            return;
+          const buffer = await uploadedFile.file.arrayBuffer();
+
+          // 1. Structural encryption check (pdf-lib) - DO THIS FIRST
+          let isEncrypted = false;
+          let encryptionMethod = 'Unknown';
+
+          try {
+            const pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+            if (pdfLibDoc.isEncrypted || !!pdfLibDoc.context.trailerInfo.Encrypt) {
+              isEncrypted = true;
+              encryptionMethod = 'Restricted Permissions';
+            }
+          } catch (libErr) {
+            console.warn("Structural check failed/skipped:", libErr);
           }
-        } catch (e: any) {
-          if (e.name === 'PasswordException' || e.message?.includes('password')) {
-            setShowProtectedModal(true);
-            return;
+
+          // 2. Browser-level check (PDF.js)
+          const bufferForPdfJs = buffer.slice(0);
+          const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
+          const pdf = await loadingTask.promise;
+
+          if (!isEncrypted) {
+            try {
+              const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+              const info = meta.info as any;
+
+              if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+                (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
+                isEncrypted = true;
+                encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
+              }
+            } catch (e) {
+              console.warn("PDF.js metadata check warning:", e);
+            }
+          }
+
+          if (isEncrypted) {
+            console.log("Blocking encrypted file for page numbers:", uploadedFile.name, { encryptionMethod });
+            setEncryptedFileName(uploadedFile.name);
+            setEncryptedFileType(encryptionMethod);
+            setShowEncryptedModal(true);
+          } else {
+            safeFiles.push(uploadedFile);
+          }
+        } catch (error: any) {
+          console.error("Error checking PDF security:", error);
+          if (error.name === 'PasswordException' || error.message?.includes('password')) {
+            setEncryptedFileName(uploadedFile.name);
+            setEncryptedFileType('Password Protected');
+            setShowEncryptedModal(true);
           }
         }
       }
 
+      if (safeFiles.length === 0) return;
+
       if (activeTab === 'single') {
-        setFiles([selectedFiles[0]]);
+        setFiles([safeFiles[0]]);
       } else {
-        setFiles(prev => [...prev, ...selectedFiles]);
+        setFiles(prev => [...prev, ...safeFiles]);
       }
       setStatus(MergeStatus.IDLE);
       setDownloadUrl(null);
@@ -274,6 +322,12 @@ export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedF
           </div>
         </div>
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+        <EncryptionWarningModal
+          isOpen={showEncryptedModal}
+          onClose={() => setShowEncryptedModal(false)}
+          fileName={encryptedFileName}
+          encryptionType={encryptedFileType}
+        />
       </div>
     );
   }
@@ -577,6 +631,12 @@ export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedF
         </div>
       </div>
       {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+      <EncryptionWarningModal
+        isOpen={showEncryptedModal}
+        onClose={() => setShowEncryptedModal(false)}
+        fileName={encryptedFileName}
+        encryptionType={encryptedFileType}
+      />
     </div>
   );
 };
