@@ -3033,7 +3033,7 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
 
 export const convertFromPdfA = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
   // Re-saving as standard PDF
   return pdfDoc.save();
 };
@@ -3072,7 +3072,7 @@ export interface Annotation {
 
 export const annotatePdf = async (file: File, annotations: Annotation[]): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
   const pages = pdfDoc.getPages();
 
   for (const ann of annotations) {
@@ -3196,7 +3196,7 @@ export const applyFullModificationsToPdf = async (
   signatures: SignatureAddition[]
 ): Promise<Uint8Array> => {
   const arrayBuffer = pdfSource instanceof File ? await pdfSource.arrayBuffer() : pdfSource;
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
   const pdfPages = pdfDoc.getPages();
 
   // 1. Add Text Annotations
