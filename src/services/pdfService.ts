@@ -1805,6 +1805,12 @@ export const unprotectPdf = async (
         const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
           .map(b => b.toString(16).padStart(2, '0')).join('');
 
+        // Ensure header is compatible with AES-256 (1.7 Extension Level 3)
+        // This ensures permissions like Accessibility (Bit 10) are recognized correctly
+        const header = pdfDoc.context.header as any;
+        header.major = '1';
+        header.minor = '7ext3';
+
         pdfDoc.encrypt({
           userPassword: '',
           ownerPassword: ownerPassword,
@@ -2302,13 +2308,25 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     } catch (e) { }
   }
 
-  const isDocEncrypted =
+  let isDocEncrypted =
     info?.IsEncrypted === 'True' ||
     info?.IsEncrypted === 'true' ||
     info?.IsEncrypted === true ||
     (pdfDoc as any).isEncrypted ||
     (pdfDoc as any)._pdfInfo?.isEncrypted ||
     !!(pdfDoc as any)._pdfInfo?.encryptFilterName;
+
+  // Fallback: If PDF.js didn't detect encryption, use pdf-lib to double-check
+  if (!isDocEncrypted) {
+    try {
+      const pdfLibDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+      if (pdfLibDoc.isEncrypted) {
+        isDocEncrypted = true;
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
 
   let permissions: any = undefined;
 
@@ -2325,7 +2343,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
         // If you can modify the document content, current viewers typically allow annotating and filling
         annotating: canModify || !!(p & 32),
         formFilling: canModify || !!(p & 256),
-        accessibility: !!(p & 512),
+        accessibility: canModify || !!(p & 512),
         documentAssembly: canModify || !!(p & 1024)
       };
     } else if (!isDocEncrypted) {
