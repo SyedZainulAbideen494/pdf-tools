@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
@@ -45,6 +45,20 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
   const [fontFamily, setFontFamily] = useState<string>('Helvetica');
   const [flatten, setFlatten] = useState<boolean>(false);
   const [removePermissions, setRemovePermissions] = useState<boolean>(false);
+
+  // Metadata sanitization state
+  const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
+  const [updateMetadata, setUpdateMetadata] = useState<boolean>(false);
+  const [metaTitle, setMetaTitle] = useState<string>('');
+  const [metaAuthor, setMetaAuthor] = useState<string>('');
+  const [metaSubject, setMetaSubject] = useState<string>('');
+  const [metaKeywords, setMetaKeywords] = useState<string>('');
+  const [metaCreator, setMetaCreator] = useState<string>('');
+  const [metaProducer, setMetaProducer] = useState<string>('');
+
+  // Store the processed PDF bytes to enable reapplying watermark
+  const [processedPdfBytes, setProcessedPdfBytes] = useState<Uint8Array | null>(null);
+  const [settingsChanged, setSettingsChanged] = useState<boolean>(false);
 
   const presets = [
     { label: 'CONFIDENTIAL', color: '#94a3b8', icon: Eye },
@@ -140,6 +154,13 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
     setText(preset.label);
     setColor(preset.color);
     setOpacity(0.3);
+    if (status === MergeStatus.SUCCESS) setSettingsChanged(true);
+  };
+
+  const markSettingsChanged = () => {
+    if (status === MergeStatus.SUCCESS && processedPdfBytes) {
+      setSettingsChanged(true);
+    }
   };
 
   const handleProcess = async () => {
@@ -158,11 +179,22 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
         rotation: rotation,
         fontFamily,
         flatten,
-        removePermissions
+        removePermissions,
+        sanitizeMetadata,
+        metadata: updateMetadata ? {
+          title: metaTitle,
+          author: metaAuthor,
+          subject: metaSubject,
+          keywords: metaKeywords,
+          creator: metaCreator,
+          producer: metaProducer
+        } : undefined
       };
 
       if (files.length === 1) {
         const pdfBytes = await watermarkPdf(files[0].file, options);
+        setProcessedPdfBytes(pdfBytes); // Store for reapplying
+        setSettingsChanged(false); // Reset settings changed flag
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -195,6 +227,67 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
     setStatus(MergeStatus.IDLE);
     setDownloadUrl(null);
     setError(null);
+    setProcessedPdfBytes(null);
+    setSettingsChanged(false);
+    // Reset metadata fields
+    setSanitizeMetadata(false);
+    setUpdateMetadata(false);
+    setMetaTitle('');
+    setMetaAuthor('');
+    setMetaSubject('');
+    setMetaKeywords('');
+    setMetaCreator('');
+    setMetaProducer('');
+  };
+
+  const reapplyWatermark = async () => {
+    if (!processedPdfBytes || files.length === 0 || !text) return;
+    setStatus(MergeStatus.PROCESSING);
+    setError(null);
+
+    try {
+      // Always start from the original file to avoid compounding effects
+      const options: WatermarkOptions = {
+        text: text.toUpperCase(),
+        position,
+        colorHex: color,
+        opacity,
+        style,
+        fontSize: fontSize > 0 ? fontSize : undefined,
+        rotation: rotation,
+        fontFamily,
+        flatten,
+        removePermissions,
+        sanitizeMetadata,
+        metadata: updateMetadata ? {
+          title: metaTitle,
+          author: metaAuthor,
+          subject: metaSubject,
+          keywords: metaKeywords,
+          creator: metaCreator,
+          producer: metaProducer
+        } : undefined
+      };
+
+      const pdfBytes = await watermarkPdf(files[0].file, options);
+      setProcessedPdfBytes(pdfBytes);
+      setSettingsChanged(false); // Reset settings changed flag
+      const newBlob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+
+      if (downloadUrl) {
+        URL.revokeObjectURL(downloadUrl);
+      }
+
+      const url = URL.createObjectURL(newBlob);
+      setDownloadUrl(url);
+      setDownloadName(`watermarked_${files[0].name}`);
+
+      setStatus(MergeStatus.SUCCESS);
+    } catch (err) {
+      console.error(err);
+      setError(t("Failed to reapply watermark."));
+      setStatus(MergeStatus.ERROR);
+    }
   };
 
   if (files.length === 0) {
@@ -400,15 +493,15 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
               <div className="mt-6">
                 <label className="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-wider text-center">{t("Positioning")}</label>
                 <div className="grid grid-cols-3 gap-2 max-w-[200px] mx-auto">
-                  <button onClick={() => setPosition('tl')} className={`h-10 rounded-lg border transition-all ${position === 'tl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Left"></button>
-                  <button onClick={() => setPosition('top')} className={`h-10 rounded-lg border transition-all ${position === 'top' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Center"></button>
-                  <button onClick={() => setPosition('tr')} className={`h-10 rounded-lg border transition-all ${position === 'tr' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Right"></button>
+                  <button onClick={() => { setPosition('tl'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'tl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Left"></button>
+                  <button onClick={() => { setPosition('top'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'top' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Center"></button>
+                  <button onClick={() => { setPosition('tr'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'tr' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Top Right"></button>
 
-                  <button onClick={() => setPosition('center')} className={`h-10 col-span-3 rounded-lg border transition-all text-[10px] font-bold uppercase tracking-widest ${position === 'center' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-400'}`}>Center</button>
+                  <button onClick={() => { setPosition('center'); markSettingsChanged(); }} className={`h-10 col-span-3 rounded-lg border transition-all text-[10px] font-bold uppercase tracking-widest ${position === 'center' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-400'}`}>Center</button>
 
-                  <button onClick={() => setPosition('bl')} className={`h-10 rounded-lg border transition-all ${position === 'bl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Left"></button>
-                  <button onClick={() => setPosition('bottom')} className={`h-10 rounded-lg border transition-all ${position === 'bottom' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Center"></button>
-                  <button onClick={() => setPosition('br')} className={`h-10 rounded-lg border transition-all ${position === 'br' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Right"></button>
+                  <button onClick={() => { setPosition('bl'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'bl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Left"></button>
+                  <button onClick={() => { setPosition('bottom'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'bottom' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Center"></button>
+                  <button onClick={() => { setPosition('br'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'br' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Right"></button>
                 </div>
               </div>
             </div>
@@ -448,7 +541,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                   <input
                     type="text"
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    onChange={(e) => { setText(e.target.value); markSettingsChanged(); }}
                     className="w-full p-4 pl-12 rounded-2xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 focus:ring-4 focus:ring-indigo-100 dark:focus:ring-indigo-900/30 focus:border-indigo-500 transition-all outline-none font-black uppercase tracking-wider text-lg"
                     placeholder={t("ENTER TEXT...")}
                   />
@@ -490,7 +583,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                     {styleOptions.map((opt) => (
                       <button
                         key={opt.value}
-                        onClick={() => setStyle(opt.value)}
+                        onClick={() => { setStyle(opt.value); markSettingsChanged(); }}
                         className={`flex flex-col items-center justify-center gap-1 p-3 rounded-xl border transition-all text-center h-20 ${style === opt.value
                           ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700/50'
                           : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700 hover:border-indigo-200'
@@ -510,7 +603,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                     {['Helvetica', 'Times', 'Courier'].map((font) => (
                       <button
                         key={font}
-                        onClick={() => setFontFamily(font)}
+                        onClick={() => { setFontFamily(font); markSettingsChanged(); }}
                         className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${fontFamily === font
                           ? 'bg-slate-800 text-white border-slate-800'
                           : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -532,7 +625,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                       <input
                         type="color"
                         value={color}
-                        onChange={(e) => setColor(e.target.value)}
+                        onChange={(e) => { setColor(e.target.value); markSettingsChanged(); }}
                         className="absolute inset-0 w-[150%] h-[150%] -translate-x-1/4 -translate-y-1/4 p-0 m-0 border-none cursor-pointer"
                       />
                     </div>
@@ -553,7 +646,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                       max="1"
                       step="0.05"
                       value={opacity}
-                      onChange={(e) => setOpacity(parseFloat(e.target.value))}
+                      onChange={(e) => { setOpacity(parseFloat(e.target.value)); markSettingsChanged(); }}
                       className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
                     />
                   </div>
@@ -575,7 +668,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                         max="144"
                         step="4"
                         value={fontSize}
-                        onChange={(e) => setFontSize(parseInt(e.target.value))}
+                        onChange={(e) => { setFontSize(parseInt(e.target.value)); markSettingsChanged(); }}
                         className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
                       />
                     </div>
@@ -591,7 +684,7 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
                         max="360"
                         step="5"
                         value={rotation}
-                        onChange={(e) => setRotation(parseInt(e.target.value))}
+                        onChange={(e) => { setRotation(parseInt(e.target.value)); markSettingsChanged(); }}
                         className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
                       />
                     </div>
@@ -604,31 +697,169 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
 
               {/* Advanced Checkboxes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors">
+                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors group relative">
                   <input
                     type="checkbox"
                     checked={flatten}
-                    onChange={(e) => setFlatten(e.target.checked)}
+                    onChange={(e) => { setFlatten(e.target.checked); markSettingsChanged(); }}
                     className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
                   />
-                  <div>
-                    <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">{t("Flatten PDF")}</div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">{t("Flatten PDF")}</div>
+                      <div className="group/tip relative">
+                        <Info size={12} className="text-slate-400 hover:text-indigo-500 transition-colors" />
+                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 p-2 bg-slate-800 text-white text-[10px] rounded-lg opacity-0 group-hover/tip:opacity-100 pointer-events-none transition-opacity z-50 shadow-xl">
+                          {t("Converts the watermark and document into a single image layer, making the watermark impossible to remove or edit using standard PDF tools.")}
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-slate-800"></div>
+                        </div>
+                      </div>
+                    </div>
                     <div className="text-[10px] text-slate-400">{t("Merge watermark permanently")}</div>
                   </div>
                 </label>
 
-                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors">
+                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors group relative">
                   <input
                     type="checkbox"
                     checked={removePermissions}
-                    onChange={(e) => setRemovePermissions(e.target.checked)}
+                    onChange={(e) => { setRemovePermissions(e.target.checked); markSettingsChanged(); }}
                     className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
                   />
-                  <div>
-                    <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">{t("Lock Document")}</div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <div className="font-bold text-slate-700 dark:text-slate-200 text-xs">{t("Lock Document")}</div>
+                      <div className="group/tip relative">
+                        <Info size={12} className="text-slate-400 hover:text-indigo-500 transition-colors" />
+                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 p-2 bg-slate-800 text-white text-[10px] rounded-lg opacity-0 group-hover/tip:opacity-100 pointer-events-none transition-opacity z-50 shadow-xl">
+                          {t("Applies read-only restrictions to prevent editing, copying content, and high-quality printing, while keeping the document openable without a password.")}
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-slate-800"></div>
+                        </div>
+                      </div>
+                    </div>
                     <div className="text-[10px] text-slate-400">{t("Prevent further edits")}</div>
                   </div>
                 </label>
+              </div>
+
+              <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
+
+              {/* Metadata Sanitization & Update Section */}
+              <div className="space-y-4">
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Metadata Privacy & Updates</label>
+
+                <div className="p-6 rounded-2xl bg-gradient-to-br from-purple-50/50 to-pink-50/50 dark:from-purple-900/10 dark:to-pink-900/10 border-2 border-purple-100 dark:border-purple-800/50">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center shadow-sm">
+                        <ShieldCheck size={20} />
+                      </div>
+                      <div>
+                        <div className="font-black text-sm text-slate-800 dark:text-white">Sanitize Metadata (Privacy)</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Remove Author, Creator, and Title info.</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const newValue = !sanitizeMetadata;
+                        setSanitizeMetadata(newValue);
+                        if (newValue) setUpdateMetadata(false);
+                        markSettingsChanged();
+                      }}
+                      className={`w-14 h-7 rounded-full p-1 transition-all duration-300 ${sanitizeMetadata ? 'bg-purple-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+                    >
+                      <div className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${sanitizeMetadata ? 'translate-x-7' : 'translate-x-0'}`} />
+                    </button>
+                  </div>
+
+                  <div className="pt-4 border-t border-purple-100 dark:border-purple-800/50">
+                    <div
+                      onClick={() => { if (!sanitizeMetadata) { setUpdateMetadata(!updateMetadata); markSettingsChanged(); } }}
+                      className={`flex items-center gap-2 group mb-4 transition-all ${sanitizeMetadata ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                      <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${updateMetadata
+                        ? 'border-purple-500 bg-purple-500'
+                        : 'border-slate-300 dark:border-slate-600'
+                        }`}>
+                        {updateMetadata && (
+                          <CheckCircle2 size={14} className="text-white" />
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 flex-1">
+                        <FileText size={16} className="text-purple-600 dark:text-purple-400" />
+                        <span className="font-bold text-sm text-slate-800 dark:text-white">Update Metadata</span>
+                      </div>
+                    </div>
+
+                    {updateMetadata && (
+                      <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Title</label>
+                            <input
+                              type="text"
+                              value={metaTitle}
+                              onChange={(e) => { setMetaTitle(e.target.value); markSettingsChanged(); }}
+                              className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                              placeholder="Title"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Author</label>
+                            <input
+                              type="text"
+                              value={metaAuthor}
+                              onChange={(e) => { setMetaAuthor(e.target.value); markSettingsChanged(); }}
+                              className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                              placeholder="Author"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Subject</label>
+                          <input
+                            type="text"
+                            value={metaSubject}
+                            onChange={(e) => { setMetaSubject(e.target.value); markSettingsChanged(); }}
+                            className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                            placeholder="Subject"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Keywords (comma separated)</label>
+                          <input
+                            type="text"
+                            value={metaKeywords}
+                            onChange={(e) => { setMetaKeywords(e.target.value); markSettingsChanged(); }}
+                            className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                            placeholder="Keywords (comma separated)"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Creator App</label>
+                            <input
+                              type="text"
+                              value={metaCreator}
+                              onChange={(e) => { setMetaCreator(e.target.value); markSettingsChanged(); }}
+                              className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                              placeholder="Creator Tool"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black uppercase text-purple-600 dark:text-purple-400 tracking-wider">Producer</label>
+                            <input
+                              type="text"
+                              value={metaProducer}
+                              onChange={(e) => { setMetaProducer(e.target.value); markSettingsChanged(); }}
+                              className="w-full p-3 rounded-xl border-2 border-purple-100 dark:border-purple-800 dark:bg-slate-900 focus:border-purple-500 outline-none font-bold text-sm transition-all"
+                              placeholder="PDF Producer"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
             </div>
@@ -637,14 +868,25 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
             <div className="">
               {status === MergeStatus.SUCCESS ? (
                 <div className="flex flex-col sm:flex-row gap-4">
-                  <a
-                    href={downloadUrl!}
-                    download={downloadName}
-                    className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-4 rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95"
-                  >
-                    <Download size={20} />
-                    {t("Download Result")}
-                  </a>
+                  {files.length === 1 && settingsChanged && processedPdfBytes ? (
+                    <button
+                      onClick={reapplyWatermark}
+                      disabled={!text}
+                      className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-200 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white px-8 py-4 rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all hover:scale-[1.02] active:scale-95"
+                    >
+                      <Stamp size={20} />
+                      {t("Reapply with New Settings")}
+                    </button>
+                  ) : (
+                    <a
+                      href={downloadUrl!}
+                      download={downloadName}
+                      className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-4 rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95"
+                    >
+                      <Download size={20} />
+                      {t("Download Result")}
+                    </a>
+                  )}
                   <button onClick={reset} className="px-8 py-4 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all hover:bg-slate-200">
                     <RefreshCw size={20} />
                   </button>
