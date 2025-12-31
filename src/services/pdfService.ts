@@ -1460,6 +1460,15 @@ export interface WatermarkOptions {
   fontFamily?: string;
   flatten?: boolean;
   removePermissions?: boolean;
+  sanitizeMetadata?: boolean;
+  metadata?: {
+    title?: string;
+    author?: string;
+    subject?: string;
+    keywords?: string;
+    creator?: string;
+    producer?: string;
+  };
 }
 
 export const watermarkPdf = async (
@@ -1686,6 +1695,27 @@ export const watermarkPdf = async (
       });
     }
   });
+
+  // Handle metadata sanitization or updates
+  if (options.sanitizeMetadata) {
+    pdfDoc.setTitle('');
+    pdfDoc.setAuthor('');
+    pdfDoc.setSubject('');
+    pdfDoc.setKeywords([]);
+    pdfDoc.setCreator('PDFZaf Privacy Tool');
+    pdfDoc.setProducer('PDFZaf Privacy Tool');
+  } else if (options.metadata) {
+    // Apply custom metadata if provided and not sanitizing
+    if (options.metadata.title !== undefined) pdfDoc.setTitle(options.metadata.title);
+    if (options.metadata.author !== undefined) pdfDoc.setAuthor(options.metadata.author);
+    if (options.metadata.subject !== undefined) pdfDoc.setSubject(options.metadata.subject);
+    if (options.metadata.keywords !== undefined) {
+      const keywordsArray = options.metadata.keywords.split(',').map(k => k.trim()).filter(k => k);
+      pdfDoc.setKeywords(keywordsArray);
+    }
+    if (options.metadata.creator !== undefined) pdfDoc.setCreator(options.metadata.creator);
+    if (options.metadata.producer !== undefined) pdfDoc.setProducer(options.metadata.producer);
+  }
 
   // Apply permissions if requested
   if (removePermissions) {
