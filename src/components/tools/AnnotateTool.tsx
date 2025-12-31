@@ -68,6 +68,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
+import { unprotectPdf, getPdfMetadata } from '../../services/pdfService';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
@@ -526,6 +527,35 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
     const [currentSearchIndex, setCurrentSearchIndex] = useState(-1);
     const [isSearching, setIsSearching] = useState(false);
     const [showProtectedModal, setShowProtectedModal] = useState(false);
+    const [lockedFile, setLockedFile] = useState<UploadedFile | null>(null);
+
+    const handleUnlockDocument = async () => {
+        if (!lockedFile) return;
+        setLoading(true);
+        try {
+            // Try to unprotect with empty password and 'owner' mode (strips restrictions)
+            const pdfBytes = await unprotectPdf(lockedFile.file, '', 'owner');
+
+            // Create new file from bytes
+            const newBlob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+            const newFile = new File([newBlob], lockedFile.name, { type: 'application/pdf' });
+            const newUploadedFile: UploadedFile = {
+                id: lockedFile.id,
+                file: newFile,
+                name: lockedFile.name,
+                size: (newBlob.size / 1024).toFixed(2) + ' KB'
+            };
+
+            setShowProtectedModal(false);
+            setLockedFile(null);
+            loadFile(newUploadedFile);
+
+        } catch (error) {
+            console.error("Failed to unlock", error);
+            alert("Failed to unlock automatically. The file might require a password.");
+            setLoading(false);
+        }
+    };
 
     const rgbToHex = (r: number, g: number, b: number) => {
         return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
@@ -647,25 +677,17 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             const loadingTask = pdfjsLib.getDocument({ data: buffer });
             const pdf = await loadingTask.promise;
 
-            // CHECK FOR ENCRYPTION / PROTECTION
+            // CHECK FOR ENCRYPTION / PROTECTION using robust service logic
             let isEncrypted = false;
             try {
-                const meta = await pdf.getMetadata();
-                const info = meta.info as any;
-                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
-
-                isEncrypted = info?.IsEncrypted === 'True' ||
-                    info?.IsEncrypted === 'true' ||
-                    info?.IsEncrypted === true ||
-                    (pdf as any).isEncrypted ||
-                    (pdf as any)._pdfInfo?.isEncrypted ||
-                    !!encryptionFilter;
+                const metadata = await getPdfMetadata(uploadedFile.file);
+                isEncrypted = !!metadata.isEncrypted;
             } catch (e) {
                 console.warn("Error checking encryption status", e);
             }
 
             if (isEncrypted) {
-                setShowProtectedModal(true);
+                alert("This file is encrypted and cannot be loaded. Please decrypt the file before using the Annotate tool.");
                 setFile(null);
                 setPdfDoc(null);
                 setLoading(false);
@@ -686,7 +708,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
         } catch (err: any) {
             console.error(err);
             if (err.name === 'PasswordException' || err.message?.includes('password')) {
-                setShowProtectedModal(true);
+                alert("This file is encrypted and cannot be loaded. Please decrypt the file before using the Annotate tool.");
             } else {
                 alert('Error loading PDF');
             }
@@ -1427,7 +1449,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             }
 
             // 2. Load into pdf-lib
-            const pdfLibDoc = await PDFDocument.load(basePdfBuffer);
+            const pdfLibDoc = await PDFDocument.load(basePdfBuffer, { ignoreEncryption: true });
 
             // 2.1. Surgical Flattening for Privacy: If a page has a blur, we MUST remove the underlying text content
             // to prevent text extraction. We do this by rasterizing the ORIGINAL page and replacing the content.
@@ -3846,7 +3868,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                         </div>
                     )
                 }
-                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} onUnlock={lockedFile ? handleUnlockDocument : undefined} />}
             </div >
         </>
     );
