@@ -58,6 +58,7 @@ export enum ToolType {
   STEGANOGRAPHY = 'STEGANOGRAPHY',
   OCR = 'OCR',
   LAUNCHER = 'LAUNCHER',
+  FLATTEN_PDF = 'FLATTEN_PDF',
 }
 
 export interface EmailDraftRequest {

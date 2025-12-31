@@ -6,7 +6,7 @@ import {
     Minimize2, Wrench, Stamp, Hash, Info,
     ShieldCheck, Shield, ScanEye, HelpCircle,
     Search, Star, ArrowRight, Zap, Ghost,
-    Lock, FileText, Image, Terminal
+    Lock, FileText, Image, Terminal, Layers
 } from 'lucide-react';
 import zafLogo from '../../assets/PDFZAF.svg';
 
@@ -551,6 +551,27 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                         </h4>
                                         <p className="text-xs text-slate-500 dark:text-slate-400">
                                             {t('To/From formats')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Flatten PDF Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.FLATTEN_PDF, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-teal-500 hover:bg-teal-50 dark:hover:bg-teal-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Layers size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Flatten PDF')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Remove layers')}
                                         </p>
                                     </div>
                                 </button>

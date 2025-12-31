@@ -1606,6 +1606,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [isPresentationMode]);
+
+  // ESC key handler for Document Properties modal
+  useEffect(() => {
+    if (!showMetadata) return;
+
+    const handleEscKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMetadata(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleEscKey);
+    return () => window.removeEventListener('keydown', handleEscKey);
+  }, [showMetadata]);
+
   const [healthData, setHealthData] = useState<any>(null);
   const [stegoData, setStegoData] = useState<SteganographyAnalysisResult | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
@@ -3277,13 +3292,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Presentation size={18} />
                 </button>
                 <button
-                  onClick={() => setIsInverted(!isInverted)}
-                  className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-                  title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
-                >
-                  <Contrast size={18} />
-                </button>
-                <button
                   onClick={() => {
                     const nextValue = !isSplitView;
                     setIsSplitView(nextValue);
@@ -3347,6 +3355,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   title={t('Black & White')}
                 >
                   <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
+                </button>
+                <button
+                  onClick={() => setIsInverted(!isInverted)}
+                  className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
+                >
+                  <Contrast size={18} />
                 </button>
 
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
@@ -4228,13 +4243,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Presentation size={18} />
                 </button>
                 <button
-                  onClick={() => setIsInverted(!isInverted)}
-                  className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-white text-slate-900' : 'hover:bg-white/10'}`}
-                  title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
-                >
-                  <Contrast size={18} />
-                </button>
-                <button
                   onClick={() => setIsSplitView(!isSplitView)}
                   className={`p-2 rounded-lg transition-all ${isSplitView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
                   title={`${t('Split View')}: ${t('Split View Desc')}`}
@@ -4254,6 +4262,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   title={t('Black & White')}
                 >
                   <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
+                </button>
+                <button
+                  onClick={() => setIsInverted(!isInverted)}
+                  className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-white text-slate-900' : 'hover:bg-white/10'}`}
+                  title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
+                >
+                  <Contrast size={18} />
                 </button>
               </div>
 

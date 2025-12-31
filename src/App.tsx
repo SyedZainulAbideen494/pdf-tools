@@ -112,6 +112,7 @@ export default function App() {
       [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
       [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
       [ToolType.LAUNCHER]: t("Tool Launcher"),
+      [ToolType.FLATTEN_PDF]: t("Flatten PDF Title"),
     };
 
     const toolDescriptions: Record<ToolType, string> = {
@@ -139,6 +140,7 @@ export default function App() {
       [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
       [ToolType.IMAGE_CONVERTER]: t("Convert and resize images between any format including PNG, JPEG, WebP, SVG, and PDF with precision dimensions."),
       [ToolType.LAUNCHER]: t("Quickly access any PDF tool from the launcher menu."),
+      [ToolType.FLATTEN_PDF]: t("Flatten PDF forms and layers into a single static image layer. Remove interactive elements and make documents read-only."),
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDFZaf`;
@@ -230,6 +232,7 @@ export default function App() {
       case ToolType.STEGANOGRAPHY: return <SteganographyTool initialFile={fileForTool(ToolType.STEGANOGRAPHY)} />;
       case ToolType.OCR: return <OCRTool initialFile={fileForTool(ToolType.OCR)} />;
       case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
+      case ToolType.FLATTEN_PDF: return <ConvertTool initialTab="flatten-pdf" initialFile={fileForTool(ToolType.FLATTEN_PDF)} />;
 
 
       default: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
