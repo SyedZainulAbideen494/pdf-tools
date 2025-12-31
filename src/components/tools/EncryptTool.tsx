@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { encryptPdf, unprotectPdf } from '../../services/pdfService';
+import { encryptPdf, unprotectPdf, getPdfMetadata, PdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -72,7 +72,11 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
   const [userCopySuccess, setUserCopySuccess] = useState(false);
   const [ownerCopySuccess, setOwnerCopySuccess] = useState(false);
 
-  const handleFileSelected = (selectedFiles: UploadedFile[]) => {
+  // Current permissions state
+  const [currentPermissions, setCurrentPermissions] = useState<PdfMetadata['permissions'] | null>(null);
+  const [isFileEncrypted, setIsFileEncrypted] = useState(false);
+
+  const handleFileSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
       setFiles(selectedFiles);
       setStatus(MergeStatus.IDLE);
@@ -83,6 +87,24 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
       selectedFiles.forEach(f => statuses[f.name] = 'pending');
       setFileStatuses(statuses);
       setFileErrors({});
+
+      // Fetch metadata for the first file to show current permissions
+      // In batch mode, we just show the first one as a reference
+      try {
+        const metadata = await getPdfMetadata(selectedFiles[0].file);
+        setCurrentPermissions(metadata.permissions);
+        setIsFileEncrypted(!!metadata.isEncrypted);
+
+        // If file is encrypted, clear any previous password input to avoid confusion
+        // Unless it's the same file... simplified here:
+        if (!metadata.isEncrypted) {
+          setUnlockPassword('');
+        }
+      } catch (e) {
+        console.warn('Failed to read permissions', e);
+        setCurrentPermissions(null);
+        setIsFileEncrypted(false);
+      }
     }
   };
 
@@ -230,7 +252,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
       setError(`${urls.length} of ${files.length} files encrypted successfully.`);
     } else {
       setStatus(MergeStatus.ERROR);
-      setError("Failed to encrypt all files.");
+      setError(t('encrypt_tool.error_protect', { error: 'Check file permission' }));
     }
   };
 
@@ -246,14 +268,26 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
     // Determine strategy based on mode
     // Unlock Mode: Defaults to 'owner' (clean decrypt), but user can toggle.
     // Remove Mode: Defaults to 'user' (rasterize/force), which is safer for stripping restrictions.
-    const effectiveType = mode === 'remove' ? 'user' : passwordType;
+    const effectiveType = mode === 'remove' ? 'owner' : passwordType;
 
     for (const file of files) {
       try {
         newFileStatuses[file.name] = 'processing';
         setFileStatuses({ ...newFileStatuses });
 
-        const pdfBytes = await unprotectPdf(file.file, unlockPassword, effectiveType);
+        const pdfBytes = await unprotectPdf(
+          file.file,
+          unlockPassword,
+          effectiveType,
+          mode === 'remove' ? {
+            printing: allowPrinting,
+            copying: allowCopying,
+            modifying: allowModifying,
+            annotating: allowAnnotating,
+            fillingForms: allowFilling,
+            contentAccessibility: allowAccessibility
+          } : undefined
+        );
 
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
@@ -285,7 +319,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
       setError(`${urls.length} of ${files.length} files unlocked successfully.`);
     } else {
       setStatus(MergeStatus.ERROR);
-      setError("Failed to unlock all files. Please check the password.");
+      setError(mode === 'remove' ? t('encrypt_tool.error_remove', { error: 'Check file permission' }) : t('encrypt_tool.error_unlock', { error: 'Check password' }));
     }
   };
 
@@ -389,6 +423,13 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
               >
                 <Key size={18} />
                 {t('encrypt_tool.unlock_pdf')}
+              </button>
+              <button
+                onClick={() => setMode('remove')}
+                className={`px-6 py-3 rounded-xl font-black text-sm transition-all flex items-center gap-2 ${mode === 'remove' ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'} `}
+              >
+                <ShieldX size={18} />
+                {t('encrypt_tool.manage_permissions')}
               </button>
             </div>
           </div>
@@ -522,7 +563,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
   const getDocDesc = () => {
     if (mode === 'protect') return 'Set passwords and permissions';
     if (mode === 'unlock') return 'Enter password to remove protection';
-    return 'Force remove security (Rasterize)';
+    return t('encrypt_tool.remove_doc_desc');
   };
 
   const getIconColor = () => {
@@ -963,6 +1004,132 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                     <p className="text-[10px] font-black uppercase tracking-widest leading-relaxed">{t('encrypt_tool.unlock_tip')}</p>
                   </div>
                 </div>
+              ) : mode === 'remove' ? (
+                <div className="max-w-xl mx-auto space-y-8 py-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <div className="text-center space-y-2">
+                    <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('encrypt_tool.manage_permissions')}</h3>
+                    <p className="text-sm text-slate-500 font-medium">{t('encrypt_tool.remove_permissions_desc')}</p>
+                  </div>
+
+                  {isFileEncrypted && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-500 mb-2">Original Owner Password (Required)</label>
+                      <div className="relative">
+                        <input
+                          type={showUnlockPass ? "text" : "password"}
+                          value={unlockPassword}
+                          onChange={(e) => setUnlockPassword(e.target.value)}
+                          placeholder="Enter owner password..."
+                          className="w-full p-4 pr-12 rounded-2xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
+                        />
+                        <button
+                          onClick={() => setShowUnlockPass(!showUnlockPass)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showUnlockPass ? <EyeOff size={24} /> : <Eye size={24} />}
+                        </button>
+                      </div>
+                      <p className="mt-2 text-xs text-slate-400 flex items-center gap-1">
+                        <Key size={12} />
+                        <span>The file is encrypted. You must provide the owner password to modify permissions.</span>
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Current Permissions Block */}
+                  {currentPermissions && (
+                    <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-700 space-y-6 opacity-75">
+                      <div className="flex items-center gap-4 mb-2">
+                        <div className="w-10 h-10 bg-slate-100 dark:bg-slate-700 rounded-xl flex items-center justify-center shadow-sm text-slate-500">
+                          <Lock size={20} />
+                        </div>
+                        <div>
+                          <h4 className="font-black text-slate-700 dark:text-slate-300 uppercase tracking-widest text-xs">Current Permissions</h4>
+                          <p className="text-[10px] text-slate-400 font-bold">DETECTED SETTINGS FROM FILE</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {[
+                          { state: currentPermissions.printing !== 'none', label: t('encrypt_tool.perm_print') },
+                          { state: currentPermissions.copying, label: t('encrypt_tool.perm_copy') },
+                          { state: currentPermissions.modifying, label: t('encrypt_tool.perm_modify') },
+                          { state: currentPermissions.annotating, label: t('encrypt_tool.perm_annotating') },
+                          { state: currentPermissions.formFilling, label: t('encrypt_tool.perm_filling') },
+                          { state: currentPermissions.accessibility, label: t('encrypt_tool.perm_accessibility') }
+                        ].map((perm, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center justify-between p-4 rounded-2xl border bg-slate-50 dark:bg-slate-900 border-slate-100 dark:border-slate-800"
+                          >
+                            <span className="font-bold text-xs text-slate-500 dark:text-slate-400">{perm.label}</span>
+                            <div className={`flex items-center gap-2 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${perm.state ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30' : 'bg-rose-100 text-rose-600 dark:bg-rose-900/30'}`}>
+                              {perm.state ? <Check size={12} /> : <X size={12} />}
+                              {perm.state ? 'Allowed' : 'Denied'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="bg-slate-50 dark:bg-slate-900/50 rounded-[2.5rem] p-8 border border-slate-100 dark:border-slate-800 space-y-6">
+                    <div className="flex items-center gap-4 mb-2">
+                      <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center shadow-sm text-indigo-600">
+                        <Settings size={20} />
+                      </div>
+                      <div>
+                        <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-widest text-xs">{t('encrypt_tool.configure_permissions')}</h4>
+                        <p className="text-[10px] text-slate-400 font-bold">{t('encrypt_tool.select_capabilities')}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {[
+                        { state: allowPrinting, setter: setAllowPrinting, label: t('encrypt_tool.perm_print') },
+                        { state: allowCopying, setter: setAllowCopying, label: t('encrypt_tool.perm_copy') },
+                        { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify') },
+                        { state: allowAnnotating, setter: setAllowAnnotating, label: t('encrypt_tool.perm_annotating') },
+                        { state: allowFilling, setter: setAllowFilling, label: t('encrypt_tool.perm_filling') },
+                        { state: allowAccessibility, setter: setAllowAccessibility, label: t('encrypt_tool.perm_accessibility') }
+                      ].map((perm, i) => (
+                        <button
+                          key={i}
+                          onClick={() => {
+                            if (status !== MergeStatus.PROCESSING) {
+                              perm.setter(!perm.state);
+                            }
+                          }}
+                          className={`flex items-center justify-between p-4 rounded-2xl transition-all border ${perm.state
+                            ? 'bg-white dark:bg-slate-800 border-indigo-100 dark:border-indigo-900/30 shadow-sm'
+                            : 'bg-slate-100/50 dark:bg-slate-800/30 border-transparent opacity-60'
+                            }`}
+                        >
+                          <span className="font-bold text-xs text-slate-700 dark:text-slate-300">{perm.label}</span>
+                          <div className={`w-10 h-5 rounded-full p-0.5 transition-colors relative ${perm.state ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                            <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${perm.state ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-5 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100 dark:border-indigo-900/30 flex gap-4 text-indigo-700 dark:text-indigo-400 shadow-sm">
+                    <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center shrink-0 shadow-sm border border-indigo-50 dark:border-indigo-900/20">
+                      <Sparkles size={20} />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest mb-1">Quality & Security</p>
+                      <p className="text-xs font-bold leading-relaxed opacity-80">
+                        We prioritize quality-preserving removal using owner-level access. If restrictions are kept, a new secure owner password will be applied.
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-center text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">
+                    {t('encrypt_tool.unlock_tip')}
+                  </p>
+                </div>
               ) : null}
             </div>
           )}
@@ -974,10 +1141,10 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                   <div className="p-3 bg-white dark:bg-slate-800 rounded-2xl shadow-sm"><Check className="text-emerald-500" size={24} /></div>
                   <div>
                     <h3 className="font-black text-emerald-900 dark:text-emerald-400">
-                      {downloadUrls.length} {downloadUrls.length === 1 ? 'File' : 'Files'} {mode === 'protect' ? 'Protected' : 'Unlocked'}
+                      {downloadUrls.length} {downloadUrls.length === 1 ? 'File' : 'Files'} {mode === 'protect' ? 'Protected' : mode === 'unlock' ? 'Unlocked' : 'Unrestricted'}
                     </h3>
                     <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest">
-                      {mode === 'protect' ? t('encrypt_tool.success_protect_desc') : t('encrypt_tool.success_remove_desc')}
+                      {mode === 'protect' ? t('encrypt_tool.success_protect_desc') : mode === 'unlock' ? t('encrypt_tool.success_unlock_desc') : t('encrypt_tool.success_remove_desc')}
                     </p>
                   </div>
                 </div>
@@ -1046,12 +1213,12 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                 {status === MergeStatus.PROCESSING ? (
                   <>
                     <Loader2 size={24} className="animate-spin" />
-                    {mode === 'protect' ? t('encrypt_tool.btn_encrypting') : t('encrypt_tool.btn_unlocking')}
+                    {mode === 'protect' ? t('encrypt_tool.btn_encrypting') : mode === 'unlock' ? t('encrypt_tool.btn_unlocking') : t('encrypt_tool.btn_removing_permissions')}
                   </>
                 ) : (
                   <>
-                    {mode === 'protect' ? t('encrypt_tool.btn_encrypt_protect') : t('encrypt_tool.btn_unlock_save')}
-                    {mode === 'protect' ? <Lock size={22} className="group-hover:translate-x-1 transition-transform" /> : <Unlock size={22} className="group-hover:translate-x-1 transition-transform" />}
+                    {mode === 'protect' ? t('encrypt_tool.btn_encrypt_protect') : mode === 'unlock' ? t('encrypt_tool.btn_unlock_save') : t('encrypt_tool.btn_remove_permissions')}
+                    {mode === 'protect' ? <Lock size={22} className="group-hover:translate-x-1 transition-transform" /> : mode === 'unlock' ? <Unlock size={22} className="group-hover:translate-x-1 transition-transform" /> : <ShieldX size={22} className="group-hover:translate-x-1 transition-transform" />}
                   </>
                 )}
               </button>

@@ -1647,6 +1647,15 @@ export interface EncryptionConfig {
   };
 }
 
+export interface PermissionConfig {
+  printing: boolean;
+  modifying: boolean;
+  copying: boolean;
+  annotating?: boolean;
+  fillingForms?: boolean;
+  contentAccessibility?: boolean;
+}
+
 export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
 
@@ -1733,7 +1742,8 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
 export const unprotectPdf = async (
   file: File,
   password?: string,
-  passwordType: 'owner' | 'user' = 'owner'
+  passwordType: 'owner' | 'user' = 'owner',
+  permissions?: PermissionConfig
 ): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
 
@@ -1766,11 +1776,51 @@ export const unprotectPdf = async (
           infoDict.delete(PDFName.of('IsEncrypted'));
           infoDict.delete(PDFName.of('Encrypted'));
         }
+
+        // Also ensure we strip the Encrypt dictionary from the trailer if it's there
+        // This is key to making sure the PDF is seen as unencrypted by all viewers
+        try {
+          delete (pdfDoc.context.trailerInfo as any).Encrypt;
+        } catch (err) {
+          console.debug("No Encrypt dictionary found in trailer to delete.");
+        }
       } catch (e) {
         console.debug("Optional metadata cleanup failed:", e);
       }
 
-      // Simply save without encryption - this preserves all PDF features
+      // If specific permissions are requested, apply them
+      // Note: PDF restrictions require an owner password to be set.
+      // If we're "managing" permissions, we generate a random owner password if any permission is restricted.
+      const hasRestrictions = permissions && (
+        !permissions.printing ||
+        !permissions.copying ||
+        !permissions.modifying ||
+        (permissions.annotating === false) ||
+        (permissions.fillingForms === false) ||
+        (permissions.contentAccessibility === false)
+      );
+
+      if (hasRestrictions && permissions) {
+        // Generate a secure random owner password to enforce restrictions
+        const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+          .map(b => b.toString(16).padStart(2, '0')).join('');
+
+        pdfDoc.encrypt({
+          userPassword: '',
+          ownerPassword: ownerPassword,
+          permissions: {
+            printing: permissions.printing ? 'highResolution' : undefined,
+            modifying: permissions.modifying,
+            copying: permissions.copying,
+            annotating: permissions.annotating,
+            fillingForms: permissions.fillingForms,
+            contentAccessibility: permissions.contentAccessibility,
+            documentAssembly: permissions.modifying, // Usually linked to modifying
+          }
+        });
+      }
+
+      // Simply save - this preserves all PDF features (quality-preserving)
       const unprotectedBytes = await pdfDoc.save({
         useObjectStreams: true,
         addDefaultPage: false,
@@ -1826,6 +1876,35 @@ export const unprotectPdf = async (
       y: 0,
       width: viewport.width,
       height: viewport.height,
+    });
+  }
+
+  // If we rasterized but still want restrictions, we need to re-encrypt the merged result
+  const hasRestrictions = permissions && (
+    !permissions.printing ||
+    !permissions.copying ||
+    !permissions.modifying ||
+    (permissions.annotating === false) ||
+    (permissions.fillingForms === false) ||
+    (permissions.contentAccessibility === false)
+  );
+
+  if (hasRestrictions && permissions) {
+    const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+
+    mergedPdf.encrypt({
+      userPassword: '',
+      ownerPassword: ownerPassword,
+      permissions: {
+        printing: permissions.printing ? 'highResolution' : false,
+        modifying: permissions.modifying,
+        copying: permissions.copying,
+        annotating: permissions.annotating ?? permissions.modifying,
+        fillingForms: permissions.fillingForms ?? permissions.modifying,
+        contentAccessibility: permissions.contentAccessibility ?? true,
+        documentAssembly: permissions.modifying,
+      }
     });
   }
 
@@ -2223,7 +2302,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     } catch (e) { }
   }
 
-  const isDocEncrypted = (permFlags !== undefined && permFlags !== null) ||
+  const isDocEncrypted =
     info?.IsEncrypted === 'True' ||
     info?.IsEncrypted === 'true' ||
     info?.IsEncrypted === true ||
@@ -2232,24 +2311,37 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     !!(pdfDoc as any)._pdfInfo?.encryptFilterName;
 
   let permissions: any = undefined;
-  if (isDocEncrypted) {
-    try {
-      if (permFlags !== undefined && permFlags !== null) {
-        const p = Number(permFlags);
-        // PDF permission flags
-        permissions = {
-          printing: (p & 4) ? 'Allowed' : 'Not Allowed',
-          modifying: !!(p & 8),
-          copying: !!(p & 16),
-          annotating: !!(p & 32),
-          formFilling: !!(p & 256),
-          accessibility: !!(p & 512),
-          documentAssembly: !!(p & 1024)
-        };
-      }
-    } catch (e) {
-      // Permissions not available
+
+  try {
+    if (permFlags !== undefined && permFlags !== null) {
+      const p = Number(permFlags);
+      // PDF permission flags
+      const canModify = !!(p & 8);
+
+      permissions = {
+        printing: (p & 4) ? 'highResolution' : 'none',
+        modifying: canModify,
+        copying: !!(p & 16),
+        // If you can modify the document content, current viewers typically allow annotating and filling
+        annotating: canModify || !!(p & 32),
+        formFilling: canModify || !!(p & 256),
+        accessibility: !!(p & 512),
+        documentAssembly: canModify || !!(p & 1024)
+      };
+    } else if (!isDocEncrypted) {
+      // Default permissions for unencrypted files
+      permissions = {
+        printing: 'highResolution',
+        modifying: true,
+        copying: true,
+        annotating: true,
+        formFilling: true,
+        accessibility: true,
+        documentAssembly: true
+      };
     }
+  } catch (e) {
+    // Permissions not available
   }
 
   // Calculate compression ratio
