@@ -1,7 +1,36 @@
-import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict, PDFNumber } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
 import forge from 'node-forge';
+
+/**
+ * Reads the raw "P" (Permissions) value directly from the PDF Encryption Dictionary.
+ * This provides the most accurate ground-truth for permissions as defined in ISO 32000-1.
+ */
+export const getRawPdfPermissions = async (file: File): Promise<number | null> => {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    // Load without decryption to access structure
+    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+
+    // Access Trailer -> Encrypt dict
+    const encryptRef = pdfDoc.context.trailerInfo.Encrypt;
+    if (!encryptRef) return null;
+
+    const encryptDict = pdfDoc.context.lookup(encryptRef);
+    if (!encryptDict || !(encryptDict instanceof PDFDict)) return null;
+
+    const pEntry = encryptDict.get(PDFName.of('P'));
+    if (pEntry instanceof PDFNumber) {
+      return pEntry.asNumber();
+    }
+    return null;
+  } catch (e) {
+    console.warn('Error reading raw PDF permissions:', e);
+    return null;
+  }
+};
+
 
 // Set the worker source for PDF.js - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -1627,14 +1656,7 @@ export const watermarkPdf = async (
 export interface EncryptionConfig {
   userPassword?: string;
   ownerPassword?: string;
-  permissions: {
-    printing: boolean;
-    modifying: boolean;
-    copying: boolean;
-    annotating?: boolean;
-    fillingForms?: boolean;
-    contentAccessibility?: boolean;
-  };
+  permissions: PermissionConfig;
   encryptionStrength?: 'aes-256' | 'aes-128' | 'rc4-128';
   sanitizeMetadata?: boolean;
   metadata?: {
@@ -1645,6 +1667,16 @@ export interface EncryptionConfig {
     creator?: string;
     producer?: string;
   };
+}
+
+export interface PermissionConfig {
+  printing: boolean;
+  modifying: boolean;
+  copying: boolean;
+  annotating?: boolean;
+  fillingForms?: boolean;
+  contentAccessibility?: boolean;
+  documentAssembly?: boolean;
 }
 
 export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<Uint8Array> => {
@@ -1713,7 +1745,7 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
       annotating: config.permissions.annotating ?? config.permissions.modifying, // use provided or fallback to modifying
       fillingForms: config.permissions.fillingForms ?? config.permissions.modifying,
       contentAccessibility: config.permissions.contentAccessibility ?? true, // Default to true for accessibility unless explicitly disabled
-      documentAssembly: config.permissions.modifying,
+      documentAssembly: config.permissions.documentAssembly ?? config.permissions.modifying,
     }
   });
 
@@ -1733,7 +1765,8 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
 export const unprotectPdf = async (
   file: File,
   password?: string,
-  passwordType: 'owner' | 'user' = 'owner'
+  passwordType: 'owner' | 'user' = 'owner',
+  permissions?: PermissionConfig
 ): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
 
@@ -1766,11 +1799,57 @@ export const unprotectPdf = async (
           infoDict.delete(PDFName.of('IsEncrypted'));
           infoDict.delete(PDFName.of('Encrypted'));
         }
+
+        // Also ensure we strip the Encrypt dictionary from the trailer if it's there
+        // This is key to making sure the PDF is seen as unencrypted by all viewers
+        try {
+          delete (pdfDoc.context.trailerInfo as any).Encrypt;
+        } catch (err) {
+          console.debug("No Encrypt dictionary found in trailer to delete.");
+        }
       } catch (e) {
         console.debug("Optional metadata cleanup failed:", e);
       }
 
-      // Simply save without encryption - this preserves all PDF features
+      // If specific permissions are requested, apply them
+      // Note: PDF restrictions require an owner password to be set.
+      // If we're "managing" permissions, we generate a random owner password if any permission is restricted.
+      const hasRestrictions = permissions && (
+        !permissions.printing ||
+        !permissions.copying ||
+        !permissions.modifying ||
+        (permissions.annotating === false) ||
+        (permissions.fillingForms === false) ||
+        (permissions.contentAccessibility === false)
+      );
+
+      if (hasRestrictions && permissions) {
+        // Generate a secure random owner password to enforce restrictions
+        const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+          .map(b => b.toString(16).padStart(2, '0')).join('');
+
+        // Ensure header is compatible with AES-256 (1.7 Extension Level 3)
+        // This ensures permissions like Accessibility (Bit 10) are recognized correctly
+        const header = pdfDoc.context.header as any;
+        header.major = '1';
+        header.minor = '7ext3';
+
+        pdfDoc.encrypt({
+          userPassword: '',
+          ownerPassword: ownerPassword,
+          permissions: {
+            printing: permissions.printing ? 'highResolution' : undefined,
+            modifying: permissions.modifying,
+            copying: permissions.copying,
+            annotating: permissions.annotating,
+            fillingForms: permissions.fillingForms,
+            contentAccessibility: permissions.contentAccessibility,
+            documentAssembly: permissions.modifying, // Usually linked to modifying
+          }
+        });
+      }
+
+      // Simply save - this preserves all PDF features (quality-preserving)
       const unprotectedBytes = await pdfDoc.save({
         useObjectStreams: true,
         addDefaultPage: false,
@@ -1826,6 +1905,35 @@ export const unprotectPdf = async (
       y: 0,
       width: viewport.width,
       height: viewport.height,
+    });
+  }
+
+  // If we rasterized but still want restrictions, we need to re-encrypt the merged result
+  const hasRestrictions = permissions && (
+    !permissions.printing ||
+    !permissions.copying ||
+    !permissions.modifying ||
+    (permissions.annotating === false) ||
+    (permissions.fillingForms === false) ||
+    (permissions.contentAccessibility === false)
+  );
+
+  if (hasRestrictions && permissions) {
+    const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+
+    mergedPdf.encrypt({
+      userPassword: '',
+      ownerPassword: ownerPassword,
+      permissions: {
+        printing: permissions.printing ? 'highResolution' : false,
+        modifying: permissions.modifying,
+        copying: permissions.copying,
+        annotating: permissions.annotating ?? permissions.modifying,
+        fillingForms: permissions.fillingForms ?? permissions.modifying,
+        contentAccessibility: permissions.contentAccessibility ?? true,
+        documentAssembly: permissions.modifying,
+      }
     });
   }
 
@@ -2212,18 +2320,7 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     // No layers
   }
 
-  // Get permissions if encrypted
-  let permFlags = (pdfDoc as any)._pdfInfo?.permissions;
-  if ((pdfDoc as any).getPermissions) {
-    try {
-      const p = await (pdfDoc as any).getPermissions();
-      if (p !== null && p !== undefined) {
-        permFlags = Array.isArray(p) ? p[0] : (typeof p === 'number' ? p : Number(p));
-      }
-    } catch (e) { }
-  }
-
-  const isDocEncrypted = (permFlags !== undefined && permFlags !== null) ||
+  let isDocEncrypted =
     info?.IsEncrypted === 'True' ||
     info?.IsEncrypted === 'true' ||
     info?.IsEncrypted === true ||
@@ -2231,25 +2328,75 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     (pdfDoc as any)._pdfInfo?.isEncrypted ||
     !!(pdfDoc as any)._pdfInfo?.encryptFilterName;
 
-  let permissions: any = undefined;
-  if (isDocEncrypted) {
+  // Fallback: If PDF.js didn't detect encryption, use pdf-lib to double-check
+  if (!isDocEncrypted) {
     try {
-      if (permFlags !== undefined && permFlags !== null) {
-        const p = Number(permFlags);
-        // PDF permission flags
-        permissions = {
-          printing: (p & 4) ? 'Allowed' : 'Not Allowed',
-          modifying: !!(p & 8),
-          copying: !!(p & 16),
-          annotating: !!(p & 32),
-          formFilling: !!(p & 256),
-          accessibility: !!(p & 512),
-          documentAssembly: !!(p & 1024)
-        };
+      const pdfLibDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+      if (pdfLibDoc.isEncrypted) {
+        isDocEncrypted = true;
       }
     } catch (e) {
-      // Permissions not available
+      // ignore
     }
+  }
+
+  // Get permissions if encrypted
+  let permFlags = (pdfDoc as any)._pdfInfo?.permissions;
+  if ((pdfDoc as any).getPermissions) {
+    try {
+      const p = await (pdfDoc as any).getPermissions();
+      if (p !== null && p !== undefined) {
+        // PDF.js v4+ returns an array of individual permission bits (e.g. [4, 16, 32])
+        // We need to combine them to get the full flags integer
+        permFlags = Array.isArray(p) ? p.reduce((acc, val) => acc | val, 0) : (typeof p === 'number' ? p : Number(p));
+      }
+    } catch (e) { }
+
+    // Double-check with raw pdf-lib inspection if encrypted
+    if (isDocEncrypted && (permFlags === undefined || permFlags === null)) {
+      try {
+        const rawPerms = await getRawPdfPermissions(file);
+        if (rawPerms !== null) {
+          permFlags = rawPerms;
+        }
+      } catch (e) {
+        console.warn('Failed to read raw permissions with pdf-lib', e);
+      }
+    }
+
+  }
+
+
+
+  let permissions: any = undefined;
+
+  try {
+    if (permFlags !== undefined && permFlags !== null) {
+      const p = Number(permFlags);
+      // PDF permission flags
+      permissions = {
+        printing: (p & 4) ? 'highResolution' : 'none',
+        modifying: !!(p & 8),
+        copying: !!(p & 16),
+        annotating: !!(p & 32),
+        formFilling: !!(p & 256),
+        accessibility: !!(p & 512),
+        documentAssembly: !!(p & 1024)
+      };
+    } else if (!isDocEncrypted) {
+      // Default permissions for unencrypted files
+      permissions = {
+        printing: 'highResolution',
+        modifying: true,
+        copying: true,
+        annotating: true,
+        formFilling: true,
+        accessibility: true,
+        documentAssembly: true
+      };
+    }
+  } catch (e) {
+    // Permissions not available
   }
 
   // Calculate compression ratio

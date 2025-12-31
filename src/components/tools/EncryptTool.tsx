@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf, getPdfMetadata, getRawPdfPermissions, PdfMetadata } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy } from 'lucide-react';
+import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy, Info } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
@@ -1106,12 +1106,13 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
-                        { state: allowPrinting, setter: setAllowPrinting, label: t('encrypt_tool.perm_print') },
-                        { state: allowCopying, setter: setAllowCopying, label: t('encrypt_tool.perm_copy') },
-                        { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify') },
-                        { state: allowAnnotating, setter: setAllowAnnotating, label: t('encrypt_tool.perm_annotating') },
-                        { state: allowFilling, setter: setAllowFilling, label: t('encrypt_tool.perm_filling') },
-                        { state: allowAccessibility, setter: setAllowAccessibility, label: t('encrypt_tool.perm_accessibility') }
+                        { state: allowPrinting, setter: setAllowPrinting, label: t('encrypt_tool.perm_print'), desc: t('encrypt_tool.perm_print_desc') },
+                        { state: allowCopying, setter: setAllowCopying, label: t('encrypt_tool.perm_copy'), desc: t('encrypt_tool.perm_copy_desc') },
+                        { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify'), desc: t('encrypt_tool.perm_modify_desc') },
+                        { state: allowAnnotating, setter: setAllowAnnotating, label: t('encrypt_tool.perm_annotating'), desc: t('encrypt_tool.perm_annotating_desc') },
+                        { state: allowFilling, setter: setAllowFilling, label: t('encrypt_tool.perm_filling'), desc: t('encrypt_tool.perm_filling_desc') },
+                        { state: allowAccessibility, setter: setAllowAccessibility, label: t('encrypt_tool.perm_accessibility'), desc: t('encrypt_tool.perm_accessibility_desc') },
+                        { state: allowAssembly, setter: setAllowAssembly, label: t('encrypt_tool.perm_assembly'), desc: t('encrypt_tool.perm_assembly_desc') }
                       ].map((perm, i) => (
                         <button
                           key={i}
@@ -1120,13 +1121,16 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                               perm.setter(!perm.state);
                             }
                           }}
-                          className={`flex items-center justify-between p-4 rounded-2xl transition-all border ${perm.state
+                          className={`flex items-start justify-between p-4 rounded-2xl transition-all border text-left h-full ${perm.state
                             ? 'bg-white dark:bg-slate-800 border-indigo-100 dark:border-indigo-900/30 shadow-sm'
                             : 'bg-slate-100/50 dark:bg-slate-800/30 border-transparent opacity-60'
                             }`}
                         >
-                          <span className="font-bold text-xs text-slate-700 dark:text-slate-300">{perm.label}</span>
-                          <div className={`w-10 h-5 rounded-full p-0.5 transition-colors relative ${perm.state ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                          <div className="mr-3">
+                            <span className="block font-bold text-xs text-slate-700 dark:text-slate-300 mb-1">{perm.label}</span>
+                            <span className="block text-[10px] text-slate-500 font-medium leading-tight">{perm.desc}</span>
+                          </div>
+                          <div className={`shrink-0 w-10 h-5 rounded-full p-0.5 transition-colors relative mt-1 ${perm.state ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
                             <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${perm.state ? 'translate-x-5' : 'translate-x-0'}`}></div>
                           </div>
                         </button>
@@ -1134,15 +1138,17 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                     </div>
                   </div>
 
-                  <div className="p-5 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100 dark:border-indigo-900/30 flex gap-4 text-indigo-700 dark:text-indigo-400 shadow-sm">
-                    <div className="w-10 h-10 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center shrink-0 shadow-sm border border-indigo-50 dark:border-indigo-900/20">
-                      <Sparkles size={20} />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest mb-1">Quality & Security</p>
-                      <p className="text-xs font-bold leading-relaxed opacity-80">
-                        We prioritize quality-preserving removal using owner-level access. If restrictions are kept, a new secure owner password will be applied.
-                      </p>
+                  <div className="bg-slate-50 dark:bg-slate-900/30 rounded-2xl p-6 border border-slate-100 dark:border-slate-800">
+                    <div className="flex gap-4">
+                      <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center shrink-0 text-indigo-600">
+                        <Info size={20} />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-black text-slate-800 dark:text-slate-200 text-xs uppercase tracking-widest">{t('encrypt_tool.how_it_works')}</h4>
+                        <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                          {t('encrypt_tool.how_it_works_desc')}
+                        </p>
+                      </div>
                     </div>
                   </div>
 

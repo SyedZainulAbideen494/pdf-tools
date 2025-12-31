@@ -1656,15 +1656,7 @@ export const watermarkPdf = async (
 export interface EncryptionConfig {
   userPassword?: string;
   ownerPassword?: string;
-  permissions: {
-    printing: boolean;
-    modifying: boolean;
-    copying: boolean;
-    annotating?: boolean;
-    fillingForms?: boolean;
-    contentAccessibility?: boolean;
-    documentAssembly?: boolean;
-  };
+  permissions: PermissionConfig;
   encryptionStrength?: 'aes-256' | 'aes-128' | 'rc4-128';
   sanitizeMetadata?: boolean;
   metadata?: {
@@ -1684,6 +1676,7 @@ export interface PermissionConfig {
   annotating?: boolean;
   fillingForms?: boolean;
   contentAccessibility?: boolean;
+  documentAssembly?: boolean;
 }
 
 export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<Uint8Array> => {
