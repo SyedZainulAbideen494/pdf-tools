@@ -211,24 +211,24 @@ export default function App() {
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
       case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
       case ToolType.SPLIT: return <SplitTool initialFile={fileForTool(ToolType.SPLIT)} />;
-      case ToolType.REORGANIZE: return <ReorganizeTool />;
-      case ToolType.ROTATE: return <RotateTool />;
-      case ToolType.CONVERT: return <ConvertTool />;
+      case ToolType.REORGANIZE: return <ReorganizeTool initialFile={fileForTool(ToolType.REORGANIZE)} />;
+      case ToolType.ROTATE: return <RotateTool initialFile={fileForTool(ToolType.ROTATE)} />;
+      case ToolType.CONVERT: return <ConvertTool initialFile={fileForTool(ToolType.CONVERT)} />;
       case ToolType.IMAGE_CONVERTER: return <ConvertTool initialTab="image-converter" />;
-      case ToolType.COMPRESS: return <CompressTool />;
-      case ToolType.NUMBER_PAGES: return <PageNumberTool />;
-      case ToolType.WATERMARK: return <WatermarkTool />;
-      case ToolType.ENCRYPT: return <EncryptTool />;
-      case ToolType.METADATA: return <MetadataTool />;
-      case ToolType.HASH: return <HashTool />;
+      case ToolType.COMPRESS: return <CompressTool initialFile={fileForTool(ToolType.COMPRESS)} />;
+      case ToolType.NUMBER_PAGES: return <PageNumberTool initialFile={fileForTool(ToolType.NUMBER_PAGES)} />;
+      case ToolType.WATERMARK: return <WatermarkTool initialFile={fileForTool(ToolType.WATERMARK)} />;
+      case ToolType.ENCRYPT: return <EncryptTool initialFile={fileForTool(ToolType.ENCRYPT)} />;
+      case ToolType.METADATA: return <MetadataTool initialFile={fileForTool(ToolType.METADATA)} />;
+      case ToolType.HASH: return <HashTool initialFile={fileForTool(ToolType.HASH)} />;
       case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
       case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
       case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
       case ToolType.DONATE: return <DonateTool />;
       case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
-      case ToolType.REPAIR: return <RepairTool />;
-      case ToolType.STEGANOGRAPHY: return <SteganographyTool />;
-      case ToolType.OCR: return <OCRTool />;
+      case ToolType.REPAIR: return <RepairTool initialFile={fileForTool(ToolType.REPAIR)} />;
+      case ToolType.STEGANOGRAPHY: return <SteganographyTool initialFile={fileForTool(ToolType.STEGANOGRAPHY)} />;
+      case ToolType.OCR: return <OCRTool initialFile={fileForTool(ToolType.OCR)} />;
       case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
 
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as pdfjsLib from 'pdfjs-dist';
 import { createWorker } from 'tesseract.js';
@@ -116,9 +116,16 @@ interface OCRSettings {
     outputSearchablePdf: boolean;
 }
 
-export const OCRTool = () => {
+export const OCRTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
     const [file, setFile] = useState<UploadedFile | null>(null);
+
+    // Load initialFile when provided
+    useEffect(() => {
+        if (initialFile) {
+            handleFilesSelected([initialFile]);
+        }
+    }, [initialFile]);
     const [processing, setProcessing] = useState(false);
     const [currentPage, setCurrentPage] = useState(0);
     const [totalPages, setTotalPages] = useState(0);

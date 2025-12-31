@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -32,9 +32,10 @@ interface SuspiciousFinding {
     location?: string;
 }
 
-export const SteganographyTool = () => {
+export const SteganographyTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
     const [mode, setMode] = useState<'detect' | 'create' | 'extract'>('detect');
+
     const [files, setFiles] = useState<UploadedFile[]>([]);
     const [results, setResults] = useState<SteganographyResult[]>([]);
     const [loading, setLoading] = useState(false);
@@ -68,6 +69,13 @@ export const SteganographyTool = () => {
             await analyzeSteganography(uploadedFiles);
         }
     };
+
+    // Load initialFile when provided
+    useEffect(() => {
+        if (initialFile) {
+            handleFileSelected([initialFile]);
+        }
+    }, [initialFile]);
 
     const analyzeSteganography = async (uploadedFiles: UploadedFile[]) => {
         setLoading(true);
@@ -1395,7 +1403,7 @@ export const SteganographyTool = () => {
                                                 <div className="flex-1">
                                                     <h4 className="font-bold text-slate-800 dark:text-white break-all">{result.filename}</h4>
                                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                                        {formatFileSize(result.fileSize)} • {result.pageCount} {t('steg_tool.pages') || 'pages'}
+                                                        {formatFileSize(result.fileSize)}  {result.pageCount} {t('steg_tool.pages') || 'pages'}
                                                     </p>
                                                     <div className="mt-2">
                                                         <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${getRiskColor(result.overallRisk)}`}>

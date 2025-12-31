@@ -71,9 +71,10 @@ type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive'
 
 interface ConvertToolProps {
   initialTab?: ConvertTab;
+  initialFile?: UploadedFile | null;
 }
 
-export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-converter' }) => {
+export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-converter', initialFile = null }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTabInternal] = useState<ConvertTab>(initialTab);
 
@@ -81,6 +82,13 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
   useEffect(() => {
     setActiveTabInternal(initialTab);
   }, [initialTab]);
+
+  // Load initialFile when provided
+  useEffect(() => {
+    if (initialFile) {
+      handleFilesSelected([initialFile]);
+    }
+  }, [initialFile]);
 
   const setActiveTab = (tab: ConvertTab) => {
     setActiveTabInternal(tab);

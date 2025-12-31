@@ -7,11 +7,18 @@ import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, 
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 
-export const MetadataTool = () => {
+export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'edit' | 'view' | 'batch'>('edit');
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [batchFiles, setBatchFiles] = useState<UploadedFile[]>([]);
+
+  // Load initialFile when provided
+  useEffect(() => {
+    if (initialFile) {
+      handleFileSelected([initialFile]);
+    }
+  }, [initialFile]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

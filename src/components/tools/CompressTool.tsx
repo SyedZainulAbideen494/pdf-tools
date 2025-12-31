@@ -15,11 +15,18 @@ import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const CompressTool = () => {
+export const CompressTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
   const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [files, setFiles] = useState<UploadedFile[]>([]);
+
+  // Load initialFile when provided
+  useEffect(() => {
+    if (initialFile) {
+      handleFilesSelected([initialFile]);
+    }
+  }, [initialFile]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [compression, setCompression] = useState<CompressionLevel>(CompressionLevel.LOSSLESS);

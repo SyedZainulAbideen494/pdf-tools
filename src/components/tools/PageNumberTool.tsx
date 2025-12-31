@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
@@ -13,11 +13,18 @@ import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const PageNumberTool = () => {
+export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
   const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [files, setFiles] = useState<UploadedFile[]>([]);
+
+  // Load initialFile when provided
+  useEffect(() => {
+    if (initialFile) {
+      handleFilesSelected([initialFile]);
+    }
+  }, [initialFile]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

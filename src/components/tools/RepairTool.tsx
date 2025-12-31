@@ -19,11 +19,18 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 type Tab = 'repair' | 'analyze' | 'corrupt';
 
-export const RepairTool = () => {
+export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<Tab>('repair');
     const [showProtectedModal, setShowProtectedModal] = useState(false);
     const [files, setFiles] = useState<UploadedFile[]>([]);
+
+    // Load initialFile when provided
+    useEffect(() => {
+        if (initialFile) {
+            handleFilesSelected([initialFile]);
+        }
+    }, [initialFile]);
 
     // Repair State
     const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);

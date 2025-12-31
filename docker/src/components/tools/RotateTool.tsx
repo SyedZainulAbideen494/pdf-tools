@@ -811,9 +811,16 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
   );
 };
 
-export const RotateTool = () => {
+export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(null);
+
+  // Load initialFile when provided
+  useEffect(() => {
+    if (initialFile) {
+      loadFile(initialFile);
+    }
+  }, [initialFile]);
   const [pages, setPages] = useState<PageItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);

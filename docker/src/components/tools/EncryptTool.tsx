@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
@@ -10,9 +10,16 @@ import JSZip from 'jszip';
 
 type SecurityMode = 'protect' | 'unlock' | 'remove';
 
-export const EncryptTool = () => {
+export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
   const { t } = useTranslation();
   const [files, setFiles] = useState<UploadedFile[]>([]);
+
+  // Load initialFile when provided
+  useEffect(() => {
+    if (initialFile) {
+      handleFileSelected([initialFile]);
+    }
+  }, [initialFile]);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrls, setDownloadUrls] = useState<{ name: string; url: string }[]>([]);
   const [error, setError] = useState<string | null>(null);

@@ -294,9 +294,16 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, onClose })
     );
 };
 
-export const ReorganizeTool = () => {
+export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
     const [file, setFile] = useState<UploadedFile | null>(null);
+
+    // Load initialFile when provided
+    useEffect(() => {
+        if (initialFile) {
+            handleFileSelected([initialFile]);
+        }
+    }, [initialFile]);
     const [pages, setPages] = useState<PageItem[]>([]);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);

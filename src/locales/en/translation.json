@@ -2037,10 +2037,6 @@
         "tech_item4": "X.509 Analysis",
         "tech_item4_desc": "Reads the standard identity fields (CN, O, OU) from the embedded certificate."
     },
-    "sign_verify": {
-        "select_pdf": "Upload PDF to Sign or Verify",
-        "select_pdf_desc": "Select the document you want to digitally sign or verify"
-    },
     "convert_tool.subtitle_image_converter": "Convert between any image format with advanced controls for dimensions, quality, and filters.",
     "image_converter_info": {
         "title": "Universal Image Converter",

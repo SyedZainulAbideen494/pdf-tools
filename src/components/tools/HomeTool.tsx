@@ -275,7 +275,7 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             {/* Router Dialog - Choose Tool */}
             {showRouterDialog && initialFile && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-4 animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border-2 border-indigo-500/20 animate-in zoom-in-95 duration-300">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-5xl overflow-hidden border-2 border-indigo-500/20 animate-in zoom-in-95 duration-300">
                         {/* Header */}
                         <div className="p-8 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border-b border-indigo-100 dark:border-indigo-800">
                             <div className="flex items-center gap-4 mb-4">
@@ -297,32 +297,31 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                         </div>
 
                         {/* Tool Options */}
-                        <div className="p-8 space-y-4">
+                        <div className="p-8 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
                             <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4">
                                 {t('Choose a Tool')}
                             </h3>
 
-                            <div className="grid grid-cols-1 gap-3">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {/* View Option */}
                                 <button
                                     onClick={() => {
                                         setShowRouterDialog(false);
                                         onSelectTool(ToolType.VIEW, true);
                                     }}
-                                    className="group flex items-center gap-4 p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all text-left"
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all text-center"
                                 >
-                                    <div className="w-14 h-14 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <Eye size={28} />
+                                    <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Eye size={24} />
                                     </div>
                                     <div className="flex-1">
-                                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">
-                                            {t('PDF Viewer & Signer')}
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('PDF Viewer')}
                                         </h4>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                                            {t('View, zoom & print documents securely')}
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('View & print')}
                                         </p>
                                     </div>
-                                    <ArrowRight size={20} className="text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-1 transition-all" />
                                 </button>
 
                                 {/* Annotate Option */}
@@ -331,42 +330,229 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                         setShowRouterDialog(false);
                                         onSelectTool(ToolType.ANNOTATE, true);
                                     }}
-                                    className="group flex items-center gap-4 p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-all text-left"
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-all text-center"
                                 >
-                                    <div className="w-14 h-14 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <PenTool size={28} />
+                                    <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <PenTool size={24} />
                                     </div>
                                     <div className="flex-1">
-                                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
                                             {t('Annotate')}
                                         </h4>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                                            {t('Draw, add text, and shapes to PDF')}
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Draw & markup')}
                                         </p>
                                     </div>
-                                    <ArrowRight size={20} className="text-slate-400 group-hover:text-purple-600 dark:group-hover:text-purple-400 group-hover:translate-x-1 transition-all" />
                                 </button>
 
-                                {/* Sign Option */}
+                                {/* Merge Option */}
                                 <button
                                     onClick={() => {
                                         setShowRouterDialog(false);
-                                        onSelectTool(ToolType.SIGN, true);
+                                        onSelectTool(ToolType.MERGE, true);
                                     }}
-                                    className="group flex items-center gap-4 p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all text-left"
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-all text-center"
                                 >
-                                    <div className="w-14 h-14 rounded-xl bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <ShieldCheck size={28} />
+                                    <div className="w-12 h-12 rounded-xl bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Files size={24} />
                                     </div>
                                     <div className="flex-1">
-                                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">
-                                            {t('Cert Sign & Verify')}
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Merge PDF')}
                                         </h4>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                                            {t('Add digital signatures and verify authenticity')}
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Combine files')}
                                         </p>
                                     </div>
-                                    <ArrowRight size={20} className="text-slate-400 group-hover:text-green-600 dark:group-hover:text-green-400 group-hover:translate-x-1 transition-all" />
+                                </button>
+
+                                {/* Split Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.SPLIT, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/20 text-pink-600 dark:text-pink-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Split size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Split PDF')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Extract pages')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Rotate Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.ROTATE, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <RefreshCw size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Rotate PDF')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Fix orientation')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Compress Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.COMPRESS, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Minimize2 size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Compress PDF')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Reduce size')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Metadata Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.METADATA, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-lime-500 hover:bg-lime-50 dark:hover:bg-lime-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-lime-50 dark:bg-lime-900/20 text-lime-600 dark:text-lime-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Info size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Metadata & Info')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Edit properties')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Protect & Unlock Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.ENCRYPT, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Lock size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Protect & Unlock')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Add/remove password')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Generate Hash Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.HASH, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-900/20 text-slate-600 dark:text-slate-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Shield size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Generate Hash')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Verify integrity')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Detect Steganography Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.STEGANOGRAPHY, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <ScanEye size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Steganography')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Detect hidden data')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* OCR Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.OCR, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <FileText size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('OCR')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Extract text')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Convert Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.CONVERT, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-violet-500 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-violet-50 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <FileText size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Convert')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('To/From formats')}
+                                        </p>
+                                    </div>
                                 </button>
                             </div>
                         </div>

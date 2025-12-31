@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
@@ -15,10 +15,17 @@ interface VerificationResult {
     message?: string;
 }
 
-export const HashTool = () => {
+export const HashTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
     const { t } = useTranslation();
     const [mode, setMode] = useState<'generate' | 'verify'>('generate');
     const [files, setFiles] = useState<UploadedFile[]>([]);
+
+    // Load initialFile when provided
+    useEffect(() => {
+        if (initialFile) {
+            handleFileSelected([initialFile]);
+        }
+    }, [initialFile]);
     const [jsonFiles, setJsonFiles] = useState<UploadedFile[]>([]);
     const [hashResults, setHashResults] = useState<HashResult[]>([]);
     const [verificationResults, setVerificationResults] = useState<VerificationResult[]>([]);
