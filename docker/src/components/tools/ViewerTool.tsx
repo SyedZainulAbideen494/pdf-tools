@@ -2656,7 +2656,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       );
 
       const fileName = isSaveAs ? `edited_${file.name}` : file.name;
-      const newBlob = new Blob([finalPdfBytes as any], { type: 'application/pdf' });
+      const newBlob = new Blob([new Uint8Array(finalPdfBytes)], { type: 'application/pdf' });
       const newFileObj = new File([newBlob], fileName, { type: 'application/pdf' });
 
       // 3. Trigger Download
@@ -2741,7 +2741,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         formattedSignatures
       );
 
-      const blob = new Blob([newPdfBytes as any], { type: 'application/pdf' });
+      const blob = new Blob([new Uint8Array(newPdfBytes)], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -2758,75 +2758,98 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setLoading(true);
 
     try {
-      // 1. Get filled form field data from PDF.js
-      const filledPdfBytes = await pdfDoc.saveDocument();
+      const isEncrypted = metadata?.info?.IsEncrypted === 'True' || (file as any)._passwordUsedToLoad;
+      const hasAnnotations = textAnnotations.filter(ann => ann.text.trim().length > 0).length > 0;
+      const hasSignatures = pendingSignatures.length > 0;
 
-      // 2. Combine with custom annotations and signatures
-      const finalPdfBytes = await applyFullModificationsToPdf(
-        filledPdfBytes,
-        textAnnotations
-          .filter(ann => ann.text.trim().length > 0)
-          .map(ann => ({
-            text: ann.text,
-            pageIndex: ann.pageIndex,
-            x: ann.x,
-            y: ann.y,
-            fontSize: ann.fontSize,
-            fontFamily: ann.fontFamily,
-            color: ann.color,
-            letterSpacing: ann.letterSpacing,
-            lineHeight: ann.lineHeight
-          })),
-        pendingSignatures.map(s => ({
-          pngImageBase64: s.dataUrl,
-          pageIndex: s.pageIndex,
-          x: s.pdfX,
-          y: s.pdfY,
-          width: s.pdfWidth,
-          height: s.pdfHeight
-        }))
-      );
+      console.log('Print Debug:', { isEncrypted, hasAnnotations, hasSignatures });
 
-      const newBlob = new Blob([finalPdfBytes as any], { type: 'application/pdf' });
-      const url = URL.createObjectURL(newBlob);
+      let finalPdfBytes: Uint8Array;
 
-      // Create hidden iframe for printing
-      const iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      iframe.src = url;
-      document.body.appendChild(iframe);
-
-      iframe.onload = () => {
-        const contentWindow = iframe.contentWindow;
-        if (!contentWindow) return;
-
-        // Cleanup callback to remove iframe and revoke URL
-        const cleanup = () => {
-          try {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-            URL.revokeObjectURL(url);
-          } catch (e) {
-            console.warn("Print cleanup error:", e);
-          }
-        };
-
-        // Modern browsers: Wait for print dialog to close
-        contentWindow.onafterprint = cleanup;
+      // If encrypted and no modifications, print the original file directly
+      if (isEncrypted && !hasAnnotations && !hasSignatures) {
+        console.log('Printing encrypted PDF directly without modifications');
 
         try {
-          contentWindow.focus();
-          contentWindow.print();
-        } catch (e) {
-          console.error("Print error:", e);
+          // Use getData() from the already-loaded pdfDoc instead of re-reading the file
+          // This is more reliable and avoids issues with consumed File objects
+          const pdfData = await pdfDoc.getData();
+          console.log('PDF data obtained from pdfDoc, size:', pdfData.length);
+          finalPdfBytes = pdfData;
+          console.log('Ready to print, bytes length:', finalPdfBytes.length);
+        } catch (err) {
+          console.error('Error getting PDF data:', err);
+          throw err;
         }
+      } else {
+        console.log('Processing PDF with modifications');
+        // 1. Get filled form field data from PDF.js
+        const filledPdfBytes = await pdfDoc.saveDocument();
 
-        // Fallback: If onafterprint doesn't fire (some browsers) or print() is non-blocking,
-        // we keep the iframe around for a reasonable time (e.g., 5 minutes).
-        // It's hidden/empty, so low impact. Removing it too early kills the print dialog.
-        setTimeout(cleanup, 300000);
-      };
+        // 2. Combine with custom annotations and signatures
+        finalPdfBytes = await applyFullModificationsToPdf(
+          filledPdfBytes,
+          textAnnotations
+            .filter(ann => ann.text.trim().length > 0)
+            .map(ann => ({
+              text: ann.text,
+              pageIndex: ann.pageIndex,
+              x: ann.x,
+              y: ann.y,
+              fontSize: ann.fontSize,
+              fontFamily: ann.fontFamily,
+              color: ann.color,
+              letterSpacing: ann.letterSpacing,
+              lineHeight: ann.lineHeight
+            })),
+          pendingSignatures.map(s => ({
+            pngImageBase64: s.dataUrl,
+            pageIndex: s.pageIndex,
+            x: s.pdfX,
+            y: s.pdfY,
+            width: s.pdfWidth,
+            height: s.pdfHeight
+          }))
+        );
+      }
+
+      console.log('PDF bytes prepared, size:', finalPdfBytes.length);
+
+      // Ensure we have a standard Uint8Array with ArrayBuffer (not SharedArrayBuffer)
+      const newBlob = new Blob([new Uint8Array(finalPdfBytes)], { type: 'application/pdf' });
+      const url = URL.createObjectURL(newBlob);
+
+      console.log('Blob created, URL:', url);
+
+      // Open in new window for printing - more reliable than iframe
+      const printWindow = window.open(url, '_blank');
+
+      if (!printWindow) {
+        // Popup was blocked
+        alert(t('Please allow popups to print. The PDF will open in a new tab where you can print it.'));
+        // Fallback: try to open anyway
+        window.location.href = url;
+      } else {
+        console.log('Print window opened');
+
+        // Wait for the PDF to load, then trigger print
+        printWindow.onload = () => {
+          console.log('Print window loaded, triggering print dialog');
+          setTimeout(() => {
+            try {
+              printWindow.print();
+              console.log('Print dialog triggered');
+            } catch (e) {
+              console.error('Print error:', e);
+            }
+          }, 500); // Small delay to ensure PDF is fully rendered
+        };
+
+        // Cleanup URL after 5 minutes
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 300000);
+      }
 
     } catch (e) {
       console.error("Failed to prepare document for printing:", e);

@@ -2078,6 +2078,17 @@
         "Black & White": "Black & White",
         "Protected Document": "Protected Document",
         "Protected/Encrypted document. Please unprotect this document first.": "Protected/Encrypted document. Please unprotect this document first.",
-        "Close": "Close"
+        "Close": "Close",
+        "Rotate Anti-Clockwise": "Rotate Anti-Clockwise",
+        "Rotate Clockwise": "Rotate Clockwise",
+        "Signing is disabled for protected documents": "Signing is disabled for protected documents",
+        "Text annotation is disabled for protected documents": "Text annotation is disabled for protected documents",
+        "Saving is restricted by document permissions": "Saving is restricted by document permissions",
+        "Printing is restricted by document permissions": "Printing is restricted by document permissions",
+        "Preview in Browser": "Preview in Browser",
+        "Document Properties": "Document Properties",
+        "Save and View": "Save and View",
+        "Fit to Width": "Fit to Width",
+        "Fit to Page": "Fit to Page"
     }
 }
