@@ -76,6 +76,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
   // Current permissions state
   const [currentPermissions, setCurrentPermissions] = useState<PdfMetadata['permissions'] | null>(null);
   const [isFileEncrypted, setIsFileEncrypted] = useState(false);
+  const [detectedAlgo, setDetectedAlgo] = useState<string | null>(null);
 
   const handleFileSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
@@ -95,6 +96,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
         const metadata = await getPdfMetadata(selectedFiles[0].file);
         setCurrentPermissions(metadata.permissions);
         setIsFileEncrypted(!!metadata.isEncrypted);
+        setDetectedAlgo(metadata.encryptionAlgorithm || null);
 
         // If file is encrypted, clear any previous password input
         if (!metadata.isEncrypted) {
@@ -1027,6 +1029,12 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                   <div className="text-center space-y-2">
                     <h3 className="text-xl font-black text-slate-800 dark:text-slate-100">{t('encrypt_tool.manage_permissions')}</h3>
                     <p className="text-sm text-slate-500 font-medium">{t('encrypt_tool.remove_permissions_desc')}</p>
+                    {detectedAlgo && (
+                      <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-full mt-2 border border-indigo-100 dark:border-indigo-800">
+                        <ShieldCheck size={12} />
+                        Encryption: {detectedAlgo}
+                      </div>
+                    )}
                   </div>
 
                   {isFileEncrypted && (

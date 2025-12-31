@@ -31,6 +31,76 @@ export const getRawPdfPermissions = async (file: File): Promise<number | null> =
   }
 };
 
+/**
+ * Detects the encryption algorithm used in the PDF.
+ */
+export const getPdfEncryptionAlgorithm = async (file: File): Promise<string | null> => {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+
+    const encryptRef = pdfDoc.context.trailerInfo.Encrypt;
+    if (!encryptRef) return null;
+
+    const encryptDict = pdfDoc.context.lookup(encryptRef);
+    if (!encryptDict || !(encryptDict instanceof PDFDict)) return null;
+
+    const v = encryptDict.get(PDFName.of('V'));
+    const r = encryptDict.get(PDFName.of('R'));
+    const length = encryptDict.get(PDFName.of('Length'));
+    const filter = encryptDict.get(PDFName.of('Filter'));
+
+    const version = v instanceof PDFNumber ? v.asNumber() : 0;
+    const revision = r instanceof PDFNumber ? r.asNumber() : 0;
+    const keyLength = length instanceof PDFNumber ? length.asNumber() : 0;
+
+    // V=1, R=2 (RC4 40-bit)
+    if (version === 1) return 'RC4 40-bit';
+
+    // V=2, R=3 (RC4 128-bit usually, or 40-bit if Length=40)
+    if (version === 2) {
+      if (keyLength === 128) return 'RC4 128-bit';
+      if (keyLength > 40) return `RC4 ${keyLength}-bit`;
+      return 'RC4 40-bit';
+    }
+
+    // V=4, R=4 (RC4 or AES) - Check CF (Crypt Filter) or StmF/StrF
+    if (version === 4) {
+      const cf = encryptDict.get(PDFName.of('CF'));
+      if (cf instanceof PDFDict) {
+        // Simple check for StdCF default
+        const stmF = encryptDict.get(PDFName.of('StmF'));
+        if (stmF instanceof PDFName) {
+          const cfName = stmF.asString(); // e.g., /StdCF
+          if (cfName === 'StdCF') {
+            const stdCf = cf.get(PDFName.of('StdCF'));
+            if (stdCf instanceof PDFDict) {
+              const cfMethod = stdCf.get(PDFName.of('CFM'));
+              if (cfMethod instanceof PDFName) {
+                if (cfMethod.asString() === 'AESV2') return 'AES 128-bit';
+                if (cfMethod.asString() === 'V2') return 'RC4 128-bit';
+              }
+            }
+          }
+        }
+      }
+      // If we can't find specific CF, fallback to standard V4 behavior assumptions (usually RC4 128 if not specified as AES)
+      return 'RC4 128-bit / AES 128-bit';
+    }
+
+    // V=5, R=5 or R=6 (AES 256-bit)
+    if (version === 5) {
+      return 'AES 256-bit';
+    }
+
+    return `Unknown (V=${version}, R=${revision})`;
+
+  } catch (e) {
+    console.warn('Error reading PDF encryption algorithm:', e);
+    return null;
+  }
+};
+
 
 // Set the worker source for PDF.js - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -2065,6 +2135,7 @@ export interface PdfMetadata {
   hasLayers?: boolean;
   hasSignatures?: boolean;
   documentId?: string;
+  encryptionAlgorithm?: string;
 }
 
 export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
@@ -2340,6 +2411,8 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     }
   }
 
+  let encryptionAlgorithm: string | undefined;
+
   // Get permissions if encrypted
   let permFlags = (pdfDoc as any)._pdfInfo?.permissions;
   if ((pdfDoc as any).getPermissions) {
@@ -2364,6 +2437,19 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
       }
     }
 
+
+
+    // Always attempt to detect encryption algorithm (robust check for Encrypt dict)
+    try {
+      const algo = await getPdfEncryptionAlgorithm(file);
+      if (algo) {
+        encryptionAlgorithm = algo;
+        // If an encryption algorithm is found, the document is definitely encrypted
+        isDocEncrypted = true;
+      }
+    } catch (e) {
+      console.warn('Failed to detect encryption algorithm', e);
+    }
   }
 
 
@@ -2459,7 +2545,8 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
 
     // Structural Elements
     hasLayers,
-    documentId: info.ID?.[0]
+    documentId: info.ID?.[0],
+    encryptionAlgorithm
   };
 }
 

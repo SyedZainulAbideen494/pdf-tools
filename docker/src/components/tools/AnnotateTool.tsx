@@ -68,9 +68,12 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
+import { unprotectPdf, getPdfMetadata } from '../../services/pdfService';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { EncryptionWarningModal } from '../EncryptionWarningModal';
 
 // Set up PDF.js worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -527,6 +530,41 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
     const [isSearching, setIsSearching] = useState(false);
     const [showProtectedModal, setShowProtectedModal] = useState(false);
 
+    // New Encryption Modal State
+    const [showEncryptedModal, setShowEncryptedModal] = useState(false);
+    const [encryptedFileName, setEncryptedFileName] = useState('');
+    const [encryptedFileType, setEncryptedFileType] = useState('');
+
+    const [lockedFile, setLockedFile] = useState<UploadedFile | null>(null);
+
+    const handleUnlockDocument = async () => {
+        if (!lockedFile) return;
+        setLoading(true);
+        try {
+            // Try to unprotect with empty password and 'owner' mode (strips restrictions)
+            const pdfBytes = await unprotectPdf(lockedFile.file, '', 'owner');
+
+            // Create new file from bytes
+            const newBlob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+            const newFile = new File([newBlob], lockedFile.name, { type: 'application/pdf' });
+            const newUploadedFile: UploadedFile = {
+                id: lockedFile.id,
+                file: newFile,
+                name: lockedFile.name,
+                size: (newBlob.size / 1024).toFixed(2) + ' KB'
+            };
+
+            setShowProtectedModal(false);
+            setLockedFile(null);
+            loadFile(newUploadedFile);
+
+        } catch (error) {
+            console.error("Failed to unlock", error);
+            alert("Failed to unlock automatically. The file might require a password.");
+            setLoading(false);
+        }
+    };
+
     const rgbToHex = (r: number, g: number, b: number) => {
         return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
     };
@@ -641,31 +679,54 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
     };
 
     const loadFile = async (uploadedFile: UploadedFile) => {
+        console.log("Loading file into AnnotateTool:", uploadedFile.name);
         setLoading(true);
         try {
             const buffer = await uploadedFile.file.arrayBuffer();
-            const loadingTask = pdfjsLib.getDocument({ data: buffer });
-            const pdf = await loadingTask.promise;
 
-            // CHECK FOR ENCRYPTION / PROTECTION
+            // 1. Structural encryption check (pdf-lib) - DO THIS FIRST
             let isEncrypted = false;
-            try {
-                const meta = await pdf.getMetadata();
-                const info = meta.info as any;
-                const encryptionFilter = (pdf as any)._pdfInfo?.encryptFilterName;
+            let encryptionMethod = 'Unknown';
 
-                isEncrypted = info?.IsEncrypted === 'True' ||
-                    info?.IsEncrypted === 'true' ||
-                    info?.IsEncrypted === true ||
-                    (pdf as any).isEncrypted ||
-                    (pdf as any)._pdfInfo?.isEncrypted ||
-                    !!encryptionFilter;
-            } catch (e) {
-                console.warn("Error checking encryption status", e);
+            try {
+                const pdfLibDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+                if (pdfLibDoc.isEncrypted || !!pdfLibDoc.context.trailerInfo.Encrypt) {
+                    isEncrypted = true;
+                    encryptionMethod = 'Restricted Permissions';
+                }
+            } catch (libErr) {
+                console.warn("Structural check failed/skipped:", libErr);
             }
 
+            // 2. Browser-level check (PDF.js)
+            // Clone the buffer because getDocument might detach it
+            const bufferForPdfJs = buffer.slice(0);
+            const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
+            const pdf = await loadingTask.promise;
+
+            if (!isEncrypted) {
+                try {
+                    const meta = await pdf.getMetadata().catch(() => ({ info: {} }));
+                    const info = meta.info as any;
+
+                    if (info?.IsEncrypted === 'True' || info?.IsEncrypted === 'true' || info?.IsEncrypted === true ||
+                        (pdf as any).isEncrypted || (pdf as any)._pdfInfo?.isEncrypted || !!(pdf as any)._pdfInfo?.encryptFilterName) {
+                        isEncrypted = true;
+                        encryptionMethod = (pdf as any)._pdfInfo?.encryptFilterName || 'Standard Encryption';
+                    }
+                } catch (e) {
+                    console.warn("PDF.js metadata check warning:", e);
+                }
+            }
+
+            console.log("Encryption check result:", { isEncrypted, encryptionMethod });
+
             if (isEncrypted) {
-                setShowProtectedModal(true);
+                console.log("Blocking encrypted file:", uploadedFile.name, { encryptionMethod });
+                setEncryptedFileName(uploadedFile.name);
+                setEncryptedFileType(encryptionMethod);
+                setShowEncryptedModal(true);
+
                 setFile(null);
                 setPdfDoc(null);
                 setLoading(false);
@@ -684,9 +745,11 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             setUndoStack([]);
             setRedoStack([]);
         } catch (err: any) {
-            console.error(err);
+            console.error("Load file error:", err);
             if (err.name === 'PasswordException' || err.message?.includes('password')) {
-                setShowProtectedModal(true);
+                setEncryptedFileName(uploadedFile.name);
+                setEncryptedFileType('Password Protected');
+                setShowEncryptedModal(true);
             } else {
                 alert('Error loading PDF');
             }
@@ -1427,7 +1490,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             }
 
             // 2. Load into pdf-lib
-            const pdfLibDoc = await PDFDocument.load(basePdfBuffer);
+            const pdfLibDoc = await PDFDocument.load(basePdfBuffer, { ignoreEncryption: true });
 
             // 2.1. Surgical Flattening for Privacy: If a page has a blur, we MUST remove the underlying text content
             // to prevent text extraction. We do this by rasterizing the ORIGINAL page and replacing the content.
@@ -2084,6 +2147,16 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                     )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+                <EncryptionWarningModal
+                    isOpen={showEncryptedModal}
+                    onClose={() => setShowEncryptedModal(false)}
+                    fileName={encryptedFileName}
+                    encryptionType={encryptedFileType}
+                    onUnlockClick={() => {
+                        setShowEncryptedModal(false);
+                        setFile(null); // Reset content
+                    }}
+                />
             </div>
         );
     }
@@ -3846,7 +3919,18 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                         </div>
                     )
                 }
-                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
+                {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} onUnlock={lockedFile ? handleUnlockDocument : undefined} />}
+
+                <EncryptionWarningModal
+                    isOpen={showEncryptedModal}
+                    onClose={() => setShowEncryptedModal(false)}
+                    fileName={encryptedFileName}
+                    encryptionType={encryptedFileType}
+                    onUnlockClick={() => {
+                        setShowEncryptedModal(false);
+                        setFile(null); // Reset content
+                    }}
+                />
             </div >
         </>
     );
@@ -4112,6 +4196,7 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ onSave, onCancel, initi
                     </button>
                 </div>
             </div>
+
 
         </div>
     );
