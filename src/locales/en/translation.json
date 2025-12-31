@@ -297,6 +297,7 @@
     "encrypt_tool.perm_annotating": "Allow Annotating",
     "encrypt_tool.perm_filling": "Allow Form Filling",
     "encrypt_tool.perm_accessibility": "Allow Screen Readers (Accessibility)",
+    "encrypt_tool.perm_assembly": "Allow Document Assembly",
     "encrypt_tool.sanitize_metadata": "Sanitize Metadata (Privacy)",
     "encrypt_tool.sanitize_metadata_desc": "Remove Author, Creator, and Title info.",
     "encrypt_tool.update_metadata": "Update Metadata",

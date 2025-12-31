@@ -40,6 +40,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
   const [allowAnnotating, setAllowAnnotating] = useState(true);
   const [allowFilling, setAllowFilling] = useState(true);
   const [allowAccessibility, setAllowAccessibility] = useState(true);
+  const [allowAssembly, setAllowAssembly] = useState(true);
 
   // Metadata Settings
   const [sanitizeMetadata, setSanitizeMetadata] = useState(false);
@@ -111,6 +112,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
           setAllowAnnotating(p.annotating);
           setAllowFilling(p.formFilling);
           setAllowAccessibility(p.accessibility);
+          setAllowAssembly(p.documentAssembly);
         }
 
       } catch (e) {
@@ -227,7 +229,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
             modifying: allowModifying,
             annotating: allowAnnotating,
             fillingForms: allowFilling,
-            contentAccessibility: allowAccessibility
+            contentAccessibility: allowAccessibility,
+            documentAssembly: allowAssembly
           },
           encryptionStrength,
           sanitizeMetadata,
@@ -298,7 +301,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
             modifying: allowModifying,
             annotating: allowAnnotating,
             fillingForms: allowFilling,
-            contentAccessibility: allowAccessibility
+            contentAccessibility: allowAccessibility,
+            documentAssembly: allowAssembly
           } : undefined
         );
 
@@ -842,7 +846,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           { state: allowModifying, setter: setAllowModifying, label: t('encrypt_tool.perm_modify') },
                           { state: allowAnnotating, setter: setAllowAnnotating, label: t('encrypt_tool.perm_annotating') },
                           { state: allowFilling, setter: setAllowFilling, label: t('encrypt_tool.perm_filling') },
-                          { state: allowAccessibility, setter: setAllowAccessibility, label: t('encrypt_tool.perm_accessibility') }
+                          { state: allowAccessibility, setter: setAllowAccessibility, label: t('encrypt_tool.perm_accessibility') },
+                          { state: allowAssembly, setter: setAllowAssembly, label: t('encrypt_tool.perm_assembly') }
                         ].map((perm, i) => (
                           <button
                             key={i}
@@ -1070,7 +1075,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           { state: currentPermissions ? currentPermissions.modifying : true, label: t('encrypt_tool.perm_modify') },
                           { state: currentPermissions ? currentPermissions.annotating : true, label: t('encrypt_tool.perm_annotating') },
                           { state: currentPermissions ? currentPermissions.formFilling : true, label: t('encrypt_tool.perm_filling') },
-                          { state: currentPermissions ? currentPermissions.accessibility : true, label: t('encrypt_tool.perm_accessibility') }
+                          { state: currentPermissions ? currentPermissions.accessibility : true, label: t('encrypt_tool.perm_accessibility') },
+                          { state: currentPermissions ? currentPermissions.documentAssembly : true, label: t('encrypt_tool.perm_assembly') }
                         ].map((perm, i) => (
                           <div
                             key={i}

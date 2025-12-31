@@ -1663,6 +1663,7 @@ export interface EncryptionConfig {
     annotating?: boolean;
     fillingForms?: boolean;
     contentAccessibility?: boolean;
+    documentAssembly?: boolean;
   };
   encryptionStrength?: 'aes-256' | 'aes-128' | 'rc4-128';
   sanitizeMetadata?: boolean;
@@ -1751,7 +1752,7 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
       annotating: config.permissions.annotating ?? config.permissions.modifying, // use provided or fallback to modifying
       fillingForms: config.permissions.fillingForms ?? config.permissions.modifying,
       contentAccessibility: config.permissions.contentAccessibility ?? true, // Default to true for accessibility unless explicitly disabled
-      documentAssembly: config.permissions.modifying,
+      documentAssembly: config.permissions.documentAssembly ?? config.permissions.modifying,
     }
   });
 
@@ -2380,17 +2381,14 @@ export const getPdfMetadata = async (file: File): Promise<PdfMetadata> => {
     if (permFlags !== undefined && permFlags !== null) {
       const p = Number(permFlags);
       // PDF permission flags
-      const canModify = !!(p & 8);
-
       permissions = {
         printing: (p & 4) ? 'highResolution' : 'none',
-        modifying: canModify,
+        modifying: !!(p & 8),
         copying: !!(p & 16),
-        // If you can modify the document content, current viewers typically allow annotating and filling
-        annotating: canModify || !!(p & 32),
-        formFilling: canModify || !!(p & 256),
-        accessibility: canModify || !!(p & 512),
-        documentAssembly: canModify || !!(p & 1024)
+        annotating: !!(p & 32),
+        formFilling: !!(p & 256),
+        accessibility: !!(p & 512),
+        documentAssembly: !!(p & 1024)
       };
     } else if (!isDocEncrypted) {
       // Default permissions for unencrypted files
