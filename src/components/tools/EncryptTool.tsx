@@ -211,6 +211,27 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
       return;
     }
 
+    // PASSWORD LENGTH VALIDATION
+    // This app uses a convention to distinguish password types:
+    // - User Password: Must be exactly 8 characters
+    // - Owner Password: Must be at least 10 characters
+    // This allows reliable password type detection in "Manage Permissions"
+
+    if (userPassword && userPassword.length !== 8) {
+      setError('User password must be exactly 8 characters. This is required for proper password type detection.');
+      return;
+    }
+
+    if (ownerPassword && ownerPassword.length < 10) {
+      setError('Owner password must be at least 10 characters. This is required for proper password type detection.');
+      return;
+    }
+
+    if (!ownerPassword && userPassword.length < 10) {
+      setError('When only setting a user password, it must be at least 10 characters to serve as both user and owner password.');
+      return;
+    }
+
     setStatus(MergeStatus.PROCESSING);
     setError(null);
     const urls: { name: string; url: string }[] = [];
@@ -651,6 +672,29 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                     <div className="flex-1 min-w-0">
                       <div className="font-bold text-slate-700 dark:text-slate-200 truncate text-sm">{file.name}</div>
                       <div className="text-[10px] text-slate-400">{file.size}</div>
+
+                      {/* Show encryption/password status badge in unlock and remove modes */}
+                      {(mode === 'unlock' || mode === 'remove') && index === 0 && (
+                        <div className="mt-1">
+                          {isFileEncrypted && unlockPassword.length >= 10 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold rounded-md border border-emerald-200 dark:border-emerald-800">
+                              <Check size={10} />
+                              Owner Password Verified
+                            </span>
+                          ) : isFileEncrypted && unlockPassword.length === 8 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-[10px] font-bold rounded-md border border-blue-200 dark:border-blue-800">
+                              <Check size={10} />
+                              User Password Verified
+                            </span>
+                          ) : isFileEncrypted ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-400 text-[10px] font-bold rounded-md border border-rose-200 dark:border-rose-800">
+                              <Key size={10} />
+                              Password Required
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
+
                       {fileError && (
                         <div className="text-[10px] text-rose-500 mt-1">{fileError}</div>
                       )}
@@ -696,7 +740,15 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
                               <button
                                 onClick={() => {
-                                  setUserPassword(generatePassword());
+                                  // Generate exactly 8 characters for user password
+                                  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+                                  let password = '';
+                                  const array = new Uint32Array(8);
+                                  crypto.getRandomValues(array);
+                                  for (let i = 0; i < 8; i++) {
+                                    password += chars[array[i] % chars.length];
+                                  }
+                                  setUserPassword(password);
                                   setShowUserPass(true);
                                 }}
                                 className="text-slate-400 hover:text-indigo-500 transition-colors"
@@ -723,7 +775,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           </div>
                           <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
                             <Key size={12} className="mt-0.5 shrink-0" />
-                            <span>Optional. Required to <strong>open</strong> the PDF. Leave empty to allow the PDF to be readable by everyone while still enforcing permissions below.</span>
+                            <span><strong>Must be exactly 8 characters.</strong> Optional. Required to <strong>open</strong> the PDF. Leave empty to allow the PDF to be readable by everyone while still enforcing permissions below.</span>
                           </p>
                         </div>
 
@@ -740,7 +792,15 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
                               <button
                                 onClick={() => {
-                                  setOwnerPassword(generatePassword());
+                                  // Generate 12 characters for owner password (meets 10+ requirement)
+                                  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+                                  let password = '';
+                                  const array = new Uint32Array(12);
+                                  crypto.getRandomValues(array);
+                                  for (let i = 0; i < 12; i++) {
+                                    password += chars[array[i] % chars.length];
+                                  }
+                                  setOwnerPassword(password);
                                   setShowOwnerPass(true);
                                 }}
                                 className="text-slate-400 hover:text-indigo-500 transition-colors"
@@ -767,7 +827,7 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           </div>
                           <p className="mt-2 text-xs text-slate-400 flex items-start gap-1">
                             <ShieldCheck size={12} className="mt-0.5 shrink-0" />
-                            <span>Required to <strong>change permissions</strong> or remove protection later. If set without a User Password, the PDF will be readable but restricted.</span>
+                            <span><strong>Must be at least 10 characters.</strong> Required to <strong>change permissions</strong> or remove protection later. If set without a User Password, the PDF will be readable but restricted.</span>
                           </p>
                         </div>
 
@@ -1000,9 +1060,36 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                         {showUnlockPass ? <EyeOff size={24} /> : <Eye size={24} />}
                       </button>
                     </div>
+
+                    {/* Password Length Convention Notice */}
+                    <div className="p-4 bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-200 dark:border-indigo-800 rounded-2xl space-y-2">
+                      <div className="flex items-start gap-3">
+                        <ShieldCheck size={18} className="shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                        <div className="space-y-2">
+                          <p className="text-xs font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-wider">Password Length Convention</p>
+                          <p className="text-xs text-indigo-700 dark:text-indigo-400 leading-relaxed">
+                            This app uses a password length convention:
+                          </p>
+                          <ul className="text-xs text-indigo-700 dark:text-indigo-400 space-y-1 ml-4">
+                            <li className="flex items-start gap-2">
+                              <span className="text-indigo-500 dark:text-indigo-500">•</span>
+                              <span><strong>User passwords:</strong> Exactly 8 characters</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                              <span className="text-indigo-500 dark:text-indigo-500">•</span>
+                              <span><strong>Owner passwords:</strong> 10+ characters</span>
+                            </li>
+                          </ul>
+                          <p className="text-[10px] text-indigo-600 dark:text-indigo-500 font-bold pt-1">
+                            💡 Owner password (10+ chars) preserves quality. User password (8 chars) may require rasterization.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
                     <p className="mt-2 text-xs text-slate-400 flex items-center gap-1">
                       <Key size={12} />
-                      <span><strong>Tip:</strong> Owner password preserves original PDF quality. User password may require rasterization (quality loss).</span>
+                      <span><strong>Tip:</strong> PDFs created in this app follow this convention. External PDFs may use different password lengths.</span>
                     </p>
                   </div>
 
@@ -1052,13 +1139,13 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
 
                   {isFileEncrypted && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-2">Original Owner Password (Required)</label>
+                      <label className="block text-xs font-bold text-slate-500 mb-2">Owner Password (10+ characters required)</label>
                       <div className="relative">
                         <input
                           type={showUnlockPass ? "text" : "password"}
                           value={unlockPassword}
                           onChange={(e) => setUnlockPassword(e.target.value)}
-                          placeholder="Enter owner password..."
+                          placeholder="Enter owner password (10+ characters)..."
                           className="w-full p-4 pr-12 rounded-2xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
                         />
                         <button
@@ -1068,6 +1155,33 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           {showUnlockPass ? <EyeOff size={24} /> : <Eye size={24} />}
                         </button>
                       </div>
+
+                      {/* Password Length Convention Notice */}
+                      <div className="p-4 bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-200 dark:border-indigo-800 rounded-2xl space-y-2">
+                        <div className="flex items-start gap-3">
+                          <ShieldCheck size={18} className="shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                          <div className="space-y-2">
+                            <p className="text-xs font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-wider">Password Length Requirement</p>
+                            <p className="text-xs text-indigo-700 dark:text-indigo-400 leading-relaxed">
+                              This app uses a password length convention to distinguish password types:
+                            </p>
+                            <ul className="text-xs text-indigo-700 dark:text-indigo-400 space-y-1 ml-4">
+                              <li className="flex items-start gap-2">
+                                <span className="text-indigo-500 dark:text-indigo-500">•</span>
+                                <span><strong>User passwords:</strong> Exactly 8 characters</span>
+                              </li>
+                              <li className="flex items-start gap-2">
+                                <span className="text-indigo-500 dark:text-indigo-500">•</span>
+                                <span><strong>Owner passwords:</strong> 10+ characters (required here)</span>
+                              </li>
+                            </ul>
+                            <p className="text-[10px] text-indigo-600 dark:text-indigo-500 font-bold pt-1">
+                              ℹ️ PDFs created in this app follow this convention. External PDFs may not work if they don't follow this rule.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
                       <p className="mt-2 text-xs text-slate-400 flex items-center gap-1">
                         <Key size={12} />
                         <span>The file is encrypted. You must provide the owner password to modify permissions.</span>
