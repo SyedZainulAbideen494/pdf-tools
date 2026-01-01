@@ -8,12 +8,14 @@ pnpm-debug.log*
 lerna-debug.log*
 
 # Dependencies
-node_modules
+node_modules/
 
 # Build outputs
-dist
-dist-ssr
-*.local
+dist/
+dist-ssr/
+dev-dist/
+*-dist/
+*.tsbuildinfo
 
 # Environment variables
 .env
@@ -25,7 +27,7 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
@@ -35,16 +37,13 @@ dist-ssr
 
 # OS files
 Thumbs.db
-.DS_Store
 
-# TypeScript
-*.tsbuildinfo
+# AI/Agent logs
+.agent_logs/
+.agent/
 
 # Temporary files
 *.tmp
 *.temp
-.cache
-docker/public/PDF-Gator-Fav.png
-docker/public/PDF-Gator-Icon-v2.png
-docker/src/assets/PDF_Gator_New_Logo.svg
-docker/src/assets/gator.svg
+.cache/
+
