@@ -12,8 +12,9 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
-  ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
-  Shield, AlertTriangle, Info, Microscope, Zap, Bell
+  ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
+  Shield, AlertTriangle, Info, Microscope, Zap, Bell,
+  CaseSensitive, WholeWord, Regex, Ruler, Keyboard
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -61,6 +62,19 @@ interface TextAnnotation {
   borderColor?: string;
 }
 
+type MeasurementType = 'distance' | 'perimeter' | 'area';
+
+interface Measurement {
+  id: string;
+  pageIndex: number;
+  type: MeasurementType;
+  points: { pdfX: number, pdfY: number }[]; // In PDF points
+  label: string;
+  color: string;
+  unit: string;
+  scale: number; // Conversion factor from PDF points to units
+}
+
 interface PdfPageProps {
   page: any;
   scale: number;
@@ -75,7 +89,8 @@ interface PdfPageProps {
   onUpdatePending: (id: string, update: Partial<PendingSignature>) => void;
   onRemovePending: (id: string) => void;
   isReaderMode?: boolean;
-  searchResults?: { pageIndex: number, rects: { x: number, y: number, width: number, height: number }[] }[];
+  searchResults?: { pageIndex: number, rect: { x: number, y: number, width: number, height: number } }[];
+  currentMatchIndex?: number;
   // Text annotation props
   isTextMode?: boolean;
   textAnnotations?: TextAnnotation[];
@@ -88,13 +103,20 @@ interface PdfPageProps {
   onEditText?: (id: string | null) => void;
   pdfDoc?: any;
   isInverted?: boolean;
+  isMeasureMode?: boolean;
+  measurements?: Measurement[];
+  onAddMeasurement?: (m: Measurement) => void;
+  onRemoveMeasurement?: (id: string) => void;
+  measureType?: MeasurementType;
+  measureUnit?: 'in' | 'cm' | 'mm' | 'pt';
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   page, scale, rotation, pageIndex, isSigningMode, isNightMode, isGrayscale, signatureData, pendingSignatures = [],
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
   isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
-  pdfDoc, isInverted = false
+  pdfDoc, isInverted = false, currentMatchIndex,
+  isMeasureMode, measurements = [], onAddMeasurement, onRemoveMeasurement, measureType = 'distance', measureUnit = 'cm'
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,6 +130,39 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
   const [visualRotation, setVisualRotation] = useState(rotation);
+  const [currentMeasurePoints, setCurrentMeasurePoints] = useState<{ pdfX: number, pdfY: number }[]>([]);
+  const [measureMousePos, setMeasureMousePos] = useState<{ x: number, y: number } | null>(null);
+
+  const calculateMeasurement = (points: { pdfX: number, pdfY: number }[]) => {
+    if (points.length < 2) return "";
+
+    const ppu = measureUnit === 'cm' ? 28.3465 : (measureUnit === 'in' ? 72 : (measureUnit === 'mm' ? 2.83465 : 1));
+
+    if (measureType === 'distance') {
+      const p1 = points[0];
+      const p2 = points[points.length - 1];
+      const dist = Math.sqrt(Math.pow(p2.pdfX - p1.pdfX, 2) + Math.pow(p2.pdfY - p1.pdfY, 2));
+      return `${(dist / ppu).toFixed(2)} ${measureUnit}`;
+    } else if (measureType === 'perimeter') {
+      let total = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        total += Math.sqrt(Math.pow(points[i + 1].pdfX - points[i].pdfX, 2) + Math.pow(points[i + 1].pdfY - points[i].pdfY, 2));
+      }
+      return `${(total / ppu).toFixed(2)} ${measureUnit}`;
+    } else if (measureType === 'area') {
+      if (points.length < 3) return "";
+      let area = 0;
+      for (let i = 0; i < points.length; i++) {
+        const p1 = points[i];
+        const p2 = points[(i + 1) % points.length];
+        area += p1.pdfX * p2.pdfY - p2.pdfX * p1.pdfY;
+      }
+      area = Math.abs(area) / 2;
+      const areaUnit = measureUnit === 'pt' ? 'pt²' : `${measureUnit}²`;
+      return `${(area / (ppu * ppu)).toFixed(2)} ${areaUnit}`;
+    }
+    return "";
+  };
 
   useEffect(() => {
     // Calculate shortest path for rotation to avoid 360-degree snap-backs
@@ -316,8 +371,12 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     const viewport0 = page.getViewport({ scale, rotation: 0 });
     const [vx, vy] = viewport0.convertToViewportPoint(pdfX, pdfY);
 
-    if (isSigningMode || isTextMode) {
+    if (isSigningMode || isTextMode || isMeasureMode) {
       setMousePos({ x: vx, y: vy });
+    }
+
+    if (isMeasureMode) {
+      setMeasureMousePos({ x: pdfX, y: pdfY });
     }
 
     if (isResizing) {
@@ -376,6 +435,28 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     const y = e.clientY - rect.top;
     const viewport = page.getViewport({ scale, rotation });
     const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
+
+    if (isMeasureMode) {
+      if (e.detail === 2) { // Double click to finish
+        if (currentMeasurePoints.length >= (measureType === 'area' ? 3 : 2)) {
+          const m: Measurement = {
+            id: Math.random().toString(36).substr(2, 9),
+            pageIndex: pageIndex,
+            type: measureType as MeasurementType,
+            points: currentMeasurePoints,
+            label: calculateMeasurement(currentMeasurePoints),
+            color: '#6366f1',
+            unit: measureUnit,
+            scale: 1
+          };
+          onAddMeasurement?.(m);
+        }
+        setCurrentMeasurePoints([]);
+      } else {
+        setCurrentMeasurePoints([...currentMeasurePoints, { pdfX, pdfY } as any]);
+      }
+      return;
+    }
 
     onPageClick(pageIndex, pdfX, pdfY);
   };
@@ -481,15 +562,17 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
         {/* Search Highlights */}
         {
-          searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
-            res.rects.map((rect, j) => (
+          searchResults.map((res, i) => {
+            if (res.pageIndex !== pageIndex) return null;
+            const isActive = i === currentMatchIndex;
+            return (
               <div
-                key={`${i}-${j}`}
-                className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
-                style={getHighlightStyles(rect)}
+                key={i}
+                className={`absolute mix-blend-multiply pointer-events-none z-10 transition-colors duration-300 ${isActive ? 'bg-orange-500/60 ring-1 ring-orange-600' : 'bg-yellow-400/40'}`}
+                style={getHighlightStyles(res.rect)}
               />
-            ))
-          ))
+            );
+          })
         }
 
         {
@@ -676,7 +759,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
                     style={{ lineHeight: textAnn.lineHeight }}
                   >
-                    {textAnn.text || t('Start typing here...')}
+                    {textAnn.text || "Start typing here..."}
                   </div>
                 )}
                 {isSelected && (
@@ -706,6 +789,110 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             );
           })
         }
+
+        {/* Measurements Overlay */}
+        <svg
+          className="absolute inset-0 z-20 pointer-events-none"
+          style={{ width: '100%', height: '100%' }}
+        >
+          {measurements?.map((m) => {
+            const viewport = page.getViewport({ scale, rotation: 0 });
+            const vPoints = m.points.map(p => {
+              const [vx, vy] = viewport.convertToViewportPoint(p.pdfX, p.pdfY);
+              return { x: vx, y: vy };
+            });
+
+            return (
+              <g key={m.id}>
+                {m.type === 'distance' && vPoints.length >= 2 && (
+                  <>
+                    <line
+                      x1={vPoints[0].x} y1={vPoints[0].y}
+                      x2={vPoints[vPoints.length - 1].x} y2={vPoints[vPoints.length - 1].y}
+                      stroke={m.color} strokeWidth={2 * scale}
+                    />
+                    <circle cx={vPoints[0].x} cy={vPoints[0].y} r={4 * scale} fill={m.color} />
+                    <circle cx={vPoints[vPoints.length - 1].x} cy={vPoints[vPoints.length - 1].y} r={4 * scale} fill={m.color} />
+                  </>
+                )}
+                {(m.type === 'perimeter' || m.type === 'area') && vPoints.length >= 2 && (
+                  <path
+                    d={`M ${vPoints.map(p => `${p.x} ${p.y}`).join(' L ')} ${m.type === 'area' ? 'Z' : ''}`}
+                    stroke={m.color} strokeWidth={2 * scale}
+                    fill={m.type === 'area' ? `${m.color}33` : 'none'}
+                  />
+                )}
+                {vPoints.length >= 1 && (
+                  <foreignObject
+                    x={vPoints[vPoints.length - 1].x + 10}
+                    y={vPoints[vPoints.length - 1].y - 20}
+                    width="120" height="40"
+                    className="overflow-visible"
+                  >
+                    <div className="flex items-center gap-1">
+                      <div className="bg-slate-900/90 text-white text-[10px] px-2 py-0.5 rounded font-black whitespace-nowrap border border-white/20 shadow-xl">
+                        {m.label}
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveMeasurement?.(m.id);
+                        }}
+                        className="p-1 bg-rose-600 text-white rounded-full pointer-events-auto hover:bg-rose-700 transition-colors shadow-lg"
+                      >
+                        <Trash2 size={8} />
+                      </button>
+                    </div>
+                  </foreignObject>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Current Measurement Drawing */}
+          {isMeasureMode && currentMeasurePoints.length > 0 && (
+            <g>
+              {(() => {
+                const viewport = page.getViewport({ scale, rotation: 0 });
+                const vPoints = currentMeasurePoints.map(p => {
+                  const [vx, vy] = viewport.convertToViewportPoint(p.pdfX, p.pdfY);
+                  return { x: vx, y: vy };
+                });
+
+                let liveVPoint = null;
+                if (measureMousePos) {
+                  const [mvx, mvy] = viewport.convertToViewportPoint(measureMousePos.x, measureMousePos.y);
+                  liveVPoint = { x: mvx, y: mvy };
+                }
+
+                return (
+                  <>
+                    <path
+                      d={`M ${vPoints.map(p => `${p.x} ${p.y}`).join(' L ')} ${liveVPoint ? `L ${liveVPoint.x} ${liveVPoint.y}` : ''} ${measureType === 'area' && liveVPoint ? 'Z' : ''}`}
+                      stroke="#6366f1" strokeWidth={2 * scale}
+                      strokeDasharray="4,4"
+                      fill={measureType === 'area' ? '#6366f122' : 'none'}
+                    />
+                    {vPoints.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={3 * scale} fill="#6366f1" />)}
+                    {liveVPoint && <circle cx={liveVPoint.x} cy={liveVPoint.y} r={3 * scale} fill="#6366f1" />}
+
+                    {liveVPoint && (
+                      <foreignObject
+                        x={liveVPoint.x + 10}
+                        y={liveVPoint.y - 20}
+                        width="100" height="30"
+                      >
+                        <div className="bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded font-black whitespace-nowrap shadow-xl">
+                          {calculateMeasurement([...currentMeasurePoints, { pdfX: measureMousePos!.x, pdfY: measureMousePos!.y }])}
+                        </div>
+                      </foreignObject>
+                    )}
+                  </>
+                );
+              })()}
+            </g>
+          )}
+        </svg>
       </div>
 
 
@@ -1584,6 +1771,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse' | 'wipe' | 'door' | 'iris' | 'prism' | 'scatter' | 'ghost' | 'pixelate' | 'dissolve' | 'flash' | 'vortex' | 'ripple' | 'curtain' | 'unfold' | 'shrink' | 'expand' | 'swing' | 'wobble' | 'heartbeat' | 'jello' | 'tada'>('slide');
   const [preFullScreenScale, setPreFullScreenScale] = useState<number | null>(null);
 
+  const [presTimerSeconds, setPresTimerSeconds] = useState(5);
+  const [isPresTimerEnabled, setIsPresTimerEnabled] = useState(false);
+  const [presTimerMode, setPresTimerMode] = useState<'sequential' | 'random'>('sequential');
+
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordReason, setPasswordReason] = useState<'need_password' | 'wrong_password'>('need_password');
   const [pendingLoadArgs, setPendingLoadArgs] = useState<{ rawFile: File, meta: UploadedFile } | null>(null);
@@ -1858,6 +2049,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
   }, [readerMode, fullScreen, isGridView]);
 
+  const [isMeasureMode, setIsMeasureMode] = useState(false);
+  const [measureType, setMeasureType] = useState<'distance' | 'perimeter' | 'area'>('distance');
+  const [measureUnit, setMeasureUnit] = useState<'cm' | 'in' | 'mm' | 'pt'>('cm');
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+
+  const handleAddMeasurement = (m: Measurement) => {
+    setMeasurements([...measurements, m]);
+  };
+
+  const handleRemoveMeasurement = (id: string) => {
+    setMeasurements(measurements.filter(m => m.id !== id));
+  };
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
   const [displayedPage, setDisplayedPage] = useState(0);
@@ -1867,12 +2071,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{
     pageIndex: number,
-    textStr: string,
-    rects: { x: number, y: number, width: number, height: number }[]
+    rect: { x: number, y: number, width: number, height: number }
   }[]>([]);
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchBar, setShowSearchBar] = useState(false);
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [useRegex, setUseRegex] = useState(false);
 
   // Scroll Indicator
   const [isScrolling, setIsScrolling] = useState(false);
@@ -1913,6 +2119,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   // Full Screen Controls Visibility
   const [showControls, setShowControls] = useState(true);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [showZoomMenu, setShowZoomMenu] = useState(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Fullscreen Toolbar Position (draggable) - NOT persisted, resets to center
@@ -2002,6 +2210,33 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       setPresDirection('none');
     }, 800);
   }, [isPresTransitioning, currentPage, pages.length]);
+
+  // Presentation Auto-Advance Timer
+  useEffect(() => {
+    let interval: any;
+    if (isPresentationMode && isPresTimerEnabled && !isPresTransitioning) {
+      interval = setInterval(() => {
+        if (presTimerMode === 'random') {
+          let nextIdx = Math.floor(Math.random() * pages.length);
+          // Try not to pick the same page if there's more than one
+          if (pages.length > 1) {
+            while (nextIdx === currentPage) {
+              nextIdx = Math.floor(Math.random() * pages.length);
+            }
+          }
+          handlePresPageChange('next', nextIdx);
+        } else {
+          // If at the end, go back to start or stop
+          if (currentPage >= pages.length - 1) {
+            handlePresPageChange('next', 0); // Loop back to start
+          } else {
+            handlePresPageChange('next');
+          }
+        }
+      }, presTimerSeconds * 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isPresentationMode, isPresTimerEnabled, presTimerSeconds, presTimerMode, isPresTransitioning, currentPage, pages.length]);
 
 
 
@@ -2174,12 +2409,33 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
           setScale(Math.min(3, Math.max(0.2, targetScale)));
         }
-        lastAutoFitDocRef.current = pdfDoc;
       }
     }
   }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation]);
 
+  // Auto-fit when switching to Two-Page View (Columns = 2)
+  useEffect(() => {
+    if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+      const isRotated = (rotation / 90) % 2 !== 0;
+      const containerWidth = scrollContainerRef.current.clientWidth;
+      const containerHeight = scrollContainerRef.current.clientHeight;
 
+      const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+      const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+      const gap = 80;
+      // Add extra buffer for side padding and scrollbars
+      const w = containerWidth - 120 - (gap * (columns - 1));
+      const h = containerHeight - 100;
+
+      // Fit to facilitate 2 pages side-by-side
+      const targetScale = Math.min(
+        h / effectiveHeight,
+        (w / columns) / effectiveWidth
+      ) * 0.95; // 95% to ensure some margin
+
+      setScale(Math.min(3, Math.max(0.2, targetScale)));
+    }
+  }, [columns, pageDimensions, rotation]);
   // Auto-track current page on scroll
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -2217,6 +2473,61 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     container.addEventListener('scroll', handleScroll);
     return () => container.removeEventListener('scroll', handleScroll);
   }, [file, pages, readerMode]);
+
+  // Keyboard Shortcuts for Tools
+  useEffect(() => {
+    const handleToolShortcuts = (e: KeyboardEvent) => {
+      // Ignore if typing in input, UNLESS it is Escape key (to close search/modals)
+      if ((document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') && e.key !== 'Escape') {
+        return;
+      }
+
+      if (e.key === '?') {
+        setShowShortcutsHelp(true);
+      } else if (e.key === '+' || e.key === '=') {
+        setScale(s => Math.min(3, s + 0.1));
+      } else if (e.key === '-') {
+        setScale(s => Math.max(0.2, s - 0.1));
+      } else if (e.key === '0') {
+        // Reset to fit page
+        setScale(1.0);
+      } else if (e.key.toLowerCase() === 'r') {
+        // Rotate 90
+        setRotation(r => (r + 90) % 360);
+      } else if (e.code === 'KeyF') {
+        if (e.shiftKey) {
+          e.preventDefault();
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => console.error(err));
+          } else {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            }
+          }
+        } else if (e.ctrlKey || e.metaKey) {
+          // Ctrl+F - Force open search
+          e.preventDefault();
+          setShowSearchBar(true);
+        } else if (!e.altKey) {
+          // Plain F - Toggle search
+          e.preventDefault();
+          setShowSearchBar(prev => !prev);
+        }
+      } else if (e.key === 'Escape') {
+        if (showShortcutsHelp) setShowShortcutsHelp(false);
+        if (showSearchBar) {
+          setShowSearchBar(false);
+          // Defocus active element if it's an input (like the search bar)
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleToolShortcuts);
+    return () => window.removeEventListener('keydown', handleToolShortcuts);
+  }, [showShortcutsHelp, showSearchBar]);
 
   // Keyboard Navigation
   useEffect(() => {
@@ -2508,61 +2819,69 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setSearchResults([]);
     setCurrentResultIndex(0);
 
-    const matches: {
+    const allMatches: {
       pageIndex: number,
-      textStr: string,
-      rects: { x: number, y: number, width: number, height: number }[]
+      rect: { x: number, y: number, width: number, height: number }
     }[] = [];
+
+    let regex: RegExp;
+    try {
+      if (useRegex) {
+        regex = new RegExp(searchQuery, matchCase ? 'g' : 'gi');
+      } else {
+        const queryEscaped = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let pattern = queryEscaped;
+        if (wholeWord) {
+          pattern = `\\b${pattern}\\b`;
+        }
+        regex = new RegExp(pattern, matchCase ? 'g' : 'gi');
+      }
+    } catch (e) {
+      console.error("Invalid search pattern", e);
+      setIsSearching(false);
+      return;
+    }
 
     for (let i = 0; i < pages.length; i++) {
       const textContent = await pages[i].getTextContent();
-      const pageMatches: { x: number, y: number, width: number, height: number }[] = [];
-      let foundOnPage = false;
-      let combinedText = '';
 
       textContent.items.forEach((item: any) => {
         const str = item.str || '';
-        const query = searchQuery.toLowerCase();
-        const lowerStr = str.toLowerCase();
 
-        if (lowerStr.includes(query)) {
-          foundOnPage = true;
+        regex.lastIndex = 0;
+        let match;
 
-          let startIndex = 0;
-          while ((startIndex = lowerStr.indexOf(query, startIndex)) !== -1) {
-            // Proportional pinpointing
-            const textLen = str.length || 1;
-            const charWidth = item.width / textLen;
-            const matchWidth = query.length * charWidth;
-            const matchOffset = startIndex * charWidth;
+        while ((match = regex.exec(str)) !== null) {
+          const matchText = match[0];
+          const startIndex = match.index;
 
-            pageMatches.push({
+          const textLen = str.length || 1;
+          const charWidth = item.width / textLen;
+          const matchWidth = matchText.length * charWidth;
+          const matchOffset = startIndex * charWidth;
+
+          allMatches.push({
+            pageIndex: i,
+            rect: {
               x: item.transform[4] + matchOffset,
-              y: item.transform[5],
+              y: item.transform[5] - 1,
               width: matchWidth,
-              height: item.height || 12
-            });
+              height: (item.height || 12) + 2
+            }
+          });
 
-            startIndex += query.length;
+          if (match.index === regex.lastIndex) {
+            regex.lastIndex++;
           }
         }
-        combinedText += str + ' ';
       });
-
-      if (foundOnPage) {
-        matches.push({
-          pageIndex: i,
-          textStr: combinedText.trim(),
-          rects: pageMatches
-        });
-      }
     }
 
-    setSearchResults(matches);
+    setSearchResults(allMatches);
     setIsSearching(false);
 
-    if (matches.length > 0) {
-      scrollToPage(matches[0].pageIndex);
+    if (allMatches.length > 0) {
+      scrollToPage(allMatches[0].pageIndex);
     }
   };
 
@@ -2577,9 +2896,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const prevMatch = () => {
     if (searchResults.length === 0) return;
-    const nextIndex = (currentResultIndex - 1 + searchResults.length) % searchResults.length;
-    setCurrentResultIndex(nextIndex);
-    scrollToPage(searchResults[nextIndex].pageIndex);
+    const prevIndex = (currentResultIndex - 1 + searchResults.length) % searchResults.length;
+    setCurrentResultIndex(prevIndex);
+    scrollToPage(searchResults[prevIndex].pageIndex);
   };
 
   const initiateSigning = () => {
@@ -3219,8 +3538,22 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </button>
                 </div>
 
-                <div className="flex items-center px-2 min-w-[3.5rem] justify-center border-l border-slate-100 dark:border-slate-800 h-full">
-                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 tabular-nums">{Math.round(scale * 100)}%</span>
+                <div className="flex items-center border-l border-slate-100 dark:border-slate-800 h-full relative group">
+                  <select
+                    value={scale}
+                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    className="appearance-none bg-transparent pl-3 pr-8 py-1.5 text-[11px] font-black text-indigo-600 dark:text-indigo-400 focus:outline-none cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    {![0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0].includes(scale) && (
+                      <option value={scale}>{Math.round(scale * 100)}%</option>
+                    )}
+                    {[0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0].map(p => (
+                      <option key={p} value={p}>{Math.round(p * 100)}%</option>
+                    ))}
+                  </select>
+                  <div className="absolute right-2 pointer-events-none text-slate-400 group-hover:text-indigo-500 transition-colors">
+                    <ChevronDown size={12} />
+                  </div>
                 </div>
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
                 <button
@@ -3394,6 +3727,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <Moon size={18} />
                 </button>
+
+                <button
+                  onClick={() => setShowShortcutsHelp(true)}
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hover:text-indigo-600"
+                  title={t('Keyboard Shortcuts')}
+                >
+                  <Keyboard size={18} />
+                </button>
                 <button
                   onClick={() => setIsGrayscale(!isGrayscale)}
                   className={`p-2 rounded-lg transition-all ${isGrayscale ? 'bg-slate-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
@@ -3468,6 +3809,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Type size={16} />
                   <span className="hidden xl:inline">{t('Text')}</span>
                 </button>
+                <button
+                  onClick={() => setIsMeasureMode(!isMeasureMode)}
+                  title={t('Measurement Tools')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                >
+                  <Ruler size={16} />
+                  <span className="hidden xl:inline">{t('Measure')}</span>
+                </button>
               </div>
 
               {/* 6. Document Actions & Properties */}
@@ -3534,6 +3883,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               />
             )}
 
+            <MeasureControlsDialog
+              isMeasureMode={isMeasureMode}
+              setIsMeasureMode={setIsMeasureMode}
+              measureType={measureType}
+              setMeasureType={setMeasureType}
+              measureUnit={measureUnit}
+              setMeasureUnit={setMeasureUnit}
+              measurements={measurements}
+              setMeasurements={setMeasurements}
+              t={t}
+            />
+
 
 
           </div>
@@ -3593,13 +3954,48 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               placeholder={t('Find text...')}
               className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
             />
+            <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2 pr-1">
+              <button
+                onClick={() => setMatchCase(!matchCase)}
+                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${matchCase ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                title={t('Match Case')}
+              >
+                <CaseSensitive size={14} />
+              </button>
+              <button
+                onClick={() => setWholeWord(!wholeWord)}
+                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${wholeWord ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                title={t('Whole Word')}
+              >
+                <WholeWord size={14} />
+              </button>
+              <button
+                onClick={() => setUseRegex(!useRegex)}
+                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${useRegex ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                title={t('Regex Search')}
+              >
+                <Zap size={14} />
+              </button>
+            </div>
             {searchResults.length > 0 && (
               <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
-                <span className="text-[10px] font-black text-slate-400 px-2">
-                  {currentResultIndex + 1}/{searchResults.length}
+                <span className="text-[10px] font-black text-slate-400 px-2 tabular-nums">
+                  {currentResultIndex + 1} / {searchResults.length}
                 </span>
-                <button onClick={prevMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronLeft size={16} /></button>
-                <button onClick={nextMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronRight size={16} /></button>
+                <button
+                  onClick={prevMatch}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
+                  title={t('Find Previous')}
+                >
+                  <ChevronUp size={16} className="group-hover:-translate-y-0.5 transition-transform" />
+                </button>
+                <button
+                  onClick={nextMatch}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
+                  title={t('Find Next')}
+                >
+                  <ChevronDown size={16} className="group-hover:translate-y-0.5 transition-transform" />
+                </button>
               </div>
             )}
             <button
@@ -3927,6 +4323,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 editingTextId={editingTextId}
                                 onEditText={setEditingTextId}
                                 pdfDoc={pdfDoc}
+                                currentMatchIndex={currentResultIndex}
+                                isMeasureMode={isMeasureMode}
+                                measurements={measurements.filter(m => m.pageIndex === idx)}
+                                onAddMeasurement={handleAddMeasurement}
+                                onRemoveMeasurement={handleRemoveMeasurement}
+                                measureType={measureType}
+                                measureUnit={measureUnit}
                               />
                             </div>
                           ))}
@@ -3983,6 +4386,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           onEditText={setEditingTextId}
                           pdfDoc={pdfDoc}
                           isInverted={isInverted}
+                          currentMatchIndex={currentResultIndex}
+                          isMeasureMode={isMeasureMode}
+                          measurements={measurements.filter(m => m.pageIndex === idx)}
+                          onAddMeasurement={handleAddMeasurement}
+                          onRemoveMeasurement={handleRemoveMeasurement}
+                          measureType={measureType}
+                          measureUnit={measureUnit}
                         />
                       </div>
                     ))}
@@ -4018,7 +4428,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         isSigningMode={false}
                         isNightMode={isNightMode}
                         isGrayscale={isGrayscale}
-                        signatureData={[]}
+                        signatureData={null}
                         pendingSignatures={[]}
                         onPageClick={() => { }}
                         onUpdatePending={() => { }}
@@ -4214,7 +4624,91 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <RefreshCcw size={14} />
                 </button>
                 <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom In')}><ZoomIn size={16} /></button>
-                <span className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums">{Math.round(scale * 100)}%</span>
+
+                <div className="relative">
+                  <button
+                    onClick={() => setShowZoomMenu(!showZoomMenu)}
+                    className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums hover:bg-white/10 px-2 py-1 rounded transition-colors"
+                  >
+                    {Math.round(scale * 100)}%
+                  </button>
+
+                  {showZoomMenu && (
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-32 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden py-1 z-[60]">
+                      {[50, 75, 100, 125, 150, 200].map((zoom) => (
+                        <button
+                          key={zoom}
+                          onClick={() => {
+                            setScale(zoom / 100);
+                            setShowZoomMenu(false);
+                          }}
+                          className={`w-full px-4 py-2 text-left text-xs font-bold hover:bg-slate-700 transition-colors ${Math.round(scale * 100) === zoom ? 'text-indigo-400' : 'text-slate-300'}`}
+                        >
+                          {zoom}%
+                        </button>
+                      ))}
+                      <div className="h-px bg-slate-700 my-1" />
+                      <button
+                        onClick={() => {
+                          if (scrollContainerRef.current && pageDimensions.width > 0) {
+                            const isRotated = (rotation / 90) % 2 !== 0;
+                            const containerWidth = scrollContainerRef.current.clientWidth;
+                            const containerHeight = scrollContainerRef.current.clientHeight;
+                            const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                            const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                            const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+
+                            if (readerMode) {
+                              const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                              const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                              setScale(Math.min(3, Math.max(0.2, newScale)));
+                            } else {
+                              const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                              const gap = 80;
+                              const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                              setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                            }
+                          }
+                          setShowZoomMenu(false);
+                        }}
+                        className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                      >
+                        {t('Fit to Width')}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                            const isRotated = (rotation / 90) % 2 !== 0;
+                            const containerWidth = scrollContainerRef.current.clientWidth;
+                            const containerHeight = scrollContainerRef.current.clientHeight;
+
+                            if (readerMode) {
+                              // Same as fit width for reader mode basically, or fit height? 
+                              const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                              const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                              const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+                              const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                              const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                              setScale(Math.min(3, Math.max(0.2, Math.min(1.0, widthFitScale))));
+                            } else {
+                              const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                              const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                              const gap = 80;
+                              const h = containerHeight - 80;
+                              const w = containerWidth - 100 - (gap * (columns - 1));
+                              const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                              setScale(Math.min(3, Math.max(0.2, targetScale)));
+                            }
+                          }
+                          setShowZoomMenu(false);
+                        }}
+                        className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                      >
+                        {t('Fit to Page')}
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
                 <button
                   onClick={() => {
@@ -4413,7 +4907,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 </button>
                 <button
                   onClick={() => {
-                    setColumns(columns === 2 ? 1 : 2);
+                    const newColumns = columns === 2 ? 1 : 2;
+                    setColumns(newColumns);
                     setIsGridView(false);
                     setReaderMode(false);
                   }}
@@ -4976,6 +5471,43 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </button>
                 </div>
 
+                <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
+                  <button
+                    onClick={() => setIsPresTimerEnabled(!isPresTimerEnabled)}
+                    className={`p-2 rounded-full transition-all ${isPresTimerEnabled ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+                    title={isPresTimerEnabled ? t('Pause Auto-Advance') : t('Start Auto-Advance')}
+                  >
+                    {isPresTimerEnabled ? <Pause size={18} /> : <Play size={18} />}
+                  </button>
+                  {isPresTimerEnabled && (
+                    <>
+                      <div className="h-4 w-px bg-white/10 mx-1" />
+                      <button
+                        onClick={() => setPresTimerMode(presTimerMode === 'sequential' ? 'random' : 'sequential')}
+                        className={`p-2 rounded-full transition-all ${presTimerMode === 'random' ? 'text-indigo-400' : 'text-white/70'} hover:bg-white/10 hover:text-white`}
+                        title={presTimerMode === 'random' ? t('Switch to Sequential') : t('Switch to Random')}
+                      >
+                        {presTimerMode === 'random' ? <Dices size={18} /> : <Timer size={18} />}
+                      </button>
+                      <div className="h-4 w-px bg-white/10 mx-1" />
+                      <div className="flex items-center gap-1 select-none px-2 relative">
+                        <select
+                          value={presTimerSeconds}
+                          onChange={(e) => setPresTimerSeconds(parseInt(e.target.value))}
+                          className="bg-transparent text-white text-[11px] font-black outline-none cursor-pointer hover:text-indigo-400 transition-colors appearance-none pr-4"
+                        >
+                          {[2, 3, 5, 10, 15, 20, 30, 45, 60].map(s => (
+                            <option key={s} value={s} className="bg-slate-900">{s}s</option>
+                          ))}
+                        </select>
+                        <div className="absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
+                          <ChevronDown size={10} />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
                 <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-2 shadow-2xl pointer-events-auto">
                   <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-full">
                     <Zap size={14} className="text-indigo-400" />
@@ -5023,30 +5555,23 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     <StretchHorizontal size={18} />
                   </button>
                   <div className="h-4 w-px bg-white/10 mx-1" />
-                  <button
-                    onClick={() => setPresentationScale(p => Math.max(0.5, p - 0.1))}
-                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
-                  >
-                    <MinusIcon size={14} />
-                  </button>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="3"
-                    step="0.01"
-                    value={presentationScale}
-                    onChange={(e) => setPresentationScale(parseFloat(e.target.value))}
-                    className="w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-indigo-400"
-                  />
-                  <button
-                    onClick={() => setPresentationScale(p => Math.min(3, p + 0.1))}
-                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
-                  >
-                    <Plus size={14} />
-                  </button>
-                  <span className="text-[10px] font-black text-white/70 min-w-[3.5rem] text-center tabular-nums">
-                    {Math.round(presentationScale * 100)}%
-                  </span>
+                  <div className="relative flex items-center px-2 select-none">
+                    <select
+                      value={presentationScale}
+                      onChange={(e) => setPresentationScale(parseFloat(e.target.value))}
+                      className="bg-transparent text-[11px] font-black text-white/70 hover:text-white outline-none cursor-pointer appearance-none pr-4 transition-colors"
+                    >
+                      {![0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0].includes(presentationScale) && (
+                        <option value={presentationScale} className="bg-slate-900">{Math.round(presentationScale * 100)}%</option>
+                      )}
+                      {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0].map(p => (
+                        <option key={p} value={p} className="bg-slate-900">{Math.round(p * 100)}%</option>
+                      ))}
+                    </select>
+                    <div className="absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
+                      <ChevronDown size={10} />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
@@ -5230,13 +5755,84 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         )
       }
 
-      {showPasswordModal && (
-        <PasswordPromptModal
-          onConfirm={handlePasswordConfirm}
-          onCancel={handlePasswordCancel}
-          reason={passwordReason}
-        />
-      )}
+      {
+        showPasswordModal && (
+          <PasswordPromptModal
+            onConfirm={handlePasswordConfirm}
+            onCancel={handlePasswordCancel}
+            reason={passwordReason}
+          />
+        )
+      }
+
+      {
+        showShortcutsHelp && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200" onClick={() => setShowShortcutsHelp(false)}>
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+              <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 className="font-bold text-lg text-slate-800 dark:text-white flex items-center gap-2">
+                  <Keyboard className="text-indigo-500" size={20} />
+                  {t('Keyboard Shortcuts')}
+                </h3>
+                <button onClick={() => setShowShortcutsHelp(false)} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Zoom In</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">+</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Zoom Out</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">-</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Rotate</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">R</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Reset Zoom</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">0</kbd>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Next Page</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">→</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Prev Page</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">←</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Search</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Full Screen</span>
+                      <div className="flex gap-1">
+                        <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Shift</kbd>
+                        <span className="self-center">+</span>
+                        <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Close</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Esc</kbd>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800 text-center">
+                <p className="text-xs text-slate-400">Press <kbd className="font-mono font-bold bg-white dark:bg-slate-800 px-1 rounded shadow-sm border border-slate-200 dark:border-slate-700">?</kbd> to toggle this menu anytime</p>
+              </div>
+            </div>
+          </div>
+        )
+      }
     </div >
   );
 };
@@ -5615,5 +6211,130 @@ const TextControlsDialog = React.memo(({
 });
 
 TextControlsDialog.displayName = 'TextControlsDialog';
+
+const MeasureControlsDialog = ({
+  isMeasureMode, setIsMeasureMode, measureType, setMeasureType, measureUnit, setMeasureUnit, measurements, setMeasurements, t
+}: {
+  isMeasureMode: boolean; setIsMeasureMode: (v: boolean) => void;
+  measureType: MeasurementType; setMeasureType: (v: MeasurementType) => void;
+  measureUnit: 'cm' | 'in' | 'mm' | 'pt'; setMeasureUnit: (v: 'cm' | 'in' | 'mm' | 'pt') => void;
+  measurements: Measurement[]; setMeasurements: (m: Measurement[]) => void;
+  t: any;
+}) => {
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    let animationFrameId: number;
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        e.preventDefault();
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        animationFrameId = requestAnimationFrame(() => {
+          setPosition({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+        });
+      }
+    };
+    const handleMouseUp = () => setIsDragging(false);
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, dragStart]);
+
+  if (!isMeasureMode) return null;
+
+  return (
+    <div
+      className="absolute bg-white dark:bg-slate-800 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.15)] border border-slate-200 dark:border-slate-700 z-[100] w-72 animate-in fade-in zoom-in duration-200 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95 overflow-hidden will-change-transform"
+      style={{
+        top: '90px',
+        right: '320px', // Offset from TextControls if both are open
+        transform: `translate(${position.x}px, ${position.y}px)`,
+      }}
+    >
+      <div
+        className="flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-700 cursor-move bg-slate-50/50 dark:bg-slate-900/20 select-none"
+        onMouseDown={(e) => {
+          setIsDragging(true);
+          setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg flex items-center justify-center text-emerald-600">
+            <Ruler size={16} />
+          </div>
+          <h3 className="font-bold text-xs text-slate-800 dark:text-white uppercase tracking-tighter italic">
+            {t('Measure Controls')}
+          </h3>
+        </div>
+        <button
+          onClick={() => setIsMeasureMode(false)}
+          className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-400"
+        >
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="p-4 space-y-4">
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Measurement Type')}</label>
+          <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-900/50 p-1 rounded-xl">
+            {(['distance', 'perimeter', 'area'] as const).map((type) => (
+              <button
+                key={type}
+                onClick={() => setMeasureType(type)}
+                className={`py-2 rounded-lg text-[10px] font-black uppercase transition-all flex flex-col items-center gap-1 ${measureType === type ? 'bg-white dark:bg-slate-700 text-emerald-600 shadow-sm' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'}`}
+              >
+                {type === 'distance' && <Move size={14} />}
+                {type === 'perimeter' && <RefreshCw size={14} />}
+                {type === 'area' && <Maximize size={14} />}
+                {t(type)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Units')}</label>
+          <div className="grid grid-cols-4 gap-1">
+            {(['cm', 'in', 'mm', 'pt'] as const).map((u) => (
+              <button
+                key={u}
+                onClick={() => setMeasureUnit(u)}
+                className={`py-1.5 rounded-lg border text-[11px] font-bold transition-all ${measureUnit === u ? 'bg-emerald-600 border-emerald-600 text-white shadow-md' : 'bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100'}`}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-700">
+          <button
+            onClick={() => setMeasurements([])}
+            className="w-full py-2 bg-rose-50 text-rose-600 dark:bg-rose-900/10 dark:text-rose-400 rounded-lg font-bold uppercase tracking-widest text-[9px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-1.5 border border-rose-100 dark:border-rose-900/20"
+          >
+            <Trash2 size={14} />
+            {t('Clear All Measurements')}
+          </button>
+        </div>
+
+        <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-900/30">
+          <p className="text-[10px] text-indigo-700 dark:text-indigo-300 leading-relaxed font-medium">
+            <Sparkles size={12} className="inline mr-1 mb-0.5" />
+            <strong>{t('How to use')}:</strong> {t('Click to add points. Double-click to complete. Measurements are calculated in PDF units (1pt = 1/72 inch).')}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default ViewerTool;
