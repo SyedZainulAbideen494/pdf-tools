@@ -7,7 +7,7 @@ import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
   Trash2, Loader2, Maximize, Minimize, Maximize2, Minimize2, Columns, FileText,
   Search, List, ChevronLeft, ChevronRight, PenTool, Download,
-  Check, X, Eye, EyeOff, Moon, ExternalLink, Brush, Layout, LayoutGrid, Sparkles,
+  Check, X, Eye, EyeOff, Moon, Sun, ExternalLink, Brush, Layout, LayoutGrid, Sparkles,
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../hooks/useTheme';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { PasswordPromptModal } from '../PasswordPromptModal';
@@ -1761,6 +1762,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [isGridView, setIsGridView] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [gridThumbnailSize, setGridThumbnailSize] = useState(200);
+  const { theme, toggleTheme } = useTheme();
   const [isNightMode, setIsNightMode] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
   const [isSplitView, setIsSplitView] = useState(false);
@@ -2141,6 +2143,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [toolbarPosition, setToolbarPosition] = useState({ x: 0, y: 0 });
   const [isDraggingToolbar, setIsDraggingToolbar] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  const [isToolbarMinified, setIsToolbarMinified] = useState(false);
 
   // Toolbar Color - Load from localStorage
   const [toolbarColor, setToolbarColor] = useState(() => {
@@ -4630,358 +4634,444 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   {toolbarOrientation === 'horizontal' ? <ArrowUpDown size={14} /> : <ArrowLeftRight size={14} />}
                 </button>
-              </div>
-
-              {/* Color Picker */}
-              <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-4 flex-row' : 'border-b border-white/20 pb-4 w-full flex-col'
-                }`}>
-                <div className="relative group">
-                  <input
-                    type="color"
-                    value={toolbarColor}
-                    onChange={(e) => setToolbarColor(e.target.value)}
-                    className="w-8 h-8 rounded-lg cursor-pointer border-2 border-white/20 hover:border-white/40 transition-all"
-                    title={t('Toolbar Color')}
-                    onClick={(e) => e.stopPropagation()}
-                    onMouseDown={(e) => e.stopPropagation()}
-                  />
-                </div>
-                {/* Quick Color Presets */}
-                <div className={`flex gap-1 ${toolbarOrientation === 'vertical' ? 'flex-wrap justify-center' : ''}`}>
-                  {['#1e293b', '#7c3aed', '#dc2626', '#059669', '#ea580c', '#0891b2'].map((color) => (
-                    <button
-                      key={color}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setToolbarColor(color);
-                      }}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      className="w-5 h-5 rounded-full border-2 border-white/20 hover:border-white/60 hover:scale-110 transition-all"
-                      style={{ backgroundColor: color }}
-                      title={color}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Zoom Controls */}
-              <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
-                }`}>
-                <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom Out')}><ZoomOut size={16} /></button>
                 <button
-                  onClick={() => setScale(1.0)}
-                  className="hover:text-indigo-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/10"
-                  title={t('Reset Zoom (100%)')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsToolbarMinified(!isToolbarMinified);
+                  }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className={`p-1.5 hover:bg-white/10 rounded-lg transition-all ${isToolbarMinified ? 'text-indigo-400 bg-white/5' : 'hover:text-white'}`}
+                  title={isToolbarMinified ? t('Expand Toolbar') : t('Minify Toolbar')}
                 >
-                  <RefreshCcw size={14} />
+                  {isToolbarMinified ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
                 </button>
-                <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom In')}><ZoomIn size={16} /></button>
+                <div className="w-[1px] h-3 bg-white/20 mx-0.5"></div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleTheme();
+                  }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className="p-1.5 hover:bg-white/10 rounded-lg transition-all hover:text-white"
+                  title={theme === 'light' ? t('Switch to Night Mode') : t('Switch to Light Mode')}
+                >
+                  {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+                </button>
+              </div>
 
-                <div className="relative">
-                  <button
-                    onClick={() => setShowZoomMenu(!showZoomMenu)}
-                    className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums hover:bg-white/10 px-2 py-1 rounded transition-colors"
-                  >
-                    {Math.round(scale * 100)}%
-                  </button>
+              {!isToolbarMinified && (
+                <>
 
-                  {showZoomMenu && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-32 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden py-1 z-[60]">
-                      {[50, 75, 100, 125, 150, 200].map((zoom) => (
+                  {/* Color Picker */}
+                  <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-4 flex-row' : 'border-b border-white/20 pb-4 w-full flex-col'
+                    }`}>
+                    <div className="relative group">
+                      <input
+                        type="color"
+                        value={toolbarColor}
+                        onChange={(e) => setToolbarColor(e.target.value)}
+                        className="w-8 h-8 rounded-lg cursor-pointer border-2 border-white/20 hover:border-white/40 transition-all"
+                        title={t('Toolbar Color')}
+                        onClick={(e) => e.stopPropagation()}
+                        onMouseDown={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                    {/* Quick Color Presets */}
+                    <div className={`flex gap-1 ${toolbarOrientation === 'vertical' ? 'flex-wrap justify-center' : ''}`}>
+                      {['#1e293b', '#7c3aed', '#dc2626', '#059669', '#ea580c', '#0891b2'].map((color) => (
                         <button
-                          key={zoom}
-                          onClick={() => {
-                            setScale(zoom / 100);
-                            setShowZoomMenu(false);
+                          key={color}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setToolbarColor(color);
                           }}
-                          className={`w-full px-4 py-2 text-left text-xs font-bold hover:bg-slate-700 transition-colors ${Math.round(scale * 100) === zoom ? 'text-indigo-400' : 'text-slate-300'}`}
-                        >
-                          {zoom}%
-                        </button>
+                          onMouseDown={(e) => e.stopPropagation()}
+                          className="w-5 h-5 rounded-full border-2 border-white/20 hover:border-white/60 hover:scale-110 transition-all"
+                          style={{ backgroundColor: color }}
+                          title={color}
+                        />
                       ))}
-                      <div className="h-px bg-slate-700 my-1" />
+                    </div>
+                  </div>
+
+                  {/* Zoom Controls */}
+                  <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
+                    }`}>
+                    <button onClick={() => setScale(s => Math.max(0.2, s - 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom Out')}><ZoomOut size={16} /></button>
+                    <button
+                      onClick={() => setScale(1.0)}
+                      className="hover:text-indigo-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/10"
+                      title={t('Reset Zoom (100%)')}
+                    >
+                      <RefreshCcw size={14} />
+                    </button>
+                    <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom In')}><ZoomIn size={16} /></button>
+
+                    <div className="relative">
                       <button
-                        onClick={() => {
-                          if (scrollContainerRef.current && pageDimensions.width > 0) {
-                            const isRotated = (rotation / 90) % 2 !== 0;
-                            const containerWidth = scrollContainerRef.current.clientWidth;
-                            const containerHeight = scrollContainerRef.current.clientHeight;
+                        onClick={() => setShowZoomMenu(!showZoomMenu)}
+                        className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums hover:bg-white/10 px-2 py-1 rounded transition-colors"
+                      >
+                        {Math.round(scale * 100)}%
+                      </button>
+
+                      {showZoomMenu && (
+                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-32 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden py-1 z-[60]">
+                          {[50, 75, 100, 125, 150, 200].map((zoom) => (
+                            <button
+                              key={zoom}
+                              onClick={() => {
+                                setScale(zoom / 100);
+                                setShowZoomMenu(false);
+                              }}
+                              className={`w-full px-4 py-2 text-left text-xs font-bold hover:bg-slate-700 transition-colors ${Math.round(scale * 100) === zoom ? 'text-indigo-400' : 'text-slate-300'}`}
+                            >
+                              {zoom}%
+                            </button>
+                          ))}
+                          <div className="h-px bg-slate-700 my-1" />
+                          <button
+                            onClick={() => {
+                              if (scrollContainerRef.current && pageDimensions.width > 0) {
+                                const isRotated = (rotation / 90) % 2 !== 0;
+                                const containerWidth = scrollContainerRef.current.clientWidth;
+                                const containerHeight = scrollContainerRef.current.clientHeight;
+                                const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                                const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                                const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+
+                                if (readerMode) {
+                                  const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                                  const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                                  setScale(Math.min(3, Math.max(0.2, newScale)));
+                                } else {
+                                  const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                                  const gap = 80;
+                                  const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                                  setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                                }
+                              }
+                              setShowZoomMenu(false);
+                            }}
+                            className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                          >
+                            {t('Fit to Width')}
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                                const isRotated = (rotation / 90) % 2 !== 0;
+                                const containerWidth = scrollContainerRef.current.clientWidth;
+                                const containerHeight = scrollContainerRef.current.clientHeight;
+
+                                if (readerMode) {
+                                  // Same as fit width for reader mode basically, or fit height? 
+                                  const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                                  const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                                  const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+                                  const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                                  const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                                  setScale(Math.min(3, Math.max(0.2, Math.min(1.0, widthFitScale))));
+                                } else {
+                                  const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                                  const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                                  const gap = 80;
+                                  const h = containerHeight - 80;
+                                  const w = containerWidth - 100 - (gap * (columns - 1));
+                                  const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                                  setScale(Math.min(3, Math.max(0.2, targetScale)));
+                                }
+                              }
+                              setShowZoomMenu(false);
+                            }}
+                            className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                          >
+                            {t('Fit to Page')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
+                    <button
+                      onClick={() => {
+                        if (scrollContainerRef.current && pageDimensions.width > 0) {
+                          const isRotated = (rotation / 90) % 2 !== 0;
+                          const containerWidth = scrollContainerRef.current.clientWidth;
+                          const containerHeight = scrollContainerRef.current.clientHeight;
+
+                          if (readerMode) {
                             const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
                             const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                            const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+                            const verticalPadding = fullScreen ? 20 : 60;
+                            const availableHeight = containerHeight - verticalPadding;
+                            const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                            const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                            setScale(Math.min(3, Math.max(0.2, newScale)));
+                          } else {
+                            const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                            const gap = 80;
+                            const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                            setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                          }
+                        }
+                      }}
+                      className="hover:text-indigo-400 transition-colors"
+                      title={t('Fit to Width')}
+                    >
+                      <StretchHorizontal size={20} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                          const isRotated = (rotation / 90) % 2 !== 0;
+                          const containerWidth = scrollContainerRef.current.clientWidth;
+                          const containerHeight = scrollContainerRef.current.clientHeight;
 
-                            if (readerMode) {
-                              const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                              const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                              setScale(Math.min(3, Math.max(0.2, newScale)));
+                          if (readerMode) {
+                            const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                            const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                            const verticalPadding = fullScreen ? 20 : 60;
+                            const availableHeight = containerHeight - verticalPadding;
+                            const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                            const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                            const newScale = Math.min(1.0, widthFitScale);
+                            setScale(Math.min(3, Math.max(0.2, newScale)));
+                          } else {
+                            const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                            const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                            const gap = 80;
+                            const h = containerHeight - 80;
+                            const w = containerWidth - 100 - (gap * (columns - 1));
+                            const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                            setScale(Math.min(3, Math.max(0.2, targetScale)));
+                          }
+                        }
+                      }}
+                      className="hover:text-indigo-400 transition-colors"
+                      title={t('Fit to Page')}
+                    >
+                      <Scan size={20} />
+                    </button>
+                  </div>
+
+                  <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center'
+                    }`}>
+                    <button
+                      onClick={() => setIsPresentationMode(true)}
+                      className="p-2 hover:bg-white/10 rounded-lg transition-all"
+                      title={`${t('Presentation Mode')}: ${t('Presentation Mode Desc')}`}
+                    >
+                      <Presentation size={18} />
+                    </button>
+                    <button
+                      onClick={() => setIsSplitView(!isSplitView)}
+                      className={`p-2 rounded-lg transition-all ${isSplitView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                      title={`${t('Split View')}: ${t('Split View Desc')}`}
+                    >
+                      <Split size={18} />
+                    </button>
+                    <button
+                      onClick={() => setIsNightMode(!isNightMode)}
+                      className={`p-2 rounded-lg transition-all ${isNightMode ? 'bg-amber-500 text-white shadow-md' : 'hover:bg-white/10'}`}
+                      title={t('Night Mode')}
+                    >
+                      <Moon size={18} />
+                    </button>
+                    <button
+                      onClick={() => setIsGrayscale(!isGrayscale)}
+                      className={`p-2 rounded-lg transition-all ${isGrayscale ? 'bg-slate-500 text-white' : 'hover:bg-white/10'}`}
+                      title={t('Black & White')}
+                    >
+                      <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
+                    </button>
+                    <button
+                      onClick={() => setIsInverted(!isInverted)}
+                      className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-white text-slate-900' : 'hover:bg-white/10'}`}
+                      title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
+                    >
+                      <Contrast size={18} />
+                    </button>
+                  </div>
+
+                  {/* Main Tools */}
+                  <div className={`flex items-center gap-2 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center flex-wrap'
+                    }`}>
+                    <button
+                      onClick={() => {
+                        if (!isDocumentProtected) {
+                          initiateSigning();
+                          setIsPanMode(false);
+                          setIsTextMode(false);
+                          setIsMeasureMode(false);
+                        }
+                      }}
+                      disabled={isDocumentProtected}
+                      className={`p-2 rounded-lg transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'hover:bg-white/10'}`}
+                      title={t('Sign')}
+                    >
+                      <PenTool size={18} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (!isDocumentProtected) {
+                          setIsTextMode(!isTextMode);
+                          setIsPanMode(false);
+                          setIsSigningMode(false);
+                          setIsMeasureMode(false);
+                        }
+                      }}
+                      disabled={isDocumentProtected}
+                      className={`p-2 rounded-lg transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-white/10'}`}
+                      title={t('Text')}
+                    >
+                      <Type size={18} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsMeasureMode(!isMeasureMode);
+                        setIsPanMode(false);
+                        setIsSigningMode(false);
+                        setIsTextMode(false);
+                      }}
+                      className={`p-2 rounded-lg transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'hover:bg-white/10'}`}
+                      title={t('Measure')}
+                    >
+                      <Ruler size={18} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsPanMode(!isPanMode);
+                        setIsMeasureMode(false);
+                        setIsSigningMode(false);
+                        setIsTextMode(false);
+                      }}
+                      className={`p-2 rounded-lg transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg' : 'hover:bg-white/10'}`}
+                      title={t('Pan Tool')}
+                    >
+                      <Hand size={18} />
+                    </button>
+                  </div>
+
+                  {/* Page Status */}
+                  <div className={`font-mono text-sm whitespace-nowrap flex items-center gap-1 ${toolbarOrientation === 'vertical' ? 'border-b border-white/20 pb-4 w-full justify-center' : ''
+                    }`}>
+                    <button
+                      disabled={currentPage <= 0}
+                      onClick={() => scrollToPage(Math.max(0, currentPage - 1))}
+                      className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all"
+                      title={t('Previous Page')}
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <div className="flex items-center">
+                      <span className="text-white/50 mr-2">{t('Page')}</span>
+                      <input
+                        type="text"
+                        value={pageInput}
+                        onChange={(e) => setPageInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const pageNum = parseInt(pageInput);
+                            if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pages.length) {
+                              scrollToPage(pageNum - 1);
+                              (e.target as HTMLInputElement).blur();
                             } else {
-                              const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                              const gap = 80;
-                              const availableWidth = containerWidth - 100 - (gap * (columns - 1));
-                              setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                              setPageInput((currentPage + 1).toString());
                             }
                           }
-                          setShowZoomMenu(false);
                         }}
-                        className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
-                      >
-                        {t('Fit to Width')}
-                      </button>
+                        onBlur={() => setPageInput((currentPage + 1).toString())}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onFocus={(e) => e.target.select()}
+                        className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-mono font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 hover:bg-white/20 hover:border-white/40 transition-all tabular-nums cursor-text"
+                      />
+                      <span className="text-white/30 mx-2">/</span>
+                      <span className="text-white/50 tabular-nums">{pages.length}</span>
+                    </div>
+                    <button
+                      disabled={currentPage >= pages.length - 1}
+                      onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + 1))}
+                      className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all"
+                      title={t('Next Page')}
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+
+                  {/* View Mode Controls */}
+                  <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'border-b border-white/20 pb-4 w-full justify-center'
+                    }`}>
+                    <div className={`flex items-center gap-1 ${isGridView ? 'bg-white/10 p-1 rounded-xl' : ''}`}>
                       <button
                         onClick={() => {
-                          if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                            const isRotated = (rotation / 90) % 2 !== 0;
-                            const containerWidth = scrollContainerRef.current.clientWidth;
-                            const containerHeight = scrollContainerRef.current.clientHeight;
-
-                            if (readerMode) {
-                              // Same as fit width for reader mode basically, or fit height? 
-                              const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                              const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                              const availableHeight = containerHeight - (fullScreen ? 20 : 60);
-                              const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                              const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                              setScale(Math.min(3, Math.max(0.2, Math.min(1.0, widthFitScale))));
-                            } else {
-                              const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                              const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
-                              const gap = 80;
-                              const h = containerHeight - 80;
-                              const w = containerWidth - 100 - (gap * (columns - 1));
-                              const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
-                              setScale(Math.min(3, Math.max(0.2, targetScale)));
-                            }
+                          setIsGridView(!isGridView);
+                          if (!isGridView) {
+                            setReaderMode(false);
+                            setIsSidebarOpen(false);
                           }
-                          setShowZoomMenu(false);
                         }}
-                        className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                        title={t('Thumbnail Grid Mode')}
                       >
-                        {t('Fit to Page')}
+                        <LayoutGrid size={18} />
+                        <span className="text-xs font-bold hidden lg:inline">{t('Grid')}</span>
                       </button>
+                      {isGridView && (
+                        <div className="flex items-center gap-1 pl-1 border-l border-white/20">
+                          <button
+                            onClick={() => setGridThumbnailSize(s => Math.max(100, s - 50))}
+                            className="p-1.5 hover:bg-white/20 rounded-lg transition-all"
+                            title={t('Zoom Out Thumbnails')}
+                          >
+                            <MinusIcon size={14} />
+                          </button>
+                          <button
+                            onClick={() => setGridThumbnailSize(s => Math.min(500, s + 50))}
+                            className="p-1.5 hover:bg-white/20 rounded-lg transition-all"
+                            title={t('Zoom In Thumbnails')}
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-                <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
-                <button
-                  onClick={() => {
-                    if (scrollContainerRef.current && pageDimensions.width > 0) {
-                      const isRotated = (rotation / 90) % 2 !== 0;
-                      const containerWidth = scrollContainerRef.current.clientWidth;
-                      const containerHeight = scrollContainerRef.current.clientHeight;
-
-                      if (readerMode) {
-                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                        const verticalPadding = fullScreen ? 20 : 60;
-                        const availableHeight = containerHeight - verticalPadding;
-                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                        const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                        setScale(Math.min(3, Math.max(0.2, newScale)));
-                      } else {
-                        const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                        const gap = 80;
-                        const availableWidth = containerWidth - 100 - (gap * (columns - 1));
-                        setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
-                      }
-                    }
-                  }}
-                  className="hover:text-indigo-400 transition-colors"
-                  title={t('Fit to Width')}
-                >
-                  <StretchHorizontal size={20} />
-                </button>
-                <button
-                  onClick={() => {
-                    if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                      const isRotated = (rotation / 90) % 2 !== 0;
-                      const containerWidth = scrollContainerRef.current.clientWidth;
-                      const containerHeight = scrollContainerRef.current.clientHeight;
-
-                      if (readerMode) {
-                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                        const verticalPadding = fullScreen ? 20 : 60;
-                        const availableHeight = containerHeight - verticalPadding;
-                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                        const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                        const newScale = Math.min(1.0, widthFitScale);
-                        setScale(Math.min(3, Math.max(0.2, newScale)));
-                      } else {
-                        const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                        const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
-                        const gap = 80;
-                        const h = containerHeight - 80;
-                        const w = containerWidth - 100 - (gap * (columns - 1));
-                        const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
-                        setScale(Math.min(3, Math.max(0.2, targetScale)));
-                      }
-                    }
-                  }}
-                  className="hover:text-indigo-400 transition-colors"
-                  title={t('Fit to Page')}
-                >
-                  <Scan size={20} />
-                </button>
-              </div>
-
-              <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-r border-white/20 pr-6' : 'border-b border-white/20 pb-4 w-full justify-center'
-                }`}>
-                <button
-                  onClick={() => setIsPresentationMode(true)}
-                  className="p-2 hover:bg-white/10 rounded-lg transition-all"
-                  title={`${t('Presentation Mode')}: ${t('Presentation Mode Desc')}`}
-                >
-                  <Presentation size={18} />
-                </button>
-                <button
-                  onClick={() => setIsSplitView(!isSplitView)}
-                  className={`p-2 rounded-lg transition-all ${isSplitView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
-                  title={`${t('Split View')}: ${t('Split View Desc')}`}
-                >
-                  <Split size={18} />
-                </button>
-                <button
-                  onClick={() => setIsNightMode(!isNightMode)}
-                  className={`p-2 rounded-lg transition-all ${isNightMode ? 'bg-amber-500 text-white' : 'hover:bg-white/10'}`}
-                  title={t('Night Mode')}
-                >
-                  <Moon size={18} />
-                </button>
-                <button
-                  onClick={() => setIsGrayscale(!isGrayscale)}
-                  className={`p-2 rounded-lg transition-all ${isGrayscale ? 'bg-slate-500 text-white' : 'hover:bg-white/10'}`}
-                  title={t('Black & White')}
-                >
-                  <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
-                </button>
-                <button
-                  onClick={() => setIsInverted(!isInverted)}
-                  className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-white text-slate-900' : 'hover:bg-white/10'}`}
-                  title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
-                >
-                  <Contrast size={18} />
-                </button>
-              </div>
-
-              {/* Page Status */}
-              <div className={`font-mono text-sm whitespace-nowrap flex items-center gap-1 ${toolbarOrientation === 'vertical' ? 'border-b border-white/20 pb-4 w-full justify-center' : ''
-                }`}>
-                <button
-                  disabled={currentPage <= 0}
-                  onClick={() => scrollToPage(Math.max(0, currentPage - 1))}
-                  className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all"
-                  title={t('Previous Page')}
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <div className="flex items-center">
-                  <span className="text-white/50 mr-2">{t('Page')}</span>
-                  <input
-                    type="text"
-                    value={pageInput}
-                    onChange={(e) => setPageInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        const pageNum = parseInt(pageInput);
-                        if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pages.length) {
-                          scrollToPage(pageNum - 1);
-                          (e.target as HTMLInputElement).blur();
-                        } else {
-                          setPageInput((currentPage + 1).toString());
-                        }
-                      }
-                    }}
-                    onBlur={() => setPageInput((currentPage + 1).toString())}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onFocus={(e) => e.target.select()}
-                    className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-mono font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 hover:bg-white/20 hover:border-white/40 transition-all tabular-nums cursor-text"
-                  />
-                  <span className="text-white/30 mx-2">/</span>
-                  <span className="text-white/50 tabular-nums">{pages.length}</span>
-                </div>
-                <button
-                  disabled={currentPage >= pages.length - 1}
-                  onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + 1))}
-                  className="p-1.5 hover:bg-white/10 rounded-lg disabled:opacity-30 transition-all"
-                  title={t('Next Page')}
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-
-              {/* View Mode Controls */}
-              <div className={`flex items-center gap-3 ${toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'border-b border-white/20 pb-4 w-full justify-center'
-                }`}>
-                <div className={`flex items-center gap-1 ${isGridView ? 'bg-white/10 p-1 rounded-xl' : ''}`}>
-                  <button
-                    onClick={() => {
-                      setIsGridView(!isGridView);
-                      if (!isGridView) {
+                    <button
+                      onClick={() => {
+                        setReaderMode(!readerMode);
+                        if (!readerMode) setIsGridView(false);
+                      }}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                      title={t('Reader Mode (Book View)')}
+                    >
+                      <BookOpen size={18} />
+                      <span className="text-xs font-bold hidden lg:inline">{t('Book')}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const newColumns = columns === 2 ? 1 : 2;
+                        setColumns(newColumns);
+                        setIsGridView(false);
                         setReaderMode(false);
-                        setIsSidebarOpen(false);
-                      }
-                    }}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
-                    title={t('Thumbnail Grid Mode')}
-                  >
-                    <LayoutGrid size={18} />
-                    <span className="text-xs font-bold hidden lg:inline">{t('Grid')}</span>
-                  </button>
-                  {isGridView && (
-                    <div className="flex items-center gap-1 pl-1 border-l border-white/20">
-                      <button
-                        onClick={() => setGridThumbnailSize(s => Math.max(100, s - 50))}
-                        className="p-1.5 hover:bg-white/20 rounded-lg transition-all"
-                        title={t('Zoom Out Thumbnails')}
-                      >
-                        <MinusIcon size={14} />
-                      </button>
-                      <button
-                        onClick={() => setGridThumbnailSize(s => Math.min(500, s + 50))}
-                        className="p-1.5 hover:bg-white/20 rounded-lg transition-all"
-                        title={t('Zoom In Thumbnails')}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <button
-                  onClick={() => {
-                    setReaderMode(!readerMode);
-                    if (!readerMode) setIsGridView(false);
-                  }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
-                  title={t('Reader Mode (Book View)')}
-                >
-                  <BookOpen size={18} />
-                  <span className="text-xs font-bold hidden lg:inline">{t('Book')}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    const newColumns = columns === 2 ? 1 : 2;
-                    setColumns(newColumns);
-                    setIsGridView(false);
-                    setReaderMode(false);
-                  }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${columns === 2 && !isGridView && !readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
-                  title={t('Two Page View')}
-                >
-                  <Layout size={18} />
-                  <span className="text-xs font-bold hidden lg:inline">{columns === 2 ? '2' : '1'}</span>
-                </button>
-              </div>
+                      }}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${columns === 2 && !isGridView && !readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
+                      title={t('Two Page View')}
+                    >
+                      <Layout size={18} />
+                      <span className="text-xs font-bold hidden lg:inline">{columns === 2 ? '2' : '1'}</span>
+                    </button>
+                  </div>
 
-              {/* Exit */}
-              <div className={toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'w-full flex justify-center'}>
-                <button
-                  onClick={toggleFullScreen}
-                  className="flex items-center gap-2 hover:text-rose-400 transition-colors group"
-                >
-                  <Minimize2 size={20} className="group-hover:scale-90 transition-transform" />
-                  <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Exit</span>
-                </button>
-              </div>
+                  <div className={toolbarOrientation === 'horizontal' ? 'border-l border-white/20 pl-6' : 'w-full flex justify-center'}>
+                    <button
+                      onClick={toggleFullScreen}
+                      className="flex items-center gap-2 hover:text-rose-400 transition-colors group"
+                    >
+                      <Minimize2 size={20} className="group-hover:scale-90 transition-transform" />
+                      <span className="text-xs font-bold uppercase tracking-wider hidden sm:inline">Exit</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )
