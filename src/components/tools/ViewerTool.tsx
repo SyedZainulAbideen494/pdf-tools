@@ -14,7 +14,7 @@ import {
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
   Shield, AlertTriangle, Info, Microscope, Zap, Bell,
-  CaseSensitive, WholeWord, Regex, Ruler, Keyboard
+  CaseSensitive, WholeWord, Regex, Ruler, Keyboard, Hand
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1783,6 +1783,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showMetadata, setShowMetadata] = useState(false);
   const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
+
+  // Pan Tool State (Ref-based for performance)
+  const [isPanMode, setIsPanMode] = useState(false);
+  // We use a ref for active panning state to avoid re-renders during high-frequency mouse events
+  const panState = useRef({
+    isPanning: false,
+    startX: 0,
+    startY: 0,
+    scrollLeft: 0,
+    scrollTop: 0
+  });
+  // We still need a state to update the cursor in the UI immediately
+  const [isPanningUI, setIsPanningUI] = useState(false);
+
   const presentationContainerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -2166,8 +2180,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   // Pan Mode (Ctrl + Drag)
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
-  const [isPanning, setIsPanning] = useState(false);
-  const [panStart, setPanStart] = useState<{ x: number, y: number } | null>(null);
 
   const scrollToPage = (pageIndex: number) => {
     if (readerMode && flipBookRef.current) {
@@ -2305,6 +2317,63 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       document.removeEventListener('mouseup', handleGlobalMouseUp);
     };
   }, [isDraggingToolbar, dragStart]);
+
+  // Pan Tool Handlers
+  const startPan = (e: React.MouseEvent) => {
+    // Enable pan if Pan Mode is on OR Ctrl is pressed
+    if ((!isPanMode && !isCtrlPressed) || !scrollContainerRef.current) return;
+
+    // Only pan on left click
+    if (e.button !== 0) return;
+
+    e.preventDefault();
+
+    panState.current = {
+      isPanning: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      scrollLeft: scrollContainerRef.current.scrollLeft,
+      scrollTop: scrollContainerRef.current.scrollTop
+    };
+
+    setIsPanningUI(true);
+  };
+
+  useEffect(() => {
+    if (!isPanningUI || !scrollContainerRef.current) return;
+
+    let rafId: number;
+    const container = scrollContainerRef.current;
+
+    const handleGlobalMouseMove = (e: MouseEvent) => {
+      if (!panState.current.isPanning) return;
+
+      if (rafId) cancelAnimationFrame(rafId);
+
+      rafId = requestAnimationFrame(() => {
+        const deltaX = e.clientX - panState.current.startX;
+        const deltaY = e.clientY - panState.current.startY;
+
+        container.scrollLeft = panState.current.scrollLeft - deltaX;
+        container.scrollTop = panState.current.scrollTop - deltaY;
+      });
+    };
+
+    const handleGlobalMouseUp = () => {
+      panState.current.isPanning = false;
+      setIsPanningUI(false);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+
+    window.addEventListener('mousemove', handleGlobalMouseMove, { passive: true });
+    window.addEventListener('mouseup', handleGlobalMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleGlobalMouseMove);
+      window.removeEventListener('mouseup', handleGlobalMouseUp);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [isPanningUI]);
 
 
   // Saved Signatures
@@ -2474,6 +2543,34 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     return () => container.removeEventListener('scroll', handleScroll);
   }, [file, pages, readerMode]);
 
+  // Ctrl Key Tracking for Pan Mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Control' && !e.repeat) {
+        setIsCtrlPressed(true);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Control') {
+        setIsCtrlPressed(false);
+        // Stop panning if we were only panning because of Ctrl and not in Pan Mode
+        if (!isPanMode) {
+          panState.current.isPanning = false;
+          setIsPanningUI(false);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [isPanMode]);
+
   // Keyboard Shortcuts for Tools
   useEffect(() => {
     const handleToolShortcuts = (e: KeyboardEvent) => {
@@ -2582,31 +2679,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentPage, pages.length, readerMode, isPresentationMode, handlePresPageChange, columns]);
 
-  // Ctrl Key Detection for Pan Mode
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Control') {
-        setIsCtrlPressed(true);
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Control') {
-        setIsCtrlPressed(false);
-        setIsPanning(false);
-        setPanStart(null);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-    };
-  }, []);
-
   // Listen for Full Screen changes (e.g. Escape key)
   useEffect(() => {
     const handleFullScreenChange = () => {
@@ -2617,60 +2689,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
   }, []);
 
-  // Pan Mode Mouse Handlers
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
 
-    const handleMouseDown = (e: MouseEvent) => {
-      if (isCtrlPressed && !isPanning) {
-        // Check if there's actually scrollable content
-        const hasHorizontalScroll = container.scrollWidth > container.clientWidth;
-        const hasVerticalScroll = container.scrollHeight > container.clientHeight;
-
-        if (hasHorizontalScroll || hasVerticalScroll) {
-          setIsPanning(true);
-          setPanStart({ x: e.clientX, y: e.clientY });
-          e.preventDefault();
-        }
-      }
-    };
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (isPanning && panStart && isCtrlPressed) {
-        const deltaX = e.clientX - panStart.x;
-        const deltaY = e.clientY - panStart.y;
-
-        // Smooth scrolling with requestAnimationFrame
-        requestAnimationFrame(() => {
-          container.scrollLeft -= deltaX;
-          container.scrollTop -= deltaY;
-        });
-
-        setPanStart({ x: e.clientX, y: e.clientY });
-        e.preventDefault();
-      }
-    };
-
-    const handleMouseUp = () => {
-      if (isPanning) {
-        setIsPanning(false);
-        setPanStart(null);
-      }
-    };
-
-    container.addEventListener('mousedown', handleMouseDown);
-    container.addEventListener('mousemove', handleMouseMove);
-    container.addEventListener('mouseup', handleMouseUp);
-    container.addEventListener('mouseleave', handleMouseUp);
-
-    return () => {
-      container.removeEventListener('mousedown', handleMouseDown);
-      container.removeEventListener('mousemove', handleMouseMove);
-      container.removeEventListener('mouseup', handleMouseUp);
-      container.removeEventListener('mouseleave', handleMouseUp);
-    };
-  }, [isCtrlPressed, isPanning, panStart]);
 
   // Ctrl+Mouse Wheel Zoom
   useEffect(() => {
@@ -3792,7 +3811,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Search size={18} />
                 </button>
                 <button
-                  onClick={() => !isDocumentProtected && initiateSigning()}
+                  onClick={() => {
+                    if (!isDocumentProtected) {
+                      initiateSigning();
+                      setIsPanMode(false);
+                      setIsTextMode(false);
+                      setIsMeasureMode(false);
+                    }
+                  }}
                   disabled={isDocumentProtected}
                   title={isDocumentProtected ? t('Signing is disabled for protected documents') : t('Sign')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -3801,7 +3827,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <span className="hidden xl:inline">{t('Sign')}</span>
                 </button>
                 <button
-                  onClick={() => !isDocumentProtected && setIsTextMode(!isTextMode)}
+                  onClick={() => {
+                    if (!isDocumentProtected) {
+                      setIsTextMode(!isTextMode);
+                      setIsPanMode(false);
+                      setIsSigningMode(false);
+                      setIsMeasureMode(false);
+                    }
+                  }}
                   disabled={isDocumentProtected}
                   title={isDocumentProtected ? t('Text annotation is disabled for protected documents') : t('Text')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -3810,12 +3843,30 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <span className="hidden xl:inline">{t('Text')}</span>
                 </button>
                 <button
-                  onClick={() => setIsMeasureMode(!isMeasureMode)}
+                  onClick={() => {
+                    setIsMeasureMode(!isMeasureMode);
+                    setIsPanMode(false);
+                    setIsSigningMode(false);
+                    setIsTextMode(false);
+                  }}
                   title={t('Measurement Tools')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
                 >
                   <Ruler size={16} />
                   <span className="hidden xl:inline">{t('Measure')}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setIsPanMode(!isPanMode);
+                    setIsMeasureMode(false);
+                    setIsSigningMode(false);
+                    setIsTextMode(false);
+                  }}
+                  title={t('Pan Tool')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                >
+                  <Hand size={16} />
+                  <span className="hidden xl:inline">{t('Pan')}</span>
                 </button>
               </div>
 
@@ -4071,8 +4122,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         <div className="flex-1 flex overflow-hidden">
           <div
             ref={scrollContainerRef}
-            className={`flex-1 overflow-auto scroll-smooth bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
-            style={{ cursor: isPanning ? 'grabbing' : (isCtrlPressed ? 'grab' : 'default') }}
+            className={`flex-1 overflow-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
+            style={{ cursor: isPanningUI ? 'grabbing' : (isPanMode ? 'grab' : (isCtrlPressed ? 'grab' : 'default')) }}
+            onMouseDown={startPan}
           >
             {isGridView ? (
               <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
