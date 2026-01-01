@@ -2120,6 +2120,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Full Screen Controls Visibility
   const [showControls, setShowControls] = useState(true);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [showZoomMenu, setShowZoomMenu] = useState(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Fullscreen Toolbar Position (draggable) - NOT persisted, resets to center
@@ -2408,12 +2409,33 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
           setScale(Math.min(3, Math.max(0.2, targetScale)));
         }
-        lastAutoFitDocRef.current = pdfDoc;
       }
     }
   }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation]);
 
+  // Auto-fit when switching to Two-Page View (Columns = 2)
+  useEffect(() => {
+    if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+      const isRotated = (rotation / 90) % 2 !== 0;
+      const containerWidth = scrollContainerRef.current.clientWidth;
+      const containerHeight = scrollContainerRef.current.clientHeight;
 
+      const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+      const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+      const gap = 80;
+      // Add extra buffer for side padding and scrollbars
+      const w = containerWidth - 120 - (gap * (columns - 1));
+      const h = containerHeight - 100;
+
+      // Fit to facilitate 2 pages side-by-side
+      const targetScale = Math.min(
+        h / effectiveHeight,
+        (w / columns) / effectiveWidth
+      ) * 0.95; // 95% to ensure some margin
+
+      setScale(Math.min(3, Math.max(0.2, targetScale)));
+    }
+  }, [columns, pageDimensions, rotation]);
   // Auto-track current page on scroll
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -4602,7 +4624,91 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <RefreshCcw size={14} />
                 </button>
                 <button onClick={() => setScale(s => Math.min(3, s + 0.1))} className="hover:text-indigo-400 transition-colors" title={t('Zoom In')}><ZoomIn size={16} /></button>
-                <span className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums">{Math.round(scale * 100)}%</span>
+
+                <div className="relative">
+                  <button
+                    onClick={() => setShowZoomMenu(!showZoomMenu)}
+                    className="font-mono text-xs min-w-[4ch] text-center font-black ml-2 uppercase tracking-tighter tabular-nums hover:bg-white/10 px-2 py-1 rounded transition-colors"
+                  >
+                    {Math.round(scale * 100)}%
+                  </button>
+
+                  {showZoomMenu && (
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-32 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden py-1 z-[60]">
+                      {[50, 75, 100, 125, 150, 200].map((zoom) => (
+                        <button
+                          key={zoom}
+                          onClick={() => {
+                            setScale(zoom / 100);
+                            setShowZoomMenu(false);
+                          }}
+                          className={`w-full px-4 py-2 text-left text-xs font-bold hover:bg-slate-700 transition-colors ${Math.round(scale * 100) === zoom ? 'text-indigo-400' : 'text-slate-300'}`}
+                        >
+                          {zoom}%
+                        </button>
+                      ))}
+                      <div className="h-px bg-slate-700 my-1" />
+                      <button
+                        onClick={() => {
+                          if (scrollContainerRef.current && pageDimensions.width > 0) {
+                            const isRotated = (rotation / 90) % 2 !== 0;
+                            const containerWidth = scrollContainerRef.current.clientWidth;
+                            const containerHeight = scrollContainerRef.current.clientHeight;
+                            const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                            const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                            const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+
+                            if (readerMode) {
+                              const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                              const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                              setScale(Math.min(3, Math.max(0.2, newScale)));
+                            } else {
+                              const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                              const gap = 80;
+                              const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                              setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                            }
+                          }
+                          setShowZoomMenu(false);
+                        }}
+                        className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                      >
+                        {t('Fit to Width')}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                            const isRotated = (rotation / 90) % 2 !== 0;
+                            const containerWidth = scrollContainerRef.current.clientWidth;
+                            const containerHeight = scrollContainerRef.current.clientHeight;
+
+                            if (readerMode) {
+                              // Same as fit width for reader mode basically, or fit height? 
+                              const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+                              const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                              const availableHeight = containerHeight - (fullScreen ? 20 : 60);
+                              const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+                              const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
+                              setScale(Math.min(3, Math.max(0.2, Math.min(1.0, widthFitScale))));
+                            } else {
+                              const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                              const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                              const gap = 80;
+                              const h = containerHeight - 80;
+                              const w = containerWidth - 100 - (gap * (columns - 1));
+                              const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                              setScale(Math.min(3, Math.max(0.2, targetScale)));
+                            }
+                          }
+                          setShowZoomMenu(false);
+                        }}
+                        className="w-full px-4 py-2 text-left text-xs font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+                      >
+                        {t('Fit to Page')}
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="w-[1px] h-5 bg-white/20 mx-2"></div>
                 <button
                   onClick={() => {
@@ -4801,7 +4907,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 </button>
                 <button
                   onClick={() => {
-                    setColumns(columns === 2 ? 1 : 2);
+                    const newColumns = columns === 2 ? 1 : 2;
+                    setColumns(newColumns);
                     setIsGridView(false);
                     setReaderMode(false);
                   }}
@@ -5648,80 +5755,84 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         )
       }
 
-      {showPasswordModal && (
-        <PasswordPromptModal
-          onConfirm={handlePasswordConfirm}
-          onCancel={handlePasswordCancel}
-          reason={passwordReason}
-        />
-      )}
+      {
+        showPasswordModal && (
+          <PasswordPromptModal
+            onConfirm={handlePasswordConfirm}
+            onCancel={handlePasswordCancel}
+            reason={passwordReason}
+          />
+        )
+      }
 
-      {showShortcutsHelp && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200" onClick={() => setShowShortcutsHelp(false)}>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
-            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
-              <h3 className="font-bold text-lg text-slate-800 dark:text-white flex items-center gap-2">
-                <Keyboard className="text-indigo-500" size={20} />
-                {t('Keyboard Shortcuts')}
-              </h3>
-              <button onClick={() => setShowShortcutsHelp(false)} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Zoom In</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">+</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Zoom Out</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">-</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Rotate</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">R</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Reset Zoom</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">0</kbd>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Next Page</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">→</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Prev Page</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">←</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Search</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Full Screen</span>
-                    <div className="flex gap-1">
-                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Shift</kbd>
-                      <span className="self-center">+</span>
-                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+      {
+        showShortcutsHelp && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200" onClick={() => setShowShortcutsHelp(false)}>
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+              <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 className="font-bold text-lg text-slate-800 dark:text-white flex items-center gap-2">
+                  <Keyboard className="text-indigo-500" size={20} />
+                  {t('Keyboard Shortcuts')}
+                </h3>
+                <button onClick={() => setShowShortcutsHelp(false)} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Zoom In</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">+</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Zoom Out</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">-</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Rotate</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">R</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Reset Zoom</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">0</kbd>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">Close</span>
-                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Esc</kbd>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Next Page</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">→</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Prev Page</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">←</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Search</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Full Screen</span>
+                      <div className="flex gap-1">
+                        <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Shift</kbd>
+                        <span className="self-center">+</span>
+                        <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">Close</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Esc</kbd>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-            <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800 text-center">
-              <p className="text-xs text-slate-400">Press <kbd className="font-mono font-bold bg-white dark:bg-slate-800 px-1 rounded shadow-sm border border-slate-200 dark:border-slate-700">?</kbd> to toggle this menu anytime</p>
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800 text-center">
+                <p className="text-xs text-slate-400">Press <kbd className="font-mono font-bold bg-white dark:bg-slate-800 px-1 rounded shadow-sm border border-slate-200 dark:border-slate-700">?</kbd> to toggle this menu anytime</p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
     </div >
   );
 };
