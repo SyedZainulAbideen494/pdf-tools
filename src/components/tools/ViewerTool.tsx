@@ -14,7 +14,7 @@ import {
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
   Shield, AlertTriangle, Info, Microscope, Zap, Bell,
-  CaseSensitive, WholeWord, Regex, Ruler
+  CaseSensitive, WholeWord, Regex, Ruler, Keyboard
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -2119,6 +2119,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   // Full Screen Controls Visibility
   const [showControls, setShowControls] = useState(true);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Fullscreen Toolbar Position (draggable) - NOT persisted, resets to center
@@ -2450,6 +2451,61 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     container.addEventListener('scroll', handleScroll);
     return () => container.removeEventListener('scroll', handleScroll);
   }, [file, pages, readerMode]);
+
+  // Keyboard Shortcuts for Tools
+  useEffect(() => {
+    const handleToolShortcuts = (e: KeyboardEvent) => {
+      // Ignore if typing in input, UNLESS it is Escape key (to close search/modals)
+      if ((document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') && e.key !== 'Escape') {
+        return;
+      }
+
+      if (e.key === '?') {
+        setShowShortcutsHelp(true);
+      } else if (e.key === '+' || e.key === '=') {
+        setScale(s => Math.min(3, s + 0.1));
+      } else if (e.key === '-') {
+        setScale(s => Math.max(0.2, s - 0.1));
+      } else if (e.key === '0') {
+        // Reset to fit page
+        setScale(1.0);
+      } else if (e.key.toLowerCase() === 'r') {
+        // Rotate 90
+        setRotation(r => (r + 90) % 360);
+      } else if (e.code === 'KeyF') {
+        if (e.shiftKey) {
+          e.preventDefault();
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => console.error(err));
+          } else {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            }
+          }
+        } else if (e.ctrlKey || e.metaKey) {
+          // Ctrl+F - Force open search
+          e.preventDefault();
+          setShowSearchBar(true);
+        } else if (!e.altKey) {
+          // Plain F - Toggle search
+          e.preventDefault();
+          setShowSearchBar(prev => !prev);
+        }
+      } else if (e.key === 'Escape') {
+        if (showShortcutsHelp) setShowShortcutsHelp(false);
+        if (showSearchBar) {
+          setShowSearchBar(false);
+          // Defocus active element if it's an input (like the search bar)
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleToolShortcuts);
+    return () => window.removeEventListener('keydown', handleToolShortcuts);
+  }, [showShortcutsHelp, showSearchBar]);
 
   // Keyboard Navigation
   useEffect(() => {
@@ -3648,6 +3704,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   title={t('Night Mode')}
                 >
                   <Moon size={18} />
+                </button>
+
+                <button
+                  onClick={() => setShowShortcutsHelp(true)}
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hover:text-indigo-600"
+                  title={t('Keyboard Shortcuts')}
+                >
+                  <Keyboard size={18} />
                 </button>
                 <button
                   onClick={() => setIsGrayscale(!isGrayscale)}
@@ -5590,6 +5654,73 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           onCancel={handlePasswordCancel}
           reason={passwordReason}
         />
+      )}
+
+      {showShortcutsHelp && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200" onClick={() => setShowShortcutsHelp(false)}>
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+              <h3 className="font-bold text-lg text-slate-800 dark:text-white flex items-center gap-2">
+                <Keyboard className="text-indigo-500" size={20} />
+                {t('Keyboard Shortcuts')}
+              </h3>
+              <button onClick={() => setShowShortcutsHelp(false)} className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Zoom In</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">+</kbd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Zoom Out</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">-</kbd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Rotate</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">R</kbd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Reset Zoom</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">0</kbd>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Next Page</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">→</kbd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Prev Page</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">←</kbd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Search</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Full Screen</span>
+                    <div className="flex gap-1">
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Shift</kbd>
+                      <span className="self-center">+</span>
+                      <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">F</kbd>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-600 dark:text-slate-300">Close</span>
+                    <kbd className="px-2 py-1 bg-slate-100 dark:bg-slate-900 rounded-md text-xs font-mono border border-slate-200 dark:border-slate-700 text-slate-500 font-bold shadow-sm">Esc</kbd>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800 text-center">
+              <p className="text-xs text-slate-400">Press <kbd className="font-mono font-bold bg-white dark:bg-slate-800 px-1 rounded shadow-sm border border-slate-200 dark:border-slate-700">?</kbd> to toggle this menu anytime</p>
+            </div>
+          </div>
+        </div>
       )}
     </div >
   );
