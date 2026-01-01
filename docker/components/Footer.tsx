@@ -13,13 +13,13 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
   const [isVisible, setIsVisible] = React.useState(() => {
-    const saved = localStorage.getItem('pdf-gator-footer-visible');
+    const saved = localStorage.getItem('pdfzaf-footer-visible');
     return saved !== 'false';
   });
 
   // Get EULA acceptance date
   const eulaAcceptedDate = React.useMemo(() => {
-    const dateStr = localStorage.getItem('pdf-gator-eula-accepted-date');
+    const dateStr = localStorage.getItem('pdfzaf-eula-accepted-date');
     if (!dateStr) return null;
     try {
       return new Date(dateStr);
@@ -31,7 +31,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const toggleFooter = () => {
     const newState = !isVisible;
     setIsVisible(newState);
-    localStorage.setItem('pdf-gator-footer-visible', String(newState));
+    localStorage.setItem('pdfzaf-footer-visible', String(newState));
   };
 
   const handleLinkClick = (tool: ToolType) => {

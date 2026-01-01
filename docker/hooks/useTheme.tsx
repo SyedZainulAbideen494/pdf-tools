@@ -12,7 +12,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     const [theme, setTheme] = useState<Theme>(() => {
         // Check localStorage for saved theme preference
-        const savedTheme = localStorage.getItem('pdf-gator-theme') as Theme | null;
+        const savedTheme = localStorage.getItem('pdfzaf-theme') as Theme | null;
 
         // If no saved preference, default to 'light' (day mode)
         return savedTheme || 'light';
@@ -29,7 +29,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         }
 
         // Save theme preference to localStorage
-        localStorage.setItem('pdf-gator-theme', theme);
+        localStorage.setItem('pdfzaf-theme', theme);
     }, [theme]);
 
     const toggleTheme = () => {

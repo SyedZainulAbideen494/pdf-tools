@@ -1,11 +1,11 @@
 version: '3.8'
 
 services:
-  pdf-gator:
+  pdfzaf:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    container_name: pdf-gator
+    container_name: pdfzaf
     restart: unless-stopped
     ports:
       - "${HOST_PORT:-8080}:80"
@@ -18,7 +18,7 @@ services:
       # Optional: Mount custom nginx config if you want to override
       # - ./custom-nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
-      - pdf-gator-network
+      - pdfzaf-network
     healthcheck:
       test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/" ]
       interval: 30s
@@ -27,5 +27,5 @@ services:
       start_period: 10s
 
 networks:
-  pdf-gator-network:
+  pdfzaf-network:
     driver: bridge

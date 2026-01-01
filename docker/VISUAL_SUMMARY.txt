@@ -81,19 +81,19 @@ Linux/Mac:
 ╚════════════════════════════════════════════════════════════════════════════╝
 
   cd docker
-  docker build -t pdf-gator -f Dockerfile ..
-  docker run -d --name pdf-gator -p 8080:80 pdf-gator
+  docker build -t pdfzaf -f Dockerfile ..
+  docker run -d --name pdfzaf -p 8080:80 pdfzaf
 
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  🌐 REMOTE DEPLOYMENT                                                      │
 └────────────────────────────────────────────────────────────────────────────┘
 
 Step 1: Copy docker folder to remote server
-  scp -r docker/ user@remote-server:/app/pdf-gator/
+  scp -r docker/ user@remote-server:/app/pdfzaf/
 
 Step 2: SSH into server
   ssh user@remote-server
-  cd /app/pdf-gator/docker
+  cd /app/pdfzaf/docker
 
 Step 3: Deploy
   chmod +x deploy.sh
@@ -116,11 +116,11 @@ Edit docker/.env.docker to customize:
 │  🛠️ MANAGEMENT COMMANDS                                                    │
 └────────────────────────────────────────────────────────────────────────────┘
 
-View logs:          docker logs -f pdf-gator
-Stop:               docker stop pdf-gator
-Start:              docker start pdf-gator
-Restart:            docker restart pdf-gator
-Remove:             docker rm -f pdf-gator
+View logs:          docker logs -f pdfzaf
+Stop:               docker stop pdfzaf
+Start:              docker start pdfzaf
+Restart:            docker restart pdfzaf
+Remove:             docker rm -f pdfzaf
 Rebuild:            docker compose down && docker compose up -d --build
 
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -201,7 +201,7 @@ Problem: Port already in use
 Solution: Edit docker/.env.docker and change HOST_PORT=3000
 
 Problem: Container won't start
-Solution: docker logs pdf-gator
+Solution: docker logs pdfzaf
 
 Problem: Build fails
 Solution: docker builder prune && docker compose up -d --build

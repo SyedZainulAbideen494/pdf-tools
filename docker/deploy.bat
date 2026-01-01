@@ -5,8 +5,8 @@ REM This script builds and deploys the PDF Gator application using Docker
 setlocal enabledelayedexpansion
 
 REM Configuration
-set IMAGE_NAME=pdf-gator
-set CONTAINER_NAME=pdf-gator
+set IMAGE_NAME=pdfzaf
+set CONTAINER_NAME=pdfzaf
 set DEFAULT_PORT=8080
 
 echo ================================================

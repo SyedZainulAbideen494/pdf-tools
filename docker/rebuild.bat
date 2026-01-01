@@ -9,7 +9,7 @@ REM Set default port if not provided
 if "%PORT%"=="" set PORT=8090
 
 echo [INFO] 1. Cleaning up existing container...
-docker rm -f pdf-gator >nul 2>&1
+docker rm -f pdfzaf >nul 2>&1
 
 echo [INFO] 2. Synchronizing source code...
 call sync_source.bat >nul 2>&1

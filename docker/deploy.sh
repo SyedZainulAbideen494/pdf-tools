@@ -13,8 +13,8 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-IMAGE_NAME="pdf-gator"
-CONTAINER_NAME="pdf-gator"
+IMAGE_NAME="pdfzaf"
+CONTAINER_NAME="pdfzaf"
 DEFAULT_PORT="8080"
 
 echo -e "${BLUE}================================================${NC}"

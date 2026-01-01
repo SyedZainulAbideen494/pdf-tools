@@ -25,13 +25,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
 
   // Font size control (small, medium, large)
   const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>(() => {
-    const saved = localStorage.getItem('pdf-gator-sidebar-font-size');
+    const saved = localStorage.getItem('pdfzaf-sidebar-font-size');
     return (saved as 'small' | 'medium' | 'large') || 'medium';
   });
 
   const handleFontSizeChange = (size: 'small' | 'medium' | 'large') => {
     setFontSize(size);
-    localStorage.setItem('pdf-gator-sidebar-font-size', size);
+    localStorage.setItem('pdfzaf-sidebar-font-size', size);
   };
 
   // Font size classes

@@ -46,14 +46,14 @@ export default function App() {
       return hash as ToolType;
     }
 
-    const hasVisited = localStorage.getItem('pdf-gator-has-visited');
+    const hasVisited = localStorage.getItem('pdfzaf-has-visited');
     if (!hasVisited) {
       // First time user - set flag and return GUIDES
-      localStorage.setItem('pdf-gator-has-visited', 'true');
+      localStorage.setItem('pdfzaf-has-visited', 'true');
       return ToolType.GUIDES;
     }
 
-    const savedTool = localStorage.getItem('pdf-gator-active-tool');
+    const savedTool = localStorage.getItem('pdfzaf-active-tool');
     return (savedTool as ToolType) || ToolType.VIEW;
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -62,12 +62,12 @@ export default function App() {
 
   // Check if user has accepted EULA
   const [eulaAccepted, setEulaAccepted] = useState(() => {
-    return localStorage.getItem('pdf-gator-eula-accepted') === 'true';
+    return localStorage.getItem('pdfzaf-eula-accepted') === 'true';
   });
 
   // Control EULA dialog visibility (can be shown again from footer)
   const [showEulaDialog, setShowEulaDialog] = useState(() => {
-    return localStorage.getItem('pdf-gator-eula-accepted') !== 'true';
+    return localStorage.getItem('pdfzaf-eula-accepted') !== 'true';
   });
 
   const { t, i18n } = useTranslation();
@@ -166,7 +166,7 @@ export default function App() {
   // Save active tool to localStorage whenever it changes
   const handleToolChange = (tool: ToolType) => {
     setActiveTool(tool);
-    localStorage.setItem('pdf-gator-active-tool', tool);
+    localStorage.setItem('pdfzaf-active-tool', tool);
     window.location.hash = tool.toLowerCase();
 
     // Auto-close sidebar on mobile after selection
