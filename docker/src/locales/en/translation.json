@@ -444,6 +444,7 @@
     "rotate_tool.auto_correct": "Auto-Correct (OCR)",
     "rotate_tool.analyzing": "Analyzing...",
     "rotate_tool.no_corrections_needed": "All pages are already correctly oriented!",
+    "rotate_tool.page_already_correct": "This page is already correctly oriented!",
     "rotate_tool.corrections_applied": "Corrected {{count}} of {{total}} pages",
     "rotate_tool.auto_correct_failed": "Auto-correction failed. Please try manually.",
     "rotate_tool.ocr_disclaimer": "OCR auto-correction is based on text recognition and may not be perfect. Please review all pages manually before saving to ensure correct orientation.",

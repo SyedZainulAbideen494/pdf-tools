@@ -120,6 +120,7 @@
     "Processing PDF...": "正在处理 PDF...",
     "Save Rotation": "保存旋转",
     "Rotate 90°": "旋转 90°",
+    "rotate_tool.page_already_correct": "该页面已经是正确的方向了！",
     "Reduce PDF file size while maintaining the best possible quality for your needs.": "在保持高质量的前提下减小 PDF 文件大小。",
     "Compress PDF Online - Fast & Private": "在线压缩 PDF - 快速且私密",
     "Extreme Compression": "极高压缩",

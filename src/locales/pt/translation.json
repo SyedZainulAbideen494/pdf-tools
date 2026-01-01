@@ -120,6 +120,7 @@
     "Processing PDF...": "Processando PDF...",
     "Save Rotation": "Salvar Rotação",
     "Rotate 90°": "Girar 90°",
+    "rotate_tool.page_already_correct": "Esta página já está orientada corretamente!",
     "Reduce PDF file size while maintaining the best possible quality for your needs.": "Reduza o tamanho do arquivo PDF mantendo a melhor qualidade possível para suas necessidades.",
     "Compress PDF Online - Fast & Private": "Comprimir PDF Online - Rápido e Privado",
     "Extreme Compression": "Compressão Extrema",
