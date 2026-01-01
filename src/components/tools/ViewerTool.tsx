@@ -13,7 +13,8 @@ import {
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
-  Shield, AlertTriangle, Info, Microscope, Zap, Bell
+  Shield, AlertTriangle, Info, Microscope, Zap, Bell,
+  CaseSensitive, WholeWord, Regex
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -75,7 +76,8 @@ interface PdfPageProps {
   onUpdatePending: (id: string, update: Partial<PendingSignature>) => void;
   onRemovePending: (id: string) => void;
   isReaderMode?: boolean;
-  searchResults?: { pageIndex: number, rects: { x: number, y: number, width: number, height: number }[] }[];
+  searchResults?: { pageIndex: number, rect: { x: number, y: number, width: number, height: number } }[];
+  currentMatchIndex?: number;
   // Text annotation props
   isTextMode?: boolean;
   textAnnotations?: TextAnnotation[];
@@ -94,7 +96,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   page, scale, rotation, pageIndex, isSigningMode, isNightMode, isGrayscale, signatureData, pendingSignatures = [],
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
   isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
-  pdfDoc, isInverted = false
+  pdfDoc, isInverted = false, currentMatchIndex
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -481,15 +483,17 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
         {/* Search Highlights */}
         {
-          searchResults?.filter(res => res.pageIndex === pageIndex).map((res, i) => (
-            res.rects.map((rect, j) => (
+          searchResults.map((res, i) => {
+            if (res.pageIndex !== pageIndex) return null;
+            const isActive = i === currentMatchIndex;
+            return (
               <div
-                key={`${i}-${j}`}
-                className="absolute bg-yellow-400/40 mix-blend-multiply pointer-events-none z-10"
-                style={getHighlightStyles(rect)}
+                key={i}
+                className={`absolute mix-blend-multiply pointer-events-none z-10 transition-colors duration-300 ${isActive ? 'bg-orange-500/60 ring-1 ring-orange-600' : 'bg-yellow-400/40'}`}
+                style={getHighlightStyles(res.rect)}
               />
-            ))
-          ))
+            );
+          })
         }
 
         {
@@ -676,7 +680,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                     className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
                     style={{ lineHeight: textAnn.lineHeight }}
                   >
-                    {textAnn.text || t('Start typing here...')}
+                    {textAnn.text || "Start typing here..."}
                   </div>
                 )}
                 {isSelected && (
@@ -1867,12 +1871,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{
     pageIndex: number,
-    textStr: string,
-    rects: { x: number, y: number, width: number, height: number }[]
+    rect: { x: number, y: number, width: number, height: number }
   }[]>([]);
   const [currentResultIndex, setCurrentResultIndex] = useState(0);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchBar, setShowSearchBar] = useState(false);
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [useRegex, setUseRegex] = useState(false);
 
   // Scroll Indicator
   const [isScrolling, setIsScrolling] = useState(false);
@@ -2508,61 +2514,69 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setSearchResults([]);
     setCurrentResultIndex(0);
 
-    const matches: {
+    const allMatches: {
       pageIndex: number,
-      textStr: string,
-      rects: { x: number, y: number, width: number, height: number }[]
+      rect: { x: number, y: number, width: number, height: number }
     }[] = [];
+
+    let regex: RegExp;
+    try {
+      if (useRegex) {
+        regex = new RegExp(searchQuery, matchCase ? 'g' : 'gi');
+      } else {
+        const queryEscaped = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let pattern = queryEscaped;
+        if (wholeWord) {
+          pattern = `\\b${pattern}\\b`;
+        }
+        regex = new RegExp(pattern, matchCase ? 'g' : 'gi');
+      }
+    } catch (e) {
+      console.error("Invalid search pattern", e);
+      setIsSearching(false);
+      return;
+    }
 
     for (let i = 0; i < pages.length; i++) {
       const textContent = await pages[i].getTextContent();
-      const pageMatches: { x: number, y: number, width: number, height: number }[] = [];
-      let foundOnPage = false;
-      let combinedText = '';
 
       textContent.items.forEach((item: any) => {
         const str = item.str || '';
-        const query = searchQuery.toLowerCase();
-        const lowerStr = str.toLowerCase();
 
-        if (lowerStr.includes(query)) {
-          foundOnPage = true;
+        regex.lastIndex = 0;
+        let match;
 
-          let startIndex = 0;
-          while ((startIndex = lowerStr.indexOf(query, startIndex)) !== -1) {
-            // Proportional pinpointing
-            const textLen = str.length || 1;
-            const charWidth = item.width / textLen;
-            const matchWidth = query.length * charWidth;
-            const matchOffset = startIndex * charWidth;
+        while ((match = regex.exec(str)) !== null) {
+          const matchText = match[0];
+          const startIndex = match.index;
 
-            pageMatches.push({
+          const textLen = str.length || 1;
+          const charWidth = item.width / textLen;
+          const matchWidth = matchText.length * charWidth;
+          const matchOffset = startIndex * charWidth;
+
+          allMatches.push({
+            pageIndex: i,
+            rect: {
               x: item.transform[4] + matchOffset,
-              y: item.transform[5],
+              y: item.transform[5] - 1,
               width: matchWidth,
-              height: item.height || 12
-            });
+              height: (item.height || 12) + 2
+            }
+          });
 
-            startIndex += query.length;
+          if (match.index === regex.lastIndex) {
+            regex.lastIndex++;
           }
         }
-        combinedText += str + ' ';
       });
-
-      if (foundOnPage) {
-        matches.push({
-          pageIndex: i,
-          textStr: combinedText.trim(),
-          rects: pageMatches
-        });
-      }
     }
 
-    setSearchResults(matches);
+    setSearchResults(allMatches);
     setIsSearching(false);
 
-    if (matches.length > 0) {
-      scrollToPage(matches[0].pageIndex);
+    if (allMatches.length > 0) {
+      scrollToPage(allMatches[0].pageIndex);
     }
   };
 
@@ -2577,9 +2591,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   const prevMatch = () => {
     if (searchResults.length === 0) return;
-    const nextIndex = (currentResultIndex - 1 + searchResults.length) % searchResults.length;
-    setCurrentResultIndex(nextIndex);
-    scrollToPage(searchResults[nextIndex].pageIndex);
+    const prevIndex = (currentResultIndex - 1 + searchResults.length) % searchResults.length;
+    setCurrentResultIndex(prevIndex);
+    scrollToPage(searchResults[prevIndex].pageIndex);
   };
 
   const initiateSigning = () => {
@@ -3219,8 +3233,22 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </button>
                 </div>
 
-                <div className="flex items-center px-2 min-w-[3.5rem] justify-center border-l border-slate-100 dark:border-slate-800 h-full">
-                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 tabular-nums">{Math.round(scale * 100)}%</span>
+                <div className="flex items-center border-l border-slate-100 dark:border-slate-800 h-full relative group">
+                  <select
+                    value={scale}
+                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    className="appearance-none bg-transparent pl-3 pr-8 py-1.5 text-[11px] font-black text-indigo-600 dark:text-indigo-400 focus:outline-none cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    {![0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0].includes(scale) && (
+                      <option value={scale}>{Math.round(scale * 100)}%</option>
+                    )}
+                    {[0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0].map(p => (
+                      <option key={p} value={p}>{Math.round(p * 100)}%</option>
+                    ))}
+                  </select>
+                  <div className="absolute right-2 pointer-events-none text-slate-400 group-hover:text-indigo-500 transition-colors">
+                    <ChevronDown size={12} />
+                  </div>
                 </div>
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
                 <button
@@ -3593,13 +3621,48 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               placeholder={t('Find text...')}
               className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
             />
+            <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2 pr-1">
+              <button
+                onClick={() => setMatchCase(!matchCase)}
+                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${matchCase ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                title={t('Match Case')}
+              >
+                <CaseSensitive size={14} />
+              </button>
+              <button
+                onClick={() => setWholeWord(!wholeWord)}
+                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${wholeWord ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                title={t('Whole Word')}
+              >
+                <WholeWord size={14} />
+              </button>
+              <button
+                onClick={() => setUseRegex(!useRegex)}
+                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${useRegex ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                title={t('Regex Search')}
+              >
+                <Zap size={14} />
+              </button>
+            </div>
             {searchResults.length > 0 && (
               <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
-                <span className="text-[10px] font-black text-slate-400 px-2">
-                  {currentResultIndex + 1}/{searchResults.length}
+                <span className="text-[10px] font-black text-slate-400 px-2 tabular-nums">
+                  {currentResultIndex + 1} / {searchResults.length}
                 </span>
-                <button onClick={prevMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronLeft size={16} /></button>
-                <button onClick={nextMatch} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500"><ChevronRight size={16} /></button>
+                <button
+                  onClick={prevMatch}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
+                  title={t('Find Previous')}
+                >
+                  <ChevronUp size={16} className="group-hover:-translate-y-0.5 transition-transform" />
+                </button>
+                <button
+                  onClick={nextMatch}
+                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
+                  title={t('Find Next')}
+                >
+                  <ChevronDown size={16} className="group-hover:translate-y-0.5 transition-transform" />
+                </button>
               </div>
             )}
             <button
@@ -3927,6 +3990,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 editingTextId={editingTextId}
                                 onEditText={setEditingTextId}
                                 pdfDoc={pdfDoc}
+                                currentMatchIndex={currentResultIndex}
                               />
                             </div>
                           ))}
@@ -3983,6 +4047,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           onEditText={setEditingTextId}
                           pdfDoc={pdfDoc}
                           isInverted={isInverted}
+                          currentMatchIndex={currentResultIndex}
                         />
                       </div>
                     ))}
