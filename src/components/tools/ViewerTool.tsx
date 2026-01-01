@@ -14,7 +14,7 @@ import {
   Copy, ChevronUp, ChevronDown, Square,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
   Shield, AlertTriangle, Info, Microscope, Zap, Bell,
-  CaseSensitive, WholeWord, Regex
+  CaseSensitive, WholeWord, Regex, Ruler
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -62,6 +62,19 @@ interface TextAnnotation {
   borderColor?: string;
 }
 
+type MeasurementType = 'distance' | 'perimeter' | 'area';
+
+interface Measurement {
+  id: string;
+  pageIndex: number;
+  type: MeasurementType;
+  points: { pdfX: number, pdfY: number }[]; // In PDF points
+  label: string;
+  color: string;
+  unit: string;
+  scale: number; // Conversion factor from PDF points to units
+}
+
 interface PdfPageProps {
   page: any;
   scale: number;
@@ -90,13 +103,20 @@ interface PdfPageProps {
   onEditText?: (id: string | null) => void;
   pdfDoc?: any;
   isInverted?: boolean;
+  isMeasureMode?: boolean;
+  measurements?: Measurement[];
+  onAddMeasurement?: (m: Measurement) => void;
+  onRemoveMeasurement?: (id: string) => void;
+  measureType?: MeasurementType;
+  measureUnit?: 'in' | 'cm' | 'mm' | 'pt';
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   page, scale, rotation, pageIndex, isSigningMode, isNightMode, isGrayscale, signatureData, pendingSignatures = [],
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
   isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
-  pdfDoc, isInverted = false, currentMatchIndex
+  pdfDoc, isInverted = false, currentMatchIndex,
+  isMeasureMode, measurements = [], onAddMeasurement, onRemoveMeasurement, measureType = 'distance', measureUnit = 'cm'
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -110,6 +130,39 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState<{ x: number, y: number } | null>(null);
   const [visualRotation, setVisualRotation] = useState(rotation);
+  const [currentMeasurePoints, setCurrentMeasurePoints] = useState<{ pdfX: number, pdfY: number }[]>([]);
+  const [measureMousePos, setMeasureMousePos] = useState<{ x: number, y: number } | null>(null);
+
+  const calculateMeasurement = (points: { pdfX: number, pdfY: number }[]) => {
+    if (points.length < 2) return "";
+
+    const ppu = measureUnit === 'cm' ? 28.3465 : (measureUnit === 'in' ? 72 : (measureUnit === 'mm' ? 2.83465 : 1));
+
+    if (measureType === 'distance') {
+      const p1 = points[0];
+      const p2 = points[points.length - 1];
+      const dist = Math.sqrt(Math.pow(p2.pdfX - p1.pdfX, 2) + Math.pow(p2.pdfY - p1.pdfY, 2));
+      return `${(dist / ppu).toFixed(2)} ${measureUnit}`;
+    } else if (measureType === 'perimeter') {
+      let total = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        total += Math.sqrt(Math.pow(points[i + 1].pdfX - points[i].pdfX, 2) + Math.pow(points[i + 1].pdfY - points[i].pdfY, 2));
+      }
+      return `${(total / ppu).toFixed(2)} ${measureUnit}`;
+    } else if (measureType === 'area') {
+      if (points.length < 3) return "";
+      let area = 0;
+      for (let i = 0; i < points.length; i++) {
+        const p1 = points[i];
+        const p2 = points[(i + 1) % points.length];
+        area += p1.pdfX * p2.pdfY - p2.pdfX * p1.pdfY;
+      }
+      area = Math.abs(area) / 2;
+      const areaUnit = measureUnit === 'pt' ? 'pt²' : `${measureUnit}²`;
+      return `${(area / (ppu * ppu)).toFixed(2)} ${areaUnit}`;
+    }
+    return "";
+  };
 
   useEffect(() => {
     // Calculate shortest path for rotation to avoid 360-degree snap-backs
@@ -318,8 +371,12 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     const viewport0 = page.getViewport({ scale, rotation: 0 });
     const [vx, vy] = viewport0.convertToViewportPoint(pdfX, pdfY);
 
-    if (isSigningMode || isTextMode) {
+    if (isSigningMode || isTextMode || isMeasureMode) {
       setMousePos({ x: vx, y: vy });
+    }
+
+    if (isMeasureMode) {
+      setMeasureMousePos({ x: pdfX, y: pdfY });
     }
 
     if (isResizing) {
@@ -378,6 +435,28 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
     const y = e.clientY - rect.top;
     const viewport = page.getViewport({ scale, rotation });
     const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
+
+    if (isMeasureMode) {
+      if (e.detail === 2) { // Double click to finish
+        if (currentMeasurePoints.length >= (measureType === 'area' ? 3 : 2)) {
+          const m: Measurement = {
+            id: Math.random().toString(36).substr(2, 9),
+            pageIndex: pageIndex,
+            type: measureType as MeasurementType,
+            points: currentMeasurePoints,
+            label: calculateMeasurement(currentMeasurePoints),
+            color: '#6366f1',
+            unit: measureUnit,
+            scale: 1
+          };
+          onAddMeasurement?.(m);
+        }
+        setCurrentMeasurePoints([]);
+      } else {
+        setCurrentMeasurePoints([...currentMeasurePoints, { pdfX, pdfY } as any]);
+      }
+      return;
+    }
 
     onPageClick(pageIndex, pdfX, pdfY);
   };
@@ -710,6 +789,110 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             );
           })
         }
+
+        {/* Measurements Overlay */}
+        <svg
+          className="absolute inset-0 z-20 pointer-events-none"
+          style={{ width: '100%', height: '100%' }}
+        >
+          {measurements?.map((m) => {
+            const viewport = page.getViewport({ scale, rotation: 0 });
+            const vPoints = m.points.map(p => {
+              const [vx, vy] = viewport.convertToViewportPoint(p.pdfX, p.pdfY);
+              return { x: vx, y: vy };
+            });
+
+            return (
+              <g key={m.id}>
+                {m.type === 'distance' && vPoints.length >= 2 && (
+                  <>
+                    <line
+                      x1={vPoints[0].x} y1={vPoints[0].y}
+                      x2={vPoints[vPoints.length - 1].x} y2={vPoints[vPoints.length - 1].y}
+                      stroke={m.color} strokeWidth={2 * scale}
+                    />
+                    <circle cx={vPoints[0].x} cy={vPoints[0].y} r={4 * scale} fill={m.color} />
+                    <circle cx={vPoints[vPoints.length - 1].x} cy={vPoints[vPoints.length - 1].y} r={4 * scale} fill={m.color} />
+                  </>
+                )}
+                {(m.type === 'perimeter' || m.type === 'area') && vPoints.length >= 2 && (
+                  <path
+                    d={`M ${vPoints.map(p => `${p.x} ${p.y}`).join(' L ')} ${m.type === 'area' ? 'Z' : ''}`}
+                    stroke={m.color} strokeWidth={2 * scale}
+                    fill={m.type === 'area' ? `${m.color}33` : 'none'}
+                  />
+                )}
+                {vPoints.length >= 1 && (
+                  <foreignObject
+                    x={vPoints[vPoints.length - 1].x + 10}
+                    y={vPoints[vPoints.length - 1].y - 20}
+                    width="120" height="40"
+                    className="overflow-visible"
+                  >
+                    <div className="flex items-center gap-1">
+                      <div className="bg-slate-900/90 text-white text-[10px] px-2 py-0.5 rounded font-black whitespace-nowrap border border-white/20 shadow-xl">
+                        {m.label}
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveMeasurement?.(m.id);
+                        }}
+                        className="p-1 bg-rose-600 text-white rounded-full pointer-events-auto hover:bg-rose-700 transition-colors shadow-lg"
+                      >
+                        <Trash2 size={8} />
+                      </button>
+                    </div>
+                  </foreignObject>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Current Measurement Drawing */}
+          {isMeasureMode && currentMeasurePoints.length > 0 && (
+            <g>
+              {(() => {
+                const viewport = page.getViewport({ scale, rotation: 0 });
+                const vPoints = currentMeasurePoints.map(p => {
+                  const [vx, vy] = viewport.convertToViewportPoint(p.pdfX, p.pdfY);
+                  return { x: vx, y: vy };
+                });
+
+                let liveVPoint = null;
+                if (measureMousePos) {
+                  const [mvx, mvy] = viewport.convertToViewportPoint(measureMousePos.x, measureMousePos.y);
+                  liveVPoint = { x: mvx, y: mvy };
+                }
+
+                return (
+                  <>
+                    <path
+                      d={`M ${vPoints.map(p => `${p.x} ${p.y}`).join(' L ')} ${liveVPoint ? `L ${liveVPoint.x} ${liveVPoint.y}` : ''} ${measureType === 'area' && liveVPoint ? 'Z' : ''}`}
+                      stroke="#6366f1" strokeWidth={2 * scale}
+                      strokeDasharray="4,4"
+                      fill={measureType === 'area' ? '#6366f122' : 'none'}
+                    />
+                    {vPoints.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={3 * scale} fill="#6366f1" />)}
+                    {liveVPoint && <circle cx={liveVPoint.x} cy={liveVPoint.y} r={3 * scale} fill="#6366f1" />}
+
+                    {liveVPoint && (
+                      <foreignObject
+                        x={liveVPoint.x + 10}
+                        y={liveVPoint.y - 20}
+                        width="100" height="30"
+                      >
+                        <div className="bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded font-black whitespace-nowrap shadow-xl">
+                          {calculateMeasurement([...currentMeasurePoints, { pdfX: measureMousePos!.x, pdfY: measureMousePos!.y }])}
+                        </div>
+                      </foreignObject>
+                    )}
+                  </>
+                );
+              })()}
+            </g>
+          )}
+        </svg>
       </div>
 
 
@@ -1865,6 +2048,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       setIsSidebarOpen(false);
     }
   }, [readerMode, fullScreen, isGridView]);
+
+  const [isMeasureMode, setIsMeasureMode] = useState(false);
+  const [measureType, setMeasureType] = useState<'distance' | 'perimeter' | 'area'>('distance');
+  const [measureUnit, setMeasureUnit] = useState<'cm' | 'in' | 'mm' | 'pt'>('cm');
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+
+  const handleAddMeasurement = (m: Measurement) => {
+    setMeasurements([...measurements, m]);
+  };
+
+  const handleRemoveMeasurement = (id: string) => {
+    setMeasurements(measurements.filter(m => m.id !== id));
+  };
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(0);
@@ -3527,6 +3723,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Type size={16} />
                   <span className="hidden xl:inline">{t('Text')}</span>
                 </button>
+                <button
+                  onClick={() => setIsMeasureMode(!isMeasureMode)}
+                  title={t('Measurement Tools')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                >
+                  <Ruler size={16} />
+                  <span className="hidden xl:inline">{t('Measure')}</span>
+                </button>
               </div>
 
               {/* 6. Document Actions & Properties */}
@@ -3592,6 +3796,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 CURSIVE_FONTS={CURSIVE_FONTS}
               />
             )}
+
+            <MeasureControlsDialog
+              isMeasureMode={isMeasureMode}
+              setIsMeasureMode={setIsMeasureMode}
+              measureType={measureType}
+              setMeasureType={setMeasureType}
+              measureUnit={measureUnit}
+              setMeasureUnit={setMeasureUnit}
+              measurements={measurements}
+              setMeasurements={setMeasurements}
+              t={t}
+            />
 
 
 
@@ -4022,6 +4238,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 onEditText={setEditingTextId}
                                 pdfDoc={pdfDoc}
                                 currentMatchIndex={currentResultIndex}
+                                isMeasureMode={isMeasureMode}
+                                measurements={measurements.filter(m => m.pageIndex === idx)}
+                                onAddMeasurement={handleAddMeasurement}
+                                onRemoveMeasurement={handleRemoveMeasurement}
+                                measureType={measureType}
+                                measureUnit={measureUnit}
                               />
                             </div>
                           ))}
@@ -4079,6 +4301,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           pdfDoc={pdfDoc}
                           isInverted={isInverted}
                           currentMatchIndex={currentResultIndex}
+                          isMeasureMode={isMeasureMode}
+                          measurements={measurements.filter(m => m.pageIndex === idx)}
+                          onAddMeasurement={handleAddMeasurement}
+                          onRemoveMeasurement={handleRemoveMeasurement}
+                          measureType={measureType}
+                          measureUnit={measureUnit}
                         />
                       </div>
                     ))}
@@ -4114,7 +4342,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         isSigningMode={false}
                         isNightMode={isNightMode}
                         isGrayscale={isGrayscale}
-                        signatureData={[]}
+                        signatureData={null}
                         pendingSignatures={[]}
                         onPageClick={() => { }}
                         onUpdatePending={() => { }}
@@ -5741,5 +5969,130 @@ const TextControlsDialog = React.memo(({
 });
 
 TextControlsDialog.displayName = 'TextControlsDialog';
+
+const MeasureControlsDialog = ({
+  isMeasureMode, setIsMeasureMode, measureType, setMeasureType, measureUnit, setMeasureUnit, measurements, setMeasurements, t
+}: {
+  isMeasureMode: boolean; setIsMeasureMode: (v: boolean) => void;
+  measureType: MeasurementType; setMeasureType: (v: MeasurementType) => void;
+  measureUnit: 'cm' | 'in' | 'mm' | 'pt'; setMeasureUnit: (v: 'cm' | 'in' | 'mm' | 'pt') => void;
+  measurements: Measurement[]; setMeasurements: (m: Measurement[]) => void;
+  t: any;
+}) => {
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    let animationFrameId: number;
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        e.preventDefault();
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        animationFrameId = requestAnimationFrame(() => {
+          setPosition({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+        });
+      }
+    };
+    const handleMouseUp = () => setIsDragging(false);
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, dragStart]);
+
+  if (!isMeasureMode) return null;
+
+  return (
+    <div
+      className="absolute bg-white dark:bg-slate-800 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.15)] border border-slate-200 dark:border-slate-700 z-[100] w-72 animate-in fade-in zoom-in duration-200 backdrop-blur-xl bg-white/95 dark:bg-slate-800/95 overflow-hidden will-change-transform"
+      style={{
+        top: '90px',
+        right: '320px', // Offset from TextControls if both are open
+        transform: `translate(${position.x}px, ${position.y}px)`,
+      }}
+    >
+      <div
+        className="flex items-center justify-between p-3 border-b border-slate-100 dark:border-slate-700 cursor-move bg-slate-50/50 dark:bg-slate-900/20 select-none"
+        onMouseDown={(e) => {
+          setIsDragging(true);
+          setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg flex items-center justify-center text-emerald-600">
+            <Ruler size={16} />
+          </div>
+          <h3 className="font-bold text-xs text-slate-800 dark:text-white uppercase tracking-tighter italic">
+            {t('Measure Controls')}
+          </h3>
+        </div>
+        <button
+          onClick={() => setIsMeasureMode(false)}
+          className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors text-slate-400"
+        >
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="p-4 space-y-4">
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Measurement Type')}</label>
+          <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-900/50 p-1 rounded-xl">
+            {(['distance', 'perimeter', 'area'] as const).map((type) => (
+              <button
+                key={type}
+                onClick={() => setMeasureType(type)}
+                className={`py-2 rounded-lg text-[10px] font-black uppercase transition-all flex flex-col items-center gap-1 ${measureType === type ? 'bg-white dark:bg-slate-700 text-emerald-600 shadow-sm' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'}`}
+              >
+                {type === 'distance' && <Move size={14} />}
+                {type === 'perimeter' && <RefreshCw size={14} />}
+                {type === 'area' && <Maximize size={14} />}
+                {t(type)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">{t('Units')}</label>
+          <div className="grid grid-cols-4 gap-1">
+            {(['cm', 'in', 'mm', 'pt'] as const).map((u) => (
+              <button
+                key={u}
+                onClick={() => setMeasureUnit(u)}
+                className={`py-1.5 rounded-lg border text-[11px] font-bold transition-all ${measureUnit === u ? 'bg-emerald-600 border-emerald-600 text-white shadow-md' : 'bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100'}`}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-700">
+          <button
+            onClick={() => setMeasurements([])}
+            className="w-full py-2 bg-rose-50 text-rose-600 dark:bg-rose-900/10 dark:text-rose-400 rounded-lg font-bold uppercase tracking-widest text-[9px] hover:bg-rose-600 hover:text-white transition-all flex items-center justify-center gap-1.5 border border-rose-100 dark:border-rose-900/20"
+          >
+            <Trash2 size={14} />
+            {t('Clear All Measurements')}
+          </button>
+        </div>
+
+        <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-900/30">
+          <p className="text-[10px] text-indigo-700 dark:text-indigo-300 leading-relaxed font-medium">
+            <Sparkles size={12} className="inline mr-1 mb-0.5" />
+            <strong>{t('How to use')}:</strong> {t('Click to add points. Double-click to complete. Measurements are calculated in PDF units (1pt = 1/72 inch).')}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default ViewerTool;
