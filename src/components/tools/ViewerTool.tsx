@@ -12,7 +12,7 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
   Copy, ChevronUp, ChevronDown, Square,
-  ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play,
+  ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
   Shield, AlertTriangle, Info, Microscope, Zap, Bell,
   CaseSensitive, WholeWord, Regex
 } from 'lucide-react';
@@ -1588,6 +1588,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [presTransition, setPresTransition] = useState<'fade' | 'slide' | 'zoom' | 'flip' | 'cube' | 'shuffle' | 'spin' | 'bounce' | 'reveal' | 'glitch' | 'skew' | 'perspective' | 'fly' | 'stack' | 'blur' | 'spiral' | 'elastic' | 'fan' | 'pulse' | 'wipe' | 'door' | 'iris' | 'prism' | 'scatter' | 'ghost' | 'pixelate' | 'dissolve' | 'flash' | 'vortex' | 'ripple' | 'curtain' | 'unfold' | 'shrink' | 'expand' | 'swing' | 'wobble' | 'heartbeat' | 'jello' | 'tada'>('slide');
   const [preFullScreenScale, setPreFullScreenScale] = useState<number | null>(null);
 
+  const [presTimerSeconds, setPresTimerSeconds] = useState(5);
+  const [isPresTimerEnabled, setIsPresTimerEnabled] = useState(false);
+  const [presTimerMode, setPresTimerMode] = useState<'sequential' | 'random'>('sequential');
+
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordReason, setPasswordReason] = useState<'need_password' | 'wrong_password'>('need_password');
   const [pendingLoadArgs, setPendingLoadArgs] = useState<{ rawFile: File, meta: UploadedFile } | null>(null);
@@ -2008,6 +2012,33 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       setPresDirection('none');
     }, 800);
   }, [isPresTransitioning, currentPage, pages.length]);
+
+  // Presentation Auto-Advance Timer
+  useEffect(() => {
+    let interval: any;
+    if (isPresentationMode && isPresTimerEnabled && !isPresTransitioning) {
+      interval = setInterval(() => {
+        if (presTimerMode === 'random') {
+          let nextIdx = Math.floor(Math.random() * pages.length);
+          // Try not to pick the same page if there's more than one
+          if (pages.length > 1) {
+            while (nextIdx === currentPage) {
+              nextIdx = Math.floor(Math.random() * pages.length);
+            }
+          }
+          handlePresPageChange('next', nextIdx);
+        } else {
+          // If at the end, go back to start or stop
+          if (currentPage >= pages.length - 1) {
+            handlePresPageChange('next', 0); // Loop back to start
+          } else {
+            handlePresPageChange('next');
+          }
+        }
+      }, presTimerSeconds * 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isPresentationMode, isPresTimerEnabled, presTimerSeconds, presTimerMode, isPresTransitioning, currentPage, pages.length]);
 
 
 
@@ -5041,6 +5072,43 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </button>
                 </div>
 
+                <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
+                  <button
+                    onClick={() => setIsPresTimerEnabled(!isPresTimerEnabled)}
+                    className={`p-2 rounded-full transition-all ${isPresTimerEnabled ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+                    title={isPresTimerEnabled ? t('Pause Auto-Advance') : t('Start Auto-Advance')}
+                  >
+                    {isPresTimerEnabled ? <Pause size={18} /> : <Play size={18} />}
+                  </button>
+                  {isPresTimerEnabled && (
+                    <>
+                      <div className="h-4 w-px bg-white/10 mx-1" />
+                      <button
+                        onClick={() => setPresTimerMode(presTimerMode === 'sequential' ? 'random' : 'sequential')}
+                        className={`p-2 rounded-full transition-all ${presTimerMode === 'random' ? 'text-indigo-400' : 'text-white/70'} hover:bg-white/10 hover:text-white`}
+                        title={presTimerMode === 'random' ? t('Switch to Sequential') : t('Switch to Random')}
+                      >
+                        {presTimerMode === 'random' ? <Dices size={18} /> : <Timer size={18} />}
+                      </button>
+                      <div className="h-4 w-px bg-white/10 mx-1" />
+                      <div className="flex items-center gap-1 select-none px-2 relative">
+                        <select
+                          value={presTimerSeconds}
+                          onChange={(e) => setPresTimerSeconds(parseInt(e.target.value))}
+                          className="bg-transparent text-white text-[11px] font-black outline-none cursor-pointer hover:text-indigo-400 transition-colors appearance-none pr-4"
+                        >
+                          {[2, 3, 5, 10, 15, 20, 30, 45, 60].map(s => (
+                            <option key={s} value={s} className="bg-slate-900">{s}s</option>
+                          ))}
+                        </select>
+                        <div className="absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
+                          <ChevronDown size={10} />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
                 <div className="bg-white/10 backdrop-blur-md p-1.5 rounded-full border border-white/10 flex items-center gap-2 shadow-2xl pointer-events-auto">
                   <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-full">
                     <Zap size={14} className="text-indigo-400" />
@@ -5088,30 +5156,23 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     <StretchHorizontal size={18} />
                   </button>
                   <div className="h-4 w-px bg-white/10 mx-1" />
-                  <button
-                    onClick={() => setPresentationScale(p => Math.max(0.5, p - 0.1))}
-                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
-                  >
-                    <MinusIcon size={14} />
-                  </button>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="3"
-                    step="0.01"
-                    value={presentationScale}
-                    onChange={(e) => setPresentationScale(parseFloat(e.target.value))}
-                    className="w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-indigo-400"
-                  />
-                  <button
-                    onClick={() => setPresentationScale(p => Math.min(3, p + 0.1))}
-                    className="p-1.5 hover:bg-white/10 rounded-full text-white/70 hover:text-white transition-all"
-                  >
-                    <Plus size={14} />
-                  </button>
-                  <span className="text-[10px] font-black text-white/70 min-w-[3.5rem] text-center tabular-nums">
-                    {Math.round(presentationScale * 100)}%
-                  </span>
+                  <div className="relative flex items-center px-2 select-none">
+                    <select
+                      value={presentationScale}
+                      onChange={(e) => setPresentationScale(parseFloat(e.target.value))}
+                      className="bg-transparent text-[11px] font-black text-white/70 hover:text-white outline-none cursor-pointer appearance-none pr-4 transition-colors"
+                    >
+                      {![0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0].includes(presentationScale) && (
+                        <option value={presentationScale} className="bg-slate-900">{Math.round(presentationScale * 100)}%</option>
+                      )}
+                      {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0].map(p => (
+                        <option key={p} value={p} className="bg-slate-900">{Math.round(p * 100)}%</option>
+                      ))}
+                    </select>
+                    <div className="absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
+                      <ChevronDown size={10} />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/10 flex items-center gap-1 shadow-2xl pointer-events-auto">
