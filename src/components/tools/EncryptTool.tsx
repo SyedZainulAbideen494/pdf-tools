@@ -327,7 +327,12 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
         newFileStatuses[file.name] = 'error';
 
         if (err.name === 'PasswordException' || err.message?.includes('password')) {
-          newFileErrors[file.name] = "Invalid password.";
+          // Check if it's specifically a user password vs owner password issue
+          if (err.message?.includes('viewing access')) {
+            newFileErrors[file.name] = "User password provided. Owner password required to modify permissions.";
+          } else {
+            newFileErrors[file.name] = "Invalid or incorrect password.";
+          }
         } else {
           newFileErrors[file.name] = err.message || "Failed to unlock PDF.";
         }
