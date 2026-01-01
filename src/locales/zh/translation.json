@@ -408,5 +408,6 @@
     "Install PDFZaf App": "安装 PDFZaf 应用",
     "Get a faster, standalone experience with offline access. Works just like a native app on your device.": "获得更快、独立的离线访问体验。就像您设备上的原生应用一样工作。",
     "Install Now": "立即安装",
-    "Not Now": "暂不"
+    "Not Now": "暂不",
+    "rotate_tool.page_already_correct": "This page is already correctly oriented!"
 }

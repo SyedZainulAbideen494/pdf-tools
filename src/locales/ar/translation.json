@@ -781,5 +781,6 @@
         "accept_continue": "قبول ومتابعة",
         "footer_note": "بالقبول، فإنك توافق على استخدام PDFZaf بمسؤولية وعلى مسؤوليتك الخاصة.",
         "scroll_to_continue": "قم بالتمرير لأسفل للمتابعة..."
-    }
+    },
+    "rotate_tool.page_already_correct": "This page is already correctly oriented!"
 }

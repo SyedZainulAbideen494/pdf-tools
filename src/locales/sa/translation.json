@@ -89,5 +89,6 @@
         "copyright": "© {{year}} पीडीएफ गेटोर • गोपनीयतायै निर्मितम्",
         "sandbox_verified": "सत्यापित स्थानीय सैंडबॉक्स",
         "sandbox_tooltip": "भवतः सञ्चिकाः कदापि भवतः उपकरणात् बहिः न गच्छन्ति। अधिकतम गोपनीयतायै सर्वं प्रसंस्करणं प्रायः भवतः ब्राउज़रे स्थानीय रूपेण भवति।"
-    }
+    },
+    "rotate_tool.page_already_correct": "This page is already correctly oriented!"
 }

@@ -447,6 +447,7 @@
     "rotate_tool.corrections_applied": "Corrected {{count}} of {{total}} pages",
     "rotate_tool.auto_correct_failed": "Auto-correction failed. Please try manually.",
     "rotate_tool.ocr_disclaimer": "OCR auto-correction is based on text recognition and may not be perfect. Please review all pages manually before saving to ensure correct orientation.",
+    "rotate_tool.page_already_correct": "This page is already correctly oriented!",
     "rotate_tool.rearrange_by_numbers": "Rearrange by Numbers",
     "rotate_tool.rearrange_by_numbers_desc": "Powered by SmartExtract™ Hybrid Engine for high-precision page reordering.",
     "rotate_tool.select_number_location": "Select Page Number Location",
