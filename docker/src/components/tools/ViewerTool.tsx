@@ -2415,45 +2415,51 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Auto-fit reader mode on enter and fullScreen toggle
   useEffect(() => {
     if (readerMode && scrollContainerRef.current && maxPageDimensions.height > 0) {
-      // If exiting fullscreen, restore previous scale if it exists
-      if (!fullScreen && preFullScreenScale !== null) {
-        setScale(preFullScreenScale);
-        setPreFullScreenScale(null);
-        return;
-      }
+      const performAutoFit = () => {
+        // If exiting fullscreen, restore previous scale if it exists
+        if (!fullScreen && preFullScreenScale !== null) {
+          setScale(preFullScreenScale);
+          setPreFullScreenScale(null);
+          return;
+        }
 
-      // If entering fullscreen, save current scale if we haven't already
-      if (fullScreen && preFullScreenScale === null) {
-        setPreFullScreenScale(scale);
-      }
+        // If entering fullscreen, save current scale if we haven't already
+        if (fullScreen && preFullScreenScale === null) {
+          setPreFullScreenScale(scale);
+        }
 
-      const isRotated = (rotation / 90) % 2 !== 0;
-      const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-      const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+        const isRotated = (rotation / 90) % 2 !== 0;
+        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
+        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
 
-      // In fullScreen, we want to stay stabilized. The container height might fluctuate
-      // slightly when the floating controls appear/disappear if the browser handles it that way.
-      // We use a fixed padding and potentially window.innerHeight as a fallback for stability.
-      const containerWidth = scrollContainerRef.current.clientWidth;
-      const containerHeight = fullScreen ? window.innerHeight : scrollContainerRef.current.clientHeight;
+        // Use consistent dimension calculation: in fullScreen, window dimensions are most stable
+        const containerWidth = fullScreen ? window.innerWidth : scrollContainerRef.current!.clientWidth;
+        const containerHeight = fullScreen ? window.innerHeight : scrollContainerRef.current!.clientHeight;
 
-      const verticalPadding = fullScreen ? 20 : 60;
-      const availableHeight = containerHeight - verticalPadding;
-      const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
+        const verticalPadding = fullScreen ? 0 : 60; // Remove vertical padding in fullScreen for true "Fit"
+        const horizontalPadding = fullScreen ? 20 : 120;
+        const availableHeight = containerHeight - verticalPadding;
+        const availableWidth = containerWidth - horizontalPadding;
+        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
 
-      const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-      let idealScale = Math.max(0.4, Math.min(1.0, widthFitScale));
+        // Fit scale calculation for 2-pages
+        const widthFitScale = (availableWidth / 2) / (aspectRatio * availableHeight);
 
-      // Trigger one zoom out (0.1) if in fullScreen to give slightly more breathing room
-      if (fullScreen) {
-        idealScale = Math.max(0.2, idealScale - 0.1);
-      }
+        // When entering fullscreen, we prioritize fitting the width more aggressively as requested
+        let idealScale = fullScreen ? widthFitScale : Math.min(1.0, widthFitScale);
 
-      setScale(Math.min(3, Math.max(0.2, idealScale)));
+        // Ensure we don't go too crazy with scale
+        idealScale = Math.min(2.5, Math.max(0.1, idealScale));
+
+        setScale(idealScale);
+      };
+
+      // Add a substantial delay for fullscreen transitions to allow browser to finish animating
+      const delay = fullScreen ? 500 : 100;
+      const timeoutId = setTimeout(performAutoFit, delay);
+      return () => clearTimeout(timeoutId);
     }
-    // We explicitly exclude 'scale' itself from dependencies to avoid loops,
-    // and we focus on structural changes. 
-  }, [readerMode, fullScreen, rotation, maxPageDimensions]);
+  }, [readerMode, fullScreen, rotation]);
 
   // Initial Fit to Page on Document Load
   useEffect(() => {
@@ -4297,8 +4303,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
 
                       // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
-                      const containerHeight = scrollContainerRef.current?.clientHeight || window.innerHeight;
-                      const containerWidth = scrollContainerRef.current?.clientWidth || window.innerWidth;
+                      // Use consistent dimension calculation: in fullScreen, window dimensions are most stable
+                      const containerWidth = fullScreen ? window.innerWidth : (scrollContainerRef.current?.clientWidth || window.innerWidth);
+                      const containerHeight = fullScreen ? window.innerHeight : (scrollContainerRef.current?.clientHeight || window.innerHeight);
 
                       // Use most of the available height - adjust for full screen
                       const verticalPadding = fullScreen ? 20 : 60;
@@ -4317,11 +4324,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         flipbookHeight = Math.floor(flipbookHeight * ratio);
                       }
 
-                      const renderScale = Math.min(flipbookWidth / effectiveMaxWidth, flipbookHeight / effectiveMaxHeight);
-
                       return (
                         <HTMLFlipBook
-                          key={`${readerMode}-${scale}-${rotation}`}
+                          key={`${readerMode}-${scale}-${rotation}-${fullScreen}`}
                           width={flipbookWidth}
                           height={flipbookHeight}
                           size="fixed"
@@ -4351,44 +4356,51 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           drawShadow={true}
                           startPage={currentPage}
                         >
-                          {pages.map((p, idx) => (
-                            <div key={idx} className="bg-white overflow-hidden flex items-center justify-center">
-                              <PdfPage
-                                page={p}
-                                pageIndex={idx}
-                                scale={renderScale}
-                                rotation={pageRotations[idx] || rotation}
-                                isSigningMode={isSigningMode}
-                                isNightMode={isNightMode}
-                                isGrayscale={isGrayscale}
-                                isInverted={isInverted}
-                                signatureData={signatureData}
-                                pendingSignatures={pendingSignatures}
-                                onPageClick={handlePageClick}
-                                onUpdatePending={updatePendingSignature}
-                                onRemovePending={removePendingSignature}
-                                isReaderMode={true}
-                                searchResults={searchResults}
-                                isTextMode={isTextMode}
-                                textAnnotations={textAnnotations}
-                                onTextClick={handleTextClick}
-                                onUpdateText={updateTextAnnotation}
-                                onRemoveText={removeTextAnnotation}
-                                selectedTextId={selectedTextId}
-                                onSelectText={setSelectedTextId}
-                                editingTextId={editingTextId}
-                                onEditText={setEditingTextId}
-                                pdfDoc={pdfDoc}
-                                currentMatchIndex={currentResultIndex}
-                                isMeasureMode={isMeasureMode}
-                                measurements={measurements.filter(m => m.pageIndex === idx)}
-                                onAddMeasurement={handleAddMeasurement}
-                                onRemoveMeasurement={handleRemoveMeasurement}
-                                measureType={measureType}
-                                measureUnit={measureUnit}
-                              />
-                            </div>
-                          ))}
+                          {pages.map((p, idx) => {
+                            // Calculate local scale for this page to fit perfectly into the flipbook page size
+                            const pVp = p.getViewport({ scale: 1, rotation: pageRotations[idx] || rotation });
+                            // Determine fit based on actual page aspect ratio
+                            const pScale = Math.min(flipbookWidth / pVp.width, flipbookHeight / pVp.height);
+
+                            return (
+                              <div key={idx} className="bg-white overflow-hidden flex items-center justify-center">
+                                <PdfPage
+                                  page={p}
+                                  pageIndex={idx}
+                                  scale={pScale}
+                                  rotation={pageRotations[idx] || rotation}
+                                  isSigningMode={isSigningMode}
+                                  isNightMode={isNightMode}
+                                  isGrayscale={isGrayscale}
+                                  isInverted={isInverted}
+                                  signatureData={signatureData}
+                                  pendingSignatures={pendingSignatures}
+                                  onPageClick={handlePageClick}
+                                  onUpdatePending={updatePendingSignature}
+                                  onRemovePending={removePendingSignature}
+                                  isReaderMode={true}
+                                  searchResults={searchResults}
+                                  isTextMode={isTextMode}
+                                  textAnnotations={textAnnotations}
+                                  onTextClick={handleTextClick}
+                                  onUpdateText={updateTextAnnotation}
+                                  onRemoveText={removeTextAnnotation}
+                                  selectedTextId={selectedTextId}
+                                  onSelectText={setSelectedTextId}
+                                  editingTextId={editingTextId}
+                                  onEditText={setEditingTextId}
+                                  pdfDoc={pdfDoc}
+                                  currentMatchIndex={currentResultIndex}
+                                  isMeasureMode={isMeasureMode}
+                                  measurements={measurements.filter(m => m.pageIndex === idx)}
+                                  onAddMeasurement={handleAddMeasurement}
+                                  onRemoveMeasurement={handleRemoveMeasurement}
+                                  measureType={measureType}
+                                  measureUnit={measureUnit}
+                                />
+                              </div>
+                            );
+                          })}
                         </HTMLFlipBook>
                       );
                     })()}
