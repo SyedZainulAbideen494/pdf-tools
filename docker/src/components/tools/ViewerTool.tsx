@@ -162,7 +162,12 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
       if (!context) return;
 
-      // Handle HiDPI / Retina displays
+      // Configure canvas context for optimal quality and performance
+      // Enable smoothing for antialiasing (prevents jagged edges)
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+
+      // Handle HiDPI / Retina displays - use native pixel ratio for best performance
       const outputScale = window.devicePixelRatio || 1;
 
       // Double-Buffering: Copy current content to placeholder before resizing main canvas
@@ -194,7 +199,10 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         renderTaskRef.current = page.render({
           canvasContext: context,
           viewport: viewport,
-          transform: transform as any
+          transform: transform as any,
+          intent: 'display', // Optimize for display rather than print
+          renderInteractiveForms: true,
+          annotationMode: 2 // Enable annotations
         });
         await renderTaskRef.current.promise;
 
