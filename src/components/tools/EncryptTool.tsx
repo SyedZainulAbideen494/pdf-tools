@@ -728,14 +728,25 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                       <label className="block text-sm font-black text-slate-700 dark:text-slate-200 mb-4 uppercase tracking-widest text-[10px]">{t('encrypt_tool.passwords')}</label>
                       <div className="space-y-6">
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 mb-2">{t('encrypt_tool.user_pass')}</label>
+                          <div className="flex items-center justify-between mb-2">
+                            <label className="block text-xs font-bold text-slate-500">{t('encrypt_tool.user_pass')}</label>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md transition-all ${userPassword.length === 8
+                              ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                              }`}>
+                              {userPassword.length}/8 chars
+                            </span>
+                          </div>
                           <div className="relative">
                             <input
                               type={showUserPass ? "text" : "password"}
                               value={userPassword}
                               onChange={(e) => setUserPassword(e.target.value)}
                               placeholder="••••••••"
-                              className="w-full p-4 pr-24 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
+                              className={`w-full p-4 pr-24 rounded-xl border-2 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all ${userPassword.length === 8
+                                ? 'border-emerald-500 dark:border-emerald-500'
+                                : 'border-slate-100 dark:border-slate-700'
+                                }`}
                             />
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
                               <button
@@ -780,14 +791,25 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 mb-2">{t('encrypt_tool.owner_pass')}</label>
+                          <div className="flex items-center justify-between mb-2">
+                            <label className="block text-xs font-bold text-slate-500">{t('encrypt_tool.owner_pass')}</label>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md transition-all ${ownerPassword.length >= 10
+                                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                              }`}>
+                              {ownerPassword.length}/10+ chars
+                            </span>
+                          </div>
                           <div className="relative">
                             <input
                               type={showOwnerPass ? "text" : "password"}
                               value={ownerPassword}
                               onChange={(e) => setOwnerPassword(e.target.value)}
                               placeholder="••••••••"
-                              className="w-full p-4 pr-24 rounded-xl border-2 border-slate-100 dark:border-slate-700 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all"
+                              className={`w-full p-4 pr-24 rounded-xl border-2 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all ${ownerPassword.length >= 10
+                                  ? 'border-emerald-500 dark:border-emerald-500'
+                                  : 'border-slate-100 dark:border-slate-700'
+                                }`}
                             />
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
                               <button
