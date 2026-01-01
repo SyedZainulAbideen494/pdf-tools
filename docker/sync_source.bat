@@ -25,12 +25,6 @@ copy /Y "%SOURCE_DIR%\tailwind.config.js" "%DEST_DIR%\" >nul
 copy /Y "%SOURCE_DIR%\postcss.config.js" "%DEST_DIR%\" >nul
 copy /Y "%SOURCE_DIR%\index.html" "%DEST_DIR%\" >nul
 copy /Y "%SOURCE_DIR%\.env.production" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\App.tsx" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\index.css" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\index.tsx" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\i18n.ts" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\types.ts" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\vite-env.d.ts" "%DEST_DIR%\" >nul
 
 REM Sync Directories using Robocopy
 REM /MIR = Mirror (copy new, delete extras in dest)
@@ -42,20 +36,11 @@ set EXCLUDE_FILES=/XF *.log *.local .env .env.local .DS_Store Thumbs.db *.tmp *.
 echo [INFO] Syncing 'public' folder...
 robocopy "%SOURCE_DIR%\public" "%DEST_DIR%\public" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
-echo [INFO] Syncing 'components' folder...
-robocopy "%SOURCE_DIR%\components" "%DEST_DIR%\components" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
-
-echo [INFO] Syncing 'hooks' folder...
-robocopy "%SOURCE_DIR%\hooks" "%DEST_DIR%\hooks" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
+echo [INFO] Syncing 'src' folder...
+robocopy "%SOURCE_DIR%\src" "%DEST_DIR%\src" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo [INFO] Syncing 'scripts' folder...
 robocopy "%SOURCE_DIR%\scripts" "%DEST_DIR%\scripts" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
-
-echo [INFO] Syncing 'services' folder...
-robocopy "%SOURCE_DIR%\services" "%DEST_DIR%\services" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
-
-echo [INFO] Syncing 'src' folder (includes bundled translations)...
-robocopy "%SOURCE_DIR%\src" "%DEST_DIR%\src" /MIR /NFL /NDL %EXCLUDE_DIRS% %EXCLUDE_FILES%
 
 echo.
 echo [SUCCESS] Docker folder is now up-to-date with source code.

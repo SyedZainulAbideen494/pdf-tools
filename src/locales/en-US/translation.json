@@ -306,7 +306,6 @@
     "rotate_tool.mirror_individual": "Mirror Horizontally",
     "rotate_tool.mirror_selected": "Mirror Selected",
     "rotate_tool.keep_changes": "Keep Changes",
-    "rotate_tool.page_already_correct": "This page is already correctly oriented!",
     "rotate_tool.preview_pdf": "Preview Result",
     "rotate_tool.export_selected": "Export Selected",
     "reorganize_tool.subtitle": "Rearrange, reorder, or delete pages in your PDF document with ease.",
