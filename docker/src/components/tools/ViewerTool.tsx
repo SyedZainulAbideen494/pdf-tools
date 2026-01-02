@@ -3632,6 +3632,22 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <RotateCw size={18} />
                 </button>
+                <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+                {/* Mobile Zoom Dropdown */}
+                <div className="sm:hidden relative group">
+                  <select
+                    value={scale}
+                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    className="appearance-none bg-transparent pl-2 pr-6 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 focus:outline-none"
+                  >
+                    {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0].map(p => (
+                      <option key={p} value={p}>{Math.round(p * 100)}%</option>
+                    ))}
+                  </select>
+                  <div className="absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                    <ChevronDown size={12} />
+                  </div>
+                </div>
               </div>
 
               {/* 2. Zoom & Fit Group */}
@@ -4517,10 +4533,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     style={{
                       gridTemplateColumns: `repeat(${columns}, auto)`,
                       gap: '5rem',
-                      justifyContent: 'center',
                       alignItems: 'start',
-                      width: 'fit-content',
-                      minWidth: '100%'
+                      width: 'fit-content'
                     }}
                   >
                     {pages.map((p, idx) => (
@@ -6111,6 +6125,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               >
                 <Search size={20} />
               </button>
+            </div>
+
+            {/* Mobile Page Indicator */}
+            <div className="flex items-center gap-1 bg-white/5 rounded-full px-3 py-1.5 border border-white/5 backdrop-blur-md shadow-sm">
+              <span className="text-[11px] font-black text-white">{currentPage + 1}</span>
+              <span className="text-[9px] font-bold text-white/40 uppercase">/ {pages.length}</span>
             </div>
 
             <button
