@@ -2147,7 +2147,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   });
 
   // Full Screen Controls Visibility
-  const [showControls, setShowControls] = useState(true);
+  const [showControls, setShowControls] = useState(false);
+  const [showToolbar, setShowToolbar] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [showZoomMenu, setShowZoomMenu] = useState(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -3729,7 +3730,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     <div ref={containerRef} onMouseMove={handleMouseMove} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
       <FontLoader />
       {/* Dynamic Toolbar - Hidden in Full Screen */}
-      {!fullScreen && (
+      {!fullScreen && showToolbar && (
         <>
           <div className="sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-50 shrink-0 shadow-sm">
             {/* Top Row: Filename - Hidden on mobile to save space */}
@@ -3766,6 +3767,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   title={t('Fullscreen')}
                 >
                   {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </button>
+                <button
+                  onClick={() => setShowToolbar(false)}
+                  className="p-1 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded transition-colors shrink-0"
+                  title={t('Hide Toolbar')}
+                >
+                  <EyeOff size={16} />
                 </button>
                 <button
                   onClick={() => setFile(null)}
@@ -4300,6 +4308,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
           </div>
         </>
+      )}
+
+      {/* Floating Toolbar Toggle Button - Shows when toolbar is hidden */}
+      {!fullScreen && !showToolbar && (
+        <button
+          onClick={() => setShowToolbar(true)}
+          className="fixed top-4 right-4 z-[60] p-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full shadow-2xl shadow-indigo-500/30 transition-all hover:scale-110 active:scale-95 animate-in fade-in slide-in-from-top-2"
+          title={t('Show Toolbar')}
+        >
+          <Menu size={20} />
+        </button>
       )}
 
       {/* Steganography Attention Alert */}

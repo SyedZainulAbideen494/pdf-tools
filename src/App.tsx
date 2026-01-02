@@ -59,7 +59,7 @@ export default function App() {
     return (savedTool as ToolType) || ToolType.LAUNCHER;
   });
   const [sidebarOpen, setSidebarOpen] = useState(() => {
-    return localStorage.getItem('pdf-zaf-sidebar-open') !== 'false';
+    return localStorage.getItem('pdf-zaf-sidebar-open') === 'true';
   });
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const { theme, toggleTheme } = useTheme();

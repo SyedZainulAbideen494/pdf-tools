@@ -14,7 +14,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const currentYear = new Date().getFullYear();
   const [isVisible, setIsVisible] = React.useState(() => {
     const saved = localStorage.getItem('pdf-zaf-footer-visible');
-    return saved !== 'false';
+    return saved === 'true';
   });
 
   // Get EULA acceptance date
