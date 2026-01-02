@@ -1,0 +1,25 @@
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (isPinching && e.touches.length < 2) {
+        isPinching = false;
+        const finalScale = Math.min(5, Math.max(0.2, initialScale * currentScaleFactor));
+        
+        if (Math.abs(finalScale - scale) > 0.01) {
+          // Keep CSS transform active - no visual change when user lifts fingers
+          // Delayed commit for quality re-render
+          setTimeout(() => {
+            if (!isManualZoom) setIsManualZoom(true);
+            setScale(finalScale);
+            requestAnimationFrame(() => {
+              content.style.transition = 'transform 0.15s ease-out';
+              content.style.transform = '';
+              content.style.transformOrigin = '';
+              setTimeout(() => { content.style.transition = ''; }, 150);
+            });
+          }, 300);
+        } else {
+          content.style.transition = '';
+          content.style.transform = '';
+          content.style.transformOrigin = '';
+        }
+      }
+    };

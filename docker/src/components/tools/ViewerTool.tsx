@@ -1747,6 +1747,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(initialFile);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<any[]>([]);
   const [scale, setScale] = useState(1.0);
   const [rotation, setRotation] = useState(0);
@@ -2325,59 +2326,115 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     };
   }, [isDraggingToolbar, dragStart]);
 
-  // Pinch to Zoom Implementation
+  // Pinch to Zoom Implementation (Optimized for Smoothness)
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (!container) return;
+    const content = contentRef.current;
+    if (!container || !content) return;
 
     let initialDist = 0;
     let initialScale = scale;
+    let isPinching = false;
+    let currentScaleFactor = 1;
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
-        // Prevent default browser zoom if we are handling it
-        e.preventDefault();
+        // Prevent default browser zoom
+        if (e.cancelable) e.preventDefault();
+
         initialDist = Math.hypot(
           e.touches[0].pageX - e.touches[1].pageX,
           e.touches[0].pageY - e.touches[1].pageY
         );
         initialScale = scale;
+        currentScaleFactor = 1;
+        isPinching = true;
+
+        // Calculate pinch center relative to content to zoom into that point
+        const rect = content.getBoundingClientRect();
+        const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+        const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+
+        content.style.transition = 'none';
+        content.style.transformOrigin = `${centerX}px ${centerY}px`;
       }
     };
 
     const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length === 2 && initialDist > 0) {
-        e.preventDefault();
+      if (isPinching && e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+
         const currentDist = Math.hypot(
           e.touches[0].pageX - e.touches[1].pageX,
           e.touches[0].pageY - e.touches[1].pageY
         );
-        const zoomDelta = currentDist / initialDist;
-        // Use a slight dampening for smoother zoom
-        const targetScale = initialScale * zoomDelta;
-        const newScale = Math.min(5, Math.max(0.1, targetScale));
 
-        // Update scale directly for smoother feedback
-        setScale(newScale);
+        if (initialDist > 0) {
+          const factor = currentDist / initialDist;
+          const targetScale = initialScale * factor;
+          // Clamp target scale between 0.2 and 5
+          const clampedScale = Math.min(5, Math.max(0.2, targetScale));
+
+          // Calculate relative visual scale for CSS transform
+          currentScaleFactor = clampedScale / initialScale;
+
+          content.style.transform = `scale(${currentScaleFactor})`;
+        }
       }
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length < 2) {
-        initialDist = 0;
+      if (isPinching && e.touches.length < 2) {
+        isPinching = false;
+
+        // Commit the final scale
+        content.style.transition = '';
+        content.style.transform = '';
+        const oldTransformOrigin = content.style.transformOrigin;
+        content.style.transformOrigin = '';
+
+        const finalScale = Math.min(5, Math.max(0.2, initialScale * currentScaleFactor));
+
+        if (Math.abs(finalScale - scale) > 0.01) {
+          // Calculate the center of the viewport relative to the scroll container
+          // We want to keep this point centered after the scale change
+          const containerRect = container.getBoundingClientRect();
+          const centerX = containerRect.width / 2;
+          const centerY = containerRect.height / 2;
+
+          // Current scroll position + center offset = absolute position in untransformed content coords
+          const absoluteCenterX = (container.scrollLeft + centerX) / scale;
+          const absoluteCenterY = (container.scrollTop + centerY) / scale;
+
+          setScale(finalScale);
+
+          // We need to wait for the layout to update with the new scale
+          // Since React state updates are async, we might need a small timeout or use layout effect
+          // However, simpler approach is to estimate the new scroll position
+
+          requestAnimationFrame(() => {
+            const newScrollLeft = (absoluteCenterX * finalScale) - centerX;
+            const newScrollTop = (absoluteCenterY * finalScale) - centerY;
+
+            container.scrollLeft = newScrollLeft;
+            container.scrollTop = newScrollTop;
+          });
+        }
       }
     };
 
     container.addEventListener('touchstart', handleTouchStart, { passive: false });
     container.addEventListener('touchmove', handleTouchMove, { passive: false });
     container.addEventListener('touchend', handleTouchEnd);
+    container.addEventListener('touchcancel', handleTouchEnd);
 
     return () => {
       container.removeEventListener('touchstart', handleTouchStart);
       container.removeEventListener('touchmove', handleTouchMove);
       container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchEnd);
     };
-  }, [scale, scrollContainerRef]);
+  }, [scale]);
 
 
   // Pan Tool Handlers
@@ -4620,7 +4677,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     </button>
                   </div>
                 ) : (
-                  <div style={{ minWidth: '100%', width: 'fit-content', display: 'flex', justifyContent: 'center' }}>
+                  <div ref={contentRef} style={{ minWidth: '100%', width: 'fit-content', display: 'flex', justifyContent: 'center' }}>
                     <div
                       className={`grid pb-12`}
                       style={{
