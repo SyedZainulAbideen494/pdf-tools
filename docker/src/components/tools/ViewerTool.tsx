@@ -11,10 +11,10 @@ import {
   BookOpen, RefreshCcw, Save, XCircle, Calendar, Type, Plus, Minus as MinusIcon,
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, Move, StretchHorizontal, Scan,
   RefreshCw, CheckCircle2, Droplet, Settings, Activity, AlertCircle,
-  Copy, ChevronUp, ChevronDown, Square,
+  Copy, ChevronUp, ChevronDown, Square, Menu,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
   Shield, AlertTriangle, Info, Microscope, Zap, Bell,
-  CaseSensitive, WholeWord, Regex, Ruler, Keyboard, Hand
+  CaseSensitive, WholeWord, Regex, Ruler, Keyboard, Hand, Home
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1743,7 +1743,7 @@ const Thumbnail: React.FC<{
   );
 };
 
-export const ViewerTool = ({ initialSigning = false, hideHeader = false, initialFile = null }: { initialSigning?: boolean, hideHeader?: boolean, initialFile?: UploadedFile | null }) => {
+export const ViewerTool = ({ initialSigning = false, hideHeader = false, initialFile = null, onToggleAppSidebar }: { initialSigning?: boolean, hideHeader?: boolean, initialFile?: UploadedFile | null, onToggleAppSidebar?: () => void }) => {
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(initialFile);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
@@ -1754,7 +1754,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [selectedPages, setSelectedPages] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [outline, setOutline] = useState<any[]>([]);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<'outline' | 'thumbnails'>('thumbnails');
   const [fullScreen, setFullScreen] = useState(false);
   const [columns, setColumns] = useState(1);
@@ -3573,10 +3573,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               <div className="flex items-center bg-transparent sm:bg-slate-100/50 dark:sm:bg-slate-800/50 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-700 gap-1 shadow-none sm:shadow-sm shrink-0">
                 <button
                   onClick={() => setFile(null)}
-                  className="sm:hidden p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/40 rounded-lg transition-all"
-                  title={t('Close & Open New File')}
+                  className="sm:hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  title={t('Back to Home')}
                 >
-                  <XCircle size={18} />
+                  <Home size={18} />
                 </button>
                 <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
                 <button
@@ -3605,7 +3605,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
               {/* 2. Zoom & Fit Group */}
               <div className="flex items-center bg-transparent sm:bg-white dark:sm:bg-slate-900 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-800 gap-1 sm:gap-2 shadow-none sm:shadow-sm shrink-0 min-h-[36px] sm:min-h-[42px]">
-                <div className="flex items-center gap-1 sm:gap-2 px-1 sm:px-2">
+                <div className="hidden sm:flex items-center gap-1 sm:gap-2 px-1 sm:px-2">
                   <button
                     onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
                     className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
@@ -3629,7 +3629,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </button>
                 </div>
 
-                <div className="flex items-center border-l border-slate-100 dark:border-slate-800 h-full relative group">
+                <div className="hidden sm:flex items-center border-l border-slate-100 dark:border-slate-800 h-full relative group">
                   <select
                     value={scale}
                     onChange={(e) => setScale(parseFloat(e.target.value))}
@@ -3646,10 +3646,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     <ChevronDown size={12} />
                   </div>
                 </div>
-                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
+                <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
                 <button
                   onClick={() => setScale(1.0)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hidden sm:block"
                   title={t('Reset Zoom')}
                 >
                   <RefreshCcw size={16} />
@@ -3678,7 +3678,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       }
                     }
                   }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hidden sm:block"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
                   title={t('Fit to Width')}
                 >
                   <StretchHorizontal size={16} />
@@ -3710,7 +3710,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       }
                     }
                   }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hidden sm:block"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
                   title={t('Fit to Page')}
                 >
                   <Scan size={16} />
@@ -4025,112 +4025,116 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       )}
 
       {/* Steganography Attention Alert */}
-      {showStegoAlert && stegoData && stegoData.findings.length > 0 && !fullScreen && (
-        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-top-4 duration-500 max-w-lg w-full px-4">
-          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-rose-100 dark:border-rose-900/30 rounded-2xl shadow-[0_20px_50px_rgba(225,29,72,0.15)] p-4 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-rose-50 dark:bg-rose-900/20 rounded-xl flex items-center justify-center shrink-0">
-                <AlertTriangle className="text-rose-600 animate-pulse" size={24} />
+      {
+        showStegoAlert && stegoData && stegoData.findings.length > 0 && !fullScreen && (
+          <div className="absolute top-24 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-top-4 duration-500 max-w-lg w-full px-4">
+            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-rose-100 dark:border-rose-900/30 rounded-2xl shadow-[0_20px_50px_rgba(225,29,72,0.15)] p-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-rose-50 dark:bg-rose-900/20 rounded-xl flex items-center justify-center shrink-0">
+                  <AlertTriangle className="text-rose-600 animate-pulse" size={24} />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">
+                    {t('Steganography Detected')}
+                  </h4>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">
+                    {t('Potential hidden data or structural anomalies found')}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h4 className="text-sm font-black text-slate-800 dark:text-white leading-tight">
-                  {t('Steganography Detected')}
-                </h4>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                  {t('Potential hidden data or structural anomalies found')}
-                </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setPropertiesTab('stego');
+                    setShowMetadata(true);
+                    setShowStegoAlert(false);
+                  }}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-widest rounded-lg transition-all shadow-lg shadow-rose-600/20"
+                >
+                  {t('View Findings')}
+                </button>
+                <button
+                  onClick={() => setShowStegoAlert(false)}
+                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  title={t('Dismiss')}
+                >
+                  <X size={16} />
+                </button>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setPropertiesTab('stego');
-                  setShowMetadata(true);
-                  setShowStegoAlert(false);
-                }}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-widest rounded-lg transition-all shadow-lg shadow-rose-600/20"
-              >
-                {t('View Findings')}
-              </button>
-              <button
-                onClick={() => setShowStegoAlert(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                title={t('Dismiss')}
-              >
-                <X size={16} />
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Floating Search Bar */}
-      {showSearchBar && (
-        <div className="absolute top-16 right-4 z-[60] animate-in fade-in slide-in-from-top-2">
-          <div className="bg-white dark:bg-slate-800 shadow-2xl rounded-2xl p-2 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
-            <input
-              autoFocus
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder={t('Find text...')}
-              className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
-            />
-            <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2 pr-1">
-              <button
-                onClick={() => setMatchCase(!matchCase)}
-                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${matchCase ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
-                title={t('Match Case')}
-              >
-                <CaseSensitive size={14} />
-              </button>
-              <button
-                onClick={() => setWholeWord(!wholeWord)}
-                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${wholeWord ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
-                title={t('Whole Word')}
-              >
-                <WholeWord size={14} />
-              </button>
-              <button
-                onClick={() => setUseRegex(!useRegex)}
-                className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${useRegex ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
-                title={t('Regex Search')}
-              >
-                <Zap size={14} />
-              </button>
-            </div>
-            {searchResults.length > 0 && (
-              <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
-                <span className="text-[10px] font-black text-slate-400 px-2 tabular-nums">
-                  {currentResultIndex + 1} / {searchResults.length}
-                </span>
+      {
+        showSearchBar && (
+          <div className="absolute top-16 right-4 z-[60] animate-in fade-in slide-in-from-top-2">
+            <div className="bg-white dark:bg-slate-800 shadow-2xl rounded-2xl p-2 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+              <input
+                autoFocus
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                placeholder={t('Find text...')}
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-900 border-none focus:ring-0 rounded-xl text-sm w-48 sm:w-64 outline-none font-medium"
+              />
+              <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2 pr-1">
                 <button
-                  onClick={prevMatch}
-                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
-                  title={t('Find Previous')}
+                  onClick={() => setMatchCase(!matchCase)}
+                  className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${matchCase ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                  title={t('Match Case')}
                 >
-                  <ChevronUp size={16} className="group-hover:-translate-y-0.5 transition-transform" />
+                  <CaseSensitive size={14} />
                 </button>
                 <button
-                  onClick={nextMatch}
-                  className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
-                  title={t('Find Next')}
+                  onClick={() => setWholeWord(!wholeWord)}
+                  className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${wholeWord ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                  title={t('Whole Word')}
                 >
-                  <ChevronDown size={16} className="group-hover:translate-y-0.5 transition-transform" />
+                  <WholeWord size={14} />
+                </button>
+                <button
+                  onClick={() => setUseRegex(!useRegex)}
+                  className={`p-1.5 rounded-lg text-[10px] font-black transition-all ${useRegex ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                  title={t('Regex Search')}
+                >
+                  <Zap size={14} />
                 </button>
               </div>
-            )}
-            <button
-              onClick={handleSearch}
-              className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
-            >
-              {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
-            </button>
-            <button onClick={() => { setShowSearchBar(false); setSearchResults([]); }} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
+              {searchResults.length > 0 && (
+                <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
+                  <span className="text-[10px] font-black text-slate-400 px-2 tabular-nums">
+                    {currentResultIndex + 1} / {searchResults.length}
+                  </span>
+                  <button
+                    onClick={prevMatch}
+                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
+                    title={t('Find Previous')}
+                  >
+                    <ChevronUp size={16} className="group-hover:-translate-y-0.5 transition-transform" />
+                  </button>
+                  <button
+                    onClick={nextMatch}
+                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-500 transition-colors group"
+                    title={t('Find Next')}
+                  >
+                    <ChevronDown size={16} className="group-hover:translate-y-0.5 transition-transform" />
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={handleSearch}
+                className="p-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+              >
+                {isSearching ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
+              </button>
+              <button onClick={() => { setShowSearchBar(false); setSearchResults([]); }} className="p-2 text-slate-400 hover:text-rose-500"><X size={18} /></button>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden relative min-h-0 h-0">
@@ -6050,140 +6054,112 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         )
       }
       {/* Mobile Bottom Toolbar */}
-      {!fullScreen && file && (
-        <div className="sm:hidden fixed bottom-4 left-4 right-4 z-[70] bg-slate-900/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/20 px-4 py-2 rounded-3xl flex items-center justify-between shadow-2xl animate-in slide-in-from-bottom-8 duration-500">
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setIsNightMode(!isNightMode)}
-              className={`p-2.5 rounded-2xl transition-all ${isNightMode ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20 scale-110' : 'text-slate-400'}`}
-              title={t('Night Mode')}
-            >
-              <Moon size={20} />
-            </button>
-            <button
-              onClick={() => setShowSearchBar(!showSearchBar)}
-              className={`p-2.5 rounded-2xl transition-all ${showSearchBar ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/20 scale-110' : 'text-slate-400'}`}
-              title={t('Search')}
-            >
-              <Search size={20} />
-            </button>
-            <button
-              onClick={() => {
-                setIsPanMode(!isPanMode);
-                setIsMeasureMode(false);
-                setIsSigningMode(false);
-                setIsTextMode(false);
-              }}
-              className={`p-2.5 rounded-2xl transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 scale-110' : 'text-slate-400'}`}
-              title={t('Pan Tool')}
-            >
-              <Hand size={20} />
-            </button>
-          </div>
-
-          {/* Compact Mobile Pagination & Fit Controls */}
-          <div className="flex items-center gap-0.5 bg-white/5 rounded-2xl px-1 py-1 border border-white/5">
-            <button
-              onClick={() => {
-                if (scrollContainerRef.current && pageDimensions.width > 0) {
-                  const isRotated = (rotation / 90) % 2 !== 0;
-                  const containerWidth = scrollContainerRef.current.clientWidth;
-                  const containerHeight = scrollContainerRef.current.clientHeight;
-                  const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                  const gap = 80;
-                  const availableWidth = containerWidth - 100 - (gap * (columns - 1));
-                  setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
-                }
-              }}
-              className="p-1.5 text-white/40 hover:text-white transition-colors"
-              title={t('Fit to Width')}
-            >
-              <StretchHorizontal size={14} />
-            </button>
-            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
-            <button
-              disabled={currentPage <= 0}
-              onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
-              className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <div className="flex items-center gap-1 px-0.5">
-              <span className="text-[11px] font-black text-white">{currentPage + 1}</span>
-            </div>
-            <button
-              disabled={currentPage >= pages.length - 1}
-              onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
-              className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
-            >
-              <ChevronRight size={16} />
-            </button>
-            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
-            <button
-              onClick={() => {
-                if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
-                  const isRotated = (rotation / 90) % 2 !== 0;
-                  const containerWidth = scrollContainerRef.current.clientWidth;
-                  const containerHeight = scrollContainerRef.current.clientHeight;
-                  const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                  const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
-                  const gap = 80;
-                  const h = containerHeight - 80;
-                  const w = containerWidth - 100 - (gap * (columns - 1));
-                  const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
-                  setScale(Math.min(3, Math.max(0.2, targetScale)));
-                }
-              }}
-              className="p-1.5 text-white/40 hover:text-white transition-colors"
-              title={t('Fit to Page')}
-            >
-              <Scan size={14} />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                if (!isDocumentProtected) {
-                  initiateSigning();
-                  setIsPanMode(false);
-                  setIsTextMode(false);
+      {
+        !fullScreen && file && (
+          <div className="sm:hidden fixed bottom-4 left-4 right-4 z-[70] bg-slate-900/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/20 px-4 py-2 rounded-3xl flex items-center justify-between shadow-2xl animate-in slide-in-from-bottom-8 duration-500">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                className={`p-2.5 rounded-2xl transition-all ${isSidebarOpen ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 scale-110' : 'text-slate-400'}`}
+                title={t('Toggle Sidebar')}
+              >
+                <Menu size={20} />
+              </button>
+              <div className="w-[1px] h-4 bg-white/10 mx-1" />
+              <button
+                onClick={() => setIsNightMode(!isNightMode)}
+                className={`p-2.5 rounded-2xl transition-all ${isNightMode ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20 scale-110' : 'text-slate-400'}`}
+                title={t('Night Mode')}
+              >
+                <Moon size={20} />
+              </button>
+              <button
+                onClick={() => setShowSearchBar(!showSearchBar)}
+                className={`p-2.5 rounded-2xl transition-all ${showSearchBar ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/20 scale-110' : 'text-slate-400'}`}
+                title={t('Search')}
+              >
+                <Search size={20} />
+              </button>
+              <button
+                onClick={() => {
+                  setIsPanMode(!isPanMode);
                   setIsMeasureMode(false);
-                }
-              }}
-              disabled={isDocumentProtected}
-              className={`p-3 rounded-2xl transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
-              title={t('Sign')}
-            >
-              <PenTool size={22} />
-            </button>
-            <button
-              onClick={() => {
-                if (!isDocumentProtected) {
-                  setIsTextMode(!isTextMode);
-                  setIsPanMode(false);
                   setIsSigningMode(false);
-                  setIsMeasureMode(false);
-                }
-              }}
-              disabled={isDocumentProtected}
-              className={`p-3 rounded-2xl transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
-              title={t('Text')}
+                  setIsTextMode(false);
+                }}
+                className={`p-2.5 rounded-2xl transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 scale-110' : 'text-slate-400'}`}
+                title={t('Pan Tool')}
+              >
+                <Hand size={20} />
+              </button>
+            </div>
+
+            {/* Compact Mobile Pagination */}
+            <div className="flex items-center gap-1 bg-white/5 rounded-2xl px-2 py-1 border border-white/5">
+              <button
+                disabled={currentPage <= 0}
+                onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
+                className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <div className="flex items-center gap-1 px-1">
+                <span className="text-[11px] font-black text-white">{currentPage + 1}</span>
+                <span className="text-[9px] font-bold text-white/30 uppercase">/ {pages.length}</span>
+              </div>
+              <button
+                disabled={currentPage >= pages.length - 1}
+                onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
+                className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  if (!isDocumentProtected) {
+                    initiateSigning();
+                    setIsPanMode(false);
+                    setIsTextMode(false);
+                    setIsMeasureMode(false);
+                  }
+                }}
+                disabled={isDocumentProtected}
+                className={`p-3 rounded-2xl transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
+                title={t('Sign')}
+              >
+                <PenTool size={22} />
+              </button>
+              <button
+                onClick={() => {
+                  if (!isDocumentProtected) {
+                    setIsTextMode(!isTextMode);
+                    setIsPanMode(false);
+                    setIsSigningMode(false);
+                    setIsMeasureMode(false);
+                  }
+                }}
+                disabled={isDocumentProtected}
+                className={`p-3 rounded-2xl transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
+                title={t('Text')}
+              >
+                <Type size={22} />
+              </button>
+            </div>
+
+            <button
+              disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
+              onClick={() => handleSaveDocument(false)}
+              className={`p-3.5 rounded-2xl shadow-2xl transition-all ${metadata?.permissions?.modifying === false || isDocumentProtected ? 'bg-slate-700 text-slate-500' : 'bg-white text-slate-900 hover:scale-110 active:scale-95'}`}
+              title={t('Save')}
             >
-              <Type size={22} />
+              <Save size={22} />
             </button>
           </div>
-
-          <button
-            disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
-            onClick={() => handleSaveDocument(false)}
-            className={`p-3.5 rounded-2xl shadow-2xl transition-all ${metadata?.permissions?.modifying === false || isDocumentProtected ? 'bg-slate-700 text-slate-500' : 'bg-white text-slate-900 hover:scale-110 active:scale-95'}`}
-            title={t('Save')}
-          >
-            <Save size={22} />
-          </button>
-        </div>
-      )}
+        )
+      }
     </div >
   );
 };

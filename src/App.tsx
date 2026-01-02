@@ -208,7 +208,7 @@ export default function App() {
     const fileForTool = (tool: ToolType) => (initialToolForFile === tool ? launchedFile : null);
 
     switch (activeTool) {
-      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} />;
+      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} />;
       case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} />;
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
       case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
@@ -253,40 +253,38 @@ export default function App() {
 
       {/* Main Content */}
       <div className={`flex-1 flex flex-col h-full h-0 min-h-0 transition-all duration-300 overflow-hidden relative ${isSidebarResizing ? 'transition-none' : ''}`}>
-        {/* Mobile Header - Hidden for Viewer to maximize space */}
-        {activeTool !== ToolType.VIEW && (
-          <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 py-2 sticky top-0 z-30 transition-colors duration-200 shadow-sm">
-            <div className="flex items-center justify-between gap-4">
-              {/* Left: Brand */}
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-sm transition-all overflow-hidden">
-                  <img src={zafLogo} alt="PDFZaf" className="w-5 h-5 object-contain" />
-                </div>
-                <span className="font-extrabold text-lg font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
+        {/* Mobile Header - Always visible */}
+        <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 py-2 sticky top-0 z-30 transition-colors duration-200 shadow-sm">
+          <div className="flex items-center justify-between gap-4">
+            {/* Left: Brand */}
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-sm transition-all overflow-hidden">
+                <img src={zafLogo} alt="PDFZaf" className="w-5 h-5 object-contain" />
               </div>
-
-              {/* Right: Controls */}
-              <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/40 p-0.5 rounded-lg border border-slate-100 dark:border-slate-700/50">
-                <button
-                  onClick={() => setSidebarOpen(true)}
-                  className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
-                  aria-label="Toggle menu"
-                >
-                  <Menu size={20} />
-                </button>
-                <button
-                  onClick={toggleTheme}
-                  className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
-                  aria-label="Toggle theme"
-                >
-                  {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-                </button>
-                <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5" />
-                <LanguageSwitcher />
-              </div>
+              <span className="font-extrabold text-lg font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
             </div>
-          </header>
-        )}
+
+            {/* Right: Controls */}
+            <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/40 p-0.5 rounded-lg border border-slate-100 dark:border-slate-700/50">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
+                aria-label="Toggle menu"
+              >
+                <Menu size={20} />
+              </button>
+              <button
+                onClick={toggleTheme}
+                className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
+                aria-label="Toggle theme"
+              >
+                {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+              </button>
+              <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5" />
+              <LanguageSwitcher />
+            </div>
+          </div>
+        </header>
 
         {/* Desktop Sidebar Toggle Button (Side-sticking Chevron) */}
         {!sidebarOpen && (
