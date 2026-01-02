@@ -2302,25 +2302,79 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     };
 
     const handleGlobalMouseUp = () => {
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-      }
       setIsDraggingToolbar(false);
     };
 
     if (isDraggingToolbar) {
-      document.addEventListener('mousemove', handleGlobalMouseMove);
-      document.addEventListener('mouseup', handleGlobalMouseUp);
+      window.addEventListener('mousemove', handleGlobalMouseMove);
+      window.addEventListener('mouseup', handleGlobalMouseUp);
     }
 
     return () => {
       if (animationFrameId) {
         cancelAnimationFrame(animationFrameId);
       }
-      document.removeEventListener('mousemove', handleGlobalMouseMove);
-      document.removeEventListener('mouseup', handleGlobalMouseUp);
+      window.removeEventListener('mousemove', handleGlobalMouseMove);
+      window.removeEventListener('mouseup', handleGlobalMouseUp);
     };
   }, [isDraggingToolbar, dragStart]);
+
+  // Pinch to Zoom Implementation
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    let initialDist = 0;
+    let initialScale = scale;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        // Prevent default browser zoom if we are handling it
+        e.preventDefault();
+        initialDist = Math.hypot(
+          e.touches[0].pageX - e.touches[1].pageX,
+          e.touches[0].pageY - e.touches[1].pageY
+        );
+        initialScale = scale;
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && initialDist > 0) {
+        e.preventDefault();
+        const currentDist = Math.hypot(
+          e.touches[0].pageX - e.touches[1].pageX,
+          e.touches[0].pageY - e.touches[1].pageY
+        );
+        const zoomDelta = currentDist / initialDist;
+        // Use a slight dampening for smoother zoom
+        const targetScale = initialScale * zoomDelta;
+        const newScale = Math.min(5, Math.max(0.1, targetScale));
+
+        // Update scale in a transition for performance
+        startTransition(() => {
+          setScale(newScale);
+        });
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        initialDist = 0;
+      }
+    };
+
+    container.addEventListener('touchstart', handleTouchStart, { passive: false });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd);
+
+    return () => {
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+    };
+  }, [scale, scrollContainerRef]);
+
 
   // Pan Tool Handlers
   const startPan = (e: React.MouseEvent) => {
@@ -3494,8 +3548,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       {!fullScreen && (
         <>
           <div className="sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-50 shrink-0 shadow-sm">
-            {/* Top Row: Filename */}
-            <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-900/30">
+            {/* Top Row: Filename - Hidden on mobile to save space */}
+            <div className="hidden sm:block px-3 py-1.5 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-900/30">
               <div className="flex items-center gap-2 max-w-full">
                 <button
                   onClick={() => setFile(null)}
@@ -3514,9 +3568,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             </div>
 
             {/* Bottom Row: Controls */}
-            <div className="flex items-center justify-between px-2 sm:px-3 py-2 gap-4 flex-wrap">
+            <div className="flex items-center justify-start sm:justify-between px-1 sm:px-3 py-1.5 gap-1 sm:gap-4 overflow-x-auto sm:overflow-x-visible no-scrollbar">
               {/* 1. Sidebar & Basic Navigation */}
-              <div className="flex items-center bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 gap-1 shadow-sm shrink-0">
+              <div className="flex items-center bg-transparent sm:bg-slate-100/50 dark:sm:bg-slate-800/50 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-700 gap-1 shadow-none sm:shadow-sm shrink-0">
+                <button
+                  onClick={() => setFile(null)}
+                  className="sm:hidden p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/40 rounded-lg transition-all"
+                  title={t('Close & Open New File')}
+                >
+                  <XCircle size={18} />
+                </button>
+                <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
                 <button
                   onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                   className={`p-2 rounded-lg transition-all ${isSidebarOpen ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
@@ -3524,7 +3586,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <Columns size={18} />
                 </button>
-                <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+                <div className="hidden sm:block h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
                 <button
                   onClick={() => setRotation(r => r - 90)}
                   className="p-2 text-slate-500 hover:bg-white dark:hover:bg-slate-700 hover:text-indigo-600 rounded-lg transition-all"
@@ -3542,13 +3604,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               </div>
 
               {/* 2. Zoom & Fit Group */}
-              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-2 shadow-sm shrink-0 min-h-[42px] flex-wrap">
-                <div className="flex items-center gap-2 px-2">
+              <div className="flex items-center bg-transparent sm:bg-white dark:sm:bg-slate-900 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-800 gap-1 sm:gap-2 shadow-none sm:shadow-sm shrink-0 min-h-[36px] sm:min-h-[42px]">
+                <div className="flex items-center gap-1 sm:gap-2 px-1 sm:px-2">
                   <button
                     onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
-                    className="text-slate-400 hover:text-indigo-600 transition-colors"
+                    className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
                   >
-                    <ZoomOut size={14} />
+                    <ZoomOut size={16} />
                   </button>
                   <input
                     type="range"
@@ -3557,13 +3619,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     step="0.01"
                     value={scale}
                     onChange={(e) => setScale(parseFloat(e.target.value))}
-                    className="w-20 sm:w-32 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    className="hidden sm:block w-32 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                   />
                   <button
                     onClick={() => setScale(s => Math.min(3, s + 0.1))}
-                    className="text-slate-400 hover:text-indigo-600 transition-colors"
+                    className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
                   >
-                    <ZoomIn size={14} />
+                    <ZoomIn size={16} />
                   </button>
                 </div>
 
@@ -3616,7 +3678,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       }
                     }
                   }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hidden sm:block"
                   title={t('Fit to Width')}
                 >
                   <StretchHorizontal size={16} />
@@ -3648,15 +3710,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       }
                     }
                   }}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hidden sm:block"
                   title={t('Fit to Page')}
                 >
                   <Scan size={16} />
                 </button>
               </div>
 
-              {/* 3. Pagination (Centered) */}
-              <div className="flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 shrink-0 flex-wrap">
+              {/* 3. Pagination (Centered) - Hidden on Mobile */}
+              <div className="hidden sm:flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 shrink-0 flex-wrap">
                 <button
                   disabled={currentPage <= 0}
                   onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
@@ -3684,7 +3746,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               </div>
 
               {/* 4. Unified View Modes Group */}
-              <div className="flex items-center bg-white dark:bg-slate-900 rounded-xl p-1 border border-slate-200 dark:border-slate-800 gap-0.5 shadow-sm shrink-0 flex-wrap">
+              <div className="flex items-center bg-transparent sm:bg-white dark:sm:bg-slate-900 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-800 gap-0.5 shadow-none sm:shadow-sm shrink-0">
                 <button
                   onClick={() => {
                     setIsPresentationMode(true);
@@ -3693,7 +3755,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     setReaderMode(false);
                     setIsSplitView(false);
                   }}
-                  className={`p-2 rounded-lg transition-all ${isPresentationMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${isPresentationMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
                   title={`${t('Presentation Mode')}: ${t('Presentation Mode Desc')}`}
                 >
                   <Presentation size={18} />
@@ -3708,13 +3770,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       setIsPresentationMode(false);
                     }
                   }}
-                  className={`p-2 rounded-lg transition-all ${isSplitView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${isSplitView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={`${t('Split View')}: ${t('Split View Desc')}`}
                 >
                   <Split size={18} />
                 </button>
 
-                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
 
                 <button
                   onClick={() => {
@@ -3726,7 +3788,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       setIsSplitView(false);
                     }
                   }}
-                  className={`p-2 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${isGridView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Thumbnail Grid View')}
                 >
                   <LayoutGrid size={18} />
@@ -3741,17 +3803,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       setIsSplitView(false);
                     }
                   }}
-                  className={`p-2 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${readerMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Reader Mode (Book View)')}
                 >
                   <BookOpen size={18} />
                 </button>
 
-                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
 
                 <button
                   onClick={() => setIsNightMode(!isNightMode)}
-                  className={`p-2 rounded-lg transition-all ${isNightMode ? 'bg-amber-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${isNightMode ? 'bg-amber-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Night Mode')}
                 >
                   <Moon size={18} />
@@ -3759,21 +3821,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
                 <button
                   onClick={() => setShowShortcutsHelp(true)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hover:text-indigo-600"
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hover:text-indigo-600 hidden sm:block"
                   title={t('Keyboard Shortcuts')}
                 >
                   <Keyboard size={18} />
                 </button>
                 <button
                   onClick={() => setIsGrayscale(!isGrayscale)}
-                  className={`p-2 rounded-lg transition-all ${isGrayscale ? 'bg-slate-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${isGrayscale ? 'bg-slate-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={t('Black & White')}
                 >
                   <Droplet size={18} className={isGrayscale ? 'fill-current' : ''} />
                 </button>
                 <button
                   onClick={() => setIsInverted(!isInverted)}
-                  className={`p-2 rounded-lg transition-all ${isInverted ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  className={`p-2 rounded-lg transition-all hidden sm:block ${isInverted ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={`${t('Inverted View')}: ${t('Inverted View Desc')}`}
                 >
                   <Contrast size={18} />
@@ -3811,8 +3873,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 </div>
               </div>
 
-              {/* 5. Tools & Search */}
-              <div className="flex items-center bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 gap-1 shadow-sm shrink-0 flex-wrap">
+              {/* 5. Tools & Search - Hidden on Mobile */}
+              <div className="hidden sm:flex items-center bg-transparent sm:bg-slate-100/50 dark:sm:bg-slate-800/50 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-700 gap-1 shadow-none sm:shadow-sm shrink-0">
                 <button
                   onClick={() => setShowSearchBar(!showSearchBar)}
                   className={`p-2 rounded-lg transition-all ${showSearchBar ? 'bg-white dark:bg-slate-700 text-sky-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
@@ -3834,7 +3896,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <PenTool size={16} />
-                  <span className="hidden xl:inline">{t('Sign')}</span>
+                  <span className="hidden lg:inline">{t('Sign')}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -3850,7 +3912,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <Type size={16} />
-                  <span className="hidden xl:inline">{t('Text')}</span>
+                  <span className="hidden lg:inline">{t('Text')}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -3863,7 +3925,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
                 >
                   <Ruler size={16} />
-                  <span className="hidden xl:inline">{t('Measure')}</span>
+                  <span className="hidden lg:inline">{t('Measure')}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -3876,12 +3938,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
                 >
                   <Hand size={16} />
-                  <span className="hidden xl:inline">{t('Pan')}</span>
+                  <span className="hidden lg:inline">{t('Pan')}</span>
                 </button>
               </div>
 
-              {/* 6. Document Actions & Properties */}
-              <div className="flex items-center gap-1 shrink-0 flex-wrap">
+              {/* 6. Document Actions & Properties - Hidden on Mobile */}
+              <div className="hidden sm:flex items-center gap-1 shrink-0">
                 <button
                   disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
                   onClick={() => handleSaveDocument(false)}
@@ -4132,7 +4194,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         <div className="flex-1 flex overflow-hidden">
           <div
             ref={scrollContainerRef}
-            className={`flex-1 overflow-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-4 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
+            className={`flex-1 overflow-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-0 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
             style={{ cursor: isPanningUI ? 'grabbing' : (isPanMode ? 'grab' : (isCtrlPressed ? 'grab' : 'default')) }}
             onMouseDown={startPan}
           >
@@ -5987,6 +6049,141 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           </div>
         )
       }
+      {/* Mobile Bottom Toolbar */}
+      {!fullScreen && file && (
+        <div className="sm:hidden fixed bottom-4 left-4 right-4 z-[70] bg-slate-900/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/20 px-4 py-2 rounded-3xl flex items-center justify-between shadow-2xl animate-in slide-in-from-bottom-8 duration-500">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setIsNightMode(!isNightMode)}
+              className={`p-2.5 rounded-2xl transition-all ${isNightMode ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20 scale-110' : 'text-slate-400'}`}
+              title={t('Night Mode')}
+            >
+              <Moon size={20} />
+            </button>
+            <button
+              onClick={() => setShowSearchBar(!showSearchBar)}
+              className={`p-2.5 rounded-2xl transition-all ${showSearchBar ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/20 scale-110' : 'text-slate-400'}`}
+              title={t('Search')}
+            >
+              <Search size={20} />
+            </button>
+            <button
+              onClick={() => {
+                setIsPanMode(!isPanMode);
+                setIsMeasureMode(false);
+                setIsSigningMode(false);
+                setIsTextMode(false);
+              }}
+              className={`p-2.5 rounded-2xl transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 scale-110' : 'text-slate-400'}`}
+              title={t('Pan Tool')}
+            >
+              <Hand size={20} />
+            </button>
+          </div>
+
+          {/* Compact Mobile Pagination & Fit Controls */}
+          <div className="flex items-center gap-0.5 bg-white/5 rounded-2xl px-1 py-1 border border-white/5">
+            <button
+              onClick={() => {
+                if (scrollContainerRef.current && pageDimensions.width > 0) {
+                  const isRotated = (rotation / 90) % 2 !== 0;
+                  const containerWidth = scrollContainerRef.current.clientWidth;
+                  const containerHeight = scrollContainerRef.current.clientHeight;
+                  const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                  const gap = 80;
+                  const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                  setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
+                }
+              }}
+              className="p-1.5 text-white/40 hover:text-white transition-colors"
+              title={t('Fit to Width')}
+            >
+              <StretchHorizontal size={14} />
+            </button>
+            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
+            <button
+              disabled={currentPage <= 0}
+              onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
+              className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <div className="flex items-center gap-1 px-0.5">
+              <span className="text-[11px] font-black text-white">{currentPage + 1}</span>
+            </div>
+            <button
+              disabled={currentPage >= pages.length - 1}
+              onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
+              className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
+            >
+              <ChevronRight size={16} />
+            </button>
+            <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
+            <button
+              onClick={() => {
+                if (scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
+                  const isRotated = (rotation / 90) % 2 !== 0;
+                  const containerWidth = scrollContainerRef.current.clientWidth;
+                  const containerHeight = scrollContainerRef.current.clientHeight;
+                  const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
+                  const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
+                  const gap = 80;
+                  const h = containerHeight - 80;
+                  const w = containerWidth - 100 - (gap * (columns - 1));
+                  const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+                  setScale(Math.min(3, Math.max(0.2, targetScale)));
+                }
+              }}
+              className="p-1.5 text-white/40 hover:text-white transition-colors"
+              title={t('Fit to Page')}
+            >
+              <Scan size={14} />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (!isDocumentProtected) {
+                  initiateSigning();
+                  setIsPanMode(false);
+                  setIsTextMode(false);
+                  setIsMeasureMode(false);
+                }
+              }}
+              disabled={isDocumentProtected}
+              className={`p-3 rounded-2xl transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
+              title={t('Sign')}
+            >
+              <PenTool size={22} />
+            </button>
+            <button
+              onClick={() => {
+                if (!isDocumentProtected) {
+                  setIsTextMode(!isTextMode);
+                  setIsPanMode(false);
+                  setIsSigningMode(false);
+                  setIsMeasureMode(false);
+                }
+              }}
+              disabled={isDocumentProtected}
+              className={`p-3 rounded-2xl transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
+              title={t('Text')}
+            >
+              <Type size={22} />
+            </button>
+          </div>
+
+          <button
+            disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
+            onClick={() => handleSaveDocument(false)}
+            className={`p-3.5 rounded-2xl shadow-2xl transition-all ${metadata?.permissions?.modifying === false || isDocumentProtected ? 'bg-slate-700 text-slate-500' : 'bg-white text-slate-900 hover:scale-110 active:scale-95'}`}
+            title={t('Save')}
+          >
+            <Save size={22} />
+          </button>
+        </div>
+      )}
     </div >
   );
 };

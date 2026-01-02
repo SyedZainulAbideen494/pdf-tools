@@ -253,39 +253,40 @@ export default function App() {
 
       {/* Main Content */}
       <div className={`flex-1 flex flex-col h-full h-0 min-h-0 transition-all duration-300 overflow-hidden relative ${isSidebarResizing ? 'transition-none' : ''}`}>
-        {/* Mobile Header */}
-        <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 sticky top-0 z-30 transition-colors duration-200">
-          <div className="flex flex-col gap-4">
-            {/* Top Row: Brand */}
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-indigo-600 dark:bg-indigo-50 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none transition-all overflow-hidden group">
-                <img src={zafLogo} alt="PDFZaf" className="w-6 h-6 object-contain" />
+        {/* Mobile Header - Hidden for Viewer to maximize space */}
+        {activeTool !== ToolType.VIEW && (
+          <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 py-2 sticky top-0 z-30 transition-colors duration-200 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
+              {/* Left: Brand */}
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-sm transition-all overflow-hidden">
+                  <img src={zafLogo} alt="PDFZaf" className="w-5 h-5 object-contain" />
+                </div>
+                <span className="font-extrabold text-lg font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
               </div>
-              <span className="font-extrabold text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
-            </div>
 
-            {/* Bottom Row: Controls */}
-            <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/40 p-1 rounded-xl border border-slate-100 dark:border-slate-700/50">
-              <div className="flex items-center gap-1">
+              {/* Right: Controls */}
+              <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/40 p-0.5 rounded-lg border border-slate-100 dark:border-slate-700/50">
                 <button
                   onClick={() => setSidebarOpen(true)}
-                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all"
+                  className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
                   aria-label="Toggle menu"
                 >
-                  <Menu size={22} />
+                  <Menu size={20} />
                 </button>
                 <button
                   onClick={toggleTheme}
-                  className="p-2 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all"
+                  className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
                   aria-label="Toggle theme"
                 >
-                  {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+                  {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
                 </button>
+                <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                <LanguageSwitcher />
               </div>
-              <LanguageSwitcher />
             </div>
-          </div>
-        </header>
+          </header>
+        )}
 
         {/* Desktop Sidebar Toggle Button (Side-sticking Chevron) */}
         {!sidebarOpen && (
@@ -317,10 +318,12 @@ export default function App() {
           </div>
         </main>
 
-        <Footer
-          onSelectTool={handleToolChange}
-          onShowEula={() => setShowEulaDialog(true)}
-        />
+        {activeTool !== ToolType.VIEW && (
+          <Footer
+            onSelectTool={handleToolChange}
+            onShowEula={() => setShowEulaDialog(true)}
+          />
+        )}
       </div>
 
       {/* EULA Dialog - Shows on first use or when triggered from footer */}
