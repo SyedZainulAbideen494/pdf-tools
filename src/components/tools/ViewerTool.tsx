@@ -3757,6 +3757,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <ExternalLink size={18} />
                 </button>
+                <button
+                  disabled={metadata?.permissions?.printing === 'Not Allowed'}
+                  onClick={handlePrint}
+                  className="sm:hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  title={metadata?.permissions?.printing === 'Not Allowed' ? t('Printing is restricted by document permissions') : t('Print')}
+                >
+                  <Printer size={18} />
+                </button>
               </div>
 
               {/* 2. Zoom & Fit Group */}
@@ -4612,53 +4620,55 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     </button>
                   </div>
                 ) : (
-                  <div
-                    className={`grid pb-12 mx-auto`}
-                    style={{
-                      gridTemplateColumns: `repeat(${columns}, auto)`,
-                      gap: '5rem',
-                      alignItems: 'start',
-                      width: 'fit-content'
-                    }}
-                  >
-                    {pages.map((p, idx) => (
-                      <div key={idx} className="flex justify-center min-w-0">
-                        <PdfPage
-                          page={p}
-                          pageIndex={idx}
-                          scale={scale}
-                          rotation={pageRotations[idx] || rotation}
-                          isSigningMode={isSigningMode}
-                          isNightMode={isNightMode}
-                          isGrayscale={isGrayscale}
-                          signatureData={signatureData}
-                          pendingSignatures={pendingSignatures}
-                          onPageClick={handlePageClick}
-                          onUpdatePending={updatePendingSignature}
-                          onRemovePending={removePendingSignature}
-                          isReaderMode={false}
-                          searchResults={searchResults}
-                          isTextMode={isTextMode}
-                          textAnnotations={textAnnotations}
-                          onTextClick={handleTextClick}
-                          onUpdateText={updateTextAnnotation}
-                          onRemoveText={removeTextAnnotation}
-                          selectedTextId={selectedTextId}
-                          onSelectText={setSelectedTextId}
-                          editingTextId={editingTextId}
-                          onEditText={setEditingTextId}
-                          pdfDoc={pdfDoc}
-                          isInverted={isInverted}
-                          currentMatchIndex={currentResultIndex}
-                          isMeasureMode={isMeasureMode}
-                          measurements={measurements.filter(m => m.pageIndex === idx)}
-                          onAddMeasurement={handleAddMeasurement}
-                          onRemoveMeasurement={handleRemoveMeasurement}
-                          measureType={measureType}
-                          measureUnit={measureUnit}
-                        />
-                      </div>
-                    ))}
+                  <div style={{ minWidth: '100%', width: 'fit-content', display: 'flex', justifyContent: 'center' }}>
+                    <div
+                      className={`grid pb-12`}
+                      style={{
+                        gridTemplateColumns: `repeat(${columns}, auto)`,
+                        gap: '5rem',
+                        alignItems: 'start',
+                        width: 'fit-content'
+                      }}
+                    >
+                      {pages.map((p, idx) => (
+                        <div key={idx} className="flex justify-center">
+                          <PdfPage
+                            page={p}
+                            pageIndex={idx}
+                            scale={scale}
+                            rotation={pageRotations[idx] || rotation}
+                            isSigningMode={isSigningMode}
+                            isNightMode={isNightMode}
+                            isGrayscale={isGrayscale}
+                            signatureData={signatureData}
+                            pendingSignatures={pendingSignatures}
+                            onPageClick={handlePageClick}
+                            onUpdatePending={updatePendingSignature}
+                            onRemovePending={removePendingSignature}
+                            isReaderMode={false}
+                            searchResults={searchResults}
+                            isTextMode={isTextMode}
+                            textAnnotations={textAnnotations}
+                            onTextClick={handleTextClick}
+                            onUpdateText={updateTextAnnotation}
+                            onRemoveText={removeTextAnnotation}
+                            selectedTextId={selectedTextId}
+                            onSelectText={setSelectedTextId}
+                            editingTextId={editingTextId}
+                            onEditText={setEditingTextId}
+                            pdfDoc={pdfDoc}
+                            isInverted={isInverted}
+                            currentMatchIndex={currentResultIndex}
+                            isMeasureMode={isMeasureMode}
+                            measurements={measurements.filter(m => m.pageIndex === idx)}
+                            onAddMeasurement={handleAddMeasurement}
+                            onRemoveMeasurement={handleRemoveMeasurement}
+                            measureType={measureType}
+                            measureUnit={measureUnit}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

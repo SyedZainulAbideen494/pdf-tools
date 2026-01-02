@@ -4612,53 +4612,55 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     </button>
                   </div>
                 ) : (
-                  <div
-                    className={`grid pb-12 mx-auto`}
-                    style={{
-                      gridTemplateColumns: `repeat(${columns}, auto)`,
-                      gap: '5rem',
-                      alignItems: 'start',
-                      width: 'fit-content'
-                    }}
-                  >
-                    {pages.map((p, idx) => (
-                      <div key={idx} className="flex justify-center min-w-0">
-                        <PdfPage
-                          page={p}
-                          pageIndex={idx}
-                          scale={scale}
-                          rotation={pageRotations[idx] || rotation}
-                          isSigningMode={isSigningMode}
-                          isNightMode={isNightMode}
-                          isGrayscale={isGrayscale}
-                          signatureData={signatureData}
-                          pendingSignatures={pendingSignatures}
-                          onPageClick={handlePageClick}
-                          onUpdatePending={updatePendingSignature}
-                          onRemovePending={removePendingSignature}
-                          isReaderMode={false}
-                          searchResults={searchResults}
-                          isTextMode={isTextMode}
-                          textAnnotations={textAnnotations}
-                          onTextClick={handleTextClick}
-                          onUpdateText={updateTextAnnotation}
-                          onRemoveText={removeTextAnnotation}
-                          selectedTextId={selectedTextId}
-                          onSelectText={setSelectedTextId}
-                          editingTextId={editingTextId}
-                          onEditText={setEditingTextId}
-                          pdfDoc={pdfDoc}
-                          isInverted={isInverted}
-                          currentMatchIndex={currentResultIndex}
-                          isMeasureMode={isMeasureMode}
-                          measurements={measurements.filter(m => m.pageIndex === idx)}
-                          onAddMeasurement={handleAddMeasurement}
-                          onRemoveMeasurement={handleRemoveMeasurement}
-                          measureType={measureType}
-                          measureUnit={measureUnit}
-                        />
-                      </div>
-                    ))}
+                  <div className="min-w-full flex justify-center">
+                    <div
+                      className={`grid pb-12`}
+                      style={{
+                        gridTemplateColumns: `repeat(${columns}, auto)`,
+                        gap: '5rem',
+                        alignItems: 'start',
+                        width: 'fit-content'
+                      }}
+                    >
+                      {pages.map((p, idx) => (
+                        <div key={idx} className="flex justify-center min-w-0">
+                          <PdfPage
+                            page={p}
+                            pageIndex={idx}
+                            scale={scale}
+                            rotation={pageRotations[idx] || rotation}
+                            isSigningMode={isSigningMode}
+                            isNightMode={isNightMode}
+                            isGrayscale={isGrayscale}
+                            signatureData={signatureData}
+                            pendingSignatures={pendingSignatures}
+                            onPageClick={handlePageClick}
+                            onUpdatePending={updatePendingSignature}
+                            onRemovePending={removePendingSignature}
+                            isReaderMode={false}
+                            searchResults={searchResults}
+                            isTextMode={isTextMode}
+                            textAnnotations={textAnnotations}
+                            onTextClick={handleTextClick}
+                            onUpdateText={updateTextAnnotation}
+                            onRemoveText={removeTextAnnotation}
+                            selectedTextId={selectedTextId}
+                            onSelectText={setSelectedTextId}
+                            editingTextId={editingTextId}
+                            onEditText={setEditingTextId}
+                            pdfDoc={pdfDoc}
+                            isInverted={isInverted}
+                            currentMatchIndex={currentResultIndex}
+                            isMeasureMode={isMeasureMode}
+                            measurements={measurements.filter(m => m.pageIndex === idx)}
+                            onAddMeasurement={handleAddMeasurement}
+                            onRemoveMeasurement={handleRemoveMeasurement}
+                            measureType={measureType}
+                            measureUnit={measureUnit}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
