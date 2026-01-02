@@ -3757,6 +3757,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <ExternalLink size={18} />
                 </button>
+                <button
+                  disabled={metadata?.permissions?.printing === 'Not Allowed'}
+                  onClick={handlePrint}
+                  className="sm:hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  title={metadata?.permissions?.printing === 'Not Allowed' ? t('Printing is restricted by document permissions') : t('Print')}
+                >
+                  <Printer size={18} />
+                </button>
               </div>
 
               {/* 2. Zoom & Fit Group */}
@@ -4612,7 +4620,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     </button>
                   </div>
                 ) : (
-                  <div className="min-w-full flex justify-center">
+                  <div style={{ minWidth: '100%', width: 'fit-content', display: 'flex', justifyContent: 'center' }}>
                     <div
                       className={`grid pb-12`}
                       style={{
@@ -4623,7 +4631,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       }}
                     >
                       {pages.map((p, idx) => (
-                        <div key={idx} className="flex justify-center min-w-0">
+                        <div key={idx} className="flex justify-center">
                           <PdfPage
                             page={p}
                             pageIndex={idx}
