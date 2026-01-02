@@ -3593,19 +3593,45 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             {/* Top Row: Filename - Hidden on mobile to save space */}
             <div className="hidden sm:block px-3 py-1.5 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-900/30">
               <div className="flex items-center gap-2 max-w-full">
-                <button
-                  onClick={() => setFile(null)}
-                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0"
-                  title={t('Switch / Close File')}
-                >
-                  <XCircle size={16} />
-                </button>
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={file.name}>
                     {file.name}
                   </span>
                   <span className="text-[10px] text-slate-400 font-medium shrink-0">{file.size}</span>
                 </div>
+                <button
+                  onClick={() => setShowShortcutsHelp(true)}
+                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0"
+                  title={t('Keyboard Shortcuts')}
+                >
+                  <Keyboard size={16} />
+                </button>
+                <button
+                  onClick={() => setShowMetadata(true)}
+                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0 relative group"
+                  title={t('Document Properties')}
+                >
+                  <Settings size={16} className="group-hover:rotate-90 transition-transform duration-500" />
+                  {stegoData && stegoData.findings.length > 0 && (
+                    <div className="absolute top-0 right-0 p-0.5">
+                      <Bell size={8} className="text-rose-500 fill-current animate-bounce" />
+                    </div>
+                  )}
+                </button>
+                <button
+                  onClick={toggleFullScreen}
+                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0"
+                  title={t('Fullscreen')}
+                >
+                  {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </button>
+                <button
+                  onClick={() => setFile(null)}
+                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/30 rounded transition-colors shrink-0"
+                  title={t('Switch / Close File')}
+                >
+                  <XCircle size={16} />
+                </button>
               </div>
             </div>
 
@@ -3749,7 +3775,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     step="0.01"
                     value={scale}
                     onChange={(e) => setScale(parseFloat(e.target.value))}
-                    className="hidden sm:block w-32 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    className="hidden sm:block w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                   />
                   <button
                     onClick={() => setScale(s => Math.min(3, s + 0.1))}
@@ -3949,13 +3975,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <Moon size={18} />
                 </button>
 
-                <button
-                  onClick={() => setShowShortcutsHelp(true)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hover:text-indigo-600 hidden sm:block"
-                  title={t('Keyboard Shortcuts')}
-                >
-                  <Keyboard size={18} />
-                </button>
+
                 <button
                   onClick={() => setIsGrayscale(!isGrayscale)}
                   className={`p-2 rounded-lg transition-all hidden sm:block ${isGrayscale ? 'bg-slate-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
@@ -4023,10 +4043,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   }}
                   disabled={isDocumentProtected}
                   title={isDocumentProtected ? t('Signing is disabled for protected documents') : t('Sign')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`p-2 rounded-lg transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
-                  <PenTool size={16} />
-                  <span className="hidden lg:inline">{t('Sign')}</span>
+                  <PenTool size={18} />
                 </button>
                 <button
                   onClick={() => {
@@ -4039,10 +4058,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   }}
                   disabled={isDocumentProtected}
                   title={isDocumentProtected ? t('Text annotation is disabled for protected documents') : t('Text')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`p-2 rounded-lg transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'} ${isDocumentProtected ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
-                  <Type size={16} />
-                  <span className="hidden lg:inline">{t('Text')}</span>
+                  <Type size={18} />
                 </button>
                 <button
                   onClick={() => {
@@ -4052,10 +4070,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     setIsTextMode(false);
                   }}
                   title={t('Measurement Tools')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                  className={`p-2 rounded-lg transition-all ${isMeasureMode ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
                 >
-                  <Ruler size={16} />
-                  <span className="hidden lg:inline">{t('Measure')}</span>
+                  <Ruler size={18} />
                 </button>
                 <button
                   onClick={() => {
@@ -4065,10 +4082,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     setIsTextMode(false);
                   }}
                   title={t('Pan Tool')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-tighter transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                  className={`p-2 rounded-lg transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg' : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'}`}
                 >
-                  <Hand size={16} />
-                  <span className="hidden lg:inline">{t('Pan')}</span>
+                  <Hand size={18} />
                 </button>
               </div>
 
@@ -4097,25 +4113,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <Printer size={18} />
                 </button>
-                <button
-                  onClick={() => setShowMetadata(true)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all relative group"
-                  title={t('Document Properties')}
-                >
-                  <Settings size={18} className="group-hover:rotate-90 transition-transform duration-500" />
-                  {stegoData && stegoData.findings.length > 0 && (
-                    <div className="absolute top-0 right-0 p-0.5">
-                      <Bell size={10} className="text-rose-500 fill-current animate-bounce" />
-                    </div>
-                  )}
-                </button>
-                <button
-                  onClick={toggleFullScreen}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
-                  title={t('Fullscreen')}
-                >
-                  {fullScreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
-                </button>
+
               </div>
             </div>
 
