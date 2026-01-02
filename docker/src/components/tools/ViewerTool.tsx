@@ -1786,6 +1786,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
 
+
+  // Mobile Bottom Bar Drag State
+  const [bottomBarPos, setBottomBarPos] = useState({ x: 0, y: 0 });
+  const [isDraggingBottomBar, setIsDraggingBottomBar] = useState(false);
+  const [bottomBarDragStart, setBottomBarDragStart] = useState({ x: 0, y: 0 });
+
   // Pan Tool State (Ref-based for performance)
   const [isPanMode, setIsPanMode] = useState(false);
   // We use a ref for active panning state to avoid re-renders during high-frequency mouse events
@@ -3160,6 +3166,44 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       setLoading(false);
     }
   };
+
+  // Mobile Bottom Bar Drag Handler
+  useEffect(() => {
+    const handleMove = (clientX: number, clientY: number) => {
+      if (isDraggingBottomBar) {
+        setBottomBarPos({
+          x: clientX - bottomBarDragStart.x,
+          y: clientY - bottomBarDragStart.y
+        });
+      }
+    };
+
+    const handleUp = () => {
+      setIsDraggingBottomBar(false);
+    };
+
+    const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
+    const onTouchMove = (e: TouchEvent) => {
+      if (isDraggingBottomBar) e.preventDefault();
+      handleMove(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const onMouseUp = () => handleUp();
+    const onTouchEnd = () => handleUp();
+
+    if (isDraggingBottomBar) {
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
+      window.addEventListener('mouseup', onMouseUp);
+      window.addEventListener('touchend', onTouchEnd);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [isDraggingBottomBar, bottomBarDragStart]);
 
   const handlePrint = async () => {
     if (!file || !pdfDoc) return;
@@ -6101,7 +6145,28 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       {/* Mobile Bottom Toolbar */}
       {
         !fullScreen && file && (
-          <div className="sm:hidden fixed bottom-4 left-4 right-4 z-[70] bg-slate-900/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/20 px-4 py-2 rounded-3xl flex items-center justify-between shadow-2xl animate-in slide-in-from-bottom-8 duration-500">
+          <div
+            className="sm:hidden fixed z-[70] bg-slate-900/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/20 px-4 py-2 rounded-3xl flex items-center justify-between shadow-2xl animate-in slide-in-from-bottom-8 duration-500"
+            style={{
+              bottom: '1rem',
+              left: '1rem',
+              right: '1rem',
+              transform: `translate(${bottomBarPos.x}px, ${bottomBarPos.y}px)`,
+              touchAction: 'none'
+            }}
+          >
+            {/* Drag Handle */}
+            <div
+              className="absolute -top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-slate-400/50 hover:bg-slate-400/80 rounded-full cursor-grab active:cursor-grabbing backdrop-blur-sm"
+              onMouseDown={(e) => {
+                setIsDraggingBottomBar(true);
+                setBottomBarDragStart({ x: e.clientX - bottomBarPos.x, y: e.clientY - bottomBarPos.y });
+              }}
+              onTouchStart={(e) => {
+                setIsDraggingBottomBar(true);
+                setBottomBarDragStart({ x: e.touches[0].clientX - bottomBarPos.x, y: e.touches[0].clientY - bottomBarPos.y });
+              }}
+            />
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}

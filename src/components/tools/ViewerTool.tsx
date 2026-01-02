@@ -1786,6 +1786,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
 
+
+  // Mobile Bottom Bar Drag State
+  const [bottomBarPos, setBottomBarPos] = useState({ x: 0, y: 0 });
+  const [isDraggingBottomBar, setIsDraggingBottomBar] = useState(false);
+  const [bottomBarDragStart, setBottomBarDragStart] = useState({ x: 0, y: 0 });
+
   // Pan Tool State (Ref-based for performance)
   const [isPanMode, setIsPanMode] = useState(false);
   // We use a ref for active panning state to avoid re-renders during high-frequency mouse events
@@ -3161,6 +3167,44 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
   };
 
+  // Mobile Bottom Bar Drag Handler
+  useEffect(() => {
+    const handleMove = (clientX: number, clientY: number) => {
+      if (isDraggingBottomBar) {
+        setBottomBarPos({
+          x: clientX - bottomBarDragStart.x,
+          y: clientY - bottomBarDragStart.y
+        });
+      }
+    };
+
+    const handleUp = () => {
+      setIsDraggingBottomBar(false);
+    };
+
+    const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
+    const onTouchMove = (e: TouchEvent) => {
+      if (isDraggingBottomBar) e.preventDefault();
+      handleMove(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const onMouseUp = () => handleUp();
+    const onTouchEnd = () => handleUp();
+
+    if (isDraggingBottomBar) {
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
+      window.addEventListener('mouseup', onMouseUp);
+      window.addEventListener('touchend', onTouchEnd);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [isDraggingBottomBar, bottomBarDragStart]);
+
   const handlePrint = async () => {
     if (!file || !pdfDoc) return;
     setLoading(true);
@@ -3569,15 +3613,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             <div className="flex items-center justify-start sm:justify-between px-1 sm:px-3 py-1.5 gap-1 sm:gap-4 overflow-x-auto sm:overflow-x-visible no-scrollbar">
               {/* 1. Sidebar & Basic Navigation */}
               <div className="flex items-center bg-transparent sm:bg-slate-100/50 dark:sm:bg-slate-800/50 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-700 gap-1 shadow-none sm:shadow-sm shrink-0">
+
+                {/* Mobile Sidebar Toggle */}
                 <button
-                  onClick={() => setFile(null)}
-                  className="sm:hidden hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
-                  title={t('Back to Home')}
+                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  className={`sm:hidden p-2 rounded-lg transition-all ${isSidebarOpen ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
+                  title={t('Toggle Sidebar')}
                 >
-                  <Home size={18} />
+                  <Columns size={18} />
                 </button>
-                <div className="sm:hidden hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
-                {/* Mobile Tools (Sign & Text) */}
+                <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+
+                {/* Mobile Tools (Sign, Text, Search, Save) */}
                 <button
                   onClick={() => {
                     if (!isDocumentProtected) {
@@ -3608,8 +3655,34 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 >
                   <Type size={18} />
                 </button>
+                <button
+                  onClick={() => setShowSearchBar(!showSearchBar)}
+                  className={`sm:hidden p-2 rounded-lg transition-all ${showSearchBar ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Search')}
+                >
+                  <Search size={18} />
+                </button>
                 <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
 
+                <button
+                  disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
+                  onClick={() => handleSaveDocument(false)}
+                  className="sm:hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  title={t('Save')}
+                >
+                  <Save size={18} />
+                </button>
+                <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+
+                {/* Mobile Page Indicator */}
+                <div className="sm:hidden flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-md px-2 py-1">
+                  <span className="text-[10px] font-black text-slate-700 dark:text-slate-300">{currentPage + 1}</span>
+                  <span className="text-[8px] font-bold text-slate-400 uppercase">/ {pages.length}</span>
+                </div>
+                <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+
+
+                {/* Desktop Sidebar Toggle */}
                 <button
                   onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                   className={`hidden sm:block p-2 rounded-lg transition-all ${isSidebarOpen ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
@@ -6099,51 +6172,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         )
       }
       {/* Mobile Bottom Toolbar */}
-      {
-        !fullScreen && file && (
-          <div className="sm:hidden fixed bottom-4 left-4 right-4 z-[70] bg-slate-900/90 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/20 px-4 py-2 rounded-3xl flex items-center justify-between shadow-2xl animate-in slide-in-from-bottom-8 duration-500">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className={`p-2.5 rounded-2xl transition-all ${isSidebarOpen ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 scale-110' : 'text-slate-400'}`}
-                title={t('Toggle Sidebar')}
-              >
-                <Menu size={20} />
-              </button>
-              <div className="w-[1px] h-4 bg-white/10 mx-1" />
-              <button
-                onClick={() => setIsNightMode(!isNightMode)}
-                className={`p-2.5 rounded-2xl transition-all ${isNightMode ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20 scale-110' : 'text-slate-400'}`}
-                title={t('Night Mode')}
-              >
-                <Moon size={20} />
-              </button>
-              <button
-                onClick={() => setShowSearchBar(!showSearchBar)}
-                className={`p-2.5 rounded-2xl transition-all ${showSearchBar ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/20 scale-110' : 'text-slate-400'}`}
-                title={t('Search')}
-              >
-                <Search size={20} />
-              </button>
-            </div>
-
-            {/* Mobile Page Indicator */}
-            <div className="flex items-center gap-1 bg-white/5 rounded-full px-3 py-1.5 border border-white/5 backdrop-blur-md shadow-sm">
-              <span className="text-[11px] font-black text-white">{currentPage + 1}</span>
-              <span className="text-[9px] font-bold text-white/40 uppercase">/ {pages.length}</span>
-            </div>
-
-            <button
-              disabled={metadata?.permissions?.modifying === false || isDocumentProtected}
-              onClick={() => handleSaveDocument(false)}
-              className={`p-3.5 rounded-2xl shadow-2xl transition-all ${metadata?.permissions?.modifying === false || isDocumentProtected ? 'bg-slate-700 text-slate-500' : 'bg-white text-slate-900 hover:scale-110 active:scale-95'}`}
-              title={t('Save')}
-            >
-              <Save size={22} />
-            </button>
-          </div>
-        )
-      }
     </div >
   );
 };
