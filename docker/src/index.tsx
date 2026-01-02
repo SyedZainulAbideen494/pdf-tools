@@ -7,7 +7,7 @@ import { ThemeProvider } from './hooks/useTheme';
 import { registerSW } from 'virtual:pwa-register';
 
 // Register service worker for PWA support
-// registerSW({ immediate: true });
+registerSW({ immediate: true });
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

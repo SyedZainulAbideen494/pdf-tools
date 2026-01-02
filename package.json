@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "sync-translations": "node scripts/sync-translations.js",
     "prebuild": "npm run sync-translations",
-    "pwa:reinstall": "powershell -ExecutionPolicy Bypass -File ./scripts/pwa/auto-reinstall-pwa.ps1"
+    "pwa:reinstall": "powershell -ExecutionPolicy Bypass -File ./scripts/pwa/auto-reinstall-pwa.ps1",
+    "publish": "scripts\\publish_ngrok.bat"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.5.3",
