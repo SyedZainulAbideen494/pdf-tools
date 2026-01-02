@@ -1799,6 +1799,19 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [isDraggingBottomBar, setIsDraggingBottomBar] = useState(false);
   const [bottomBarDragStart, setBottomBarDragStart] = useState({ x: 0, y: 0 });
 
+  // Desktop Detection
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const checkDevice = () => {
+      const isMobileUA = /iPhone|iPad|iPod|Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      setIsDesktop(!isMobileUA && window.innerWidth >= 1024);
+    };
+    checkDevice();
+    window.addEventListener('resize', checkDevice);
+    return () => window.removeEventListener('resize', checkDevice);
+  }, []);
+
   // Pan Tool State (Ref-based for performance)
   const [isPanMode, setIsPanMode] = useState(false);
   // We use a ref for active panning state to avoid re-renders during high-frequency mouse events
@@ -2346,28 +2359,36 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     let rafId: number | null = null;
     let pendingScaleFactor = 1;
 
+    // Pan state within pinch
+    let initialCenter = { x: 0, y: 0 };
+    let initialContentRect = { left: 0, top: 0 };
+    let currentTranslate = { x: 0, y: 0 };
+
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
-        // Prevent default browser zoom
         if (e.cancelable) e.preventDefault();
 
-        initialDist = Math.hypot(
-          e.touches[0].pageX - e.touches[1].pageX,
-          e.touches[0].pageY - e.touches[1].pageY
-        );
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+
+        initialDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
         initialScale = scale;
+        initialCenter = {
+          x: (t1.clientX + t2.clientX) / 2,
+          y: (t1.clientY + t2.clientY) / 2
+        };
+
+        const rect = content.getBoundingClientRect();
+        initialContentRect = { left: rect.left, top: rect.top };
+
         currentScaleFactor = 1;
         pendingScaleFactor = 1;
+        currentTranslate = { x: 0, y: 0 };
         isPinching = true;
-        setIsPinching(true); // Notify React to disable page transitions
-
-        // Calculate pinch center relative to content to zoom into that point
-        const rect = content.getBoundingClientRect();
-        const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-        const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+        setIsPinching(true);
 
         content.style.transition = 'none';
-        content.style.transformOrigin = `${centerX}px ${centerY}px`;
+        content.style.transformOrigin = '0 0';
       }
     };
 
@@ -2375,30 +2396,42 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       if (isPinching && e.touches.length === 2) {
         if (e.cancelable) e.preventDefault();
 
-        const currentDist = Math.hypot(
-          e.touches[0].pageX - e.touches[1].pageX,
-          e.touches[0].pageY - e.touches[1].pageY
-        );
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+
+        const currentDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+        const currentCenter = {
+          x: (t1.clientX + t2.clientX) / 2,
+          y: (t1.clientY + t2.clientY) / 2
+        };
 
         if (initialDist > 0) {
-          const factor = currentDist / initialDist;
+          // Add sensitivity damping (0.75 multiplier)
+          const rawFactor = currentDist / initialDist;
+          const factor = 1 + (rawFactor - 1) * 0.75;
+
           const targetScale = initialScale * factor;
-          // Clamp target scale between 0.2 and 5
           const clampedScale = Math.min(5, Math.max(0.2, targetScale));
 
           if (!isManualZoom) setIsManualZoom(true);
 
-          // Calculate relative visual scale for CSS transform
           pendingScaleFactor = clampedScale / initialScale;
 
-          // Use requestAnimationFrame for smooth visual updates
-          if (rafId) {
-            cancelAnimationFrame(rafId);
-          }
+          const dx = currentCenter.x - initialCenter.x;
+          const dy = currentCenter.y - initialCenter.y;
 
+          // Use the initial rect for stable pivot calculations
+          const pivotX = initialCenter.x - initialContentRect.left;
+          const pivotY = initialCenter.y - initialContentRect.top;
+
+          const tx = dx - pivotX * (pendingScaleFactor - 1);
+          const ty = dy - pivotY * (pendingScaleFactor - 1);
+
+          if (rafId) cancelAnimationFrame(rafId);
           rafId = requestAnimationFrame(() => {
             currentScaleFactor = pendingScaleFactor;
-            content.style.transform = `scale(${currentScaleFactor})`;
+            currentTranslate = { x: tx, y: ty };
+            content.style.transform = `translate(${tx}px, ${ty}px) scale(${currentScaleFactor})`;
             rafId = null;
           });
         }
@@ -2409,54 +2442,42 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       if (isPinching && e.touches.length < 2) {
         isPinching = false;
 
-        // Cancel any pending animation frame
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = null;
         }
 
-        // Commit the final scale
         const finalScale = Math.min(5, Math.max(0.2, initialScale * currentScaleFactor));
 
-        if (Math.abs(finalScale - scale) > 0.01) {
-          // Parse transform origin (pinch center in content coordinates)
-          const originParts = content.style.transformOrigin.split(' ');
-          const tx = parseFloat(originParts[0]) || 0;
-          const ty = parseFloat(originParts[1]) || 0;
+        if (Math.abs(finalScale - scale) > 0.001 || Math.abs(currentTranslate.x) > 1 || Math.abs(currentTranslate.y) > 1) {
+          const rect = content.getBoundingClientRect();
+          const containerRect = container.getBoundingClientRect();
+          const scrollLeft = container.scrollLeft;
+          const scrollTop = container.scrollTop;
 
-          // Calculate where this point is in the current viewport
-          // The pinch center is at 'tx, ty' in content coordinates
-          // After transform, it's visually at container.scrollLeft + tx
-          const visualX = container.scrollLeft + tx;
-          const visualY = container.scrollTop + ty;
+          // Use the fixed padding that matches the new stable layout
+          const basePadding = 32;
+          const paddingX = basePadding;
+          const paddingY = basePadding;
 
-          // Reverse the transform to get the actual content point
-          const actualX = tx + (visualX - tx) / currentScaleFactor;
-          const actualY = ty + (visualY - ty) / currentScaleFactor;
+          // Current visual offset of the document's top-left from the viewport container
+          const vOffsetX = rect.left - containerRect.left;
+          const vOffsetY = rect.top - containerRect.top;
 
-          // Convert to absolute coordinates (normalized by current scale)
-          const absoluteX = actualX / scale;
-          const absoluteY = actualY / scale;
+          const totalScale = initialScale * currentScaleFactor;
 
-          // Store both the content point AND the viewport offset from pinch center
-          // This way we can maintain the EXACT same visual position, not center it
+          // Store the visual anchor (top-left of the document)
           zoomCenterRef.current = {
-            x: absoluteX,
-            y: absoluteY,
-            viewportOffsetX: tx,  // Where pinch happened in viewport
-            viewportOffsetY: ty
+            x: (vOffsetX + scrollLeft - paddingX) / totalScale,
+            y: (vOffsetY + scrollTop - paddingY) / totalScale,
+            viewportOffsetX: vOffsetX,
+            viewportOffsetY: vOffsetY
           };
 
           setScale(finalScale);
-          // IMPORTANT: Don't clear the transform here!
-          // Let useLayoutEffect handle cleanup AFTER scroll adjustment
-          // This prevents the visual jump
         } else {
-          // If scale didn't change enough to trigger a render, we must clear manually
-          content.style.transition = '';
           content.style.transform = '';
-          content.style.transformOrigin = '';
-          setIsPinching(false); // Re-enable page transitions
+          setIsPinching(false);
         }
       }
     };
@@ -2481,39 +2502,28 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   useLayoutEffect(() => {
     if (zoomCenterRef.current && scrollContainerRef.current && contentRef.current) {
       const container = scrollContainerRef.current;
-      const content = contentRef.current;
-
       const { x, y, viewportOffsetX, viewportOffsetY } = zoomCenterRef.current as any;
 
-      // The content point (x, y) should appear at the same viewport position it was during pinch
-      // At the new scale, the content point is at: x * scale (in pixels)
-      // We want it to appear at viewportOffset from the scroll origin
-      // So: scrollLeft + viewportOffsetX = x * scale
-      // Therefore: scrollLeft = (x * scale) - viewportOffsetX
+      // Use a fixed padding that matches the JSX (2rem = 32px)
+      const basePadding = 32;
 
-      const newScrollLeft = (x * scale) - (viewportOffsetX || 0);
-      const newScrollTop = (y * scale) - (viewportOffsetY || 0);
+      // Re-calculate scroll to maintain the EXACT same visual offset (viewportOffset)
+      // New Scroll = (PDF Coord * Scale) - Visual Viewport Offset + Fixed Padding
+      const newScrollLeft = (x * scale) - viewportOffsetX + basePadding;
+      const newScrollTop = (y * scale) - viewportOffsetY + basePadding;
 
       container.scrollLeft = newScrollLeft;
       container.scrollTop = newScrollTop;
 
-      // Use triple requestAnimationFrame to ensure scroll is fully applied and painted
-      // This prevents any visual jump between the transform and new rendered state
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            // Clear the temporary CSS transform now that the React render has committed
-            // and scroll position is adjusted and painted
-            content.style.transition = '';
-            content.style.transform = '';
-            content.style.transformOrigin = '';
-            // Re-enable page transitions
+            contentRef.current!.style.transform = '';
             setIsPinching(false);
           });
         });
       });
 
-      // Clear the ref
       zoomCenterRef.current = null;
     }
   }, [scale]);
@@ -2685,12 +2695,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           const gap = 80;
           const h = containerHeight - 80;
           const w = containerWidth - 100 - (gap * (columns - 1));
-          const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+
+          let targetScale;
+          if (isDesktop) {
+            // Fit to Page for Desktop - fits the smaller of height or width
+            targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
+          } else {
+            // Fit to Width for Mobile - better readability
+            targetScale = ((w / columns) / effectiveWidth) * 0.98;
+          }
+
           setScale(Math.min(3, Math.max(0.2, targetScale)));
         }
       }
     }
-  }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation, isManualZoom]);
+  }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation, isManualZoom, isDesktop]);
 
   // Auto-fit when switching to Two-Page View (Columns = 2)
   useEffect(() => {
@@ -2902,21 +2921,70 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
 
 
-  // Ctrl+Mouse Wheel Zoom
+  // Ctrl+Mouse Wheel Zoom with smoothing
   useEffect(() => {
+    let wheelZoomTimeout: NodeJS.Timeout | null = null;
+    let accumulatedFactor = 1;
+    let initialZoomScale = scale;
+    let wheelRafId: number | null = null;
+
     const handleWheel = (e: WheelEvent) => {
-      // Only handle if Ctrl key is pressed
-      if (e.ctrlKey) {
+      if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
 
-        // Determine zoom direction based on wheel delta
-        const delta = e.deltaY > 0 ? -0.1 : 0.1;
+        const container = scrollContainerRef.current;
+        const content = contentRef.current;
+        if (!container || !content) return;
 
-        setScale(prevScale => {
-          const newScale = prevScale + delta;
-          // Clamp between 0.2 and 3
-          return Math.max(0.2, Math.min(3, newScale));
+        if (!wheelZoomTimeout) {
+          initialZoomScale = scale;
+          accumulatedFactor = 1;
+          content.style.transition = 'none';
+          content.style.transformOrigin = '0 0';
+        } else {
+          clearTimeout(wheelZoomTimeout);
+        }
+
+        const delta = -e.deltaY;
+        const factor = Math.pow(1.1, delta / 100);
+        accumulatedFactor *= factor;
+        accumulatedFactor = Math.min(5 / initialZoomScale, Math.max(0.2 / initialZoomScale, accumulatedFactor));
+
+        const rect = content.getBoundingClientRect();
+        const pivotX = e.clientX - rect.left;
+        const pivotY = e.clientY - rect.top;
+
+        // Visual offset to keep the point under cursor stable
+        const tx = -pivotX * (accumulatedFactor - 1);
+        const ty = -pivotY * (accumulatedFactor - 1);
+
+        if (wheelRafId) cancelAnimationFrame(wheelRafId);
+        wheelRafId = requestAnimationFrame(() => {
+          content.style.transform = `translate(${tx}px, ${ty}px) scale(${accumulatedFactor})`;
+          wheelRafId = null;
         });
+
+        if (!isManualZoom) setIsManualZoom(true);
+
+        wheelZoomTimeout = setTimeout(() => {
+          const finalScale = initialZoomScale * accumulatedFactor;
+
+          // Calculate center point for scroll restoration
+          const containerRect = container.getBoundingClientRect();
+          const totalScale = initialZoomScale * accumulatedFactor;
+          const pdfX = (e.clientX - (rect.left)) / totalScale;
+          const pdfY = (e.clientY - (rect.top)) / totalScale;
+
+          zoomCenterRef.current = {
+            x: pdfX,
+            y: pdfY,
+            viewportOffsetX: e.clientX - containerRect.left,
+            viewportOffsetY: e.clientY - containerRect.top
+          };
+
+          setScale(finalScale);
+          wheelZoomTimeout = null;
+        }, 150);
       }
     };
 
@@ -2925,7 +2993,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       container.addEventListener('wheel', handleWheel, { passive: false });
       return () => container.removeEventListener('wheel', handleWheel);
     }
-  }, [file]);
+  }, [file, scale, isManualZoom]);
 
   const handleFileSelected = async (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -2955,6 +3023,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setFile(meta);
     setRotation(0);
     setPageRotations({});
+    setIsManualZoom(false);
     setSelectedPages(new Set());
     setPages([]);
     setOutline([]);
@@ -4781,13 +4850,22 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     </button>
                   </div>
                 ) : (
-                  <div ref={contentRef} style={{ minWidth: '100%', width: 'fit-content', display: 'flex', justifyContent: 'center' }}>
+                  <div
+                    ref={contentRef}
+                    style={{
+                      minWidth: '100%',
+                      width: 'fit-content',
+                      minHeight: '100%',
+                      padding: '2rem' // Add some base padding for breathing room
+                    }}
+                  >
                     <div
-                      className={`grid pb-12`}
+                      className={`grid pb-12 ${isDesktop ? 'mx-auto' : ''}`}
                       style={{
                         gridTemplateColumns: `repeat(${columns}, auto)`,
                         gap: '5rem',
                         alignItems: 'start',
+                        justifyContent: isDesktop ? 'center' : 'start',
                         width: 'fit-content'
                       }}
                     >
