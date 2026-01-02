@@ -3310,7 +3310,7 @@ export const applyFullModificationsToPdf = async (
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const lh = ann.lineHeight || 1;
-      const verticalOffset = -(ann.fontSize * 0.82) - (index * ann.fontSize * lh);
+      const verticalOffset = -(ann.fontSize * 0.78) - (index * ann.fontSize * lh);
 
       const lineXOffset = -verticalOffset * sin;
       const lineYOffset = verticalOffset * cos;
