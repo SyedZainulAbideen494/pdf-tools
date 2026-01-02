@@ -2351,10 +2351,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         const targetScale = initialScale * zoomDelta;
         const newScale = Math.min(5, Math.max(0.1, targetScale));
 
-        // Update scale in a transition for performance
-        startTransition(() => {
-          setScale(newScale);
-        });
+        // Update scale directly for smoother feedback
+        setScale(newScale);
       }
     };
 
@@ -3573,15 +3571,48 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               <div className="flex items-center bg-transparent sm:bg-slate-100/50 dark:sm:bg-slate-800/50 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-700 gap-1 shadow-none sm:shadow-sm shrink-0">
                 <button
                   onClick={() => setFile(null)}
-                  className="sm:hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  className="sm:hidden hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
                   title={t('Back to Home')}
                 >
                   <Home size={18} />
                 </button>
+                <div className="sm:hidden hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+                {/* Mobile Tools (Sign & Text) */}
+                <button
+                  onClick={() => {
+                    if (!isDocumentProtected) {
+                      initiateSigning();
+                      setIsPanMode(false);
+                      setIsTextMode(false);
+                      setIsMeasureMode(false);
+                    }
+                  }}
+                  disabled={isDocumentProtected}
+                  className={`sm:hidden p-2 rounded-lg transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Sign')}
+                >
+                  <PenTool size={18} />
+                </button>
+                <button
+                  onClick={() => {
+                    if (!isDocumentProtected) {
+                      setIsTextMode(!isTextMode);
+                      setIsPanMode(false);
+                      setIsSigningMode(false);
+                      setIsMeasureMode(false);
+                    }
+                  }}
+                  disabled={isDocumentProtected}
+                  className={`sm:hidden p-2 rounded-lg transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                  title={t('Text')}
+                >
+                  <Type size={18} />
+                </button>
                 <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+
                 <button
                   onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                  className={`p-2 rounded-lg transition-all ${isSidebarOpen ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
+                  className={`hidden sm:block p-2 rounded-lg transition-all ${isSidebarOpen ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:bg-white dark:hover:bg-slate-700'}`}
                   title={t('Toggle Sidebar')}
                 >
                   <Columns size={18} />
@@ -6079,73 +6110,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 title={t('Search')}
               >
                 <Search size={20} />
-              </button>
-              <button
-                onClick={() => {
-                  setIsPanMode(!isPanMode);
-                  setIsMeasureMode(false);
-                  setIsSigningMode(false);
-                  setIsTextMode(false);
-                }}
-                className={`p-2.5 rounded-2xl transition-all ${isPanMode ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20 scale-110' : 'text-slate-400'}`}
-                title={t('Pan Tool')}
-              >
-                <Hand size={20} />
-              </button>
-            </div>
-
-            {/* Compact Mobile Pagination */}
-            <div className="flex items-center gap-1 bg-white/5 rounded-2xl px-2 py-1 border border-white/5">
-              <button
-                disabled={currentPage <= 0}
-                onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
-                className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <div className="flex items-center gap-1 px-1">
-                <span className="text-[11px] font-black text-white">{currentPage + 1}</span>
-                <span className="text-[9px] font-bold text-white/30 uppercase">/ {pages.length}</span>
-              </div>
-              <button
-                disabled={currentPage >= pages.length - 1}
-                onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
-                className="p-1.5 text-white/40 hover:text-white disabled:opacity-20 transition-colors"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  if (!isDocumentProtected) {
-                    initiateSigning();
-                    setIsPanMode(false);
-                    setIsTextMode(false);
-                    setIsMeasureMode(false);
-                  }
-                }}
-                disabled={isDocumentProtected}
-                className={`p-3 rounded-2xl transition-all ${isSigningMode ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
-                title={t('Sign')}
-              >
-                <PenTool size={22} />
-              </button>
-              <button
-                onClick={() => {
-                  if (!isDocumentProtected) {
-                    setIsTextMode(!isTextMode);
-                    setIsPanMode(false);
-                    setIsSigningMode(false);
-                    setIsMeasureMode(false);
-                  }
-                }}
-                disabled={isDocumentProtected}
-                className={`p-3 rounded-2xl transition-all ${isTextMode ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/40 scale-110' : 'bg-white/5 text-white/60'}`}
-                title={t('Text')}
-              >
-                <Type size={22} />
               </button>
             </div>
 
