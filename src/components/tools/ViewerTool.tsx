@@ -3721,6 +3721,16 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     <ChevronDown size={12} />
                   </div>
                 </div>
+                <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
+
+                {/* Mobile Preview Button */}
+                <button
+                  onClick={handlePreview}
+                  className="sm:hidden p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all"
+                  title={t('Preview in Acrobat / Browser')}
+                >
+                  <ExternalLink size={18} />
+                </button>
               </div>
 
               {/* 2. Zoom & Fit Group */}
@@ -4318,8 +4328,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         <div className="flex-1 flex overflow-hidden">
           <div
             ref={scrollContainerRef}
-            className={`flex-1 overflow-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-0 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
-            style={{ cursor: isPanningUI ? 'grabbing' : (isPanMode ? 'grab' : (isCtrlPressed ? 'grab' : 'default')) }}
+            className={`flex-1 overflow-auto overflow-x-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-0 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all scrollbar-thin scrollbar-thumb-slate-400 scrollbar-track-transparent ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
+            style={{
+              cursor: isPanningUI ? 'grabbing' : (isPanMode ? 'grab' : (isCtrlPressed ? 'grab' : 'default')),
+              WebkitOverflowScrolling: 'touch'
+            }}
             onMouseDown={startPan}
           >
             {isGridView ? (
