@@ -110,6 +110,7 @@ interface PdfPageProps {
   onRemoveMeasurement?: (id: string) => void;
   measureType?: MeasurementType;
   measureUnit?: 'in' | 'cm' | 'mm' | 'pt';
+  isPinching?: boolean;
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
@@ -117,7 +118,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
   isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
   pdfDoc, isInverted = false, currentMatchIndex,
-  isMeasureMode, measurements = [], onAddMeasurement, onRemoveMeasurement, measureType = 'distance', measureUnit = 'cm'
+  isMeasureMode, measurements = [], onAddMeasurement, onRemoveMeasurement, measureType = 'distance', measureUnit = 'cm',
+  isPinching = false
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -508,7 +510,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         filter: `${isGrayscale ? 'grayscale(100%) ' : ''}${isInverted ? 'invert(100%) ' : ''}${isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : ''}`.trim() || 'none',
         transform: `scale(${scale / renderedScale}) translateZ(0)`,
         transformOrigin: 'center center',
-        transition: 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
+        transition: isPinching ? 'none' : 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
         willChange: 'transform, width, height',
         backfaceVisibility: 'hidden',
         transformStyle: 'preserve-3d'
@@ -1789,6 +1791,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showMetadata, setShowMetadata] = useState(false);
   const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
+  const [isPinching, setIsPinching] = useState(false);
 
 
   // Mobile Bottom Bar Drag State
@@ -2339,6 +2342,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     let initialScale = scale;
     let isPinching = false;
     let currentScaleFactor = 1;
+    let rafId: number | null = null;
+    let pendingScaleFactor = 1;
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
@@ -2351,7 +2356,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         );
         initialScale = scale;
         currentScaleFactor = 1;
+        pendingScaleFactor = 1;
         isPinching = true;
+        setIsPinching(true); // Notify React to disable page transitions
 
         // Calculate pinch center relative to content to zoom into that point
         const rect = content.getBoundingClientRect();
@@ -2381,11 +2388,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           if (!isManualZoom) setIsManualZoom(true);
 
           // Calculate relative visual scale for CSS transform
+          pendingScaleFactor = clampedScale / initialScale;
 
-          // Calculate relative visual scale for CSS transform
-          currentScaleFactor = clampedScale / initialScale;
+          // Use requestAnimationFrame for smooth visual updates
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+          }
 
-          content.style.transform = `scale(${currentScaleFactor})`;
+          rafId = requestAnimationFrame(() => {
+            currentScaleFactor = pendingScaleFactor;
+            content.style.transform = `scale(${currentScaleFactor})`;
+            rafId = null;
+          });
         }
       }
     };
@@ -2394,43 +2408,54 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       if (isPinching && e.touches.length < 2) {
         isPinching = false;
 
+        // Cancel any pending animation frame
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+
         // Commit the final scale
-
-
         const finalScale = Math.min(5, Math.max(0.2, initialScale * currentScaleFactor));
 
         if (Math.abs(finalScale - scale) > 0.01) {
-          // Calculate the center of the viewport relative to the scroll container
-          // We want to keep this point centered after the scale change
-          const containerRect = container.getBoundingClientRect();
-          const centerX = containerRect.width / 2;
-          const centerY = containerRect.height / 2;
-
-          // Parse transform origin (it's set in px in handleTouchStart)
+          // Parse transform origin (pinch center in content coordinates)
           const originParts = content.style.transformOrigin.split(' ');
           const tx = parseFloat(originParts[0]) || 0;
           const ty = parseFloat(originParts[1]) || 0;
 
-          const visualCenterX = container.scrollLeft + centerX;
-          const visualCenterY = container.scrollTop + centerY;
+          // Calculate where this point is in the current viewport
+          // The pinch center is at 'tx, ty' in content coordinates
+          // After transform, it's visually at container.scrollLeft + tx
+          const visualX = container.scrollLeft + tx;
+          const visualY = container.scrollTop + ty;
 
-          // Reverse the transform equation to find the actual pixel point at the center
-          const actualCenterX = tx + (visualCenterX - tx) / currentScaleFactor;
-          const actualCenterY = ty + (visualCenterY - ty) / currentScaleFactor;
+          // Reverse the transform to get the actual content point
+          const actualX = tx + (visualX - tx) / currentScaleFactor;
+          const actualY = ty + (visualY - ty) / currentScaleFactor;
 
-          const absoluteCenterX = actualCenterX / scale;
-          const absoluteCenterY = actualCenterY / scale;
+          // Convert to absolute coordinates (normalized by current scale)
+          const absoluteX = actualX / scale;
+          const absoluteY = actualY / scale;
 
-          // Store the target center point to be restored after render
-          zoomCenterRef.current = { x: absoluteCenterX, y: absoluteCenterY };
+          // Store both the content point AND the viewport offset from pinch center
+          // This way we can maintain the EXACT same visual position, not center it
+          zoomCenterRef.current = {
+            x: absoluteX,
+            y: absoluteY,
+            viewportOffsetX: tx,  // Where pinch happened in viewport
+            viewportOffsetY: ty
+          };
 
           setScale(finalScale);
-          // Scroll adjustment and cleanup happens in useLayoutEffect below
+          // IMPORTANT: Don't clear the transform here!
+          // Let useLayoutEffect handle cleanup AFTER scroll adjustment
+          // This prevents the visual jump
         } else {
           // If scale didn't change enough to trigger a render, we must clear manually
           content.style.transition = '';
           content.style.transform = '';
           content.style.transformOrigin = '';
+          setIsPinching(false); // Re-enable page transitions
         }
       }
     };
@@ -2441,12 +2466,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     container.addEventListener('touchcancel', handleTouchEnd);
 
     return () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
       container.removeEventListener('touchstart', handleTouchStart);
       container.removeEventListener('touchmove', handleTouchMove);
       container.removeEventListener('touchend', handleTouchEnd);
       container.removeEventListener('touchcancel', handleTouchEnd);
     };
-  }, [scale]);
+  }, [scale, isManualZoom]);
 
   // Restore scroll position after zoom scale update
   useLayoutEffect(() => {
@@ -2454,26 +2482,41 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       const container = scrollContainerRef.current;
       const content = contentRef.current;
 
-      // Clear the temporary CSS transform now that the React render has committed
-      content.style.transition = '';
-      content.style.transform = '';
-      content.style.transformOrigin = '';
+      const { x, y, viewportOffsetX, viewportOffsetY } = zoomCenterRef.current as any;
 
-      const { x, y } = zoomCenterRef.current;
-      const containerRect = container.getBoundingClientRect();
-      const centerX = containerRect.width / 2;
-      const centerY = containerRect.height / 2;
+      // The content point (x, y) should appear at the same viewport position it was during pinch
+      // At the new scale, the content point is at: x * scale (in pixels)
+      // We want it to appear at viewportOffset from the scroll origin
+      // So: scrollLeft + viewportOffsetX = x * scale
+      // Therefore: scrollLeft = (x * scale) - viewportOffsetX
 
-      const newScrollLeft = (x * scale) - centerX;
-      const newScrollTop = (y * scale) - centerY;
+      const newScrollLeft = (x * scale) - (viewportOffsetX || 0);
+      const newScrollTop = (y * scale) - (viewportOffsetY || 0);
 
       container.scrollLeft = newScrollLeft;
       container.scrollTop = newScrollTop;
+
+      // Use triple requestAnimationFrame to ensure scroll is fully applied and painted
+      // This prevents any visual jump between the transform and new rendered state
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            // Clear the temporary CSS transform now that the React render has committed
+            // and scroll position is adjusted and painted
+            content.style.transition = '';
+            content.style.transform = '';
+            content.style.transformOrigin = '';
+            // Re-enable page transitions
+            setIsPinching(false);
+          });
+        });
+      });
 
       // Clear the ref
       zoomCenterRef.current = null;
     }
   }, [scale]);
+
 
 
   // Pan Tool Handlers
