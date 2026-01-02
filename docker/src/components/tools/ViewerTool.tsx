@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useTransition } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useTransition, useLayoutEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, SteganographyAnalysisResult } from '../../services/pdfService';
@@ -110,6 +110,7 @@ interface PdfPageProps {
   onRemoveMeasurement?: (id: string) => void;
   measureType?: MeasurementType;
   measureUnit?: 'in' | 'cm' | 'mm' | 'pt';
+  isPinching?: boolean;
 }
 
 const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
@@ -117,7 +118,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   onPageClick, onUpdatePending, onRemovePending, isReaderMode, searchResults = [],
   isTextMode, textAnnotations = [], onTextClick, onUpdateText, onRemoveText, selectedTextId, onSelectText, editingTextId, onEditText,
   pdfDoc, isInverted = false, currentMatchIndex,
-  isMeasureMode, measurements = [], onAddMeasurement, onRemoveMeasurement, measureType = 'distance', measureUnit = 'cm'
+  isMeasureMode, measurements = [], onAddMeasurement, onRemoveMeasurement, measureType = 'distance', measureUnit = 'cm',
+  isPinching = false
 }, ref) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -508,7 +510,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         filter: `${isGrayscale ? 'grayscale(100%) ' : ''}${isInverted ? 'invert(100%) ' : ''}${isNightMode ? 'invert(90%) hue-rotate(180deg) brightness(1.1) contrast(0.9)' : ''}`.trim() || 'none',
         transform: `scale(${scale / renderedScale}) translateZ(0)`,
         transformOrigin: 'center center',
-        transition: 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
+        transition: isPinching ? 'none' : 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
         willChange: 'transform, width, height',
         backfaceVisibility: 'hidden',
         transformStyle: 'preserve-3d'
@@ -1750,7 +1752,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const contentRef = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<any[]>([]);
   const [scale, setScale] = useState(1.0);
+  const [isManualZoom, setIsManualZoom] = useState(false);
   const [rotation, setRotation] = useState(0);
+  // Ref to store the center point we want to maintain during zoom
+  const zoomCenterRef = useRef<{ x: number, y: number } | null>(null);
   const [pageRotations, setPageRotations] = useState<Record<number, number>>({});
   const [selectedPages, setSelectedPages] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
@@ -1786,6 +1791,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showMetadata, setShowMetadata] = useState(false);
   const [showStegoAlert, setShowStegoAlert] = useState(false);
   const [metadata, setMetadata] = useState<any>(null);
+  const [isPinching, setIsPinching] = useState(false);
 
 
   // Mobile Bottom Bar Drag State
@@ -2141,7 +2147,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   });
 
   // Full Screen Controls Visibility
-  const [showControls, setShowControls] = useState(true);
+  const [showControls, setShowControls] = useState(false);
+  const [showToolbar, setShowToolbar] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [showZoomMenu, setShowZoomMenu] = useState(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -2336,6 +2343,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     let initialScale = scale;
     let isPinching = false;
     let currentScaleFactor = 1;
+    let rafId: number | null = null;
+    let pendingScaleFactor = 1;
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
@@ -2348,7 +2357,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         );
         initialScale = scale;
         currentScaleFactor = 1;
+        pendingScaleFactor = 1;
         isPinching = true;
+        setIsPinching(true); // Notify React to disable page transitions
 
         // Calculate pinch center relative to content to zoom into that point
         const rect = content.getBoundingClientRect();
@@ -2375,10 +2386,21 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           // Clamp target scale between 0.2 and 5
           const clampedScale = Math.min(5, Math.max(0.2, targetScale));
 
-          // Calculate relative visual scale for CSS transform
-          currentScaleFactor = clampedScale / initialScale;
+          if (!isManualZoom) setIsManualZoom(true);
 
-          content.style.transform = `scale(${currentScaleFactor})`;
+          // Calculate relative visual scale for CSS transform
+          pendingScaleFactor = clampedScale / initialScale;
+
+          // Use requestAnimationFrame for smooth visual updates
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+          }
+
+          rafId = requestAnimationFrame(() => {
+            currentScaleFactor = pendingScaleFactor;
+            content.style.transform = `scale(${currentScaleFactor})`;
+            rafId = null;
+          });
         }
       }
     };
@@ -2387,38 +2409,54 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       if (isPinching && e.touches.length < 2) {
         isPinching = false;
 
-        // Commit the final scale
-        content.style.transition = '';
-        content.style.transform = '';
-        const oldTransformOrigin = content.style.transformOrigin;
-        content.style.transformOrigin = '';
+        // Cancel any pending animation frame
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
 
+        // Commit the final scale
         const finalScale = Math.min(5, Math.max(0.2, initialScale * currentScaleFactor));
 
         if (Math.abs(finalScale - scale) > 0.01) {
-          // Calculate the center of the viewport relative to the scroll container
-          // We want to keep this point centered after the scale change
-          const containerRect = container.getBoundingClientRect();
-          const centerX = containerRect.width / 2;
-          const centerY = containerRect.height / 2;
+          // Parse transform origin (pinch center in content coordinates)
+          const originParts = content.style.transformOrigin.split(' ');
+          const tx = parseFloat(originParts[0]) || 0;
+          const ty = parseFloat(originParts[1]) || 0;
 
-          // Current scroll position + center offset = absolute position in untransformed content coords
-          const absoluteCenterX = (container.scrollLeft + centerX) / scale;
-          const absoluteCenterY = (container.scrollTop + centerY) / scale;
+          // Calculate where this point is in the current viewport
+          // The pinch center is at 'tx, ty' in content coordinates
+          // After transform, it's visually at container.scrollLeft + tx
+          const visualX = container.scrollLeft + tx;
+          const visualY = container.scrollTop + ty;
+
+          // Reverse the transform to get the actual content point
+          const actualX = tx + (visualX - tx) / currentScaleFactor;
+          const actualY = ty + (visualY - ty) / currentScaleFactor;
+
+          // Convert to absolute coordinates (normalized by current scale)
+          const absoluteX = actualX / scale;
+          const absoluteY = actualY / scale;
+
+          // Store both the content point AND the viewport offset from pinch center
+          // This way we can maintain the EXACT same visual position, not center it
+          zoomCenterRef.current = {
+            x: absoluteX,
+            y: absoluteY,
+            viewportOffsetX: tx,  // Where pinch happened in viewport
+            viewportOffsetY: ty
+          };
 
           setScale(finalScale);
-
-          // We need to wait for the layout to update with the new scale
-          // Since React state updates are async, we might need a small timeout or use layout effect
-          // However, simpler approach is to estimate the new scroll position
-
-          requestAnimationFrame(() => {
-            const newScrollLeft = (absoluteCenterX * finalScale) - centerX;
-            const newScrollTop = (absoluteCenterY * finalScale) - centerY;
-
-            container.scrollLeft = newScrollLeft;
-            container.scrollTop = newScrollTop;
-          });
+          // IMPORTANT: Don't clear the transform here!
+          // Let useLayoutEffect handle cleanup AFTER scroll adjustment
+          // This prevents the visual jump
+        } else {
+          // If scale didn't change enough to trigger a render, we must clear manually
+          content.style.transition = '';
+          content.style.transform = '';
+          content.style.transformOrigin = '';
+          setIsPinching(false); // Re-enable page transitions
         }
       }
     };
@@ -2429,12 +2467,57 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     container.addEventListener('touchcancel', handleTouchEnd);
 
     return () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
       container.removeEventListener('touchstart', handleTouchStart);
       container.removeEventListener('touchmove', handleTouchMove);
       container.removeEventListener('touchend', handleTouchEnd);
       container.removeEventListener('touchcancel', handleTouchEnd);
     };
+  }, [scale, isManualZoom]);
+
+  // Restore scroll position after zoom scale update
+  useLayoutEffect(() => {
+    if (zoomCenterRef.current && scrollContainerRef.current && contentRef.current) {
+      const container = scrollContainerRef.current;
+      const content = contentRef.current;
+
+      const { x, y, viewportOffsetX, viewportOffsetY } = zoomCenterRef.current as any;
+
+      // The content point (x, y) should appear at the same viewport position it was during pinch
+      // At the new scale, the content point is at: x * scale (in pixels)
+      // We want it to appear at viewportOffset from the scroll origin
+      // So: scrollLeft + viewportOffsetX = x * scale
+      // Therefore: scrollLeft = (x * scale) - viewportOffsetX
+
+      const newScrollLeft = (x * scale) - (viewportOffsetX || 0);
+      const newScrollTop = (y * scale) - (viewportOffsetY || 0);
+
+      container.scrollLeft = newScrollLeft;
+      container.scrollTop = newScrollTop;
+
+      // Use triple requestAnimationFrame to ensure scroll is fully applied and painted
+      // This prevents any visual jump between the transform and new rendered state
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            // Clear the temporary CSS transform now that the React render has committed
+            // and scroll position is adjusted and painted
+            content.style.transition = '';
+            content.style.transform = '';
+            content.style.transformOrigin = '';
+            // Re-enable page transitions
+            setIsPinching(false);
+          });
+        });
+      });
+
+      // Clear the ref
+      zoomCenterRef.current = null;
+    }
   }, [scale]);
+
 
 
   // Pan Tool Handlers
@@ -2529,6 +2612,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   // Auto-fit reader mode on enter and fullScreen toggle
   useEffect(() => {
+    if (isManualZoom) return;
     if (readerMode && scrollContainerRef.current && maxPageDimensions.height > 0) {
       const performAutoFit = () => {
         // If exiting fullscreen, restore previous scale if it exists
@@ -2578,6 +2662,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   // Initial Fit to Page on Document Load
   useEffect(() => {
+    if (isManualZoom) return;
     if (pdfDoc && pdfDoc !== lastAutoFitDocRef.current && pages.length > 0 && pageDimensions.width > 0 && scrollContainerRef.current) {
       const containerWidth = scrollContainerRef.current.clientWidth;
       const containerHeight = scrollContainerRef.current.clientHeight;
@@ -2605,10 +2690,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         }
       }
     }
-  }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation]);
+  }, [pdfDoc, pages, pageDimensions, readerMode, columns, fullScreen, rotation, isManualZoom]);
 
   // Auto-fit when switching to Two-Page View (Columns = 2)
   useEffect(() => {
+    if (isManualZoom) return;
     if (columns === 2 && scrollContainerRef.current && pageDimensions.width > 0 && pageDimensions.height > 0) {
       const isRotated = (rotation / 90) % 2 !== 0;
       const containerWidth = scrollContainerRef.current.clientWidth;
@@ -2629,7 +2715,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
       setScale(Math.min(3, Math.max(0.2, targetScale)));
     }
-  }, [columns, pageDimensions, rotation]);
+  }, [columns, pageDimensions, rotation, isManualZoom]);
   // Auto-track current page on scroll
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -3644,7 +3730,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     <div ref={containerRef} onMouseMove={handleMouseMove} className={`flex flex-col flex-1 h-full h-0 min-h-0 bg-slate-100 dark:bg-slate-950 overflow-hidden font-sans ${isNightMode ? 'dark' : ''}`}>
       <FontLoader />
       {/* Dynamic Toolbar - Hidden in Full Screen */}
-      {!fullScreen && (
+      {!fullScreen && showToolbar && (
         <>
           <div className="sticky top-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-50 shrink-0 shadow-sm">
             {/* Top Row: Filename - Hidden on mobile to save space */}
@@ -3681,6 +3767,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   title={t('Fullscreen')}
                 >
                   {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </button>
+                <button
+                  onClick={() => setShowToolbar(false)}
+                  className="p-1 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded transition-colors shrink-0"
+                  title={t('Hide Toolbar')}
+                >
+                  <EyeOff size={16} />
                 </button>
                 <button
                   onClick={() => setFile(null)}
@@ -4215,6 +4308,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
           </div>
         </>
+      )}
+
+      {/* Floating Toolbar Toggle Button - Shows when toolbar is hidden */}
+      {!fullScreen && !showToolbar && (
+        <button
+          onClick={() => setShowToolbar(true)}
+          className="fixed top-4 right-4 z-[60] p-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full shadow-2xl shadow-indigo-500/30 transition-all hover:scale-110 active:scale-95 animate-in fade-in slide-in-from-top-2"
+          title={t('Show Toolbar')}
+        >
+          <Menu size={20} />
+        </button>
       )}
 
       {/* Steganography Attention Alert */}
