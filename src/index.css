@@ -127,7 +127,6 @@ body,
   background-color: white;
   box-shadow: none;
   /* Let the flipbook handle shadows */
-  overflow: hidden;
 }
 
 .dark .page {

@@ -513,7 +513,9 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         transition: isPinching ? 'none' : 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
         willChange: 'transform, width, height',
         backfaceVisibility: 'hidden',
-        transformStyle: 'preserve-3d'
+        transformStyle: 'preserve-3d',
+        zIndex: (selectedTextId && textAnnotations.some(t => t.id === selectedTextId && t.pageIndex === pageIndex)) ? 10000 : 1,
+        position: 'relative'
       }}
       onMouseMove={handleMouseMove}
       onMouseUp={stopInteracting}
@@ -780,7 +782,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   <>
                     {/* Inline Text Controls */}
                     <div
-                      className="absolute -top-14 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur-md border border-slate-700 text-white p-1 rounded-xl shadow-2xl flex items-center gap-1 z-[100] pointer-events-auto animate-in fade-in zoom-in-95 duration-200 whitespace-nowrap min-w-max"
+                      className="absolute -top-14 left-1/2 -translate-x-1/2 bg-white border border-slate-200 text-slate-700 p-1 rounded-xl shadow-2xl flex items-center gap-1 z-[99999] pointer-events-auto animate-in fade-in zoom-in-95 duration-200 whitespace-nowrap min-w-max"
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -792,77 +794,77 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                         <Trash2 size={14} />
                       </button>
 
-                      <div className="h-4 w-px bg-slate-700 mx-0.5" />
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
 
-                      <div className="flex bg-slate-800/80 rounded-lg p-0.5 gap-0.5">
+                      <div className="flex bg-slate-100 rounded-lg p-0.5 gap-0.5">
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { isBold: !textAnn.isBold }); }}
-                          className={`p-1.5 rounded-md transition-all ${textAnn.isBold ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-700 text-slate-400'}`}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.isBold ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
                           title={t('Bold')}
                         >
                           <Bold size={14} />
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { isItalic: !textAnn.isItalic }); }}
-                          className={`p-1.5 rounded-md transition-all ${textAnn.isItalic ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-700 text-slate-400'}`}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.isItalic ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
                           title={t('Italic')}
                         >
                           <Italic size={14} />
                         </button>
                       </div>
 
-                      <div className="h-4 w-px bg-slate-700 mx-0.5" />
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
 
-                      <div className="flex bg-slate-800/80 rounded-lg p-0.5 gap-0.5">
+                      <div className="flex bg-slate-100 rounded-lg p-0.5 gap-0.5">
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { textAlign: 'left' }); }}
-                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'left' || !textAnn.textAlign ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-700 text-slate-400'}`}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'left' || !textAnn.textAlign ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
                           title={t('Align Left')}
                         >
                           <AlignLeft size={14} />
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { textAlign: 'center' }); }}
-                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'center' ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-700 text-slate-400'}`}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'center' ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
                           title={t('Align Center')}
                         >
                           <AlignCenter size={14} />
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { textAlign: 'right' }); }}
-                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'right' ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-700 text-slate-400'}`}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'right' ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
                           title={t('Align Right')}
                         >
                           <AlignRight size={14} />
                         </button>
                       </div>
 
-                      <div className="h-4 w-px bg-slate-700 mx-0.5" />
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
 
-                      <div className="flex items-center gap-1 bg-slate-800/80 rounded-lg px-2 py-1">
+                      <div className="flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1">
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { fontSize: Math.max(8, textAnn.fontSize - 2) }); }}
-                          className="p-1 hover:bg-slate-700 rounded-md text-slate-400 transition-colors"
+                          className="p-1 hover:bg-slate-200 rounded-md text-slate-500 transition-colors"
                         >
                           <MinusIcon size={12} />
                         </button>
                         <span className="text-[10px] font-black w-6 text-center tabular-nums text-purple-400">{Math.round(textAnn.fontSize)}</span>
                         <button
                           onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { fontSize: Math.min(100, textAnn.fontSize + 2) }); }}
-                          className="p-1 hover:bg-slate-700 rounded-md text-slate-400 transition-colors"
+                          className="p-1 hover:bg-slate-200 rounded-md text-slate-500 transition-colors"
                         >
                           <Plus size={12} />
                         </button>
                       </div>
 
-                      <div className="h-4 w-px bg-slate-700 mx-0.5" />
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
 
                       <div className="flex gap-1.5 px-1.5">
                         {['#000000', '#2563eb', '#dc2626', '#16a34a', '#7c3aed'].map(color => (
                           <button
                             key={color}
                             onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { color }); }}
-                            className={`w-4 h-4 rounded-full border border-white/20 transition-all hover:scale-125 hover:rotate-12 ${textAnn.color === color ? 'ring-2 ring-purple-500 ring-offset-2 ring-offset-slate-900 scale-110' : 'opacity-60 hover:opacity-100'}`}
+                            className={`w-4 h-4 rounded-full border border-slate-200 transition-all hover:scale-125 hover:rotate-12 ${textAnn.color === color ? 'ring-2 ring-purple-500 ring-offset-2 ring-offset-white scale-110' : 'opacity-60 hover:opacity-100'}`}
                             style={{ backgroundColor: color }}
                           />
                         ))}
@@ -4667,7 +4669,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         )}
 
         {/* PDF Viewport */}
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 flex">
           <div
             ref={scrollContainerRef}
             className={`flex-1 overflow-auto overflow-x-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-0 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all scrollbar-thin scrollbar-thumb-slate-400 scrollbar-track-transparent ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
@@ -4678,7 +4680,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             onMouseDown={startPan}
           >
             {isGridView ? (
-              <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
+              <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900">
                 {/* Tile Mode (Grid View) Zoom Controls */}
                 <div className="sticky top-0 z-20 px-6 py-4 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between pointer-events-auto flex-wrap gap-4">
                   <div className="flex flex-col">
