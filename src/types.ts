@@ -35,6 +35,7 @@ export interface CompressionEstimate {
 
 export enum ToolType {
   MERGE = 'MERGE',
+  MERGE_MOBILE = 'MERGE_MOBILE',
   SPLIT = 'SPLIT',
   ROTATE = 'ROTATE',
   CONVERT = 'CONVERT',

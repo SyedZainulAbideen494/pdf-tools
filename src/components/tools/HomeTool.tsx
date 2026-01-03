@@ -44,6 +44,7 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             color: 'orange',
             items: [
                 { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple PDF files into one'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
+                { id: ToolType.MERGE_MOBILE, label: t('Merge PDF Mobile'), icon: Layout, desc: t('Mobile-optimized merging experience'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
                 { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages or ranges'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
                 { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange or delete pages intuitively'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
                 { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation for any page'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },

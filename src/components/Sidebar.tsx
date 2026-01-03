@@ -155,6 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       headerColor: 'bg-orange-500',
       items: [
         { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
+        { id: ToolType.MERGE_MOBILE, label: t('Merge PDF Mobile'), icon: Layout, desc: t('Mobile-optimized experience'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
         { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
         { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
         { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
@@ -284,8 +285,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                   <button
                     onClick={() => onSelectTool(ToolType.LAUNCHER)}
                     className={`p-2 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-lg transition-all duration-200 ${activeTool === ToolType.LAUNCHER
-                        ? 'text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-700 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300'
+                      ? 'text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-700 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300'
                       }`}
                     aria-label="Home"
                     title={t('Home')}

@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
-import { EmailGenerator } from '../EmailGenerator';
 import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles } from 'lucide-react';
@@ -20,7 +19,7 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 // Initialize worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const MergeTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [files, setFiles] = useState<UploadedFile[]>(initialFile ? [initialFile] : []);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -388,6 +387,16 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
               >
                 {t("Reset")}
               </button>
+              {onSelectTool && (
+                <button
+                  onClick={() => onSelectTool(ToolType.MERGE_MOBILE)}
+                  className="px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors font-bold text-sm border border-indigo-100 dark:border-indigo-800"
+                  title={t("Switch to mobile optimized version")}
+                >
+                  <Layout size={18} className="sm:hidden" />
+                  <span className="hidden sm:inline">{t("Switch to Mobile")}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -477,7 +486,6 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
                       {t("Start Over")}
                     </button>
                   </div>
-                  <EmailGenerator files={files} />
                 </div>
               ) : (
                 <button

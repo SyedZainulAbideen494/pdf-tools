@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { useTranslation } from 'react-i18next';
 import { MergeTool } from './components/tools/MergeTool';
+import { MergeMobileTool } from './components/tools/MergeMobileTool';
 import { SplitTool } from './components/tools/SplitTool';
 import { RotateTool } from './components/tools/RotateTool';
 import { ConvertTool } from './components/tools/ConvertTool';
@@ -92,6 +93,7 @@ export default function App() {
       [ToolType.SIGN]: t("Cert Sign and Verify PDF Title"),
       [ToolType.ANNOTATE]: t("Annotate & Edit PDF Title"),
       [ToolType.MERGE]: t("Merge PDF Files Title"),
+      [ToolType.MERGE_MOBILE]: t("Merge PDF Mobile Title"),
       [ToolType.SPLIT]: t("Split PDF Pages Title"),
       [ToolType.REORGANIZE]: t("Reorganize & Reorder PDF Title"),
       [ToolType.ROTATE]: t("Rotate PDF Pages Title"),
@@ -120,6 +122,7 @@ export default function App() {
       [ToolType.SIGN]: t("Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily."),
       [ToolType.ANNOTATE]: t("Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone."),
       [ToolType.MERGE]: t("Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging."),
+      [ToolType.MERGE_MOBILE]: t("Optimized merge experience for mobile devices. Combine PDFs on the go."),
       [ToolType.SPLIT]: t("Split a PDF file into multiple documents by page ranges or extract all pages into separate files."),
       [ToolType.REORGANIZE]: t("Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool."),
       [ToolType.ROTATE]: t("Rotate PDF pages vertically or horizontally. Rotate all pages or specific ones with ease."),
@@ -211,7 +214,8 @@ export default function App() {
       case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} />;
       case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} />;
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
-      case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
+      case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} onSelectTool={handleToolChange} />;
+      case ToolType.MERGE_MOBILE: return <MergeMobileTool initialFile={fileForTool(ToolType.MERGE_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.SPLIT: return <SplitTool initialFile={fileForTool(ToolType.SPLIT)} />;
       case ToolType.REORGANIZE: return <ReorganizeTool initialFile={fileForTool(ToolType.REORGANIZE)} />;
       case ToolType.ROTATE: return <RotateTool initialFile={fileForTool(ToolType.ROTATE)} />;
