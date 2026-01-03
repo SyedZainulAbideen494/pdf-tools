@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
-import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
+import { UploadedFile, MergeStatus, CompressionLevel, ToolType } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Settings, Files, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
