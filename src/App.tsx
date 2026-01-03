@@ -23,6 +23,7 @@ import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
 import { SignMobileTool } from './components/tools/SignMobileTool';
+import { ViewerMobileTool } from './components/tools/ViewerMobileTool';
 import { AnnotateTool } from './components/tools/AnnotateTool';
 import { AutomatedFormFiller } from './components/tools/AutomatedFormFiller';
 import { HashTool } from './components/tools/HashTool';
@@ -129,6 +130,7 @@ export default function App() {
       [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
       [ToolType.STEGANOGRAPHY_MOBILE]: t("Detect Steganography Mobile Title"),
       [ToolType.SIGN_MOBILE]: t("Cert Sign and Verify Mobile Title"),
+      [ToolType.VIEW_MOBILE]: t("Viewer & Signer Mobile Title"),
       [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
       [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
       [ToolType.LAUNCHER]: t("Tool Launcher"),
@@ -167,6 +169,7 @@ export default function App() {
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
       [ToolType.STEGANOGRAPHY_MOBILE]: t("Scan PDFs for hidden messages and anomalies on mobile. Quick forensic scan."),
       [ToolType.SIGN_MOBILE]: t("Verify and sign PDF documents on mobile with certificate authentication."),
+      [ToolType.VIEW_MOBILE]: t("View, sign and annotate your PDFs with ease on mobile. Optimized for touch devices."),
       [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
       [ToolType.IMAGE_CONVERTER]: t("Convert and resize images between any format including PNG, JPEG, WebP, SVG, and PDF with precision dimensions."),
       [ToolType.LAUNCHER]: t("Quickly access any PDF tool from the launcher menu."),
@@ -238,7 +241,8 @@ export default function App() {
     const fileForTool = (tool: ToolType) => (initialToolForFile === tool ? launchedFile : null);
 
     switch (activeTool) {
-      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} />;
+      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} onSelectTool={handleToolChange} />;
+      case ToolType.VIEW_MOBILE: return <ViewerMobileTool initialFile={fileForTool(ToolType.VIEW_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} onSelectTool={handleToolChange} />;
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
       case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} onSelectTool={handleToolChange} />;
@@ -344,7 +348,7 @@ export default function App() {
             </div>
           )}
 
-          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.VIEW_MOBILE, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}
@@ -356,7 +360,7 @@ export default function App() {
           </div>
         </main>
 
-        {activeTool !== ToolType.VIEW && (
+        {activeTool !== ToolType.VIEW && activeTool !== ToolType.VIEW_MOBILE && (
           <Footer
             onSelectTool={handleToolChange}
             onShowEula={() => setShowEulaDialog(true)}

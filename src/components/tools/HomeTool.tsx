@@ -90,6 +90,7 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
     // Mapping for mobile tools
     const mobileToolsMap = useMemo(() => ({
         [ToolType.MERGE]: ToolType.MERGE_MOBILE,
+        [ToolType.VIEW]: ToolType.VIEW_MOBILE,
         [ToolType.SPLIT]: ToolType.SPLIT_MOBILE,
         [ToolType.COMPRESS]: ToolType.COMPRESS_MOBILE,
         [ToolType.NUMBER_PAGES]: ToolType.NUMBER_PAGES_MOBILE,
