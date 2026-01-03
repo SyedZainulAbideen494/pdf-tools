@@ -3,8 +3,8 @@ version: '3.8'
 services:
   pdfzaf:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     container_name: pdfzaf
     restart: unless-stopped
     ports:

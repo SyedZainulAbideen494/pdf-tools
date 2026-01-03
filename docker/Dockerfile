@@ -2,6 +2,9 @@
 # Stage 1: Build the application
 FROM node:20-alpine AS builder
 
+# Update system packages to patch security vulnerabilities (including CVE-2025-60876)
+RUN apk update && apk upgrade --no-cache
+
 # Set working directory
 WORKDIR /app
 
@@ -23,21 +26,22 @@ RUN npm run build
 # Stage 2: Production server with Nginx
 FROM nginx:alpine
 
-# Install gettext for envsubst (environment variable substitution)
-RUN apk add --no-cache gettext
+# Update system packages to patch security vulnerabilities (including CVE-2025-60876)
+RUN apk update && apk upgrade --no-cache && \
+    apk add --no-cache gettext
 
 # Remove default nginx config
 RUN rm -rf /etc/nginx/conf.d/*
 
 # Copy custom nginx configuration
-COPY docker/nginx.conf /etc/nginx/nginx.conf
-COPY docker/default.conf.template /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY default.conf.template /etc/nginx/templates/default.conf.template
 
 # Copy built application from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 # Copy startup script
-COPY docker/docker-entrypoint.sh /docker-entrypoint.sh
+COPY docker-entrypoint.sh /docker-entrypoint.sh
 # Fix windows line endings just in case
 RUN sed -i 's/\r$//' /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
