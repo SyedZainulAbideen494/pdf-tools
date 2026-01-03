@@ -3773,7 +3773,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             />
           )}
 
-
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
@@ -3919,6 +3929,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </span>
                   <span className="text-[10px] text-slate-400 font-medium shrink-0">{file.size}</span>
                 </div>
+                {onSelectTool && (
+                  <button
+                    onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
+                    className="flex items-center gap-2 px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10px] font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm shrink-0"
+                  >
+                    <Layout size={14} />
+                    {t("Switch to mobile version")}
+                  </button>
+                )}
                 <button
                   onClick={() => setShowShortcutsHelp(true)}
                   className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0"

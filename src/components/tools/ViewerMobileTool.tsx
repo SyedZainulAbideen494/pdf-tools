@@ -748,6 +748,15 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                     </div>
 
                     <div className="flex items-center gap-2">
+                        {onSelectTool && (
+                            <button
+                                onClick={() => onSelectTool(ToolType.VIEW)}
+                                className="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 rounded-xl active:scale-90 transition-all"
+                                title={t("Switch to desktop version")}
+                            >
+                                <Layout size={18} />
+                            </button>
+                        )}
                         <button
                             onClick={toggleFullscreen}
                             className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl active:scale-90 transition-all"

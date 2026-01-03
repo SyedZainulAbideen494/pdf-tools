@@ -2223,5 +2223,24 @@
     "Close File": "Close File",
     "Sign": "Sign",
     "Text": "Text",
-    "Print": "Print"
+    "Print": "Print",
+    "Show Footer": "Show Footer",
+    "Hide Footer": "Hide Footer",
+    "footer": {
+        "privacy_tagline": "Private & Secure PDF Tools",
+        "tools": "Tools",
+        "merge": "Merge PDF",
+        "compress": "Compress PDF",
+        "protect": "Protect PDF",
+        "support": "Support",
+        "help": "Help",
+        "about": "About",
+        "privacy": "Privacy",
+        "eula": "EULA",
+        "eula_accepted": "Terms Accepted",
+        "copyright": "\u00a9 {{year}} PDFZaf. All rights reserved.",
+        "sandbox_verified": "Sandbox Verified",
+        "sandbox_tooltip": "All processing occurs locally within your browser's secure sandbox. No files are ever uploaded or transmitted.",
+        "more": "More Options"
+    }
 }
