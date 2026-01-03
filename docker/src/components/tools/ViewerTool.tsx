@@ -61,6 +61,7 @@ interface TextAnnotation {
   borderRadius?: number;
   borderWidth?: number;
   borderColor?: string;
+  width?: number;
 }
 
 type MeasurementType = 'distance' | 'perimeter' | 'area';
@@ -391,13 +392,12 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       } else {
         const textAnn = textAnnotations.find(t => t.id === isResizing);
         if (textAnn && onUpdateText) {
+          // Resizing box width
           const [startPdfX] = viewport.convertToPdfPoint(dragStart.x, dragStart.y);
-
-          // Use delta-based resizing
           const delta = pdfX - startPdfX;
-          const newSize = Math.max(8, textAnn.fontSize + (delta * 0.4));
+          const newWidth = Math.max(50, (textAnn.width || 200) + delta);
 
-          onUpdateText(textAnn.id, { fontSize: newSize });
+          onUpdateText(textAnn.id, { width: newWidth });
           setDragStart({ x, y });
         }
       }
@@ -503,7 +503,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       ref={ref}
       id={`pdf-page-${pageIndex}`}
       data-page-index={pageIndex}
-      className={`page relative bg-white transition-all duration-500 ease-in-out rounded-sm overflow-hidden ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
+      className={`page relative bg-white transition-all duration-500 ease-in-out rounded-sm ${!isReaderMode ? 'shadow-xl' : ''} ${isSigningMode ? 'cursor-crosshair ring-2 ring-indigo-500 ring-offset-4' : ''} ${isTextMode ? 'cursor-text ring-2 ring-purple-500 ring-offset-4' : ''}`}
       style={{
         width: page.getViewport({ scale: renderedScale, rotation }).width,
         height: page.getViewport({ scale: renderedScale, rotation }).height,
@@ -513,7 +513,9 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         transition: isPinching ? 'none' : 'width 0.8s cubic-bezier(0.19, 1, 0.22, 1), height 0.8s cubic-bezier(0.19, 1, 0.22, 1), transform 0.8s cubic-bezier(0.19, 1, 0.22, 1)',
         willChange: 'transform, width, height',
         backfaceVisibility: 'hidden',
-        transformStyle: 'preserve-3d'
+        transformStyle: 'preserve-3d',
+        zIndex: (selectedTextId && textAnnotations.some(t => t.id === selectedTextId && t.pageIndex === pageIndex)) ? 10000 : 1,
+        position: 'relative'
       }}
       onMouseMove={handleMouseMove}
       onMouseUp={stopInteracting}
@@ -710,11 +712,13 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   zIndex: isSelected ? 40 : 30,
                   transform: `rotate(${(textAnn.rotation || 0)}deg)`,
                   transformOrigin: `${(textAnn.padding || 0) * scale}px ${(textAnn.padding || 0) * scale}px`,
-                  boxSizing: 'border-box'
+                  boxSizing: 'border-box',
+                  width: textAnn.width ? `${textAnn.width * scale}px` : 'auto',
+                  minWidth: '50px'
                 }}
                 onMouseDown={(e) => {
-                  if (isEditing) return;
                   e.stopPropagation();
+                  if (isEditing) return;
                   const rect = canvasRef.current?.getBoundingClientRect();
                   if (rect) {
                     setIsMoving(textAnn.id);
@@ -726,6 +730,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                   onSelectText?.(textAnn.id);
                   onEditText?.(textAnn.id);
                 }}
+                onClick={(e) => e.stopPropagation()}
               >
                 {isEditing ? (
                   <textarea
@@ -737,6 +742,10 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                       if (e.key === 'Escape') {
                         onEditText?.(null);
                       }
+                    }}
+                    onFocus={(e) => {
+                      const len = e.target.value.length;
+                      e.target.setSelectionRange(len, len);
                     }}
                     placeholder={t('Start typing here...')}
                     className="bg-transparent border border-purple-500 rounded-none p-0 resize-none focus:outline-none focus:ring-0 min-w-[150px] min-h-[1em] placeholder:text-purple-300 dark:placeholder:text-purple-700 w-full"
@@ -750,6 +759,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                       fontStyle: textAnn.isItalic ? 'italic' : 'normal',
                       textDecoration: textAnn.isUnderline ? 'underline' : 'none',
                       textAlign: textAnn.textAlign || 'left',
+                      width: '100%'
                     }}
                     rows={Math.max(1, textAnn.text.split('\n').length)}
                   />
@@ -759,21 +769,111 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
                       e.stopPropagation();
                       onSelectText?.(textAnn.id);
                     }}
-                    className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none ${!textAnn.text ? 'opacity-30 italic' : ''}`}
-                    style={{ lineHeight: textAnn.lineHeight }}
+                    className={`whitespace-pre-wrap select-none bg-transparent p-0 rounded-none w-full ${!textAnn.text ? 'opacity-30 italic' : ''}`}
+                    style={{
+                      lineHeight: textAnn.lineHeight,
+                      textAlign: textAnn.textAlign || 'left'
+                    }}
                   >
                     {textAnn.text || "Start typing here..."}
                   </div>
                 )}
                 {isSelected && (
                   <>
-                    <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-purple-600 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg flex items-center gap-2">
-                      <Move size={12} />
-                      Double-click to edit • Drag to move
+                    {/* Inline Text Controls */}
+                    <div
+                      className="absolute -top-14 left-1/2 -translate-x-1/2 bg-white border border-slate-200 text-slate-700 p-1 rounded-xl shadow-2xl flex items-center gap-1 z-[99999] pointer-events-auto animate-in fade-in zoom-in-95 duration-200 whitespace-nowrap min-w-max"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onRemoveText?.(textAnn.id); }}
+                        className="p-1.5 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-lg transition-all mr-1"
+                        title={t('Delete')}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+                      <div className="flex bg-slate-100 rounded-lg p-0.5 gap-0.5">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { isBold: !textAnn.isBold }); }}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.isBold ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
+                          title={t('Bold')}
+                        >
+                          <Bold size={14} />
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { isItalic: !textAnn.isItalic }); }}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.isItalic ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
+                          title={t('Italic')}
+                        >
+                          <Italic size={14} />
+                        </button>
+                      </div>
+
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+                      <div className="flex bg-slate-100 rounded-lg p-0.5 gap-0.5">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { textAlign: 'left' }); }}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'left' || !textAnn.textAlign ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
+                          title={t('Align Left')}
+                        >
+                          <AlignLeft size={14} />
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { textAlign: 'center' }); }}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'center' ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
+                          title={t('Align Center')}
+                        >
+                          <AlignCenter size={14} />
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { textAlign: 'right' }); }}
+                          className={`p-1.5 rounded-md transition-all ${textAnn.textAlign === 'right' ? 'bg-purple-600 text-white shadow-lg' : 'hover:bg-slate-200 text-slate-500'}`}
+                          title={t('Align Right')}
+                        >
+                          <AlignRight size={14} />
+                        </button>
+                      </div>
+
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+                      <div className="flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { fontSize: Math.max(8, textAnn.fontSize - 2) }); }}
+                          className="p-1 hover:bg-slate-200 rounded-md text-slate-500 transition-colors"
+                        >
+                          <MinusIcon size={12} />
+                        </button>
+                        <span className="text-[10px] font-black w-6 text-center tabular-nums text-purple-400">{Math.round(textAnn.fontSize)}</span>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { fontSize: Math.min(100, textAnn.fontSize + 2) }); }}
+                          className="p-1 hover:bg-slate-200 rounded-md text-slate-500 transition-colors"
+                        >
+                          <Plus size={12} />
+                        </button>
+                      </div>
+
+                      <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+                      <div className="flex gap-1.5 px-1.5">
+                        {['#000000', '#2563eb', '#dc2626', '#16a34a', '#7c3aed'].map(color => (
+                          <button
+                            key={color}
+                            onClick={(e) => { e.stopPropagation(); onUpdateText?.(textAnn.id, { color }); }}
+                            className={`w-4 h-4 rounded-full border border-slate-200 transition-all hover:scale-125 hover:rotate-12 ${textAnn.color === color ? 'ring-2 ring-purple-500 ring-offset-2 ring-offset-white scale-110' : 'opacity-60 hover:opacity-100'}`}
+                            style={{ backgroundColor: color }}
+                          />
+                        ))}
+                      </div>
                     </div>
+
                     {/* Resize Handle for Text */}
                     <div
-                      className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50"
+                      className="absolute -right-2 -bottom-2 w-5 h-5 bg-white border-2 border-purple-600 rounded-full cursor-nwse-resize shadow-md flex items-center justify-center hover:scale-125 transition-transform z-50 pointer-events-auto"
                       onMouseDown={(e) => {
                         e.stopPropagation();
                         e.preventDefault();
@@ -2153,10 +2253,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     backgroundColor: 'transparent',
     opacity: 1,
     rotation: 0,
-    padding: 12,
-    borderRadius: 8,
+    padding: 0,
+    borderRadius: 0,
     borderWidth: 0,
-    borderColor: '#6366f1'
+    borderColor: '#6366f1',
+    width: 200
   });
 
   // Full Screen Controls Visibility
@@ -2840,6 +2941,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           e.preventDefault();
           setShowSearchBar(prev => !prev);
         }
+      } else if (e.key === 'F2') {
+        if (selectedTextId) {
+          e.preventDefault();
+          setEditingTextId(selectedTextId);
+        }
       } else if (e.key === 'Escape') {
         if (showShortcutsHelp) setShowShortcutsHelp(false);
         if (showSearchBar) {
@@ -2854,7 +2960,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
     window.addEventListener('keydown', handleToolShortcuts);
     return () => window.removeEventListener('keydown', handleToolShortcuts);
-  }, [showShortcutsHelp, showSearchBar]);
+  }, [showShortcutsHelp, showSearchBar, selectedTextId, setEditingTextId]);
 
   // Keyboard Navigation
   useEffect(() => {
@@ -3269,7 +3375,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             isItalic: ann.isItalic,
             isUnderline: ann.isUnderline,
             rotation: ann.rotation,
-            opacity: ann.opacity
+            opacity: ann.opacity,
+            width: ann.width,
+            textAlign: ann.textAlign
           })),
         pendingSignatures.map(s => ({
           pngImageBase64: s.dataUrl,
@@ -4561,7 +4669,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         )}
 
         {/* PDF Viewport */}
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 flex">
           <div
             ref={scrollContainerRef}
             className={`flex-1 overflow-auto overflow-x-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-0 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all scrollbar-thin scrollbar-thumb-slate-400 scrollbar-track-transparent ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
@@ -4572,7 +4680,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             onMouseDown={startPan}
           >
             {isGridView ? (
-              <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900 overflow-hidden">
+              <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900">
                 {/* Tile Mode (Grid View) Zoom Controls */}
                 <div className="sticky top-0 z-20 px-6 py-4 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between pointer-events-auto flex-wrap gap-4">
                   <div className="flex flex-col">
@@ -4966,38 +5074,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           )}
         </div>
 
-        {/* Global Floating Action: Finish Text Annotations */}
-        {textAnnotations.length > 0 && (
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in slide-in-from-bottom-8 duration-500 z-[70]">
-            <div className="bg-slate-900/95 text-white px-8 py-4 rounded-3xl shadow-2xl border border-slate-700 flex items-center gap-6 backdrop-blur-xl">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center animate-bounce">
-                  <span className="text-xs font-black">{textAnnotations.length}</span>
-                </div>
-                <div>
-                  <p className="text-sm font-black italic tracking-tighter uppercase">{t('Text Added')}</p>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest leading-tight">{t('Ready to save annotations')}</p>
-                </div>
-              </div>
-              <div className="h-8 w-[1px] bg-slate-700 mx-2"></div>
-              <div className="flex gap-4">
-                <button
-                  onClick={() => setTextAnnotations([])}
-                  className="px-4 py-2 text-xs font-black text-slate-400 hover:text-rose-400 transition-colors uppercase tracking-widest"
-                >
-                  {t('Reset')}
-                </button>
-                <button
-                  onClick={burnTextAnnotations}
-                  className="px-8 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:scale-105 active:scale-95 text-white rounded-xl text-xs font-black shadow-lg shadow-purple-600/30 transition-all flex items-center gap-3 group whitespace-nowrap"
-                >
-                  {t('SAVE & DOWNLOAD')}
-                  <Download size={16} className="group-hover:translate-y-0.5 transition-transform" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+
 
         {/* Global Floating Action: Finish Signing */}
         {pendingSignatures.length > 0 && (

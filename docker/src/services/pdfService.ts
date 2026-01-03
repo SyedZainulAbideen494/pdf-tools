@@ -2658,6 +2658,7 @@ export interface TextAnnotationAddition {
   borderRadius?: number;
   borderWidth?: number;
   borderColor?: string;
+  width?: number;
 }
 
 export const addTextAnnotationsToPdf = async (
@@ -3310,13 +3311,22 @@ export const applyFullModificationsToPdf = async (
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       const lh = ann.lineHeight || 1;
-      const verticalOffset = -(ann.fontSize * 0.82) - (index * ann.fontSize * lh);
+      const verticalOffset = -(ann.fontSize * 0.78) - (index * ann.fontSize * lh);
 
       const lineXOffset = -verticalOffset * sin;
       const lineYOffset = verticalOffset * cos;
 
       const lineStartX = ann.x + lineXOffset;
       const lineStartY = ann.y + lineYOffset;
+
+      // Handle Text Alignment if width is provided
+      let alignmentOffset = 0;
+      const calcLineX = (lineWidth: number) => {
+        if (!ann.width || !ann.textAlign || ann.textAlign === 'left') return lineStartX;
+        if (ann.textAlign === 'center') return lineStartX + (ann.width - lineWidth) / 2;
+        if (ann.textAlign === 'right') return lineStartX + (ann.width - lineWidth);
+        return lineStartX;
+      };
 
       if (isCursive) {
         try {
@@ -3351,12 +3361,14 @@ export const applyFullModificationsToPdf = async (
             const imgWidth = canvas.width / 4;
             const imgHeight = canvas.height / 4;
 
+            const finalX = calcLineX(imgWidth);
+
             // Draw the rasterized text line as an image
             // We need to adjust position because we added hPadding
             // The baseline in the canvas is at Y = 4*fontSize. Canvas height is 6*fontSize.
             // When scaled by 4, distance from bottom to baseline is (6-4)/4 * fontSize = 0.5 * fontSize.
             page.drawImage(image, {
-              x: lineStartX - (hPadding / 4),
+              x: finalX - (hPadding / 4),
               y: lineStartY - (ann.fontSize * 0.5),
               width: imgWidth,
               height: imgHeight,
@@ -3389,8 +3401,11 @@ export const applyFullModificationsToPdf = async (
 
       // Fallback or Normal Font logic
       if (ann.letterSpacing === 0) {
+        const textWidth = selectedFont.widthOfTextAtSize(line, ann.fontSize);
+        const finalX = calcLineX(textWidth);
+
         page.drawText(line, {
-          x: lineStartX,
+          x: finalX,
           y: lineStartY,
           size: ann.fontSize,
           font: selectedFont,
@@ -3420,12 +3435,17 @@ export const applyFullModificationsToPdf = async (
         }
       } else {
         let currentDist = 0;
-        for (const char of line) {
+        const charWidths = line.split('').map(char => selectedFont.widthOfTextAtSize(char, ann.fontSize));
+        const totalWidth = charWidths.reduce((a, b) => a + b, 0) + (ann.letterSpacing * (line.length - 1));
+        const finalStartX = calcLineX(totalWidth);
+
+        for (let i = 0; i < line.length; i++) {
+          const char = line[i];
           const charOffsetX = currentDist * cos;
           const charOffsetY = currentDist * sin;
 
           page.drawText(char, {
-            x: lineStartX + charOffsetX,
+            x: finalStartX + charOffsetX,
             y: lineStartY + charOffsetY,
             size: ann.fontSize,
             font: selectedFont,
@@ -3433,7 +3453,7 @@ export const applyFullModificationsToPdf = async (
             opacity: opacity,
             rotate: degrees(-rotation)
           });
-          currentDist += selectedFont.widthOfTextAtSize(char, ann.fontSize) + ann.letterSpacing;
+          currentDist += charWidths[i] + ann.letterSpacing;
         }
 
         if (ann.isUnderline && line.trim().length > 0) {
