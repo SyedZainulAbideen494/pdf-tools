@@ -5,7 +5,8 @@ import { UploadedFile, MergeStatus, ToolType } from '../../types';
 import {
     ZoomIn, ZoomOut, Printer, Download, Loader2, RotateCw,
     Type, PenTool, Check, X, ShieldCheck, Layout, Save,
-    ChevronLeft, ChevronRight, Eye, RefreshCw, Trash2, Plus, Minus
+    ChevronLeft, ChevronRight, Eye, RefreshCw, Trash2, Plus, Minus,
+    Maximize, Minimize, MousePointer2, Settings, Pencil
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
@@ -107,7 +108,7 @@ const SignaturePad = ({ onSave, onClose, t }: { onSave: (data: string) => void, 
     };
 
     return (
-        <div className="fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-sm flex flex-col items-center justify-center p-6">
+        <div className="fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-sm flex flex-col items-center justify-start p-6 pt-16">
             <div className="bg-white dark:bg-slate-800 w-full max-w-sm rounded-[2.5rem] overflow-hidden shadow-2xl animate-in zoom-in duration-300">
                 <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
                     <h3 className="font-black text-slate-800 dark:text-white uppercase tracking-widest text-sm">{t("Draw Signature")}</h3>
@@ -161,6 +162,7 @@ const MobilePdfPage = ({
     setEditingTextId,
     setTextInput,
     setDraggedItem,
+    rotation,
     t
 }: any) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -169,7 +171,7 @@ const MobilePdfPage = ({
     useEffect(() => {
         const render = async () => {
             if (!canvasRef.current) return;
-            const viewport = page.getViewport({ scale });
+            const viewport = page.getViewport({ scale, rotation: (rotation || 0) });
             const canvas = canvasRef.current;
             const context = canvas.getContext('2d');
             if (!context) return;
@@ -178,7 +180,7 @@ const MobilePdfPage = ({
             await page.render({ canvasContext: context, viewport }).promise;
         };
         render();
-    }, [page, scale]);
+    }, [page, scale, rotation]);
 
     useEffect(() => {
         const observer = new IntersectionObserver(
@@ -194,7 +196,7 @@ const MobilePdfPage = ({
     }, [pageIndex, onPageVisible]);
 
     const posToOverlay = (pdfX: number, pdfY: number) => {
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale, rotation: (rotation || 0) });
         const [vx, vy] = viewport.convertToViewportPoint(pdfX, pdfY);
         return { left: vx, top: vy };
     };
@@ -234,11 +236,11 @@ const MobilePdfPage = ({
                             });
                         }}
                     >
-                        <div className={`relative w-full h-full p-2 border-2 rounded-2xl group transition-all ${draggedItem?.id === sig.id ? 'border-indigo-500 bg-indigo-50/20 scale-105' : 'border-transparent hover:border-indigo-300 hover:bg-indigo-50/10'}`}>
+                        <div className={`relative w-full h-full p-2 border-2 rounded-2xl group transition-all ${draggedItem?.id === sig.id ? 'border-indigo-500 bg-indigo-50/20 scale-105' : 'border-transparent'}`}>
                             <img src={sig.dataUrl} className="w-full h-full object-contain" />
                             <button
                                 onClick={() => setPendingSignatures((prev: any) => prev.filter((s: any) => s.id !== sig.id))}
-                                className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 scale-0 group-hover:scale-100 transition-all pointer-events-auto z-10"
+                                className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg z-10"
                             >
                                 <X size={12} />
                             </button>
@@ -252,7 +254,7 @@ const MobilePdfPage = ({
                 return (
                     <div
                         key={text.id}
-                        className={`absolute pointer-events-auto cursor-move p-2 rounded-xl group select-none whitespace-nowrap bg-white/70 backdrop-blur-md shadow-lg border-2 transition-all ${draggedItem?.id === text.id ? 'border-purple-500 scale-105 z-50' : 'border-transparent hover:border-purple-300'}`}
+                        className={`absolute pointer-events-auto cursor-move p-2 rounded-xl group select-none whitespace-nowrap bg-white/70 backdrop-blur-md shadow-lg border-2 transition-all ${draggedItem?.id === text.id ? 'border-purple-500 scale-105 z-50' : 'border-transparent'}`}
                         style={{
                             left: pos.left,
                             top: pos.top,
@@ -274,10 +276,8 @@ const MobilePdfPage = ({
                             });
                         }}
                         onClick={() => {
-                            if (!draggedItem) {
-                                setEditingTextId(text.id);
-                                setTextInput(text.text);
-                            }
+                            setEditingTextId(text.id);
+                            setTextInput(text.text);
                         }}
                     >
                         {text.text}
@@ -286,7 +286,7 @@ const MobilePdfPage = ({
                                 e.stopPropagation();
                                 setTextAnnotations((prev: any) => prev.filter((ta: any) => ta.id !== text.id));
                             }}
-                            className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 scale-0 group-hover:scale-100 transition-all pointer-events-auto z-10"
+                            className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg z-10"
                         >
                             <X size={10} />
                         </button>
@@ -325,6 +325,21 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
     const [isScrollMode, setIsScrollMode] = useState(false);
     const [showJumpInput, setShowJumpInput] = useState(false);
     const [jumpPageValue, setJumpPageValue] = useState('');
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [showToolMenu, setShowToolMenu] = useState(false);
+    const [rotation, setRotation] = useState(0);
+
+    // Refs for touch handling to avoid stale closures
+    const scaleRef = useRef(scale);
+    const rotationRef = useRef(rotation);
+    const draggedItemRef = useRef<{ id: string, type: 'sig' | 'text', startPdfX: number, startPdfY: number, startTouchX: number, startTouchY: number, pageIndex: number } | null>(null);
+    const isPinchingRef = useRef(false);
+    const renderTaskRef = useRef<any>(null);
+    const zoomWrapperRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => { scaleRef.current = scale; }, [scale]);
+    useEffect(() => { rotationRef.current = rotation; }, [rotation]);
+    useEffect(() => { draggedItemRef.current = draggedItem ? { ...draggedItem, pageIndex: (draggedItem as any).pageIndex ?? currentPage } : null; }, [draggedItem, currentPage]);
 
     // Load PDF
     useEffect(() => {
@@ -358,13 +373,18 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
     // Render current page
     useEffect(() => {
         renderPage();
-    }, [pdf, pages, currentPage, scale]);
+    }, [pdf, pages, currentPage, scale, rotation, isScrollMode]);
 
     const renderPage = async () => {
-        if (!pdf || !pages[currentPage] || !canvasRef.current) return;
+        if (!pdf || !pages[currentPage] || !canvasRef.current || isScrollMode) return;
+
+        // Cancel previous render task
+        if (renderTaskRef.current) {
+            renderTaskRef.current.cancel();
+        }
 
         const page = pages[currentPage];
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale, rotation });
         const canvas = canvasRef.current;
         const context = canvas.getContext('2d');
 
@@ -373,15 +393,25 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
         canvas.height = viewport.height;
         canvas.width = viewport.width;
 
-        await page.render({
+        const renderContext = {
             canvasContext: context,
             viewport: viewport
-        }).promise;
+        };
+
+        renderTaskRef.current = page.render(renderContext);
+        try {
+            await renderTaskRef.current.promise;
+            renderTaskRef.current = null;
+        } catch (err: any) {
+            if (err.name !== 'RenderingCancelledException') {
+                console.error("Render error", err);
+            }
+        }
     };
 
     const getOverlayPos = (pdfX: number, pdfY: number) => {
         if (!pages[currentPage]) return { left: 0, top: 0 };
-        const viewport = pages[currentPage].getViewport({ scale });
+        const viewport = pages[currentPage].getViewport({ scale, rotation });
         const [vx, vy] = viewport.convertToViewportPoint(pdfX, pdfY);
         return { left: vx, top: vy };
     };
@@ -393,7 +423,7 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
 
-        const viewport = pages[pageIndex].getViewport({ scale });
+        const viewport = pages[pageIndex].getViewport({ scale, rotation });
         const [pdfX, pdfY] = viewport.convertToPdfPoint(x, y);
 
         if (isSigningMode && signatureData) {
@@ -524,43 +554,42 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                 const t1 = e.touches[0];
                 const t2 = e.touches[1];
                 initialDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-                initialScale = scale;
+                initialScale = scaleRef.current;
                 isGesturing = true;
                 setIsPinching(true);
+                isPinchingRef.current = true;
             }
         };
 
         const handleTouchMove = (e: TouchEvent) => {
-            if (draggedItem && e.touches.length === 1) {
+            const currentDraggedItem = draggedItemRef.current;
+            const currentScale = scaleRef.current;
+
+            if (currentDraggedItem && e.touches.length === 1) {
                 e.preventDefault();
                 const touch = e.touches[0];
-                const dx = touch.clientX - draggedItem.startTouchX;
-                const dy = touch.clientY - draggedItem.startTouchY;
+                const dx = touch.clientX - currentDraggedItem.startTouchX;
+                const dy = touch.clientY - currentDraggedItem.startTouchY;
 
-                // viewport.convertToPdfPoint converts pixels relative to canvas top-left to PDF points
-                // dx/dy are screen pixels. At scale 'scale', 1 PDF point = scale screen pixels (approx)
-                // Actually it depends on the resolution. viewport.scale is the factor.
-                const dragIdx = (draggedItem as any).pageIndex ?? currentPage;
+                const dragIdx = currentDraggedItem.pageIndex;
                 const page = pages[dragIdx];
                 if (!page) return;
-                const viewport = page.getViewport({ scale });
 
-                // Convert screen delta to PDF points delta
-                // viewport.width / pages[currentPage].view[2] should be approx 'scale'
-                const pdfDx = dx / scale;
-                const pdfDy = -dy / scale; // PDF Y is bottom-up
+                // Screen pixels to PDF points conversion
+                const pdfDx = dx / currentScale;
+                const pdfDy = -dy / currentScale; // PDF Y is usually bottom-up in pdf-lib/pdf.js logic inversion
 
-                if (draggedItem.type === 'sig') {
-                    setPendingSignatures(prev => prev.map(s => s.id === draggedItem.id ? {
+                if (currentDraggedItem.type === 'sig') {
+                    setPendingSignatures(prev => prev.map(s => s.id === currentDraggedItem.id ? {
                         ...s,
-                        pdfX: draggedItem.startPdfX + pdfDx,
-                        pdfY: draggedItem.startPdfY + pdfDy
+                        pdfX: currentDraggedItem.startPdfX + pdfDx,
+                        pdfY: currentDraggedItem.startPdfY + pdfDy
                     } : s));
                 } else {
-                    setTextAnnotations(prev => prev.map(t => t.id === draggedItem.id ? {
+                    setTextAnnotations(prev => prev.map(t => t.id === currentDraggedItem.id ? {
                         ...t,
-                        x: draggedItem.startPdfX + pdfDx,
-                        y: draggedItem.startPdfY + pdfDy
+                        x: currentDraggedItem.startPdfX + pdfDx,
+                        y: currentDraggedItem.startPdfY + pdfDy
                     } : t));
                 }
             } else if (isGesturing && e.touches.length === 2) {
@@ -571,15 +600,35 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
 
                 if (initialDist > 0) {
                     const factor = currentDist / initialDist;
-                    const newScale = Math.min(3, Math.max(0.3, initialScale * factor));
-                    setScale(newScale);
+                    const visualScale = factor;
+                    // Apply CSS transform for smooth visual zoom without re-rendering everything
+                    if (zoomWrapperRef.current) {
+                        zoomWrapperRef.current.style.transform = `scale(${visualScale})`;
+                        zoomWrapperRef.current.style.transformOrigin = 'center center';
+                    }
                 }
             }
         };
 
-        const handleTouchEnd = () => {
+        const handleTouchEnd = (e: TouchEvent) => {
+            if (isGesturing) {
+                // If we were pinching, commit the new scale
+                // Since we might not have touch points anymore, we calculate from the wrapper's final state or factor
+                if (zoomWrapperRef.current) {
+                    const transform = zoomWrapperRef.current.style.transform;
+                    const match = transform.match(/scale\(([^)]+)\)/);
+                    if (match) {
+                        const factor = parseFloat(match[1]);
+                        const finalScale = Math.min(3, Math.max(0.3, initialScale * factor));
+                        setScale(finalScale);
+                        // Reset wrapper transform
+                        zoomWrapperRef.current.style.transform = 'none';
+                    }
+                }
+            }
             isGesturing = false;
             setIsPinching(false);
+            isPinchingRef.current = false;
             setDraggedItem(null);
         };
 
@@ -594,7 +643,25 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
             container.removeEventListener('touchend', handleTouchEnd);
             container.removeEventListener('touchcancel', handleTouchEnd);
         };
-    }, [scale]);
+    }, [pdf, pages, currentPage, scale, rotation]); // Only update listeners when core document state changes
+
+    const toggleFullscreen = () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => {
+                console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+            });
+        } else {
+            document.exitFullscreen();
+        }
+    };
+
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    }, []);
 
     if (!file) {
         return (
@@ -633,297 +700,299 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
     }
 
     return (
-        <div className="flex-1 flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden relative">
-            {/* Toolbar */}
-            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between shadow-sm z-20">
-                <div className="flex items-center gap-3 min-w-0">
-                    <button onClick={reset} className="p-2.5 bg-slate-50 dark:bg-slate-800 text-slate-500 rounded-2xl active:scale-90 transition-all flex-shrink-0">
-                        <ChevronLeft size={20} />
-                    </button>
-                    <div className="min-w-0 flex flex-col">
-                        <div className="flex items-center gap-2">
-                            <h2 className="text-[11px] font-black text-slate-800 dark:text-white truncate uppercase tracking-tight">{file.name}</h2>
-                            <button
-                                onClick={reset}
-                                className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-colors"
-                                title={t("Close File")}
-                            >
-                                <X size={14} />
-                            </button>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            {showJumpInput ? (
-                                <form
-                                    onSubmit={(e) => {
-                                        e.preventDefault();
-                                        const p = parseInt(jumpPageValue);
-                                        if (!isNaN(p) && p >= 1 && p <= (pdf?.numPages || 0)) {
-                                            setCurrentPage(p - 1);
-                                            setShowJumpInput(false);
-                                        }
-                                    }}
-                                    className="flex items-center"
-                                >
-                                    <input
-                                        autoFocus
-                                        type="number"
-                                        value={jumpPageValue}
-                                        onChange={(e) => setJumpPageValue(e.target.value)}
-                                        onBlur={() => setShowJumpInput(false)}
-                                        className="w-10 h-6 bg-white dark:bg-slate-800 border border-indigo-500 rounded text-[10px] text-center font-bold focus:outline-none"
-                                    />
-                                </form>
-                            ) : (
-                                <button
-                                    onClick={() => {
-                                        setJumpPageValue((currentPage + 1).toString());
-                                        setShowJumpInput(true);
-                                    }}
-                                    className="text-[9px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full text-slate-500 font-bold tabular-nums hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                                >
-                                    {currentPage + 1} / {pdf?.numPages || 0}
-                                </button>
-                            )}
+        <div className={`flex-1 flex flex-col bg-slate-100 dark:bg-slate-950 overflow-hidden relative ${isFullscreen ? 'fixed inset-0 z-[1000]' : ''}`}>
+            {/* Minimal Top Bar - Fixed at top */}
+            {!isFullscreen && (
+                <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between shadow-sm z-30">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <button onClick={reset} className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl active:scale-90 transition-all flex-shrink-0">
+                            <ChevronLeft size={18} />
+                        </button>
+                        <div className="min-w-0 flex flex-col">
+                            <h2 className="text-[10px] font-black text-slate-800 dark:text-white truncate uppercase tracking-tight">{file.name}</h2>
+                            <div className="flex items-center gap-2">
+                                {showJumpInput ? (
+                                    <form
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            const p = parseInt(jumpPageValue);
+                                            if (!isNaN(p) && p >= 1 && p <= (pdf?.numPages || 0)) {
+                                                setCurrentPage(p - 1);
+                                                setShowJumpInput(false);
+                                            }
+                                        }}
+                                        className="flex items-center"
+                                    >
+                                        <input
+                                            autoFocus
+                                            type="number"
+                                            value={jumpPageValue}
+                                            onChange={(e) => setJumpPageValue(e.target.value)}
+                                            onBlur={() => setShowJumpInput(false)}
+                                            className="w-10 h-5 bg-white dark:bg-slate-800 border border-indigo-500 rounded text-[9px] text-center font-bold focus:outline-none"
+                                        />
+                                    </form>
+                                ) : (
+                                    <button
+                                        onClick={() => {
+                                            setJumpPageValue((currentPage + 1).toString());
+                                            setShowJumpInput(true);
+                                        }}
+                                        className="text-[9px] text-slate-400 font-bold tabular-nums"
+                                    >
+                                        Page {currentPage + 1} of {pdf?.numPages || 0}
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div className="flex items-center gap-1.5">
-                    <div className="flex bg-slate-50 dark:bg-slate-800 p-1 rounded-2xl items-center border border-slate-100 dark:border-slate-700">
+                    <div className="flex items-center gap-2">
                         <button
-                            onClick={() => setScale(prev => Math.max(0.4, prev - 0.1))}
-                            className="p-1.5 text-slate-400 hover:text-indigo-600 active:scale-90 transition-all"
+                            onClick={toggleFullscreen}
+                            className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl active:scale-90 transition-all"
                         >
-                            <ZoomOut size={16} />
+                            <Maximize size={18} />
                         </button>
-                        <span className="text-[9px] font-black w-8 text-center text-indigo-500 tabular-nums">{Math.round(scale * 100)}%</span>
-                        <button
-                            onClick={() => setScale(prev => Math.min(2.5, prev + 0.1))}
-                            className="p-1.5 text-slate-400 hover:text-indigo-600 active:scale-90 transition-all"
-                        >
-                            <ZoomIn size={16} />
+                        <button onClick={saveChanges} disabled={status === MergeStatus.PROCESSING} className="p-2 bg-indigo-600 text-white rounded-xl active:scale-90 transition-all shadow-md shadow-indigo-200">
+                            {status === MergeStatus.PROCESSING ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
                         </button>
                     </div>
-
-                    <button onClick={handlePrint} className="p-2.5 bg-slate-50 dark:bg-slate-800 text-slate-500 rounded-2xl active:scale-90 transition-all">
-                        <Printer size={18} />
-                    </button>
-
-                    {onSelectTool && (
-                        <button
-                            onClick={() => onSelectTool(ToolType.VIEW)}
-                            className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl active:scale-90 transition-all"
-                        >
-                            <Layout size={18} />
-                        </button>
-                    )}
                 </div>
-            </div>
+            )}
 
             {/* Viewer Area */}
             <div
                 ref={containerRef}
-                className="flex-1 overflow-auto bg-slate-200 dark:bg-slate-950 p-6 flex flex-col items-center custom-scrollbar scroll-smooth"
+                className={`flex-1 overflow-auto bg-slate-200 dark:bg-slate-950 flex flex-col items-center custom-scrollbar scroll-smooth relative ${isFullscreen ? 'p-2' : 'p-4'}`}
                 style={{ WebkitOverflowScrolling: 'touch' }}
             >
-                {loading ? (
-                    <div className="flex flex-col items-center justify-center h-full space-y-4">
-                        <Loader2 size={40} className="animate-spin text-blue-500" />
-                        <p className="text-slate-500 font-bold text-xs uppercase tracking-widest">{t("Loading PDF...")}</p>
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center w-full">
-                        {isScrollMode ? (
-                            pages.map((page, index) => (
-                                <MobilePdfPage
-                                    key={index}
-                                    page={page}
-                                    scale={scale}
-                                    pageIndex={index}
-                                    onPageVisible={setCurrentPage}
-                                    isSigningMode={isSigningMode}
-                                    isTextMode={isTextMode}
-                                    isPinching={isPinching}
-                                    draggedItem={draggedItem}
-                                    handlePageClick={handlePageClick}
-                                    pendingSignatures={pendingSignatures}
-                                    textAnnotations={textAnnotations}
-                                    setPendingSignatures={setPendingSignatures}
-                                    setTextAnnotations={setTextAnnotations}
-                                    setEditingTextId={setEditingTextId}
-                                    setTextInput={setTextInput}
-                                    setDraggedItem={setDraggedItem}
-                                    t={t}
-                                />
-                            ))
-                        ) : (
-                            <div className="relative shadow-2xl bg-white dark:bg-slate-900 rounded-sm">
-                                <canvas
-                                    ref={canvasRef}
-                                    onClick={(e) => handlePageClick(e, currentPage, canvasRef.current)}
-                                    className={`block border-2 ${isSigningMode || isTextMode ? 'border-dashed border-indigo-500 cursor-crosshair' : 'border-transparent'}`}
-                                />
-
-                                {/* Overlays for current page */}
-                                {pendingSignatures.filter(s => s.pageIndex === currentPage).map(sig => {
-                                    const pos = getOverlayPos(sig.pdfX, sig.pdfY);
-                                    return (
-                                        <div
-                                            key={sig.id}
-                                            className={`absolute pointer-events-auto group cursor-move ${draggedItem?.id === sig.id ? 'z-50' : ''}`}
-                                            style={{
-                                                left: pos.left,
-                                                top: pos.top,
-                                                width: sig.pdfWidth * scale,
-                                                height: sig.pdfHeight * scale,
-                                                transform: 'translateY(-100%)'
-                                            }}
-                                            onTouchStart={(e) => {
-                                                if (e.touches.length !== 1) return;
-                                                setDraggedItem({
-                                                    id: sig.id,
-                                                    type: 'sig',
-                                                    startPdfX: sig.pdfX,
-                                                    startPdfY: sig.pdfY,
-                                                    startTouchX: e.touches[0].clientX,
-                                                    startTouchY: e.touches[0].clientY,
-                                                    pageIndex: currentPage
-                                                });
-                                            }}
-                                        >
-                                            <div className={`relative w-full h-full p-2 border-2 rounded-2xl group transition-all ${draggedItem?.id === sig.id ? 'border-indigo-500 bg-indigo-50/20 scale-105' : 'border-transparent hover:border-indigo-300 hover:bg-indigo-50/10'}`}>
-                                                <img src={sig.dataUrl} className="w-full h-full object-contain" />
-                                                <button
-                                                    onClick={() => setPendingSignatures(prev => prev.filter(s => s.id !== sig.id))}
-                                                    className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 scale-0 group-hover:scale-100 transition-all pointer-events-auto z-10"
-                                                >
-                                                    <X size={12} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-
-                                {textAnnotations.filter(t => t.pageIndex === currentPage).map(text => {
-                                    const pos = getOverlayPos(text.x, text.y);
-                                    return (
-                                        <div
-                                            key={text.id}
-                                            className={`absolute pointer-events-auto cursor-move p-2 rounded-xl group select-none whitespace-nowrap bg-white/70 backdrop-blur-md shadow-lg border-2 transition-all ${draggedItem?.id === text.id ? 'border-purple-500 scale-105 z-50' : 'border-transparent hover:border-purple-300'}`}
-                                            style={{
-                                                left: pos.left,
-                                                top: pos.top,
-                                                fontSize: `${text.fontSize * scale}px`,
-                                                color: text.color,
-                                                fontWeight: '800',
-                                                lineHeight: '1'
-                                            }}
-                                            onTouchStart={(e) => {
-                                                if (e.touches.length !== 1) return;
-                                                setDraggedItem({
-                                                    id: text.id,
-                                                    type: 'text',
-                                                    startPdfX: text.x,
-                                                    startPdfY: text.y,
-                                                    startTouchX: e.touches[0].clientX,
-                                                    startTouchY: e.touches[0].clientY,
-                                                    pageIndex: currentPage
-                                                });
-                                            }}
-                                            onClick={() => {
-                                                if (!draggedItem) {
-                                                    setEditingTextId(text.id);
-                                                    setTextInput(text.text);
-                                                }
-                                            }}
-                                        >
-                                            {text.text}
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setTextAnnotations(prev => prev.filter(ta => ta.id !== text.id));
-                                                }}
-                                                className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 scale-0 group-hover:scale-100 transition-all pointer-events-auto z-10"
-                                            >
-                                                <X size={10} />
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-
-                                {isSigningMode && !signatureData && (
-                                    <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-                                        <div className="bg-white/90 backdrop-blur p-6 rounded-3xl shadow-xl border border-indigo-100">
-                                            <PenTool size={32} className="text-indigo-600 mx-auto mb-3" />
-                                            <p className="text-sm font-black text-slate-800">{t("Create your signature first")}</p>
-                                            <button onClick={() => setShowSignaturePad(true)} className="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest">{t("Draw Now")}</button>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {(isSigningMode && signatureData) && (
-                                    <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-indigo-600 text-white rounded-full text-[10px] font-black uppercase tracking-widest shadow-xl animate-bounce">
-                                        {t("Tap anywhere to place signature")}
-                                    </div>
-                                )}
-
-                                {isTextMode && (
-                                    <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-purple-600 text-white rounded-full text-[10px] font-black uppercase tracking-widest shadow-xl animate-bounce">
-                                        {t("Tap anywhere to place text")}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Floating Vertical Zoom Controls */}
-                {!loading && pdf && (
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-[30]">
-                        <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-800 p-1.5 rounded-2xl shadow-2xl flex flex-col gap-1">
+                {/* Floating Navigation Controls (Page Up/Down) - Moved to left side */}
+                {!loading && pdf && !isScrollMode && (
+                    <div className="fixed bottom-6 left-6 flex items-center gap-2 z-30 pointer-events-none">
+                        <div className="flex bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden pointer-events-auto">
                             <button
-                                onClick={() => setScale(prev => Math.min(3, prev + 0.2))}
-                                className="p-3 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl active:scale-90 transition-all"
+                                disabled={currentPage <= 0}
+                                onClick={() => setCurrentPage(prev => prev - 1)}
+                                className="p-3.5 text-slate-600 dark:text-slate-300 active:bg-slate-100 dark:active:bg-slate-800 transition-all disabled:opacity-20"
                             >
-                                <Plus size={20} />
+                                <ChevronLeft size={20} />
                             </button>
-                            <div className="h-20 w-11 relative flex items-center justify-center">
-                                <input
-                                    type="range"
-                                    min="0.3"
-                                    max="3"
-                                    step="0.1"
-                                    value={scale}
-                                    onChange={(e) => setScale(parseFloat(e.target.value))}
-                                    className="w-16 h-1 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600 -rotate-90"
-                                />
+                            <div className="px-3 flex items-center justify-center border-x border-slate-100 dark:border-slate-800 min-w-[70px]">
+                                <span className="text-[11px] font-black tabular-nums text-slate-800 dark:text-white whitespace-nowrap">
+                                    {currentPage + 1} / {pdf?.numPages || 0}
+                                </span>
                             </div>
                             <button
-                                onClick={() => setScale(prev => Math.max(0.3, prev - 0.2))}
-                                className="p-3 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl active:scale-90 transition-all"
+                                disabled={currentPage >= (pdf?.numPages - 1)}
+                                onClick={() => setCurrentPage(prev => prev + 1)}
+                                className="p-3.5 text-slate-600 dark:text-slate-300 active:bg-slate-100 dark:active:bg-slate-800 transition-all disabled:opacity-20"
                             >
-                                <Minus size={20} />
+                                <ChevronRight size={20} />
                             </button>
                         </div>
+                    </div>
+                )}
+                <div ref={zoomWrapperRef} className="flex flex-col items-center w-full will-change-transform transition-none">
+                    {loading ? (
+                        <div className="flex flex-col items-center justify-center h-full space-y-4">
+                            <Loader2 size={40} className="animate-spin text-blue-500" />
+                            <p className="text-slate-500 font-bold text-xs uppercase tracking-widest">{t("Loading PDF...")}</p>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center w-full">
+                            {isScrollMode ? (
+                                pages.map((page, index) => (
+                                    <MobilePdfPage
+                                        key={index}
+                                        page={page}
+                                        scale={scale}
+                                        pageIndex={index}
+                                        onPageVisible={setCurrentPage}
+                                        isSigningMode={isSigningMode}
+                                        isTextMode={isTextMode}
+                                        isPinching={isPinching}
+                                        draggedItem={draggedItem}
+                                        handlePageClick={handlePageClick}
+                                        pendingSignatures={pendingSignatures}
+                                        textAnnotations={textAnnotations}
+                                        setPendingSignatures={setPendingSignatures}
+                                        setTextAnnotations={setTextAnnotations}
+                                        setEditingTextId={setEditingTextId}
+                                        setTextInput={setTextInput}
+                                        setDraggedItem={setDraggedItem}
+                                        rotation={rotation}
+                                        t={t}
+                                    />
+                                ))
+                            ) : (
+                                <div className="relative shadow-2xl bg-white dark:bg-slate-900 rounded-sm">
+                                    <canvas
+                                        ref={canvasRef}
+                                        onClick={(e) => handlePageClick(e, currentPage, canvasRef.current)}
+                                        className={`block border-2 ${isSigningMode || isTextMode ? 'border-dashed border-indigo-500 cursor-crosshair' : 'border-transparent'}`}
+                                    />
 
-                        {/* Presets Button */}
-                        <div className="relative">
+                                    {/* Overlays for current page */}
+                                    {pendingSignatures.filter(s => s.pageIndex === currentPage).map(sig => {
+                                        const pos = getOverlayPos(sig.pdfX, sig.pdfY);
+                                        return (
+                                            <div
+                                                key={sig.id}
+                                                className={`absolute pointer-events-auto group cursor-move ${draggedItem?.id === sig.id ? 'z-50' : ''}`}
+                                                style={{
+                                                    left: pos.left,
+                                                    top: pos.top,
+                                                    width: sig.pdfWidth * scale,
+                                                    height: sig.pdfHeight * scale,
+                                                    transform: 'translateY(-100%)'
+                                                }}
+                                                onTouchStart={(e) => {
+                                                    if (e.touches.length !== 1) return;
+                                                    setDraggedItem({
+                                                        id: sig.id,
+                                                        type: 'sig',
+                                                        startPdfX: sig.pdfX,
+                                                        startPdfY: sig.pdfY,
+                                                        startTouchX: e.touches[0].clientX,
+                                                        startTouchY: e.touches[0].clientY,
+                                                        pageIndex: currentPage
+                                                    });
+                                                }}
+                                            >
+                                                <div className={`relative w-full h-full p-2 border-2 rounded-2xl group transition-all ${draggedItem?.id === sig.id ? 'border-indigo-500 bg-indigo-50/20 scale-105' : 'border-transparent'}`}>
+                                                    <img src={sig.dataUrl} className="w-full h-full object-contain" />
+                                                    <button
+                                                        onClick={() => setPendingSignatures(prev => prev.filter(s => s.id !== sig.id))}
+                                                        className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg z-10"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+
+                                    {textAnnotations.filter(t => t.pageIndex === currentPage).map(text => {
+                                        const pos = getOverlayPos(text.x, text.y);
+                                        return (
+                                            <div
+                                                key={text.id}
+                                                className={`absolute pointer-events-auto cursor-move p-2 rounded-xl group select-none whitespace-nowrap bg-white/70 backdrop-blur-md shadow-lg border-2 transition-all ${draggedItem?.id === text.id ? 'border-purple-500 scale-105 z-50' : 'border-transparent'}`}
+                                                style={{
+                                                    left: pos.left,
+                                                    top: pos.top,
+                                                    fontSize: `${text.fontSize * scale}px`,
+                                                    color: text.color,
+                                                    fontWeight: '800',
+                                                    lineHeight: '1'
+                                                }}
+                                                onTouchStart={(e) => {
+                                                    if (e.touches.length !== 1) return;
+                                                    setDraggedItem({
+                                                        id: text.id,
+                                                        type: 'text',
+                                                        startPdfX: text.x,
+                                                        startPdfY: text.y,
+                                                        startTouchX: e.touches[0].clientX,
+                                                        startTouchY: e.touches[0].clientY,
+                                                        pageIndex: currentPage
+                                                    });
+                                                }}
+                                                onClick={() => {
+                                                    setEditingTextId(text.id);
+                                                    setTextInput(text.text);
+                                                }}
+                                            >
+                                                {text.text}
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setTextAnnotations(prev => prev.filter(ta => ta.id !== text.id));
+                                                    }}
+                                                    className="absolute -top-3 -right-3 p-2 bg-rose-500 text-white rounded-full shadow-lg z-10"
+                                                >
+                                                    <X size={10} />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+
+                                    {isSigningMode && !signatureData && (
+                                        <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+                                            <div className="bg-white/90 backdrop-blur p-6 rounded-3xl shadow-xl border border-indigo-100">
+                                                <PenTool size={32} className="text-indigo-600 mx-auto mb-3" />
+                                                <p className="text-sm font-black text-slate-800">{t("Create your signature first")}</p>
+                                                <button onClick={() => setShowSignaturePad(true)} className="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest">{t("Draw Now")}</button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {(isSigningMode && signatureData) && (
+                                        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-indigo-600 text-white rounded-full text-[10px] font-black uppercase tracking-widest shadow-xl animate-bounce">
+                                            {t("Tap anywhere to place signature")}
+                                        </div>
+                                    )}
+
+                                    {isTextMode && (
+                                        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-purple-600 text-white rounded-full text-[10px] font-black uppercase tracking-widest shadow-xl animate-bounce">
+                                            {t("Tap anywhere to place text")}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Floating Pencil Action Button */}
+                {!loading && pdf && (
+                    <button
+                        onClick={() => setShowToolMenu(true)}
+                        className="fixed bottom-6 right-6 w-16 h-16 bg-indigo-600 text-white rounded-full shadow-2xl shadow-indigo-400/50 flex items-center justify-center active:scale-90 hover:scale-105 transition-all z-40 border-4 border-white dark:border-slate-900"
+                    >
+                        <Pencil size={28} />
+                    </button>
+                )}
+
+                {/* Vertical Zoom & Scroll Controls (Mini version) */}
+                {!loading && pdf && !isFullscreen && (
+                    <div className="fixed right-4 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-[30]">
+                        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-white/50 dark:border-slate-800 p-1 rounded-2xl shadow-xl flex flex-col gap-1">
                             <button
-                                onClick={() => setShowPresets(!showPresets)}
-                                className={`p-3 rounded-2xl shadow-xl active:scale-90 transition-all ${showPresets ? 'bg-indigo-700 text-white' : 'bg-indigo-600 text-white'}`}
+                                onClick={() => setScale(prev => Math.min(3, prev + 0.2))}
+                                className="p-2 text-slate-600 dark:text-slate-300 active:scale-90 transition-all"
                             >
-                                <Layout size={20} />
+                                <Plus size={18} />
                             </button>
-                            {showPresets && (
-                                <div className="absolute right-full mr-3 top-0 flex flex-col gap-1 transition-all transform origin-right animate-in fade-in slide-in-from-right-2 duration-200">
+                            <button
+                                onClick={() => setScale(prev => Math.max(0.3, prev - 0.2))}
+                                className="p-2 text-slate-600 dark:text-slate-300 active:scale-90 transition-all"
+                            >
+                                <Minus size={18} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Floating Tool Menu Overlay */}
+            {showToolMenu && (
+                <div className="fixed inset-0 z-[100] animate-in fade-in duration-300">
+                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowToolMenu(false)} />
+                    <div className="absolute inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-[3rem] p-8 pb-12 shadow-2xl animate-in slide-in-from-bottom duration-500">
+                        <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full mx-auto mb-8" />
+
+                        <div className="grid grid-cols-3 gap-6">
+                            {/* Zoom Presets Grid */}
+                            <div className="col-span-3 mb-4">
+                                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">{t("Zoom Level")}</h3>
+                                <div className="flex flex-wrap gap-2">
                                     {[0.5, 1.0, 1.5, 2.0].map(p => (
                                         <button
                                             key={p}
-                                            onClick={() => {
-                                                setScale(p);
-                                                setShowPresets(false);
-                                            }}
-                                            className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg text-[10px] font-black whitespace-nowrap active:scale-95 transition-all text-slate-600 dark:text-slate-300"
+                                            onClick={() => { setScale(p); setShowToolMenu(false); }}
+                                            className={`flex-1 py-3 px-2 rounded-2xl text-[10px] font-black transition-all ${scale === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}
                                         >
                                             {Math.round(p * 100)}%
                                         </button>
@@ -931,96 +1000,119 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                                     <button
                                         onClick={() => {
                                             if (containerRef.current && pages[currentPage]) {
-                                                const containerWidth = containerRef.current.clientWidth - 48; // padding
-                                                const pageWidth = pages[currentPage].getViewport({ scale: 1 }).width;
+                                                const containerWidth = containerRef.current.clientWidth - 32;
+                                                const pageWidth = pages[currentPage].getViewport({ scale: 1, rotation }).width;
                                                 setScale(containerWidth / pageWidth);
-                                                setShowPresets(false);
                                             }
+                                            setShowToolMenu(false);
                                         }}
-                                        className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 rounded-xl shadow-lg text-[10px] font-black whitespace-nowrap active:scale-95 transition-all"
+                                        className="py-3 px-4 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-2xl text-[10px] font-black"
                                     >
                                         FIT WIDTH
                                     </button>
                                 </div>
-                            )}
+                            </div>
+
+                            <button
+                                onClick={() => { setIsScrollMode(!isScrollMode); setShowToolMenu(false); }}
+                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isScrollMode ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
+                            >
+                                <div className={`p-4 rounded-2xl ${isScrollMode ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
+                                    <RotateCw size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Scroll")}</span>
+                            </button>
+
+                            <button
+                                onClick={() => { toggleFullscreen(); setShowToolMenu(false); }}
+                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isFullscreen ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
+                            >
+                                <div className={`p-4 rounded-2xl ${isFullscreen ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
+                                    {isFullscreen ? <Minimize size={24} /> : <Maximize size={24} />}
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{isFullscreen ? t("Exit UI") : t("Zen Mode")}</span>
+                            </button>
+
+                            <button
+                                onClick={() => { setRotation(prev => (prev + 90) % 360); setShowToolMenu(false); }}
+                                className="flex flex-col items-center gap-3 p-4 rounded-3xl bg-slate-50 dark:bg-slate-800 text-slate-600 transition-all"
+                            >
+                                <div className="p-4 bg-white dark:bg-slate-700 rounded-2xl shadow-sm">
+                                    <RotateCw size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Rotate")}</span>
+                            </button>
+
+                            <button
+                                onClick={() => { handlePrint(); setShowToolMenu(false); }}
+                                className="flex flex-col items-center gap-3 p-4 rounded-3xl bg-slate-50 dark:bg-slate-800 text-slate-600 transition-all hover:bg-slate-100 dark:hover:bg-slate-700"
+                            >
+                                <div className="p-4 bg-white dark:bg-slate-700 rounded-2xl shadow-sm">
+                                    <Printer size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Print")}</span>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    if (!signatureData) setShowSignaturePad(true);
+                                    else setIsSigningMode(!isSigningMode);
+                                    setIsTextMode(false);
+                                    setShowToolMenu(false);
+                                }}
+                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isSigningMode ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
+                            >
+                                <div className={`p-4 rounded-2xl ${isSigningMode ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
+                                    <PenTool size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Sign")}</span>
+                            </button>
+
+                            <button
+                                onClick={() => {
+                                    setIsTextMode(!isTextMode);
+                                    setIsSigningMode(false);
+                                    setShowToolMenu(false);
+                                }}
+                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isTextMode ? 'bg-purple-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
+                            >
+                                <div className={`p-4 rounded-2xl ${isTextMode ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
+                                    <Type size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Text")}</span>
+                            </button>
+
+                            <button
+                                onClick={() => { saveChanges(); setShowToolMenu(false); }}
+                                className="flex flex-col items-center gap-3 p-4 rounded-3xl bg-emerald-500 text-white transition-all shadow-lg shadow-emerald-200"
+                            >
+                                <div className="p-4 bg-white/20 rounded-2xl">
+                                    <Download size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Save")}</span>
+                            </button>
                         </div>
 
-                        {/* Scroll Mode Toggle */}
-                        <button
-                            onClick={() => setIsScrollMode(!isScrollMode)}
-                            className={`p-3 rounded-2xl shadow-xl active:scale-90 transition-all ${isScrollMode ? 'bg-purple-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}
-                            title={isScrollMode ? t("Single Page View") : t("Continuous Scroll")}
-                        >
-                            <RotateCw size={20} className={isScrollMode ? "" : "opacity-50"} />
-                        </button>
+                        {/* Secondary Actions */}
+                        <div className="mt-8 flex gap-4">
+                            <button
+                                onClick={() => { setPendingSignatures([]); setTextAnnotations([]); setShowToolMenu(false); }}
+                                className="flex-1 py-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
+                            >
+                                <RefreshCw size={16} />
+                                {t("Reset All")}
+                            </button>
+                            <button
+                                onClick={() => { reset(); setShowToolMenu(false); }}
+                                className="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-600 text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
+                            >
+                                <X size={16} />
+                                {t("Close File")}
+                            </button>
+                        </div>
                     </div>
-                )}
-            </div>
-
-            {/* Bottom Controls */}
-            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 p-4 pb-10 flex flex-col gap-4 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] z-20">
-                <div className="flex items-center justify-between gap-4">
-                    <button
-                        disabled={currentPage <= 0}
-                        onClick={() => setCurrentPage(prev => prev - 1)}
-                        className="p-4 bg-slate-50 dark:bg-slate-800 text-slate-500 disabled:opacity-30 rounded-[1.5rem] active:scale-90 transition-all border border-slate-100 dark:border-slate-700"
-                    >
-                        <ChevronLeft size={24} />
-                    </button>
-
-                    <div className="flex-1 flex gap-3">
-                        <button
-                            onClick={() => {
-                                if (!signatureData) setShowSignaturePad(true);
-                                else setIsSigningMode(!isSigningMode);
-                                setIsTextMode(false);
-                            }}
-                            className={`flex-1 py-4 rounded-[1.5rem] flex flex-col items-center gap-1.5 transition-all border-2 ${isSigningMode ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200' : 'bg-slate-50 dark:bg-slate-800 border-transparent text-slate-500 dark:text-slate-400'}`}
-                        >
-                            <PenTool size={20} />
-                            <span className="text-[8px] font-black uppercase tracking-[0.2em]">{t("Sign")}</span>
-                        </button>
-                        <button
-                            onClick={() => {
-                                setIsTextMode(!isTextMode);
-                                setIsSigningMode(false);
-                            }}
-                            className={`flex-1 py-4 rounded-[1.5rem] flex flex-col items-center gap-1.5 transition-all border-2 ${isTextMode ? 'bg-purple-600 border-purple-600 text-white shadow-lg shadow-purple-200' : 'bg-slate-50 dark:bg-slate-800 border-transparent text-slate-500 dark:text-slate-400'}`}
-                        >
-                            <Type size={20} />
-                            <span className="text-[8px] font-black uppercase tracking-[0.2em]">{t("Text")}</span>
-                        </button>
-                    </div>
-
-                    <button
-                        disabled={currentPage >= (pdf?.numPages - 1)}
-                        onClick={() => setCurrentPage(prev => prev + 1)}
-                        className="p-4 bg-slate-50 dark:bg-slate-800 text-slate-500 disabled:opacity-30 rounded-[1.5rem] active:scale-90 transition-all border border-slate-100 dark:border-slate-700"
-                    >
-                        <ChevronRight size={24} />
-                    </button>
                 </div>
-
-                <div className="flex gap-3">
-                    <button
-                        onClick={saveChanges}
-                        disabled={status === MergeStatus.PROCESSING || (pendingSignatures.length === 0 && textAnnotations.length === 0)}
-                        className={`flex-1 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-[10px] shadow-xl transition-all active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50 ${status === MergeStatus.SUCCESS ? 'bg-emerald-500 text-white' : 'bg-slate-900 dark:bg-indigo-600 text-white shadow-indigo-200/50'}`}
-                    >
-                        {status === MergeStatus.PROCESSING ? <Loader2 size={16} className="animate-spin" /> : status === MergeStatus.SUCCESS ? <Check size={16} /> : <Save size={16} />}
-                        {status === MergeStatus.SUCCESS ? t("Saved!") : t("Save & Download")}
-                    </button>
-                    {(pendingSignatures.length > 0 || textAnnotations.length > 0) && (
-                        <button
-                            onClick={() => { setPendingSignatures([]); setTextAnnotations([]); }}
-                            className="p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-500 rounded-2xl border border-rose-100 dark:border-rose-900/30 active:scale-90 transition-all"
-                            title={t("Clear All Changes")}
-                        >
-                            <RefreshCw size={20} />
-                        </button>
-                    )}
-                </div>
-            </div>
+            )}
 
             {/* Modals */}
             {showSignaturePad && (
@@ -1036,8 +1128,8 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
             )}
 
             {editingTextId && (
-                <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-end p-4">
-                    <div className="bg-white dark:bg-slate-800 w-full rounded-t-[2rem] p-6 space-y-4 animate-in slide-in-from-bottom duration-300">
+                <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-start p-4 pt-16">
+                    <div className="bg-white dark:bg-slate-800 w-full rounded-2xl p-6 space-y-4 animate-in slide-in-from-top duration-300">
                         <div className="flex justify-between items-center">
                             <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">{t("Edit Annotation")}</h3>
                             <button onClick={() => setEditingTextId(null)} className="p-2 bg-slate-100 dark:bg-slate-700 rounded-full text-slate-400">
