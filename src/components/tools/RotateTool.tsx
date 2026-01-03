@@ -466,31 +466,14 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
         { rotation: 90, mirrored: true, mirroredV: false },
         { rotation: 180, mirrored: true, mirroredV: false },
         { rotation: 270, mirrored: true, mirroredV: false },
-        { rotation: 0, mirrored: false, mirroredV: true },
-        { rotation: 0, mirrored: true, mirroredV: true },
       ];
 
-      // Check current orientation first
-      const currentCanvas = document.createElement('canvas');
-      const currentCtx = currentCanvas.getContext('2d');
-      let currentConfidence = 0;
+      let bestResult = { rotation: rotation, mirrored: mirrored, mirroredV: mirroredV, confidence: 0 };
+      let currentUIResultFound = false;
 
-      if (currentCtx) {
-        currentCanvas.width = tempCanvas.width;
-        currentCanvas.height = tempCanvas.height;
-        currentCtx.fillStyle = 'white';
-        currentCtx.fillRect(0, 0, currentCanvas.width, currentCanvas.height);
-        currentCtx.drawImage(tempCanvas, 0, 0);
-        const currentResult = await worker.recognize(currentCanvas);
-        currentConfidence = currentResult.data.confidence;
-      }
-
-      let bestResult = { rotation, mirrored, mirroredV, confidence: currentConfidence };
-
+      // Run OCR on all test orientations to find the absolute best one
+      // We don't "Check current orientation first" separately anymore to avoid logic errors
       for (const test of tests) {
-        // Skip current orientation as we already tested it
-        if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) continue;
-
         const testCanvas = document.createElement('canvas');
         const testCtx = testCanvas.getContext('2d');
         if (!testCtx) continue;
@@ -513,10 +496,19 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
         testCtx.restore();
 
         const { data } = await worker.recognize(testCanvas);
-        const confidenceImprovement = data.confidence - bestResult.confidence;
+
+        // If this test matches the current UI state, update our initial bestResult confidence
+        // This gives us an accurate baseline to compare improvements against
+        if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) {
+          bestResult.confidence = data.confidence;
+          currentUIResultFound = true;
+        }
+
+        const improvement = data.confidence - bestResult.confidence;
         const minImprovement = bestResult.confidence >= 70 ? ocrSettings.minImprovement + 5 : ocrSettings.minImprovement;
 
-        if (data.confidence >= ocrSettings.minConfidence && confidenceImprovement > minImprovement) {
+        // If we found a better orientation (with enough improvement) or if this is the first result and we haven't found current UI yet
+        if (data.confidence >= ocrSettings.minConfidence && (improvement > minImprovement || (bestResult.confidence === 0 && !currentUIResultFound))) {
           bestResult = { ...test, confidence: data.confidence };
         }
       }
@@ -1430,35 +1422,18 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             { rotation: 90, mirrored: true, mirroredV: false },
             { rotation: 180, mirrored: true, mirroredV: false },
             { rotation: 270, mirrored: true, mirroredV: false },
-            { rotation: 0, mirrored: false, mirroredV: true },
-            { rotation: 0, mirrored: true, mirroredV: true },
           ];
-
-          // Check current orientation
-          const currentCanvas = document.createElement('canvas');
-          const currentCtx = currentCanvas.getContext('2d');
-          let currentConfidence = 0;
-
-          if (currentCtx) {
-            currentCanvas.width = tempCanvas.width;
-            currentCanvas.height = tempCanvas.height;
-            currentCtx.fillStyle = 'white';
-            currentCtx.fillRect(0, 0, currentCanvas.width, currentCanvas.height);
-            currentCtx.drawImage(tempCanvas, 0, 0);
-            const currentResult = await worker.recognize(currentCanvas);
-            currentConfidence = currentResult.data.confidence;
-          }
 
           let bestConfig = {
             rotation: page.rotation,
             mirrored: page.mirrored,
             mirroredV: page.mirroredV,
-            confidence: currentConfidence
+            confidence: 0
           };
+          let currentUIResultFound = false;
+          let currentConfidence = 0;
 
           for (const test of tests) {
-            if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) continue;
-
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             if (!ctx) continue;
@@ -1481,10 +1456,18 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             ctx.restore();
 
             const { data } = await worker.recognize(canvas);
-            const confidenceImprovement = data.confidence - bestConfig.confidence;
+
+            // If this test matches the current UI state, update our initial bestConfig confidence
+            if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) {
+              bestConfig.confidence = data.confidence;
+              currentConfidence = data.confidence;
+              currentUIResultFound = true;
+            }
+
+            const improvement = data.confidence - bestConfig.confidence;
             const minImprovement = bestConfig.confidence >= 70 ? ocrMinImprovement + 5 : ocrMinImprovement;
 
-            if (data.confidence >= ocrMinConfidence && confidenceImprovement > minImprovement) {
+            if (data.confidence >= ocrMinConfidence && (improvement > minImprovement || (bestConfig.confidence === 0 && !currentUIResultFound))) {
               bestConfig = {
                 rotation: test.rotation,
                 mirrored: test.mirrored,

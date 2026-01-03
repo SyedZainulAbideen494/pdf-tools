@@ -6,7 +6,8 @@ import {
     ZoomIn, ZoomOut, Printer, Download, Loader2, RotateCw,
     Type, PenTool, Check, X, ShieldCheck, Layout, Save,
     ChevronLeft, ChevronRight, Eye, RefreshCw, Trash2, Plus, Minus,
-    Maximize, Minimize, MousePointer2, Settings, Pencil
+    Maximize, Minimize, MousePointer2, Settings, Settings2, Pencil, Share2,
+    ExternalLink
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
@@ -528,6 +529,34 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
         }
     };
 
+    const handlePreview = async () => {
+        if (!file) return;
+        setLoading(true);
+        try {
+            const buffer = await file.file.arrayBuffer();
+            const modifiedBytes = await applyFullModificationsToPdf(
+                buffer,
+                textAnnotations,
+                pendingSignatures.map(s => ({
+                    pngImageBase64: s.dataUrl,
+                    pageIndex: s.pageIndex,
+                    x: s.pdfX,
+                    y: s.pdfY,
+                    width: s.pdfWidth,
+                    height: s.pdfHeight
+                }))
+            );
+
+            const blob = new Blob([new Uint8Array(modifiedBytes)], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            window.open(url, '_blank');
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const reset = () => {
         setFile(null);
         setPdf(null);
@@ -758,6 +787,13 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                             </button>
                         )}
                         <button
+                            onClick={handlePreview}
+                            className="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800 rounded-xl active:scale-90 transition-all"
+                            title={t("Preview in browser")}
+                        >
+                            <ExternalLink size={18} />
+                        </button>
+                        <button
                             onClick={toggleFullscreen}
                             className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl active:scale-90 transition-all"
                         >
@@ -965,21 +1001,32 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                 )}
 
                 {/* Vertical Zoom & Scroll Controls (Mini version) */}
-                {!loading && pdf && !isFullscreen && (
+                {!loading && pdf && (
                     <div className="fixed right-4 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-[30]">
-                        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-white/50 dark:border-slate-800 p-1 rounded-2xl shadow-xl flex flex-col gap-1">
-                            <button
-                                onClick={() => setScale(prev => Math.min(3, prev + 0.2))}
-                                className="p-2 text-slate-600 dark:text-slate-300 active:scale-90 transition-all"
-                            >
-                                <Plus size={18} />
-                            </button>
-                            <button
-                                onClick={() => setScale(prev => Math.max(0.3, prev - 0.2))}
-                                className="p-2 text-slate-600 dark:text-slate-300 active:scale-90 transition-all"
-                            >
-                                <Minus size={18} />
-                            </button>
+                        <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-white/50 dark:border-slate-800 p-1 rounded-2xl shadow-2xl flex flex-col items-center gap-1.5 py-2.5">
+                            {!isFullscreen && (
+                                <button
+                                    onClick={() => setScale(prev => Math.min(3, prev + 0.2))}
+                                    className="p-2 text-slate-600 dark:text-slate-300 active:scale-90 transition-all"
+                                >
+                                    <Plus size={18} />
+                                </button>
+                            )}
+
+                            <div className="flex flex-col items-center justify-center min-w-[32px] py-1 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                                <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 leading-none">{currentPage + 1}</span>
+                                <div className="w-3 h-[1px] bg-slate-200 dark:bg-slate-700 my-1" />
+                                <span className="text-[9px] font-bold text-slate-400 leading-none">{pdf?.numPages || 0}</span>
+                            </div>
+
+                            {!isFullscreen && (
+                                <button
+                                    onClick={() => setScale(prev => Math.max(0.3, prev - 0.2))}
+                                    className="p-2 text-slate-600 dark:text-slate-300 active:scale-90 transition-all"
+                                >
+                                    <Minus size={18} />
+                                </button>
+                            )}
                         </div>
                     </div>
                 )}
@@ -988,20 +1035,40 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
             {/* Floating Tool Menu Overlay */}
             {showToolMenu && (
                 <div className="fixed inset-0 z-[100] animate-in fade-in duration-300">
-                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowToolMenu(false)} />
-                    <div className="absolute inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-[3rem] p-8 pb-12 shadow-2xl animate-in slide-in-from-bottom duration-500">
-                        <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full mx-auto mb-8" />
+                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowToolMenu(false)} />
+                    <div className="absolute inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-[2.5rem] p-5 pb-8 shadow-2xl animate-in slide-in-from-bottom duration-500 max-h-[95vh] overflow-y-auto custom-scrollbar">
+                        {/* Compact Header */}
+                        <div className="flex items-center justify-between mb-6">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl text-indigo-600">
+                                    <Settings2 size={18} />
+                                </div>
+                                <h2 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">{t("Quick Tools")}</h2>
+                            </div>
+                            <button
+                                onClick={() => setShowToolMenu(false)}
+                                className="w-9 h-9 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full flex items-center justify-center active:scale-90 transition-all"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
 
-                        <div className="grid grid-cols-3 gap-6">
-                            {/* Zoom Presets Grid */}
-                            <div className="col-span-3 mb-4">
-                                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">{t("Zoom Level")}</h3>
-                                <div className="flex flex-wrap gap-2">
+                        <div className="space-y-6">
+                            {/* Denser Zoom Row */}
+                            <section>
+                                <div className="flex items-center justify-between mb-3 px-1">
+                                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                        <Maximize size={12} />
+                                        {t("Zoom")}
+                                    </h3>
+                                    <span className="text-[10px] font-bold text-indigo-500 tabular-nums">{Math.round(scale * 100)}%</span>
+                                </div>
+                                <div className="flex gap-1.5 p-1 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
                                     {[0.5, 1.0, 1.5, 2.0].map(p => (
                                         <button
                                             key={p}
                                             onClick={() => { setScale(p); setShowToolMenu(false); }}
-                                            className={`flex-1 py-3 px-2 rounded-2xl text-[10px] font-black transition-all ${scale === p ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}
+                                            className={`flex-1 py-2.5 rounded-xl text-[10px] font-black transition-all ${scale === p ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                                         >
                                             {Math.round(p * 100)}%
                                         </button>
@@ -1015,109 +1082,85 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                                             }
                                             setShowToolMenu(false);
                                         }}
-                                        className="py-3 px-4 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-2xl text-[10px] font-black"
+                                        className="px-3 py-2.5 bg-indigo-600 text-white rounded-xl text-[10px] font-black whitespace-nowrap"
                                     >
-                                        FIT WIDTH
+                                        {t("FIT")}
                                     </button>
                                 </div>
+                            </section>
+
+                            {/* Denser 4-column Action Grid */}
+                            <div className="grid grid-cols-4 gap-3">
+                                {[
+                                    { icon: MousePointer2, label: t("Scroll"), active: isScrollMode, color: 'indigo', onClick: () => setIsScrollMode(!isScrollMode) },
+                                    { icon: isFullscreen ? Minimize : Maximize, label: isFullscreen ? t("Exit UI") : t("Zen"), active: isFullscreen, color: 'blue', onClick: toggleFullscreen },
+                                    { icon: RotateCw, label: t("Rotate"), active: false, color: 'amber', onClick: () => setRotation(prev => (prev + 90) % 360) },
+                                    { icon: Printer, label: t("Print"), active: false, color: 'emerald', onClick: handlePrint },
+                                    {
+                                        icon: PenTool, label: t("Sign"), active: isSigningMode, color: 'indigo', onClick: () => {
+                                            if (!signatureData) setShowSignaturePad(true);
+                                            else setIsSigningMode(!isSigningMode);
+                                            setIsTextMode(false);
+                                        }
+                                    },
+                                    {
+                                        icon: Type, label: t("Text"), active: isTextMode, color: 'purple', onClick: () => {
+                                            setIsTextMode(!isTextMode);
+                                            setIsSigningMode(false);
+                                        }
+                                    },
+                                    {
+                                        icon: Share2, label: t("Share"), active: false, color: 'blue', onClick: () => {
+                                            if (navigator.share && file) {
+                                                navigator.share({ title: file.name, text: t("Check out this PDF"), url: window.location.href }).catch(console.error);
+                                            }
+                                        }
+                                    },
+                                    { icon: RefreshCw, label: t("Reset"), active: false, color: 'rose', onClick: () => { setPendingSignatures([]); setTextAnnotations([]); } }
+                                ].map((tool, i) => (
+                                    <button
+                                        key={i}
+                                        onClick={() => { tool.onClick(); setShowToolMenu(false); }}
+                                        className="flex flex-col items-center gap-2 group"
+                                    >
+                                        <div className={`w-full aspect-square rounded-2xl flex items-center justify-center transition-all active:scale-95 ${tool.active
+                                                ? `bg-${tool.color}-600 text-white shadow-lg`
+                                                : `bg-${tool.color}-50 dark:bg-${tool.color}-900/20 text-${tool.color}-600 dark:text-${tool.color}-400`
+                                            }`}>
+                                            <tool.icon size={20} />
+                                        </div>
+                                        <span className={`text-[9px] font-bold uppercase tracking-tighter ${tool.active ? 'text-indigo-600' : 'text-slate-400'}`}>{tool.label}</span>
+                                    </button>
+                                ))}
                             </div>
 
-                            <button
-                                onClick={() => { setIsScrollMode(!isScrollMode); setShowToolMenu(false); }}
-                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isScrollMode ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
-                            >
-                                <div className={`p-4 rounded-2xl ${isScrollMode ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
-                                    <RotateCw size={24} />
-                                </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Scroll")}</span>
-                            </button>
-
-                            <button
-                                onClick={() => { toggleFullscreen(); setShowToolMenu(false); }}
-                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isFullscreen ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
-                            >
-                                <div className={`p-4 rounded-2xl ${isFullscreen ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
-                                    {isFullscreen ? <Minimize size={24} /> : <Maximize size={24} />}
-                                </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{isFullscreen ? t("Exit UI") : t("Zen Mode")}</span>
-                            </button>
-
-                            <button
-                                onClick={() => { setRotation(prev => (prev + 90) % 360); setShowToolMenu(false); }}
-                                className="flex flex-col items-center gap-3 p-4 rounded-3xl bg-slate-50 dark:bg-slate-800 text-slate-600 transition-all"
-                            >
-                                <div className="p-4 bg-white dark:bg-slate-700 rounded-2xl shadow-sm">
-                                    <RotateCw size={24} />
-                                </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Rotate")}</span>
-                            </button>
-
-                            <button
-                                onClick={() => { handlePrint(); setShowToolMenu(false); }}
-                                className="flex flex-col items-center gap-3 p-4 rounded-3xl bg-slate-50 dark:bg-slate-800 text-slate-600 transition-all hover:bg-slate-100 dark:hover:bg-slate-700"
-                            >
-                                <div className="p-4 bg-white dark:bg-slate-700 rounded-2xl shadow-sm">
-                                    <Printer size={24} />
-                                </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Print")}</span>
-                            </button>
-
-                            <button
-                                onClick={() => {
-                                    if (!signatureData) setShowSignaturePad(true);
-                                    else setIsSigningMode(!isSigningMode);
-                                    setIsTextMode(false);
-                                    setShowToolMenu(false);
-                                }}
-                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isSigningMode ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
-                            >
-                                <div className={`p-4 rounded-2xl ${isSigningMode ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
-                                    <PenTool size={24} />
-                                </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Sign")}</span>
-                            </button>
-
-                            <button
-                                onClick={() => {
-                                    setIsTextMode(!isTextMode);
-                                    setIsSigningMode(false);
-                                    setShowToolMenu(false);
-                                }}
-                                className={`flex flex-col items-center gap-3 p-4 rounded-3xl transition-all ${isTextMode ? 'bg-purple-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-600'}`}
-                            >
-                                <div className={`p-4 rounded-2xl ${isTextMode ? 'bg-white/20' : 'bg-white dark:bg-slate-700 shadow-sm'}`}>
-                                    <Type size={24} />
-                                </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Text")}</span>
-                            </button>
-
+                            {/* Prominent Save Button */}
                             <button
                                 onClick={() => { saveChanges(); setShowToolMenu(false); }}
-                                className="flex flex-col items-center gap-3 p-4 rounded-3xl bg-emerald-500 text-white transition-all shadow-lg shadow-emerald-200"
+                                className="w-full flex items-center justify-between p-4 rounded-2xl bg-emerald-500 text-white shadow-xl shadow-emerald-200/50 active:scale-95 transition-all mt-2"
                             >
-                                <div className="p-4 bg-white/20 rounded-2xl">
-                                    <Download size={24} />
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 bg-white/20 rounded-xl">
+                                        <Save size={20} />
+                                    </div>
+                                    <div className="flex flex-col items-start leading-tight">
+                                        <span className="text-xs font-black uppercase tracking-widest">{t("Apply Changes")}</span>
+                                        <span className="text-[8px] font-bold opacity-75">{t("Export document")}</span>
+                                    </div>
                                 </div>
-                                <span className="text-[9px] font-black uppercase tracking-wider">{t("Save")}</span>
+                                <ChevronRight size={18} className="opacity-50" />
                             </button>
-                        </div>
 
-                        {/* Secondary Actions */}
-                        <div className="mt-8 flex gap-4">
-                            <button
-                                onClick={() => { setPendingSignatures([]); setTextAnnotations([]); setShowToolMenu(false); }}
-                                className="flex-1 py-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
-                            >
-                                <RefreshCw size={16} />
-                                {t("Reset All")}
-                            </button>
-                            <button
-                                onClick={() => { reset(); setShowToolMenu(false); }}
-                                className="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-600 text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
-                            >
-                                <X size={16} />
-                                {t("Close File")}
-                            </button>
+                            {/* Minimal Footer Actions */}
+                            <div className="flex gap-2.5">
+                                <button
+                                    onClick={() => { reset(); setShowToolMenu(false); }}
+                                    className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px] font-bold uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 active:bg-slate-200"
+                                >
+                                    <Trash2 size={14} />
+                                    {t("Close file")}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
