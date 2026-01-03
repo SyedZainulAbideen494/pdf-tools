@@ -239,7 +239,7 @@ export default function App() {
 
     switch (activeTool) {
       case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} />;
-      case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} />;
+      case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} onSelectTool={handleToolChange} />;
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
       case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} onSelectTool={handleToolChange} />;
       case ToolType.MERGE_MOBILE: return <MergeMobileTool initialFile={fileForTool(ToolType.MERGE_MOBILE)} onSelectTool={handleToolChange} />;
@@ -275,7 +275,7 @@ export default function App() {
       case ToolType.FLATTEN_PDF: return <ConvertTool initialTab="flatten-pdf" initialFile={fileForTool(ToolType.FLATTEN_PDF)} />;
 
 
-      default: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
+      default: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} onSelectTool={handleToolChange} />;
     }
   };
 

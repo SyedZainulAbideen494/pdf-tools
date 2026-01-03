@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile, MergeStatus, CompressionLevel, CompressionConfig, CompressionEstimate } from '../../types';
+import { ToolType, UploadedFile, MergeStatus, CompressionLevel, CompressionConfig, CompressionEstimate } from '../../types';
 import { compressPdf, estimateCompressionSize, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import JSZip from 'jszip';
@@ -245,6 +245,18 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
             subtitle={t("Reduce PDF file size while maintaining the best possible quality for your needs.")}
             icon={Minimize2}
           />
+
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.COMPRESS_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
 
           <div className="flex justify-center -mt-6">
             <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">

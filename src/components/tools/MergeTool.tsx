@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
-import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
+import { ToolType, UploadedFile, MergeStatus, CompressionLevel } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
@@ -207,6 +207,18 @@ export const MergeTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
             subtitle={t("Combine multiple PDF files into a single document in your preferred order with optional compression.")}
             icon={Files}
           />
+
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.MERGE_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
 
           <div className="flex justify-center -mt-6">
             <ShareButtons title={t("Merge PDF Files - Secure & Private")} />

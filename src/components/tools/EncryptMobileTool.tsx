@@ -16,6 +16,7 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
 
     // Form State
     const [password, setPassword] = useState('');
+    const [passwordType, setPasswordType] = useState<'owner' | 'user'>('owner');
     const [showPass, setShowPass] = useState(false);
     const [isFileEncrypted, setIsFileEncrypted] = useState(false);
     const [loadingMetadata, setLoadingMetadata] = useState(false);
@@ -50,7 +51,9 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
     };
 
     const handleProcess = async () => {
-        if (!file || !password) return;
+        if (!file) return;
+        if (mode === 'protect' && !password) return;
+
         setStatus(MergeStatus.PROCESSING);
         setError(null);
 
@@ -72,7 +75,7 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
                 const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
                 setDownloadUrl(URL.createObjectURL(blob));
             } else {
-                const pdfBytes = await unprotectPdf(file.file, password, 'owner');
+                const pdfBytes = await unprotectPdf(file.file, password, passwordType);
                 const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
                 setDownloadUrl(URL.createObjectURL(blob));
             }
@@ -195,7 +198,7 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
                                             value={password}
                                             onChange={(e) => setPassword(e.target.value)}
                                             className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 focus:ring-4 focus:ring-rose-100 dark:focus:ring-rose-900/20 outline-none font-black text-lg"
-                                            placeholder="••••••••"
+                                            placeholder={mode === 'protect' ? "••••••••" : t("Enter password (leave blank for restricted-only files)")}
                                         />
                                         <button
                                             onClick={() => setShowPass(!showPass)}
@@ -205,6 +208,35 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
                                         </button>
                                     </div>
                                 </div>
+
+                                {mode === 'unlock' && (
+                                    <div className="space-y-3 pt-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                            <ShieldCheck size={12} /> {t("Password Type")}
+                                        </label>
+                                        <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl flex gap-1 border border-slate-200 dark:border-slate-700 shadow-sm">
+                                            <button
+                                                onClick={() => setPasswordType('owner')}
+                                                className={`flex-1 px-3 py-2.5 rounded-xl font-black text-[10px] transition-all flex items-center justify-center gap-2 ${passwordType === 'owner' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                            >
+                                                <ShieldCheck size={14} />
+                                                {t("Owner")}
+                                            </button>
+                                            <button
+                                                onClick={() => setPasswordType('user')}
+                                                className={`flex-1 px-3 py-2.5 rounded-xl font-black text-[10px] transition-all flex items-center justify-center gap-2 ${passwordType === 'user' ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-md scale-[1.02]' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                            >
+                                                <Key size={14} />
+                                                {t("User")}
+                                            </button>
+                                        </div>
+                                        <p className="text-[9px] text-slate-400 font-bold leading-tight px-1">
+                                            {passwordType === 'owner'
+                                                ? t("Owner password preserves original quality but requires full access.")
+                                                : t("User password removes all restrictions using high-quality reconstruction.")}
+                                        </p>
+                                    </div>
+                                )}
 
                                 {mode === 'protect' && (
                                     <div className="grid grid-cols-2 gap-3 pt-2">
@@ -251,7 +283,7 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
                             ) : (
                                 <button
                                     onClick={handleProcess}
-                                    disabled={status === MergeStatus.PROCESSING || !password}
+                                    disabled={status === MergeStatus.PROCESSING || (mode === 'protect' && !password)}
                                     className={`w-full py-4 rounded-2xl text-white font-black text-lg shadow-xl active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50 ${mode === 'protect' ? 'bg-rose-600 shadow-rose-200 dark:shadow-none' : 'bg-emerald-600 shadow-emerald-200 dark:shadow-none'} `}
                                 >
                                     {status === MergeStatus.PROCESSING ? (

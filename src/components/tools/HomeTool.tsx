@@ -44,7 +44,6 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             color: 'orange',
             items: [
                 { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple PDF files into one'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
-                { id: ToolType.MERGE_MOBILE, label: t('Merge PDF Mobile'), icon: Layout, desc: t('Mobile-optimized merging experience'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
                 { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages or ranges'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
                 { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange or delete pages intuitively'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
                 { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation for any page'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
@@ -58,11 +57,8 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                 { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size while keeping quality'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
                 { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Recover data from corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
                 { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text overlays'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
-                { id: ToolType.WATERMARK_MOBILE, label: t('Watermark Mobile'), icon: Layout, desc: t('Mobile watermark experience'), color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20' },
                 { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add custom numbering to pages'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
-                { id: ToolType.NUMBER_PAGES_MOBILE, label: t('Page Numbers Mobile'), icon: Layout, desc: t('Mobile numbering experience'), color: 'text-teal-600 bg-teal-50 dark:bg-teal-900/20' },
                 { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit title, author, and properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
-                { id: ToolType.METADATA_MOBILE, label: t('Metadata Mobile'), icon: Layout, desc: t('Mobile-optimized metadata editing'), color: 'text-lime-700 bg-lime-50 dark:bg-lime-900/20' },
             ]
         },
         {
@@ -71,16 +67,12 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             color: 'rose',
             items: [
                 { id: ToolType.SIGN, label: t('Cert Sign & Verify'), icon: ShieldCheck, desc: t('Add digital signatures and verify authenticity'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
-                { id: ToolType.SIGN_MOBILE, label: t('Cert Sign Mobile'), icon: Layout, desc: t('Mobile signature verification'), color: 'text-green-700 bg-green-50 dark:bg-green-900/20' },
                 { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure documents with passwords'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-                { id: ToolType.ENCRYPT_MOBILE, label: t('Protect PDF Mobile'), icon: Layout, desc: t('Mobile-optimized encryption'), color: 'text-rose-600 bg-rose-50 dark:bg-rose-900/20' },
                 { id: ToolType.CONVERT, label: t('Convert PDF'), icon: FileText, desc: t('To/From Word, Excel, and more'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
                 { id: ToolType.IMAGE_CONVERTER, label: t('Image Converter'), icon: Image, desc: t('Resize & transform image formats'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
                 { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('Convert scans to editable text'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
                 { id: ToolType.STEGANOGRAPHY, label: t('Steganography'), icon: ScanEye, desc: t('Find hidden data in PDF files'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
-                { id: ToolType.STEGANOGRAPHY_MOBILE, label: t('Stegano Mobile'), icon: Layout, desc: t('Mobile forensic scan'), color: 'text-purple-700 bg-purple-50 dark:bg-purple-900/20' },
                 { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity with SHA-256'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
-                { id: ToolType.HASH_MOBILE, label: t('Generate Hash Mobile'), icon: Layout, desc: t('Mobile hash generation'), color: 'text-slate-600 bg-slate-50 dark:bg-slate-900/20' },
             ]
         },
         {
@@ -94,6 +86,20 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             ]
         }
     ], [t]);
+
+    // Mapping for mobile tools
+    const mobileToolsMap = useMemo(() => ({
+        [ToolType.MERGE]: ToolType.MERGE_MOBILE,
+        [ToolType.SPLIT]: ToolType.SPLIT_MOBILE,
+        [ToolType.COMPRESS]: ToolType.COMPRESS_MOBILE,
+        [ToolType.NUMBER_PAGES]: ToolType.NUMBER_PAGES_MOBILE,
+        [ToolType.WATERMARK]: ToolType.WATERMARK_MOBILE,
+        [ToolType.ENCRYPT]: ToolType.ENCRYPT_MOBILE,
+        [ToolType.METADATA]: ToolType.METADATA_MOBILE,
+        [ToolType.SIGN]: ToolType.SIGN_MOBILE,
+        [ToolType.HASH]: ToolType.HASH_MOBILE,
+        [ToolType.STEGANOGRAPHY]: ToolType.STEGANOGRAPHY_MOBILE,
+    } as Partial<Record<ToolType, ToolType>>), []);
 
     const favorites = useMemo(() => {
         try {
@@ -195,11 +201,12 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                                     {category.items.map((tool) => {
                                         const isFavorite = favorites.includes(tool.id);
+                                        const mobileToolId = mobileToolsMap[tool.id as ToolType];
                                         return (
-                                            <button
+                                            <div
                                                 key={tool.id}
                                                 onClick={() => onSelectTool(tool.id)}
-                                                className="group relative flex flex-col items-center p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-indigo-500/50 hover:shadow-2xl hover:shadow-indigo-500/10 hover:-translate-y-1.5 transition-all duration-300 text-center h-full"
+                                                className="group relative flex flex-col items-center p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-indigo-500/50 hover:shadow-2xl hover:shadow-indigo-500/10 hover:-translate-y-1.5 transition-all duration-300 text-center h-full cursor-pointer"
                                             >
                                                 {/* Favorite Badge */}
                                                 {isFavorite && (
@@ -222,11 +229,26 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                                     </p>
                                                 </div>
 
-                                                {/* Hover Decorative Element */}
-                                                <div className="mt-6 flex items-center justify-center text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    {t('Launch Tool')} <Zap size={10} className="ml-1 fill-current" />
+                                                {/* Tool Action Section */}
+                                                <div className="mt-auto pt-6 w-full flex flex-col items-center gap-3">
+                                                    {mobileToolId && (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                onSelectTool(mobileToolId);
+                                                            }}
+                                                            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all w-full"
+                                                        >
+                                                            <Layout size={12} />
+                                                            {t('Mobile Version')}
+                                                        </button>
+                                                    )}
+
+                                                    <div className="flex items-center justify-center text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        {t('Launch Tool')} <Zap size={10} className="ml-1 fill-current" />
+                                                    </div>
                                                 </div>
-                                            </button>
+                                            </div>
                                         );
                                     })}
                                 </div>

@@ -2199,6 +2199,8 @@
         "Stegano Mobile": "Stegano Mobile",
         "Mobile forensic scan": "Mobile forensic scan",
         "Steganography (Mobile)": "Steganography (Mobile)",
-        "Scan your PDFs for hidden data and anomalies on your mobile device.": "Scan your PDFs for hidden data and anomalies on your mobile device."
+        "Scan your PDFs for hidden data and anomalies on your mobile device.": "Scan your PDFs for hidden data and anomalies on your mobile device.",
+        "Mobile Version": "Mobile Version",
+        "Launch Tool": "Launch Tool"
     }
 }
