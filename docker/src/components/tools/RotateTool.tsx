@@ -92,6 +92,100 @@ interface RotatePageProps {
   ocrProgress: { current: number; total: number };
 }
 
+/**
+ * SmartExtract™ Hybrid Engine - Preprocessing
+ * Optimizes the canvas for OCR by adjusting contrast and sharpening.
+ */
+const applySmartHybridPreprocessing = (canvas: HTMLCanvasElement, pass: 'normal' | 'aggressive' | 'ultra') => {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  const sw = canvas.width;
+  const sh = canvas.height;
+  if (sw <= 0 || sh <= 0) return;
+
+  const imageData = ctx.getImageData(0, 0, sw, sh);
+  const data = imageData.data;
+
+  // 1. Grayscale & Dynamic Range
+  let min = 255, max = 0;
+  const grays = new Uint8ClampedArray(sw * sh);
+  for (let i = 0; i < data.length; i += 4) {
+    const g = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+    grays[i / 4] = g;
+    if (g < min) min = g;
+    if (g > max) max = g;
+  }
+
+  const range = max - min;
+
+  // 2. Adaptive Thresholding with Bias
+  let thresholdBias = 0.7; // Default
+  if (pass === 'aggressive') thresholdBias = 0.85;
+  if (pass === 'ultra') thresholdBias = 0.92;
+
+  const threshold = min + (range * thresholdBias);
+
+  for (let i = 0; i < data.length; i += 4) {
+    const g = grays[i / 4];
+    const newVal = g < threshold ? 0 : 255;
+    data[i] = data[i + 1] = data[i + 2] = newVal;
+    data[i + 3] = 255;
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+
+  // 3. Final Sharpen pass if ultra
+  if (pass === 'ultra') {
+    sharpenCanvas(canvas);
+  }
+};
+
+/**
+ * Applies a sharpening filter to a canvas to make text more distinct for OCR.
+ */
+const sharpenCanvas = (canvas: HTMLCanvasElement) => {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  const sw = canvas.width;
+  const sh = canvas.height;
+  const imageData = ctx.getImageData(0, 0, sw, sh);
+  const src = imageData.data;
+  const output = ctx.createImageData(sw, sh);
+  const dst = output.data;
+
+  // Sharpening kernel
+  const weights = [
+    0, -1, 0,
+    -1, 5, -1,
+    0, -1, 0
+  ];
+
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      const idx = (y * sw + x) * 4;
+      let r = 0, g = 0, b = 0;
+
+      for (let ky = -1; ky <= 1; ky++) {
+        for (let kx = -1; kx <= 1; kx++) {
+          const py = Math.min(sh - 1, Math.max(0, y + ky));
+          const px = Math.min(sw - 1, Math.max(0, x + kx));
+          const pidx = (py * sw + px) * 4;
+          const wt = weights[(ky + 1) * 3 + (kx + 1)];
+          r += src[pidx] * wt;
+          g += src[pidx + 1] * wt;
+          b += src[pidx + 2] * wt;
+        }
+      }
+
+      dst[idx] = Math.min(255, Math.max(0, r));
+      dst[idx + 1] = Math.min(255, Math.max(0, g));
+      dst[idx + 2] = Math.min(255, Math.max(0, b));
+      dst[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(output, 0, 0);
+};
+
 const RotatePage: React.FC<RotatePageProps> = ({ page, isSelected, onRotate, onMirror, onMirrorV, onRemove, onToggleSelect, onPreview, ocrProcessing, ocrProgress }) => {
   const { t } = useTranslation();
   const {
@@ -435,7 +529,8 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
       // Set explicit DPI to stop "Estimating resolution" noise and improve consistency
       await worker.setParameters({
         user_defined_dpi: (72 * ocrSettings.quality).toString(),
-        tessedit_pageseg_mode: '3' as any,
+        tessedit_pageseg_mode: '1' as any, // PASS 1: Automatic segmentation with OSD (Orientation and Script Detection)
+        tessedit_char_whitelist: '',
       });
 
       // Use the high-res canvas if possible or render a temporary one
@@ -466,31 +561,16 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
         { rotation: 90, mirrored: true, mirroredV: false },
         { rotation: 180, mirrored: true, mirroredV: false },
         { rotation: 270, mirrored: true, mirroredV: false },
-        { rotation: 0, mirrored: false, mirroredV: true },
-        { rotation: 0, mirrored: true, mirroredV: true },
       ];
 
-      // Check current orientation first
-      const currentCanvas = document.createElement('canvas');
-      const currentCtx = currentCanvas.getContext('2d');
-      let currentConfidence = 0;
+      let bestResult = { rotation: rotation, mirrored: mirrored, mirroredV: mirroredV, confidence: 0, textLength: 0 };
+      let currentUIConfidence = 0;
+      let currentUITextLength = 0;
+      let currentUIResultFound = false;
 
-      if (currentCtx) {
-        currentCanvas.width = tempCanvas.width;
-        currentCanvas.height = tempCanvas.height;
-        currentCtx.fillStyle = 'white';
-        currentCtx.fillRect(0, 0, currentCanvas.width, currentCanvas.height);
-        currentCtx.drawImage(tempCanvas, 0, 0);
-        const currentResult = await worker.recognize(currentCanvas);
-        currentConfidence = currentResult.data.confidence;
-      }
-
-      let bestResult = { rotation, mirrored, mirroredV, confidence: currentConfidence };
-
+      // Run OCR on all test orientations to find the absolute best one
+      // We don't "Check current orientation first" separately anymore to avoid logic errors
       for (const test of tests) {
-        // Skip current orientation as we already tested it
-        if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) continue;
-
         const testCanvas = document.createElement('canvas');
         const testCtx = testCanvas.getContext('2d');
         if (!testCtx) continue;
@@ -512,18 +592,41 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
         testCtx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
         testCtx.restore();
 
-        const { data } = await worker.recognize(testCanvas);
-        const confidenceImprovement = data.confidence - bestResult.confidence;
-        const minImprovement = bestResult.confidence >= 70 ? ocrSettings.minImprovement + 5 : ocrSettings.minImprovement;
+        // DEEP CLEAN: Pre-process each test canvas to maximize OCR confidence deltas
+        applySmartHybridPreprocessing(testCanvas, 'aggressive');
 
-        if (data.confidence >= ocrSettings.minConfidence && confidenceImprovement > minImprovement) {
-          bestResult = { ...test, confidence: data.confidence };
+        const { data } = await worker.recognize(testCanvas);
+        const textLen = data.text.trim().length;
+        const confidence = data.confidence || 0;
+
+        // If this test matches the current UI state, update our baseline tracking
+        if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) {
+          currentUIConfidence = confidence;
+          currentUITextLength = textLen;
+          currentUIResultFound = true;
+        }
+
+        // HEURISTIC: Combination of confidence and text density
+        // For sideways text (90/270), we are more sensitive (1.1x instead of 1.3x)
+        const isSignificantlyBetter = (confidence > bestResult.confidence + 5) || (textLen > bestResult.textLength * 1.1 && confidence > 30);
+
+        if (confidence >= 20) { // Lower floor to catch extremely illegible sideways text
+          if (isSignificantlyBetter || bestResult.confidence === 0) {
+            bestResult = { ...test, confidence: confidence, textLength: textLen };
+          }
         }
       }
 
       await worker.terminate();
 
-      if (bestResult.rotation !== rotation || bestResult.mirrored !== mirrored || bestResult.mirroredV !== mirroredV) {
+      // Final Check: Is the best found DIFFERENT and actually better than current?
+      const rotationChanged = bestResult.rotation !== rotation || bestResult.mirrored !== mirrored || bestResult.mirroredV !== mirroredV;
+
+      // We are much more sensitive to 90/270 degree improvements now
+      const isActuallyBetter = (bestResult.confidence > currentUIConfidence + 2) ||
+        (bestResult.textLength > currentUITextLength * 1.1 && bestResult.confidence > 40);
+
+      if (rotationChanged && isActuallyBetter) {
         setRotation(bestResult.rotation);
         setMirrored(bestResult.mirrored);
         setMirroredV(bestResult.mirroredV);
@@ -836,7 +939,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
   const [ocrProgress, setOcrProgress] = useState({ current: 0, total: 0 });
   const [ocrMinConfidence, setOcrMinConfidence] = useState(60); // Minimum confidence to accept (0-100)
   const [ocrMinImprovement, setOcrMinImprovement] = useState(15); // Minimum improvement required (0-100)
-  const [ocrQuality, setOcrQuality] = useState(1.5); // OCR rendering quality: 0.5 (fast), 1.0 (balanced), 1.5 (high), 2.0 (best)
+  const [ocrQuality, setOcrQuality] = useState(2.0); // Default bumped to 2.0x for better detection
   const [ocrSettingsOpen, setOcrSettingsOpen] = useState(false); // OCR settings sidebar visibility
   const ocrCancelRef = useRef(false); // Flag to cancel OCR processing
   const ocrStartTimeRef = useRef<number | null>(null); // Track OCR start time for calculations
@@ -927,7 +1030,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
     }
   }, [pages]); // Watch for any changes to pages array
 
-  const handleFileSelected = async (files: UploadedFile[]) => {
+  const handleFileSelected = (files: UploadedFile[]) => {
     if (files.length > 0) {
       loadFile(files[0]);
     }
@@ -1361,7 +1464,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       // Set explicit DPI to stop "Estimating resolution" noise and improve consistency
       await worker.setParameters({
         user_defined_dpi: (72 * ocrQuality).toString(),
-        tessedit_pageseg_mode: '3' as any,
+        tessedit_pageseg_mode: '1' as any, // PASS 1: Automatic segmentation with OSD (Orientation and Script Detection)
       });
 
       const corrections: { id: string; rotation: number; mirrored: boolean; mirroredV: boolean; confidence: number; currentConfidence: number }[] = [];
@@ -1430,35 +1533,21 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             { rotation: 90, mirrored: true, mirroredV: false },
             { rotation: 180, mirrored: true, mirroredV: false },
             { rotation: 270, mirrored: true, mirroredV: false },
-            { rotation: 0, mirrored: false, mirroredV: true },
-            { rotation: 0, mirrored: true, mirroredV: true },
           ];
-
-          // Check current orientation
-          const currentCanvas = document.createElement('canvas');
-          const currentCtx = currentCanvas.getContext('2d');
-          let currentConfidence = 0;
-
-          if (currentCtx) {
-            currentCanvas.width = tempCanvas.width;
-            currentCanvas.height = tempCanvas.height;
-            currentCtx.fillStyle = 'white';
-            currentCtx.fillRect(0, 0, currentCanvas.width, currentCanvas.height);
-            currentCtx.drawImage(tempCanvas, 0, 0);
-            const currentResult = await worker.recognize(currentCanvas);
-            currentConfidence = currentResult.data.confidence;
-          }
 
           let bestConfig = {
             rotation: page.rotation,
             mirrored: page.mirrored,
             mirroredV: page.mirroredV,
-            confidence: currentConfidence
+            confidence: 0,
+            textLength: 0
           };
+          let currentUIConfidence = 0;
+          let currentUITextLength = 0;
+          let currentUIResultFound = false;
+          let currentConfidence = 0;
 
           for (const test of tests) {
-            if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) continue;
-
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             if (!ctx) continue;
@@ -1480,21 +1569,49 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             ctx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
             ctx.restore();
 
-            const { data } = await worker.recognize(canvas);
-            const confidenceImprovement = data.confidence - bestConfig.confidence;
-            const minImprovement = bestConfig.confidence >= 70 ? ocrMinImprovement + 5 : ocrMinImprovement;
+            // DEEP CLEAN: Enhance each orientation for the batch engine
+            applySmartHybridPreprocessing(canvas, 'aggressive');
 
-            if (data.confidence >= ocrMinConfidence && confidenceImprovement > minImprovement) {
-              bestConfig = {
-                rotation: test.rotation,
-                mirrored: test.mirrored,
-                mirroredV: test.mirroredV,
-                confidence: data.confidence
-              };
+            const { data } = await worker.recognize(canvas);
+            const textLen = data.text.trim().length;
+            const confidence = data.confidence || 0;
+
+            // Baseline: Store current orientation's performance
+            if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) {
+              currentUIConfidence = confidence;
+              currentUITextLength = textLen;
+              currentConfidence = confidence;
+              currentUIResultFound = true;
+            }
+
+            // HEURISTIC: Combination of confidence and text density
+            const isSignificantlyBetter = (confidence > bestConfig.confidence + 5) || (textLen > bestConfig.textLength * 1.1 && confidence > 30);
+
+            if (confidence >= 20) {
+              if (isSignificantlyBetter || bestConfig.confidence === 0) {
+                bestConfig = {
+                  rotation: test.rotation,
+                  mirrored: test.mirrored,
+                  mirroredV: test.mirroredV,
+                  confidence: confidence,
+                  textLength: textLen
+                };
+              }
             }
           }
 
-          if (bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV) {
+          // Decide if correction is warranted
+          const confidenceImprovement = bestConfig.confidence - currentUIConfidence;
+          const textImprovement = bestConfig.textLength - currentUITextLength;
+
+          const rotationChanged = bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV;
+
+          // Special sensitivity for 90/180/270 degree checks
+          const isActuallyBetter = (confidenceImprovement > 2) ||
+            (textImprovement > 10 && bestConfig.confidence > 40) ||
+            (currentUITextLength <= 10 && bestConfig.textLength > 25);
+
+          if (rotationChanged && isActuallyBetter) {
             changesNeeded++;
             // Update page in real-time as soon as OCR completes for that page
             setPages(prevPages => prevPages.map(p => {
@@ -1567,99 +1684,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
     }
   };
 
-  /**
-   * SmartExtract™ Hybrid Engine - Preprocessing
-   * Optimizes the canvas for OCR by adjusting contrast and sharpening.
-   */
-  const applySmartHybridPreprocessing = (canvas: HTMLCanvasElement, pass: 'normal' | 'aggressive' | 'ultra') => {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-    const sw = canvas.width;
-    const sh = canvas.height;
-    if (sw <= 0 || sh <= 0) return;
 
-    const imageData = ctx.getImageData(0, 0, sw, sh);
-    const data = imageData.data;
-
-    // 1. Grayscale & Dynamic Range
-    let min = 255, max = 0;
-    const grays = new Uint8ClampedArray(sw * sh);
-    for (let i = 0; i < data.length; i += 4) {
-      const g = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
-      grays[i / 4] = g;
-      if (g < min) min = g;
-      if (g > max) max = g;
-    }
-
-    const range = max - min;
-
-    // 2. Adaptive Thresholding with Bias
-    let thresholdBias = 0.7; // Default
-    if (pass === 'aggressive') thresholdBias = 0.85;
-    if (pass === 'ultra') thresholdBias = 0.92;
-
-    const threshold = min + (range * thresholdBias);
-
-    for (let i = 0; i < data.length; i += 4) {
-      const g = grays[i / 4];
-      const newVal = g < threshold ? 0 : 255;
-      data[i] = data[i + 1] = data[i + 2] = newVal;
-      data[i + 3] = 255;
-    }
-
-    ctx.putImageData(imageData, 0, 0);
-
-    // 3. Final Sharpen pass if ultra
-    if (pass === 'ultra') {
-      sharpenCanvas(canvas);
-    }
-  };
-
-  /**
-   * Applies a sharpening filter to a canvas to make text more distinct for OCR.
-   */
-  const sharpenCanvas = (canvas: HTMLCanvasElement) => {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-    const sw = canvas.width;
-    const sh = canvas.height;
-    const imageData = ctx.getImageData(0, 0, sw, sh);
-    const src = imageData.data;
-    const output = ctx.createImageData(sw, sh);
-    const dst = output.data;
-
-    // Sharpening kernel
-    const weights = [
-      0, -1, 0,
-      -1, 5, -1,
-      0, -1, 0
-    ];
-
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        const idx = (y * sw + x) * 4;
-        let r = 0, g = 0, b = 0;
-
-        for (let ky = -1; ky <= 1; ky++) {
-          for (let kx = -1; kx <= 1; kx++) {
-            const py = Math.min(sh - 1, Math.max(0, y + ky));
-            const px = Math.min(sw - 1, Math.max(0, x + kx));
-            const pidx = (py * sw + px) * 4;
-            const wt = weights[(ky + 1) * 3 + (kx + 1)];
-            r += src[pidx] * wt;
-            g += src[pidx + 1] * wt;
-            b += src[pidx + 2] * wt;
-          }
-        }
-
-        dst[idx] = Math.min(255, Math.max(0, r));
-        dst[idx + 1] = Math.min(255, Math.max(0, g));
-        dst[idx + 2] = Math.min(255, Math.max(0, b));
-        dst[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(output, 0, 0);
-  };
 
   /**
    * Enhances a canvas for better OCR results.
