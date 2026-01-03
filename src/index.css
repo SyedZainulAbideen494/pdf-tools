@@ -343,6 +343,23 @@ body,
   animation: fade-in-up 0.6s ease-out forwards;
 }
 
+.logo-swipe-transition {
+  transform: translateY(20px) scale(0.95);
+  opacity: 0;
+  filter: blur(4px);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.4s ease-out,
+    filter 0.4s ease-out;
+  transition-delay: 0.1s;
+  will-change: transform, opacity, filter;
+}
+
+.logo-swipe-transition.visible {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+  filter: blur(0);
+}
+
 /* Hide scrollbar for Chrome, Safari and Opera */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -350,6 +367,8 @@ body,
 
 /* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
 }

@@ -35,6 +35,7 @@ import { SteganographyTool } from './components/tools/SteganographyTool';
 import { SteganographyMobileTool } from './components/tools/SteganographyMobileTool';
 import { OCRTool } from './components/tools/OCRTool';
 import { HomeTool } from './components/tools/HomeTool';
+import { HomeMobileTool } from './components/tools/HomeMobileTool';
 import { Footer } from './components/Footer';
 
 
@@ -44,7 +45,7 @@ import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { ToolType } from './types';
-import { Menu, Files, Moon, Sun, ChevronRight } from 'lucide-react';
+import { Menu, Files, Moon, Sun, ChevronRight, Home } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
 import { useFileHandling } from './hooks/useFileHandling';
@@ -61,9 +62,9 @@ export default function App() {
 
     const hasVisited = localStorage.getItem('pdf-zaf-has-visited');
     if (!hasVisited) {
-      // First time user - set flag and return GUIDES
+      // First time user - set flag and return LAUNCHER
       localStorage.setItem('pdf-zaf-has-visited', 'true');
-      return ToolType.GUIDES;
+      return ToolType.LAUNCHER;
     }
 
     const savedTool = localStorage.getItem('pdf-zaf-active-tool');
@@ -275,7 +276,10 @@ export default function App() {
       case ToolType.STEGANOGRAPHY: return <SteganographyTool initialFile={fileForTool(ToolType.STEGANOGRAPHY)} onSelectTool={handleToolChange} />;
       case ToolType.STEGANOGRAPHY_MOBILE: return <SteganographyMobileTool initialFile={fileForTool(ToolType.STEGANOGRAPHY_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.OCR: return <OCRTool initialFile={fileForTool(ToolType.OCR)} />;
-      case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
+      case ToolType.LAUNCHER:
+        return window.innerWidth < 1024
+          ? <HomeMobileTool initialFile={launchedFile} onSelectTool={handleToolChange} />
+          : <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
       case ToolType.FLATTEN_PDF: return <ConvertTool initialTab="flatten-pdf" initialFile={fileForTool(ToolType.FLATTEN_PDF)} />;
 
 
@@ -301,21 +305,21 @@ export default function App() {
         <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 py-2 sticky top-0 z-30 transition-colors duration-200 shadow-sm">
           <div className="flex items-center justify-between gap-4">
             {/* Left: Brand */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-sm transition-all overflow-hidden">
-                <img src={zafLogo} alt="PDFZaf" className="w-5 h-5 object-contain" />
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 flex items-center justify-center transition-all">
+                <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain drop-shadow-sm" />
               </div>
-              <span className="font-extrabold text-lg font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
+              <span className="font-black text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
             </div>
 
             {/* Right: Controls */}
             <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/40 p-0.5 rounded-lg border border-slate-100 dark:border-slate-700/50">
               <button
-                onClick={() => setSidebarOpen(true)}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
-                aria-label="Toggle menu"
+                onClick={() => handleToolChange(ToolType.LAUNCHER)}
+                className={`p-1.5 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all ${activeTool === ToolType.LAUNCHER ? 'text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-600 dark:text-slate-300'}`}
+                aria-label="Home"
               >
-                <Menu size={20} />
+                <Home size={18} />
               </button>
               <button
                 onClick={toggleTheme}

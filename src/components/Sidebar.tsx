@@ -274,7 +274,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
               <div className="flex items-center justify-center gap-3 px-1">
-                <img src={zafLogo} alt="PDFZaf" className="h-24 w-auto object-contain hover:scale-105 transition-transform" />
+                <img
+                  src={zafLogo}
+                  alt="PDFZaf"
+                  className={`h-16 sm:h-24 w-auto object-contain hover:scale-105 transition-transform logo-swipe-transition ${isOpen ? 'visible' : ''}`}
+                />
               </div>
 
               {/* Controls Row */}
@@ -412,7 +416,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-4 pb-4 pt-2 space-y-6 overflow-y-auto custom-scrollbar">
+          <nav className="flex-1 px-4 pb-4 pt-2 space-y-4 sm:space-y-6 overflow-y-auto custom-scrollbar">
             {filteredCategories.length > 0 ? (
               filteredCategories.map((category) => (
                 <div key={category.title} className="space-y-2">
@@ -430,30 +434,30 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                               onSelectTool(item.id);
                             }}
                             className={`
-                              w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 text-left
-                              ${activeTool === item.id
+                                w-full flex items-center gap-3 px-3 py-2 sm:py-2.5 rounded-xl transition-all duration-200 text-left
+                                ${activeTool === item.id
                                 ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 shadow-sm border border-indigo-100 dark:border-indigo-800/50'
                                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/30 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
                               }
-                            `}
+                              `}
                           >
                             <div className={`
-                              relative flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center transition-all duration-200
-                              ${activeTool === item.id
+                                relative flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center transition-all duration-200
+                                ${activeTool === item.id
                                 ? 'bg-white dark:bg-indigo-800/80 text-indigo-600 dark:text-indigo-400 shadow-sm'
                                 : `${item.color} group-hover:scale-110`
                               }
-                            `}>
-                              <item.icon size={fontSizeClasses[fontSize].icon} className={activeTool === item.id ? '' : 'transition-transform group-hover:rotate-12'} />
+                              `}>
+                              <item.icon size={window.innerWidth < 1024 ? 16 : fontSizeClasses[fontSize].icon} className={activeTool === item.id ? '' : 'transition-transform group-hover:rotate-12'} />
                               <span className={`absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center ${fontSizeClasses[fontSize].badge} font-bold border-2 border-white dark:border-slate-800 shadow-sm ${activeTool === item.id ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-300'}`}>
                                 {globalIndex}
                               </span>
                             </div>
                             <div className="flex-1 min-w-0 pr-6">
-                              <div className={`font-semibold ${fontSizeClasses[fontSize].title} truncate leading-snug`}>
+                              <div className={`font-semibold ${fontSizeClasses[fontSize].title} truncate leading-tight`}>
                                 {item.label}
                               </div>
-                              <div className={`${fontSizeClasses[fontSize].desc} truncate ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
+                              <div className={`${fontSizeClasses[fontSize].desc} truncate hidden sm:block ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
                                 {item.desc}
                               </div>
                             </div>
