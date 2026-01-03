@@ -29,6 +29,9 @@ import { AutomatedFormFiller } from './components/tools/AutomatedFormFiller';
 import { HashTool } from './components/tools/HashTool';
 import { HashMobileTool } from './components/tools/HashMobileTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
+import { PrivacyMobileGuides } from './components/tools/PrivacyMobileGuides';
+import { HelpMobileTool } from './components/tools/HelpMobileTool';
+import { AboutMobileTool } from './components/tools/AboutMobileTool';
 import { DonateTool } from './components/tools/DonateTool';
 import { RepairTool } from './components/tools/RepairTool';
 import { SteganographyTool } from './components/tools/SteganographyTool';
@@ -267,9 +270,18 @@ export default function App() {
       case ToolType.HASH: return <HashTool initialFile={fileForTool(ToolType.HASH)} onSelectTool={handleToolChange} />;
       case ToolType.HASH_MOBILE: return <HashMobileTool initialFile={fileForTool(ToolType.HASH_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.SIGN_MOBILE: return <SignMobileTool initialFile={fileForTool(ToolType.SIGN_MOBILE)} onSelectTool={handleToolChange} />;
-      case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
-      case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
-      case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
+      case ToolType.HELP:
+        return window.innerWidth < 1024
+          ? <HelpMobileTool onSelectTool={handleToolChange} />
+          : <HelpTool onSelectTool={handleToolChange} />;
+      case ToolType.ABOUT:
+        return window.innerWidth < 1024
+          ? <AboutMobileTool onSelectTool={handleToolChange} />
+          : <AboutTool onSelectTool={handleToolChange} />;
+      case ToolType.GUIDES:
+        return window.innerWidth < 1024
+          ? <PrivacyMobileGuides onSelectTool={handleToolChange} />
+          : <PrivacyGuides onSelectTool={handleToolChange} />;
       case ToolType.DONATE: return <DonateTool />;
       case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
       case ToolType.REPAIR: return <RepairTool initialFile={fileForTool(ToolType.REPAIR)} />;
