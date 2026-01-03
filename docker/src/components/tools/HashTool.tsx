@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile } from '../../types';
+import { ToolType, UploadedFile } from '../../types';
 import { generatePdfHash, HashResult } from '../../services/pdfService';
-import { Shield, Download, Copy, Check, Loader2, FileCheck, Hash as HashIcon, AlertCircle, Trash2, Files, Upload, CheckCircle, XCircle, AlertTriangle, Sparkles, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { Shield, Download, Copy, Check, Loader2, FileCheck, Hash as HashIcon, AlertCircle, Trash2, Files, Upload, CheckCircle, XCircle, AlertTriangle, Sparkles, RefreshCw, CheckCircle2, Layout } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
@@ -15,7 +15,7 @@ interface VerificationResult {
     message?: string;
 }
 
-export const HashTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const HashTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
     const { t } = useTranslation();
     const [mode, setMode] = useState<'generate' | 'verify'>('generate');
     const [files, setFiles] = useState<UploadedFile[]>([]);
@@ -287,6 +287,18 @@ export const HashTool = ({ initialFile = null }: { initialFile?: UploadedFile | 
                     : t('hash_tool.verify_desc')}
                 icon={Shield}
             />
+
+            {onSelectTool && (
+                <div className="flex justify-center mb-6 -mt-8">
+                    <button
+                        onClick={() => onSelectTool(ToolType.HASH_MOBILE)}
+                        className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                    >
+                        <Layout size={16} />
+                        {t("Switch to mobile version")}
+                    </button>
+                </div>
+            )}
 
             <div className="flex justify-center -mt-6 mb-12">
                 <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">

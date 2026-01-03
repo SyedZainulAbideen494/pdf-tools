@@ -1,10 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
-import { EmailGenerator } from '../EmailGenerator';
-import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
+import { ToolType, UploadedFile, MergeStatus, CompressionLevel } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles } from 'lucide-react';
+import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -20,7 +19,7 @@ import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 // Initialize worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const MergeTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [files, setFiles] = useState<UploadedFile[]>(initialFile ? [initialFile] : []);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -209,6 +208,18 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
             icon={Files}
           />
 
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.MERGE_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
+
           <div className="flex justify-center -mt-6">
             <ShareButtons title={t("Merge PDF Files - Secure & Private")} />
           </div>
@@ -388,6 +399,16 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
               >
                 {t("Reset")}
               </button>
+              {onSelectTool && (
+                <button
+                  onClick={() => onSelectTool(ToolType.MERGE_MOBILE)}
+                  className="px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 transition-colors font-bold text-sm border border-indigo-100 dark:border-indigo-800"
+                  title={t("Switch to mobile optimized version")}
+                >
+                  <Layout size={18} className="sm:hidden" />
+                  <span className="hidden sm:inline">{t("Switch to Mobile")}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -477,7 +498,6 @@ export const MergeTool = ({ initialFile = null }: { initialFile?: UploadedFile |
                       {t("Start Over")}
                     </button>
                   </div>
-                  <EmailGenerator files={files} />
                 </div>
               ) : (
                 <button

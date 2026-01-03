@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useTransition, useLayoutEffect } from 'react';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile } from '../../types';
+import { UploadedFile, ToolType } from '../../types';
 import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, SteganographyAnalysisResult } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
@@ -14,7 +14,7 @@ import {
   Copy, ChevronUp, ChevronDown, Square, Menu,
   ArrowUpDown, ArrowLeftRight, Presentation, Split, Contrast, Play, Pause, Timer, Dices,
   Shield, AlertTriangle, Info, Microscope, Zap, Bell,
-  CaseSensitive, WholeWord, Regex, Ruler, Keyboard, Hand, Home
+  CaseSensitive, WholeWord, Regex, Ruler, Keyboard, Hand, Home, Smartphone
 } from 'lucide-react';
 import HTMLFlipBook from 'react-pageflip';
 import { useTranslation } from 'react-i18next';
@@ -1845,7 +1845,7 @@ const Thumbnail: React.FC<{
   );
 };
 
-export const ViewerTool = ({ initialSigning = false, hideHeader = false, initialFile = null, onToggleAppSidebar }: { initialSigning?: boolean, hideHeader?: boolean, initialFile?: UploadedFile | null, onToggleAppSidebar?: () => void }) => {
+export const ViewerTool = ({ initialSigning = false, hideHeader = false, initialFile = null, onToggleAppSidebar, onSelectTool }: { initialSigning?: boolean, hideHeader?: boolean, initialFile?: UploadedFile | null, onToggleAppSidebar?: () => void, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(initialFile);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
@@ -3773,7 +3773,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             />
           )}
 
-
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
@@ -3919,6 +3929,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </span>
                   <span className="text-[10px] text-slate-400 font-medium shrink-0">{file.size}</span>
                 </div>
+                {onSelectTool && (
+                  <button
+                    onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
+                    className="flex items-center gap-2 px-3 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10px] font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm shrink-0"
+                  >
+                    <Layout size={14} />
+                    {t("Switch to mobile version")}
+                  </button>
+                )}
                 <button
                   onClick={() => setShowShortcutsHelp(true)}
                   className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors shrink-0"
@@ -4298,6 +4317,16 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   title={t('Reader Mode (Book View)')}
                 >
                   <BookOpen size={18} />
+                </button>
+
+                <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
+
+                <button
+                  onClick={() => onSelectTool && onSelectTool(ToolType.VIEW_MOBILE)}
+                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-all hidden sm:block"
+                  title={t('Switch to Mobile Mode')}
+                >
+                  <Smartphone size={18} />
                 </button>
 
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />

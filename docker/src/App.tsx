@@ -2,28 +2,40 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { useTranslation } from 'react-i18next';
 import { MergeTool } from './components/tools/MergeTool';
+import { MergeMobileTool } from './components/tools/MergeMobileTool';
 import { SplitTool } from './components/tools/SplitTool';
+import { SplitMobileTool } from './components/tools/SplitMobileTool';
 import { RotateTool } from './components/tools/RotateTool';
 import { ConvertTool } from './components/tools/ConvertTool';
 import { CompressTool } from './components/tools/CompressTool';
+import { CompressMobileTool } from './components/tools/CompressMobileTool';
 import { PageNumberTool } from './components/tools/PageNumberTool';
+import { PageNumberMobileTool } from './components/tools/PageNumberMobileTool';
 import { WatermarkTool } from './components/tools/WatermarkTool';
+import { WatermarkMobileTool } from './components/tools/WatermarkMobileTool';
 import { EncryptTool } from './components/tools/EncryptTool';
+import { EncryptMobileTool } from './components/tools/EncryptMobileTool';
 import { MetadataTool } from './components/tools/MetadataTool';
+import { MetadataMobileTool } from './components/tools/MetadataMobileTool';
 import { ViewerTool } from './components/tools/ViewerTool';
 import { HelpTool } from './components/tools/HelpTool';
 import { AboutTool } from './components/tools/AboutTool';
 import { ReorganizeTool } from './components/tools/ReorganizeTool';
 import { SignTool } from './components/tools/SignTool';
+import { SignMobileTool } from './components/tools/SignMobileTool';
+import { ViewerMobileTool } from './components/tools/ViewerMobileTool';
 import { AnnotateTool } from './components/tools/AnnotateTool';
 import { AutomatedFormFiller } from './components/tools/AutomatedFormFiller';
 import { HashTool } from './components/tools/HashTool';
+import { HashMobileTool } from './components/tools/HashMobileTool';
 import { PrivacyGuides } from './components/tools/PrivacyGuides';
 import { DonateTool } from './components/tools/DonateTool';
 import { RepairTool } from './components/tools/RepairTool';
 import { SteganographyTool } from './components/tools/SteganographyTool';
+import { SteganographyMobileTool } from './components/tools/SteganographyMobileTool';
 import { OCRTool } from './components/tools/OCRTool';
 import { HomeTool } from './components/tools/HomeTool';
+import { HomeMobileTool } from './components/tools/HomeMobileTool';
 import { Footer } from './components/Footer';
 
 
@@ -33,7 +45,7 @@ import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { ToolType } from './types';
-import { Menu, Files, Moon, Sun, ChevronRight } from 'lucide-react';
+import { Menu, Files, Moon, Sun, ChevronRight, Home } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
 import { useFileHandling } from './hooks/useFileHandling';
@@ -50,9 +62,9 @@ export default function App() {
 
     const hasVisited = localStorage.getItem('pdf-zaf-has-visited');
     if (!hasVisited) {
-      // First time user - set flag and return GUIDES
+      // First time user - set flag and return LAUNCHER
       localStorage.setItem('pdf-zaf-has-visited', 'true');
-      return ToolType.GUIDES;
+      return ToolType.LAUNCHER;
     }
 
     const savedTool = localStorage.getItem('pdf-zaf-active-tool');
@@ -92,16 +104,24 @@ export default function App() {
       [ToolType.SIGN]: t("Cert Sign and Verify PDF Title"),
       [ToolType.ANNOTATE]: t("Annotate & Edit PDF Title"),
       [ToolType.MERGE]: t("Merge PDF Files Title"),
+      [ToolType.MERGE_MOBILE]: t("Merge PDF Mobile Title"),
       [ToolType.SPLIT]: t("Split PDF Pages Title"),
+      [ToolType.SPLIT_MOBILE]: t("Split PDF Mobile Title"),
       [ToolType.REORGANIZE]: t("Reorganize & Reorder PDF Title"),
       [ToolType.ROTATE]: t("Rotate PDF Pages Title"),
       [ToolType.CONVERT]: t("Convert to/from PDF Title"),
       [ToolType.COMPRESS]: t("Compress & Optimize PDF Title"),
+      [ToolType.COMPRESS_MOBILE]: t("Compress PDF Mobile Title"),
       [ToolType.NUMBER_PAGES]: t("Add PDF Page Numbers Title"),
+      [ToolType.NUMBER_PAGES_MOBILE]: t("Add PDF Page Numbers Mobile Title"),
       [ToolType.WATERMARK]: t("Add PDF Watermark Title"),
+      [ToolType.WATERMARK_MOBILE]: t("Add PDF Watermark Mobile Title"),
       [ToolType.ENCRYPT]: t("Protect & Encrypt PDF Title"),
+      [ToolType.ENCRYPT_MOBILE]: t("Protect PDF Mobile Title"),
       [ToolType.METADATA]: t("Edit & View PDF Metadata Title"),
+      [ToolType.METADATA_MOBILE]: t("Edit PDF Metadata Mobile Title"),
       [ToolType.HASH]: t("Generate PDF Hash Title"),
+      [ToolType.HASH_MOBILE]: t("Generate PDF Hash Mobile Title"),
       [ToolType.HELP]: t("Help & Support Title"),
       [ToolType.ABOUT]: t("About PDFZaf Title"),
       [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
@@ -109,6 +129,9 @@ export default function App() {
       [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
       [ToolType.REPAIR]: t("Repair PDF Title"),
       [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
+      [ToolType.STEGANOGRAPHY_MOBILE]: t("Detect Steganography Mobile Title"),
+      [ToolType.SIGN_MOBILE]: t("Cert Sign and Verify Mobile Title"),
+      [ToolType.VIEW_MOBILE]: t("Viewer & Signer Mobile Title"),
       [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
       [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
       [ToolType.LAUNCHER]: t("Tool Launcher"),
@@ -120,16 +143,24 @@ export default function App() {
       [ToolType.SIGN]: t("Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily."),
       [ToolType.ANNOTATE]: t("Add text, drawings, highlights, and shapes to your PDF documents. Professional annotation tools for everyone."),
       [ToolType.MERGE]: t("Combine multiple PDF files into one single document in seconds. Easy drag-and-drop merging."),
+      [ToolType.MERGE_MOBILE]: t("Optimized merge experience for mobile devices. Combine PDFs on the go."),
       [ToolType.SPLIT]: t("Split a PDF file into multiple documents by page ranges or extract all pages into separate files."),
+      [ToolType.SPLIT_MOBILE]: t("Optimized split experience for mobile devices. Extract pages and split PDFs on the go."),
       [ToolType.REORGANIZE]: t("Reorder, delete, or rotate pages in your PDF document with our intuitive reorganization tool."),
       [ToolType.ROTATE]: t("Rotate PDF pages vertically or horizontally. Rotate all pages or specific ones with ease."),
       [ToolType.CONVERT]: t("Convert PDFs to Word, Excel, JPG, and more, or convert other file types to PDF format."),
       [ToolType.COMPRESS]: t("Reduce PDF file size without losing quality. Optimize your PDFs for web and email delivery."),
+      [ToolType.COMPRESS_MOBILE]: t("Optimized compression experience for mobile devices. Reduce PDF size on the go."),
       [ToolType.NUMBER_PAGES]: t("Add page numbers to your PDF documents. Customize position, font, and size of page numbering."),
+      [ToolType.NUMBER_PAGES_MOBILE]: t("Easily add page numbers to your PDFs on mobile. Choose position and style."),
       [ToolType.WATERMARK]: t("Add text or image watermarks to your PDF files. Protect your documents with custom watermarks."),
+      [ToolType.WATERMARK_MOBILE]: t("Protect your PDFs on the go. Add custom text watermarks with mobile-optimized tools."),
       [ToolType.ENCRYPT]: t("Secure your PDF files with passwords and encryption. Protect sensitive information easily."),
+      [ToolType.ENCRYPT_MOBILE]: t("Secure your PDF files on mobile. Add passwords and choose permissions easily."),
       [ToolType.METADATA]: t("View and edit PDF metadata like title, author, subject, and keywords for better organization."),
+      [ToolType.METADATA_MOBILE]: t("View and edit PDF metadata on the go. Mobile-optimized metadata editor."),
       [ToolType.HASH]: t("Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format."),
+      [ToolType.HASH_MOBILE]: t("Generate PDF fingerprints on mobile. Fast SHA-256 hash generation for your documents."),
       [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use PDFZaf tools effectively."),
       [ToolType.ABOUT]: t("Learn more about PDFZaf, our mission to provide free, secure, and easy-to-use PDF solutions."),
       [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
@@ -137,6 +168,9 @@ export default function App() {
       [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
       [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
+      [ToolType.STEGANOGRAPHY_MOBILE]: t("Scan PDFs for hidden messages and anomalies on mobile. Quick forensic scan."),
+      [ToolType.SIGN_MOBILE]: t("Verify and sign PDF documents on mobile with certificate authentication."),
+      [ToolType.VIEW_MOBILE]: t("View, sign and annotate your PDFs with ease on mobile. Optimized for touch devices."),
       [ToolType.OCR]: t("Convert scanned PDF documents into editable text, Word, and HTML formats. Extract images and tables with high accuracy."),
       [ToolType.IMAGE_CONVERTER]: t("Convert and resize images between any format including PNG, JPEG, WebP, SVG, and PDF with precision dimensions."),
       [ToolType.LAUNCHER]: t("Quickly access any PDF tool from the launcher menu."),
@@ -208,34 +242,48 @@ export default function App() {
     const fileForTool = (tool: ToolType) => (initialToolForFile === tool ? launchedFile : null);
 
     switch (activeTool) {
-      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} />;
-      case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} />;
+      case ToolType.VIEW: return <ViewerTool initialFile={fileForTool(ToolType.VIEW)} onToggleAppSidebar={() => setSidebarOpen(!sidebarOpen)} onSelectTool={handleToolChange} />;
+      case ToolType.VIEW_MOBILE: return <ViewerMobileTool initialFile={fileForTool(ToolType.VIEW_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.SIGN: return <SignTool initialFile={fileForTool(ToolType.SIGN)} onSelectTool={handleToolChange} />;
       case ToolType.ANNOTATE: return <AnnotateTool initialFile={fileForTool(ToolType.ANNOTATE)} />;
-      case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
-      case ToolType.SPLIT: return <SplitTool initialFile={fileForTool(ToolType.SPLIT)} />;
+      case ToolType.MERGE: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} onSelectTool={handleToolChange} />;
+      case ToolType.MERGE_MOBILE: return <MergeMobileTool initialFile={fileForTool(ToolType.MERGE_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.SPLIT: return <SplitTool initialFile={fileForTool(ToolType.SPLIT)} onSelectTool={handleToolChange} />;
+      case ToolType.SPLIT_MOBILE: return <SplitMobileTool initialFile={fileForTool(ToolType.SPLIT_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.REORGANIZE: return <ReorganizeTool initialFile={fileForTool(ToolType.REORGANIZE)} />;
       case ToolType.ROTATE: return <RotateTool initialFile={fileForTool(ToolType.ROTATE)} />;
       case ToolType.CONVERT: return <ConvertTool initialFile={fileForTool(ToolType.CONVERT)} />;
       case ToolType.IMAGE_CONVERTER: return <ConvertTool initialTab="image-converter" />;
-      case ToolType.COMPRESS: return <CompressTool initialFile={fileForTool(ToolType.COMPRESS)} />;
-      case ToolType.NUMBER_PAGES: return <PageNumberTool initialFile={fileForTool(ToolType.NUMBER_PAGES)} />;
-      case ToolType.WATERMARK: return <WatermarkTool initialFile={fileForTool(ToolType.WATERMARK)} />;
-      case ToolType.ENCRYPT: return <EncryptTool initialFile={fileForTool(ToolType.ENCRYPT)} />;
-      case ToolType.METADATA: return <MetadataTool initialFile={fileForTool(ToolType.METADATA)} />;
-      case ToolType.HASH: return <HashTool initialFile={fileForTool(ToolType.HASH)} />;
+      case ToolType.COMPRESS: return <CompressTool initialFile={fileForTool(ToolType.COMPRESS)} onSelectTool={handleToolChange} />;
+      case ToolType.COMPRESS_MOBILE: return <CompressMobileTool initialFile={fileForTool(ToolType.COMPRESS_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.NUMBER_PAGES: return <PageNumberTool initialFile={fileForTool(ToolType.NUMBER_PAGES)} onSelectTool={handleToolChange} />;
+      case ToolType.NUMBER_PAGES_MOBILE: return <PageNumberMobileTool initialFile={fileForTool(ToolType.NUMBER_PAGES_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.WATERMARK: return <WatermarkTool initialFile={fileForTool(ToolType.WATERMARK)} onSelectTool={handleToolChange} />;
+      case ToolType.WATERMARK_MOBILE: return <WatermarkMobileTool initialFile={fileForTool(ToolType.WATERMARK_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.ENCRYPT: return <EncryptTool initialFile={fileForTool(ToolType.ENCRYPT)} onSelectTool={handleToolChange} />;
+      case ToolType.ENCRYPT_MOBILE: return <EncryptMobileTool initialFile={fileForTool(ToolType.ENCRYPT_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.METADATA: return <MetadataTool initialFile={fileForTool(ToolType.METADATA)} onSelectTool={handleToolChange} />;
+      case ToolType.METADATA_MOBILE: return <MetadataMobileTool initialFile={fileForTool(ToolType.METADATA_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.HASH: return <HashTool initialFile={fileForTool(ToolType.HASH)} onSelectTool={handleToolChange} />;
+      case ToolType.HASH_MOBILE: return <HashMobileTool initialFile={fileForTool(ToolType.HASH_MOBILE)} onSelectTool={handleToolChange} />;
+      case ToolType.SIGN_MOBILE: return <SignMobileTool initialFile={fileForTool(ToolType.SIGN_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.HELP: return <HelpTool onSelectTool={handleToolChange} />;
       case ToolType.ABOUT: return <AboutTool onSelectTool={handleToolChange} />;
       case ToolType.GUIDES: return <PrivacyGuides onSelectTool={handleToolChange} />;
       case ToolType.DONATE: return <DonateTool />;
       case ToolType.FORM_FILLER: return <AutomatedFormFiller />;
       case ToolType.REPAIR: return <RepairTool initialFile={fileForTool(ToolType.REPAIR)} />;
-      case ToolType.STEGANOGRAPHY: return <SteganographyTool initialFile={fileForTool(ToolType.STEGANOGRAPHY)} />;
+      case ToolType.STEGANOGRAPHY: return <SteganographyTool initialFile={fileForTool(ToolType.STEGANOGRAPHY)} onSelectTool={handleToolChange} />;
+      case ToolType.STEGANOGRAPHY_MOBILE: return <SteganographyMobileTool initialFile={fileForTool(ToolType.STEGANOGRAPHY_MOBILE)} onSelectTool={handleToolChange} />;
       case ToolType.OCR: return <OCRTool initialFile={fileForTool(ToolType.OCR)} />;
-      case ToolType.LAUNCHER: return <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
+      case ToolType.LAUNCHER:
+        return window.innerWidth < 1024
+          ? <HomeMobileTool initialFile={launchedFile} onSelectTool={handleToolChange} />
+          : <HomeTool initialFile={launchedFile} onSelectTool={handleToolChange} />;
       case ToolType.FLATTEN_PDF: return <ConvertTool initialTab="flatten-pdf" initialFile={fileForTool(ToolType.FLATTEN_PDF)} />;
 
 
-      default: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} />;
+      default: return <MergeTool initialFile={fileForTool(ToolType.MERGE)} onSelectTool={handleToolChange} />;
     }
   };
 
@@ -257,21 +305,21 @@ export default function App() {
         <header className="lg:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 py-2 sticky top-0 z-30 transition-colors duration-200 shadow-sm">
           <div className="flex items-center justify-between gap-4">
             {/* Left: Brand */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-indigo-600 dark:bg-indigo-50 rounded-lg flex items-center justify-center text-white shadow-sm transition-all overflow-hidden">
-                <img src={zafLogo} alt="PDFZaf" className="w-5 h-5 object-contain" />
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 flex items-center justify-center transition-all">
+                <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain drop-shadow-sm" />
               </div>
-              <span className="font-extrabold text-lg font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
+              <span className="font-black text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
             </div>
 
             {/* Right: Controls */}
             <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/40 p-0.5 rounded-lg border border-slate-100 dark:border-slate-700/50">
               <button
-                onClick={() => setSidebarOpen(true)}
-                className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all"
-                aria-label="Toggle menu"
+                onClick={() => handleToolChange(ToolType.LAUNCHER)}
+                className={`p-1.5 hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm rounded-md transition-all ${activeTool === ToolType.LAUNCHER ? 'text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-600 dark:text-slate-300'}`}
+                aria-label="Home"
               >
-                <Menu size={20} />
+                <Home size={18} />
               </button>
               <button
                 onClick={toggleTheme}
@@ -304,7 +352,7 @@ export default function App() {
             </div>
           )}
 
-          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.VIEW_MOBILE, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
             {renderTool()}
 
             {/* Ad Slot - Content Bottom */}
@@ -316,7 +364,7 @@ export default function App() {
           </div>
         </main>
 
-        {activeTool !== ToolType.VIEW && (
+        {activeTool !== ToolType.VIEW && activeTool !== ToolType.VIEW_MOBILE && (
           <Footer
             onSelectTool={handleToolChange}
             onShowEula={() => setShowEulaDialog(true)}

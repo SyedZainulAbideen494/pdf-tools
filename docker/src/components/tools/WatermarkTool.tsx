@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile, MergeStatus } from '../../types';
+import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
@@ -15,7 +15,7 @@ import { PDFDocument } from 'pdf-lib';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [showEncryptedModal, setShowEncryptedModal] = useState(false);
@@ -300,6 +300,18 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
             icon={Stamp}
           />
 
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.WATERMARK_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
+
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
               onFilesSelected={handleFileSelected}
@@ -435,9 +447,21 @@ export const WatermarkTool = ({ initialFile = null }: { initialFile?: UploadedFi
             <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">{t("Watermark Configuration")}</h1>
             <p className="text-slate-500 text-sm font-medium">{t("Customize the appearance and position of your watermark.")}</p>
           </div>
-          <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            {t("Change File")}
-          </button>
+          <div className="flex gap-3">
+            <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
+              {t("Change File")}
+            </button>
+            {onSelectTool && (
+              <button
+                onClick={() => onSelectTool(ToolType.WATERMARK_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 transition-all font-bold text-sm"
+                title={t("Switch to mobile optimized version")}
+              >
+                <Layout size={18} />
+                <span className="hidden sm:inline">{t("Switch to Mobile")}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile, MergeStatus } from '../../types';
+import { UploadedFile, MergeStatus, ToolType } from '../../types';
 import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw, Eraser, Plus, Files, File as FileIcon, CheckCircle2, Sparkles } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw, Eraser, Plus, Files, File as FileIcon, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -15,7 +15,7 @@ import { PDFDocument } from 'pdf-lib';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
   const [showProtectedModal, setShowProtectedModal] = useState(false);
@@ -186,6 +186,18 @@ export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedF
             icon={Hash}
           />
 
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.NUMBER_PAGES_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
+
           <div className="flex justify-center -mt-6">
             <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">
               <button
@@ -348,9 +360,21 @@ export const PageNumberTool = ({ initialFile = null }: { initialFile?: UploadedF
               </p>
             </div>
           </div>
-          <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
-            {t('Change File')}
-          </button>
+          <div className="flex gap-3">
+            <button onClick={reset} className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors font-bold text-sm">
+              {t('Change File')}
+            </button>
+            {onSelectTool && (
+              <button
+                onClick={() => onSelectTool(ToolType.NUMBER_PAGES_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 transition-all font-bold text-sm"
+                title={t("Switch to mobile optimized version")}
+              >
+                <Layout size={18} />
+                <span className="hidden sm:inline">{t("Switch to Mobile")}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col xl:flex-row gap-8 items-start">
