@@ -33,7 +33,8 @@ import {
   ZoomOut,
   RotateCw,
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  Layout
 } from 'lucide-react';
 
 // Set worker - use local worker for PWA support
@@ -164,7 +165,7 @@ const PreviewModal: React.FC<{ file: File; pageIndex: number; onClose: () => voi
   );
 };
 
-export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(initialFile);
   const [totalPages, setTotalPages] = useState(0);
@@ -776,10 +777,20 @@ export const SplitTool = ({ initialFile = null }: { initialFile?: UploadedFile |
 
       {/* Sidebar - Options */}
       <div className="w-full lg:w-[400px] bg-white dark:bg-slate-800 border-l border-slate-200 dark:border-slate-700 flex flex-col shadow-2xl z-10 transition-colors duration-200">
-        <div className="p-6 border-b border-slate-100 dark:border-slate-700">
+        <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
           <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             Split
           </h3>
+          {onSelectTool && (
+            <button
+              onClick={() => onSelectTool(ToolType.SPLIT_MOBILE)}
+              className="px-3 py-1.5 rounded-lg bg-pink-50 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400 hover:bg-pink-100 transition-colors font-bold text-[10px] border border-pink-100 dark:border-pink-800 flex items-center gap-1.5 shadow-sm"
+              title={t('Switch to mobile optimized version')}
+            >
+              <Layout size={14} className="sm:hidden" />
+              <span className="hidden sm:inline">{t("Switch to Mobile")}</span>
+            </button>
+          )}
         </div>
 
         <div className="p-6 space-y-6 border-b border-slate-100 dark:border-slate-700">

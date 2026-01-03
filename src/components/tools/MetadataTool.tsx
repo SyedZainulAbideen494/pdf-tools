@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import JSZip from 'jszip';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile, MergeStatus } from '../../types';
+import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { getPdfMetadata, setPdfMetadata, PdfMetadata } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag, FileText, FileJson, Files, X, Plus, Sparkles, CheckCircle2, Lock } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Info, Save, RefreshCw, Layers, User, Tag, FileText, FileJson, Files, X, Plus, Sparkles, CheckCircle2, Lock, Layout } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import { EncryptionWarningModal } from '../EncryptionWarningModal';
@@ -14,7 +14,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const MetadataTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'edit' | 'view' | 'batch'>('edit');
   const [file, setFile] = useState<UploadedFile | null>(null);
@@ -410,6 +410,18 @@ export const MetadataTool = ({ initialFile = null }: { initialFile?: UploadedFil
             subtitle={t("View or edit hidden document properties including title, author, and creation metadata.")}
             icon={Info}
           />
+
+          {onSelectTool && (
+            <div className="flex justify-center -mt-8 mb-4">
+              <button
+                onClick={() => onSelectTool(ToolType.METADATA_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader

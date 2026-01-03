@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus, CompressionLevel, CompressionConfig, CompressionEstimate } from '../../types';
 import { compressPdf, estimateCompressionSize, formatFileSize } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2, Sparkles } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import JSZip from 'jszip';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
@@ -17,7 +17,7 @@ import { PDFDocument } from 'pdf-lib';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-export const CompressTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'single' | 'batch'>('single');
   const [showProtectedModal, setShowProtectedModal] = useState(false);
@@ -424,6 +424,16 @@ export const CompressTool = ({ initialFile = null }: { initialFile?: UploadedFil
             <button onClick={reset} className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-bold text-sm">
               Reset All
             </button>
+            {onSelectTool && (
+              <button
+                onClick={() => onSelectTool(ToolType.COMPRESS_MOBILE)}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 transition-all font-bold text-sm shadow-sm"
+                title={t("Switch to mobile optimized version")}
+              >
+                <Layout size={18} />
+                <span className="hidden sm:inline">{t("Switch to Mobile")}</span>
+              </button>
+            )}
           </div>
         </div>
 

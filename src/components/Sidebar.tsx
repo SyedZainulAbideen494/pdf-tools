@@ -156,7 +156,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       items: [
         { id: ToolType.MERGE, label: t('Merge PDF'), icon: Files, desc: t('Combine multiple files'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
         { id: ToolType.MERGE_MOBILE, label: t('Merge PDF Mobile'), icon: Layout, desc: t('Mobile-optimized experience'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-        { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extract specific pages'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
+        { id: ToolType.SPLIT, label: t('Split PDF'), icon: Split, desc: t('Extra pages or ranges'), color: 'text-pink-500 bg-pink-50 dark:bg-pink-900/20' },
+        { id: ToolType.SPLIT_MOBILE, label: t('Split PDF Mobile'), icon: Layout, desc: t('Mobile-friendly split'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
         { id: ToolType.REORGANIZE, label: t('Reorganize PDF'), icon: Layout, desc: t('Rearrange page order'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
         { id: ToolType.ROTATE, label: t('Rotate PDF'), icon: RefreshCw, desc: t('Fix page orientation'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
       ]
@@ -166,9 +167,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       headerColor: 'bg-emerald-500',
       items: [
         { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+        { id: ToolType.COMPRESS_MOBILE, label: t('Compress PDF Mobile'), icon: Layout, desc: t('Mobile-friendly compression'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
         { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Fix corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
         { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+        { id: ToolType.WATERMARK_MOBILE, label: t('Watermark Mobile'), icon: Layout, desc: t('Mobile watermark'), color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20' },
         { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add numbering'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
+        { id: ToolType.NUMBER_PAGES_MOBILE, label: t('Page Numbers Mobile'), icon: Layout, desc: t('Mobile numbering'), color: 'text-teal-600 bg-teal-50 dark:bg-teal-900/20' },
         { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit file properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
       ]
     },

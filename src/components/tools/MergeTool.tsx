@@ -3,7 +3,7 @@ import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
 import { UploadedFile, MergeStatus, CompressionLevel } from '../../types';
 import { mergePdfs, formatFileSize } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles } from 'lucide-react';
+import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { DigitalCertSignTool } from './DigitalCertSignTool';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile } from '../../types';
+import { ToolType, UploadedFile } from '../../types';
 import {
     ShieldCheck,
     SearchCheck,
@@ -17,7 +17,8 @@ import {
     Loader2,
     Sparkles,
     RefreshCw,
-    Zap
+    Zap,
+    Layout
 } from 'lucide-react';
 import { PDFDocument, PDFDict, PDFName, PDFString, PDFHexString } from '@cantoo/pdf-lib';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -26,7 +27,7 @@ import { GoogleAd } from '../GoogleAd';
 
 type SignTab = 'digital' | 'verify';
 
-export const SignTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const SignTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<SignTab>('digital');
     const [verificationFile, setVerificationFile] = useState<UploadedFile | null>(null);
@@ -212,6 +213,18 @@ export const SignTool = ({ initialFile = null }: { initialFile?: UploadedFile | 
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Digital Authentication Suite</p>
                     </div>
                 </div>
+
+                {onSelectTool && (
+                    <div className="flex">
+                        <button
+                            onClick={() => onSelectTool(ToolType.SIGN_MOBILE)}
+                            className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                        >
+                            <Layout size={16} />
+                            {t("Switch to mobile version")}
+                        </button>
+                    </div>
+                )}
 
                 <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
                     {[

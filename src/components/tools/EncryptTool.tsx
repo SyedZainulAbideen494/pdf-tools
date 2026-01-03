@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
-import { UploadedFile, MergeStatus } from '../../types';
+import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf, getPdfMetadata, getRawPdfPermissions, PdfMetadata } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy, Info } from 'lucide-react';
+import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy, Info, Layout } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
 
 type SecurityMode = 'protect' | 'unlock' | 'remove';
 
-export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile | null }) => {
+export const EncryptTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [files, setFiles] = useState<UploadedFile[]>([]);
 
@@ -457,6 +457,19 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
             subtitle={t('encrypt_tool.subtitle')}
             icon={Lock}
           />
+
+          {onSelectTool && (
+            <div className="flex justify-center mb-6 -mt-8">
+              <button
+                onClick={() => onSelectTool(ToolType.ENCRYPT_MOBILE)}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+              >
+                <Layout size={16} />
+                {t("Switch to mobile version")}
+              </button>
+            </div>
+          )}
+
           <div className="flex justify-center -mt-6">
             <ShareButtons title={t('encrypt_tool.share_title')} />
           </div>
@@ -794,8 +807,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                           <div className="flex items-center justify-between mb-2">
                             <label className="block text-xs font-bold text-slate-500">{t('encrypt_tool.owner_pass')}</label>
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md transition-all ${ownerPassword.length >= 10
-                                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                              ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                               }`}>
                               {ownerPassword.length}/10+ chars
                             </span>
@@ -807,8 +820,8 @@ export const EncryptTool = ({ initialFile = null }: { initialFile?: UploadedFile
                               onChange={(e) => setOwnerPassword(e.target.value)}
                               placeholder="••••••••"
                               className={`w-full p-4 pr-24 rounded-xl border-2 dark:bg-slate-900 focus:border-indigo-500 outline-none font-black text-lg transition-all ${ownerPassword.length >= 10
-                                  ? 'border-emerald-500 dark:border-emerald-500'
-                                  : 'border-slate-100 dark:border-slate-700'
+                                ? 'border-emerald-500 dark:border-emerald-500'
+                                : 'border-slate-100 dark:border-slate-700'
                                 }`}
                             />
                             <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">

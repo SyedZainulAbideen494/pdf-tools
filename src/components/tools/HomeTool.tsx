@@ -58,8 +58,11 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                 { id: ToolType.COMPRESS, label: t('Compress PDF'), icon: Minimize2, desc: t('Reduce file size while keeping quality'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
                 { id: ToolType.REPAIR, label: t('Repair PDF'), icon: Wrench, desc: t('Recover data from corrupted files'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
                 { id: ToolType.WATERMARK, label: t('Watermark'), icon: Stamp, desc: t('Add stamps or text overlays'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+                { id: ToolType.WATERMARK_MOBILE, label: t('Watermark Mobile'), icon: Layout, desc: t('Mobile watermark experience'), color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20' },
                 { id: ToolType.NUMBER_PAGES, label: t('Page Numbers'), icon: Hash, desc: t('Add custom numbering to pages'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
+                { id: ToolType.NUMBER_PAGES_MOBILE, label: t('Page Numbers Mobile'), icon: Layout, desc: t('Mobile numbering experience'), color: 'text-teal-600 bg-teal-50 dark:bg-teal-900/20' },
                 { id: ToolType.METADATA, label: t('Metadata & Info'), icon: Info, desc: t('Edit title, author, and properties'), color: 'text-lime-600 bg-lime-50 dark:bg-lime-900/20' },
+                { id: ToolType.METADATA_MOBILE, label: t('Metadata Mobile'), icon: Layout, desc: t('Mobile-optimized metadata editing'), color: 'text-lime-700 bg-lime-50 dark:bg-lime-900/20' },
             ]
         },
         {
@@ -68,12 +71,16 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             color: 'rose',
             items: [
                 { id: ToolType.SIGN, label: t('Cert Sign & Verify'), icon: ShieldCheck, desc: t('Add digital signatures and verify authenticity'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
+                { id: ToolType.SIGN_MOBILE, label: t('Cert Sign Mobile'), icon: Layout, desc: t('Mobile signature verification'), color: 'text-green-700 bg-green-50 dark:bg-green-900/20' },
                 { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure documents with passwords'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+                { id: ToolType.ENCRYPT_MOBILE, label: t('Protect PDF Mobile'), icon: Layout, desc: t('Mobile-optimized encryption'), color: 'text-rose-600 bg-rose-50 dark:bg-rose-900/20' },
                 { id: ToolType.CONVERT, label: t('Convert PDF'), icon: FileText, desc: t('To/From Word, Excel, and more'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
                 { id: ToolType.IMAGE_CONVERTER, label: t('Image Converter'), icon: Image, desc: t('Resize & transform image formats'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
                 { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('Convert scans to editable text'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
                 { id: ToolType.STEGANOGRAPHY, label: t('Steganography'), icon: ScanEye, desc: t('Find hidden data in PDF files'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
+                { id: ToolType.STEGANOGRAPHY_MOBILE, label: t('Stegano Mobile'), icon: Layout, desc: t('Mobile forensic scan'), color: 'text-purple-700 bg-purple-50 dark:bg-purple-900/20' },
                 { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity with SHA-256'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+                { id: ToolType.HASH_MOBILE, label: t('Generate Hash Mobile'), icon: Layout, desc: t('Mobile hash generation'), color: 'text-slate-600 bg-slate-50 dark:bg-slate-900/20' },
             ]
         },
         {
@@ -388,6 +395,27 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                     </div>
                                 </button>
 
+                                {/* Split Mobile Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.SPLIT_MOBILE, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-pink-600 hover:bg-pink-50 dark:hover:bg-pink-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/20 text-pink-600 dark:text-pink-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Layout size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Split PDF Mobile')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Mobile Optimized')}
+                                        </p>
+                                    </div>
+                                </button>
+
                                 {/* Rotate Option */}
                                 <button
                                     onClick={() => {
@@ -426,6 +454,111 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                         </h4>
                                         <p className="text-xs text-slate-500 dark:text-slate-400">
                                             {t('Reduce size')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Compress Mobile Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.COMPRESS_MOBILE, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Layout size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Compress PDF Mobile')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Mobile Optimized')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Watermark Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.WATERMARK, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Stamp size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Watermark')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Add stamps')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Watermark Mobile Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.WATERMARK_MOBILE, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Layout size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Watermark Mobile')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Mobile Optimized')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Page Number Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.NUMBER_PAGES, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-teal-500 hover:bg-teal-50 dark:hover:bg-teal-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Hash size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Page Numbers')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Add numbering')}
+                                        </p>
+                                    </div>
+                                </button>
+
+                                {/* Page Number Mobile Option */}
+                                <button
+                                    onClick={() => {
+                                        setShowRouterDialog(false);
+                                        onSelectTool(ToolType.NUMBER_PAGES_MOBILE, true);
+                                    }}
+                                    className="group flex flex-col items-center gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 hover:border-teal-600 hover:bg-teal-50 dark:hover:bg-teal-900/20 transition-all text-center"
+                                >
+                                    <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                        <Layout size={24} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-1">
+                                            {t('Page Numbers Mobile')}
+                                        </h4>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {t('Mobile Optimized')}
                                         </p>
                                     </div>
                                 </button>
