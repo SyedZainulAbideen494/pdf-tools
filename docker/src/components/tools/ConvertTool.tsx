@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
@@ -21,7 +21,8 @@ import {
   svgToImages,
   setPdfMetadata,
   PdfMetadata,
-  universalImageConvert
+  universalImageConvert,
+  generateScrambleHash
 } from '../../services/pdfService';
 import {
   Download,
@@ -56,7 +57,9 @@ import {
   Shield,
   FileEdit,
   Info,
-  HelpCircle
+  HelpCircle,
+  X,
+  Copy
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -69,19 +72,36 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter';
 
+const VALID_CONVERT_TABS: ConvertTab[] = [
+  'pdf-to-office', 'img-to-pdf', 'pdf-to-img', 'pdfa-archive', 'text-extract',
+  'mirror-pdf', 'pdf-diff', 'flatten-pdf', 'grayscale-pdf', 'scramble-pdf',
+  'unscramble-pdf', 'img-to-svg', 'svg-to-img', 'image-converter'
+];
+
 interface ConvertToolProps {
   initialTab?: ConvertTab;
   initialFile?: UploadedFile | null;
 }
 
-export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-converter', initialFile = null }) => {
+export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFile = null }) => {
   const { t } = useTranslation();
-  const [activeTab, setActiveTabInternal] = useState<ConvertTab>(initialTab);
 
-  // Sync tab if prop changes
-  useEffect(() => {
-    setActiveTabInternal(initialTab);
-  }, [initialTab]);
+  // Tab state with persistence
+  const [activeTab, setActiveTabInternal] = useState<ConvertTab>(() => {
+    // 1. If strictly provided via prop, use it
+    if (initialTab) return initialTab;
+
+    // 2. Otherwise check session persistence
+    const saved = localStorage.getItem('pdf-zaf-convert-tab');
+    if (saved && (VALID_CONVERT_TABS as string[]).includes(saved)) {
+      return saved as ConvertTab;
+    }
+
+    // 3. Default
+    return 'image-converter';
+  });
+
+
 
   // Load initialFile when provided
   useEffect(() => {
@@ -110,6 +130,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
     mirrorPages: false
   });
   const [keyFile, setKeyFile] = useState<UploadedFile | null>(null);
+  const [ignoreHashCheck, setIgnoreHashCheck] = useState<boolean>(false);
+  const [pdfHash, setPdfHash] = useState<string | null>(null);
+  const [jsonHash, setJsonHash] = useState<string | null>(null);
   const [generateKeyFile, setGenerateKeyFile] = useState<boolean>(true);
   const [svgWidth, setSvgWidth] = useState<string>('');
   const [svgHeight, setSvgHeight] = useState<string>('');
@@ -146,6 +169,35 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
   const [metaKeywords, setMetaKeywords] = useState<string>('');
   const [metaCreator, setMetaCreator] = useState<string>('');
   const [metaProducer, setMetaProducer] = useState<string>('');
+
+  // Progress tracking for scramble operations
+  const [processingProgress, setProcessingProgress] = useState<{ current: number; total: number } | null>(null);
+  const [useGPU, setUseGPU] = useState<boolean>(true);
+  const [cancelRequested, setCancelRequested] = useState<boolean>(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const [startTime, setStartTime] = useState<number | null>(null);
+  const [completionTime, setCompletionTime] = useState<number | null>(null);
+
+  // Persist tab and sync dependent state
+  useEffect(() => {
+    localStorage.setItem('pdf-zaf-convert-tab', activeTab);
+
+    // Reset specific formats when switching tabs to ensure 
+    // the tool starts with its expected default format
+    if (activeTab === 'pdf-to-office') setFormat('doc');
+    else if (activeTab === 'pdf-to-img') setFormat('jpeg');
+    else if (activeTab === 'pdfa-archive') setFormat('pdfa');
+    else if (activeTab === 'text-extract') setFormat('txt');
+    else if (activeTab === 'svg-to-img') setFormat('png');
+    else if (activeTab === 'image-converter') setConvFormat('png');
+  }, [activeTab]);
+
+  // Sync tab if prop changes
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTabInternal(initialTab);
+    }
+  }, [initialTab]);
 
   const handleFilesSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
@@ -195,10 +247,32 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
         const jsonFiles = selectedFiles.filter(f => f.name.toLowerCase().endsWith('.json'));
 
         if (pdfFiles.length > 0) {
-          setFiles([pdfFiles[0]]);
+          const pdfFile = pdfFiles[0];
+          setFiles([pdfFile]);
+
+          // Calculate hash for display
+          try {
+            const buffer = await pdfFile.file.arrayBuffer();
+            const hash = await generateScrambleHash(new Uint8Array(buffer));
+            setPdfHash(hash);
+          } catch (err) {
+            console.error("Failed to calculate PDF hash", err);
+          }
         }
         if (jsonFiles.length > 0) {
-          setKeyFile(jsonFiles[0]);
+          const jsonFile = jsonFiles[0];
+          setKeyFile(jsonFile);
+
+          // Extract hash from key file for matching
+          try {
+            const text = await jsonFile.file.text();
+            const meta = JSON.parse(text);
+            if (meta.verificationHash) {
+              setJsonHash(meta.verificationHash);
+            }
+          } catch (err) {
+            console.error("Failed to parse key file for hash", err);
+          }
         }
       } else {
         setFiles([selectedFiles[0]]);
@@ -380,6 +454,17 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
     };
   }, [activeTab, files, convFormat, convWidth, convHeight, convUnit, maintainAspect, backgroundColor, quality, targetDpi, activeFilters, generateIcons]);
 
+  // Force re-render every second during processing to update elapsed time
+  useEffect(() => {
+    if (startTime && status === MergeStatus.PROCESSING) {
+      const interval = setInterval(() => {
+        // Force re-render by updating a dummy state
+        setStartTime(prev => prev);
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [startTime, status]);
+
   // Helper function to apply metadata changes to PDF bytes
   const applyMetadataChanges = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
     if (!sanitizeMetadata && !updateMetadata) {
@@ -419,6 +504,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
     if (files.length === 0) return;
     setStatus(MergeStatus.PROCESSING);
     setError(null);
+    setStartTime(Date.now());
+    setCompletionTime(null);
 
     try {
       if (activeTab === 'pdf-to-office') {
@@ -538,53 +625,124 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
         setDownloadUrl(URL.createObjectURL(new Blob([result.pdfBytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'scramble-pdf') {
-        if (files.length === 1) {
-          // Single file mode
-          const file = files[0];
-          const result = await scramblePdf(file.file, scrambleOptions);
-          let pdfBytes = await applyMetadataChanges(result.pdfBytes);
-          const baseName = file.name.replace('.pdf', '');
+        // Create abort controller for cancellation
+        abortControllerRef.current = new AbortController();
+        setCancelRequested(false);
 
-          if (generateKeyFile) {
-            // Create ZIP with PDF and key
-            const zip = new JSZip();
-            zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
-            zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
-
-            const zipBlob = await zip.generateAsync({ type: 'blob' });
-            setDownloadName(`${baseName}_scrambled.zip`);
-            setDownloadUrl(URL.createObjectURL(zipBlob));
-          } else {
-            // Just download the scrambled PDF without key
-            setDownloadName(`${baseName}_scrambled.pdf`);
-            setDownloadUrl(URL.createObjectURL(new Blob([pdfBytes as any], { type: 'application/pdf' })));
-          }
-        } else {
-          // Batch mode - scramble multiple files and create ZIP
-          const zip = new JSZip();
-          for (const file of files) {
-            const result = await scramblePdf(file.file, scrambleOptions);
+        try {
+          if (files.length === 1) {
+            // Single file mode
+            const file = files[0];
+            const result = await scramblePdf(
+              file.file,
+              scrambleOptions,
+              (current, total) => {
+                setProcessingProgress({ current, total });
+              },
+              useGPU,
+              abortControllerRef.current.signal
+            );
+            setProcessingProgress(null); // Clear progress when done
             let pdfBytes = await applyMetadataChanges(result.pdfBytes);
+
+            // Recalculate hash because metadata changes modified the file
+            const newHash = await generateScrambleHash(pdfBytes);
+            result.metadata.verificationHash = newHash;
+
             const baseName = file.name.replace('.pdf', '');
-            zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
+
             if (generateKeyFile) {
+              // Create ZIP with PDF and key
+              const zip = new JSZip();
+              zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
               zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
+
+              const zipBlob = await zip.generateAsync({ type: 'blob' });
+              setDownloadName(`${baseName}_scrambled.zip`);
+              setDownloadUrl(URL.createObjectURL(zipBlob));
+            } else {
+              // Just download the scrambled PDF without key
+              setDownloadName(`${baseName}_scrambled.pdf`);
+              setDownloadUrl(URL.createObjectURL(new Blob([pdfBytes as any], { type: 'application/pdf' })));
             }
+          } else {
+            // Batch mode - scramble multiple files and create ZIP
+            const zip = new JSZip();
+            for (const file of files) {
+              const result = await scramblePdf(
+                file.file,
+                scrambleOptions,
+                (current, total) => {
+                  setProcessingProgress({ current, total });
+                },
+                useGPU,
+                abortControllerRef.current.signal
+              );
+              setProcessingProgress(null); // Clear progress after each file
+              let pdfBytes = await applyMetadataChanges(result.pdfBytes);
+
+              // Recalculate hash because metadata changes modified the file
+              const newHash = await generateScrambleHash(pdfBytes);
+              result.metadata.verificationHash = newHash;
+
+              const baseName = file.name.replace('.pdf', '');
+              zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
+              if (generateKeyFile) {
+                zip.file(`${baseName}_scramble_key.json`, JSON.stringify(result.metadata, null, 2));
+              }
+            }
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            setDownloadName('scrambled_pdfs.zip');
+            setDownloadUrl(URL.createObjectURL(zipBlob));
           }
-          const zipBlob = await zip.generateAsync({ type: 'blob' });
-          setDownloadName('scrambled_pdfs.zip');
-          setDownloadUrl(URL.createObjectURL(zipBlob));
+        } catch (err: any) {
+          if (err.message === 'Operation cancelled by user') {
+            setError('Operation cancelled');
+            setStatus(MergeStatus.IDLE);
+            setProcessingProgress(null);
+            return;
+          }
+          throw err;
+        } finally {
+          abortControllerRef.current = null;
         }
       }
       else if (activeTab === 'unscramble-pdf') {
         if (!keyFile) {
           throw new Error("Please upload both the scrambled PDF and its JSON key file.");
         }
-        const file = files[0];
-        const bytes = await unscramblePdf(file.file, keyFile.file);
-        const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
-        setDownloadName(`${baseName}_unscrambled.pdf`);
-        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
+
+        // Create abort controller for cancellation
+        abortControllerRef.current = new AbortController();
+        setCancelRequested(false);
+
+        try {
+          const file = files[0];
+          const bytes = await unscramblePdf(
+            file.file,
+            keyFile.file,
+            (current, total) => {
+              setProcessingProgress({ current, total });
+            },
+            useGPU,
+            abortControllerRef.current.signal,
+            { ignoreHashCheck }
+          );
+          setProcessingProgress(null);
+          const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
+          setDownloadName(`${baseName}_unscrambled.pdf`);
+          setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
+        } catch (err: any) {
+          if (err.message === 'Operation cancelled by user') {
+            setError('Operation cancelled');
+            setStatus(MergeStatus.IDLE);
+            setProcessingProgress(null);
+            return;
+          }
+          throw err;
+        } finally {
+          abortControllerRef.current = null;
+        }
       }
       else if (activeTab === 'img-to-svg') {
         const results = await imagesToSvg(files.map(f => f.file));
@@ -673,10 +831,14 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
       }
 
       setStatus(MergeStatus.SUCCESS);
+      if (startTime) {
+        setCompletionTime(Date.now() - startTime);
+      }
     } catch (err) {
       console.error(err);
       setError("Conversion failed. Please try again with different settings.");
       setStatus(MergeStatus.ERROR);
+      setStartTime(null);
     }
   };
 
@@ -698,17 +860,23 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
     setSourceImageUrl(null);
     setSourceDimensions(null);
     setTargetDimensions(null);
+    setProcessingProgress(null);
+    setCancelRequested(false);
+    setStartTime(null);
+    setCompletionTime(null);
+    setKeyFile(null);
+    setIgnoreHashCheck(false);
+    setPdfHash(null);
+    setJsonHash(null);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
   };
 
   const switchTab = (tab: ConvertTab) => {
     setActiveTab(tab);
     reset();
-    if (tab === 'pdf-to-office') setFormat('doc');
-    else if (tab === 'pdf-to-img') setFormat('jpeg');
-    else if (tab === 'pdfa-archive') setFormat('pdfa');
-    else if (tab === 'text-extract') setFormat('txt');
-    else if (tab === 'svg-to-img') setFormat('png');
-    else if (tab === 'image-converter') setConvFormat('png');
   };
 
   return (
@@ -1005,7 +1173,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                               </div>
                             </div>
                             {files.length > 0 && (
-                              <button onClick={() => setFiles([])} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
+                              <button onClick={() => { setFiles([]); setPdfHash(null); }} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
                                 <Trash2 size={18} />
                               </button>
                             )}
@@ -1027,7 +1195,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                               </div>
                             </div>
                             {keyFile && (
-                              <button onClick={() => setKeyFile(null)} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
+                              <button onClick={() => { setKeyFile(null); setJsonHash(null); }} className="p-2 text-slate-400 hover:text-rose-500 transition-colors">
                                 <Trash2 size={18} />
                               </button>
                             )}
@@ -1053,15 +1221,15 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                           </div>
                         ))
                       )}
-                      {(activeTab === 'img-to-pdf' || activeTab === 'image-converter') && (
+                      {(activeTab === 'img-to-pdf' || activeTab === 'image-converter' || (activeTab === 'unscramble-pdf' && (files.length === 0 || !keyFile))) && (
                         <div className="relative cursor-pointer group">
                           <FileUploader
                             onFilesSelected={handleFilesSelected}
                             title=""
                             subtitle=""
-                            allowMultiple={true}
+                            allowMultiple={activeTab !== 'unscramble-pdf'}
                             mini={true}
-                            accept="image/*,application/pdf"
+                            accept={activeTab === 'unscramble-pdf' ? (files.length === 0 ? '.pdf' : '.json') : "image/*,application/pdf"}
                           />
                         </div>
                       )}
@@ -1704,9 +1872,15 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                               <div className="font-bold text-sm text-slate-800 dark:text-white">Flatten Pages</div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">Convert to static images</div>
                               {scrambleOptions.flattenPages && (
-                                <div className="flex items-center gap-1 mt-1 text-xs text-amber-600 dark:text-amber-400">
-                                  <AlertCircle size={12} />
-                                  <span className="font-semibold">Permanent - Not reversible</span>
+                                <div className="mt-1 space-y-1">
+                                  <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">Permanent - Not reversible</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">File size will increase 2-3x</span>
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -1734,9 +1908,15 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                               <div className="font-bold text-sm text-slate-800 dark:text-white">Grayscale</div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">Remove all colors (B&W)</div>
                               {scrambleOptions.grayscalePages && (
-                                <div className="flex items-center gap-1 mt-1 text-xs text-amber-600 dark:text-amber-400">
-                                  <AlertCircle size={12} />
-                                  <span className="font-semibold">Permanent - Not reversible</span>
+                                <div className="mt-1 space-y-1">
+                                  <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">Permanent - Not reversible</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">File size will increase 2-3x</span>
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -1787,13 +1967,19 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                             <div className="flex-1">
                               <div className="font-bold text-sm text-slate-800 dark:text-white">Mirror Pages</div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">Randomly flip horizontally</div>
+                              {scrambleOptions.mirrorPages && (
+                                <div className="flex items-center gap-1 mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                  <AlertCircle size={12} />
+                                  <span className="font-semibold">File size will increase 2-3x</span>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
                       </div>
 
                       {/* Generate Key File Option */}
-                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                         <div
                           onClick={() => setGenerateKeyFile(!generateKeyFile)}
                           className={`p-4 rounded-xl border-2 transition-all cursor-pointer ${generateKeyFile
@@ -1816,6 +2002,159 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                             </div>
                           </div>
                         </div>
+
+                        {/* GPU Acceleration Toggle */}
+                        <div
+                          onClick={() => status !== MergeStatus.PROCESSING && setUseGPU(!useGPU)}
+                          className={`p-4 rounded-xl border-2 transition-all ${status === MergeStatus.PROCESSING ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${useGPU
+                            ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                            }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${useGPU
+                              ? 'border-indigo-500 bg-indigo-500'
+                              : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                              {useGPU && (
+                                <CheckCircle2 size={14} className="text-white" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-bold text-sm text-slate-800 dark:text-white">Use GPU Acceleration</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {status === MergeStatus.PROCESSING
+                                  ? 'Cannot change during processing'
+                                  : 'Faster processing (disable if no GPU)'}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Unscramble PDF Options & Status */}
+                  {activeTab === 'unscramble-pdf' && files.length > 0 && status !== MergeStatus.SUCCESS && (
+                    <div className="space-y-6">
+                      {/* PDF Hash Display */}
+                      {pdfHash && (
+                        <div className="space-y-2">
+                          <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">PDF Verification Hash</label>
+                          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border-2 border-slate-100 dark:border-slate-800 flex items-center justify-between group">
+                            <div className="flex items-center gap-3 overflow-hidden">
+                              <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 flex items-center justify-center text-slate-400 shadow-sm border border-slate-100 dark:border-slate-700 shrink-0">
+                                <Key size={14} />
+                              </div>
+                              <div className="overflow-hidden">
+                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-tight mb-0.5 leading-none">SHA-256 Hash</div>
+                                <code className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 truncate block">
+                                  {pdfHash}
+                                </code>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(pdfHash);
+                              }}
+                              className="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600 transition-all border border-transparent hover:border-slate-200 dark:hover:border-slate-700 shadow-sm hover:shadow-md"
+                              title="Copy Hash"
+                            >
+                              <Copy size={16} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Key Match Status Indicator */}
+                      {pdfHash && jsonHash && (
+                        <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-500">
+                          <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Key Match Status</label>
+                          <div className={`p-4 rounded-2xl border-2 transition-all flex items-center gap-4 ${pdfHash === jsonHash
+                            ? 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800'
+                            : 'bg-rose-50/50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800'}`}>
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm ${pdfHash === jsonHash
+                              ? 'bg-emerald-500 text-white'
+                              : 'bg-rose-500 text-white'}`}>
+                              {pdfHash === jsonHash ? <ShieldCheck size={20} /> : <AlertCircle size={20} />}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className={`font-black text-sm mb-0.5 ${pdfHash === jsonHash ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                                {pdfHash === jsonHash ? 'Valid Key Pair' : 'Invalid Key Match'}
+                              </div>
+                              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                                {pdfHash === jsonHash
+                                  ? 'This JSON key matches the scrambled PDF and is safe to use.'
+                                  : 'Warning: This key does not appear to belong to this PDF file.'}
+                              </div>
+                            </div>
+                            {pdfHash === jsonHash && (
+                              <div className="px-2 py-1 rounded-md bg-emerald-500 text-[10px] font-black text-white uppercase tracking-wider shrink-0 shadow-sm">
+                                Verified
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Performance & Verification Options */}
+                      <div className="space-y-4">
+                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Verification & Performance</label>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {/* GPU Option */}
+                          <div
+                            onClick={() => status !== MergeStatus.PROCESSING && setUseGPU(!useGPU)}
+                            className={`p-4 rounded-xl border-2 transition-all ${status === MergeStatus.PROCESSING ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${useGPU
+                              ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/10'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                              }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${useGPU
+                                ? 'border-indigo-500 bg-indigo-500'
+                                : 'border-slate-300 dark:border-slate-600'
+                                }`}>
+                                {useGPU && <CheckCircle2 size={14} className="text-white" />}
+                              </div>
+                              <div className="flex-1">
+                                <div className="font-bold text-sm text-slate-800 dark:text-white">GPU Acceleration</div>
+                                <div className="text-[10px] text-slate-500 dark:text-slate-400">Faster with high-end PC</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Ignore Hash Check Option */}
+                          <div
+                            onClick={() => status !== MergeStatus.PROCESSING && setIgnoreHashCheck(!ignoreHashCheck)}
+                            className={`p-4 rounded-xl border-2 transition-all ${status === MergeStatus.PROCESSING ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${ignoreHashCheck
+                              ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-900/10'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-amber-300'
+                              }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${ignoreHashCheck
+                                ? 'border-amber-500 bg-amber-500'
+                                : 'border-slate-300 dark:border-slate-600'
+                                }`}>
+                                {ignoreHashCheck && <CheckCircle2 size={14} className="text-white" />}
+                              </div>
+                              <div className="flex-1">
+                                <div className="font-bold text-sm text-slate-800 dark:text-white">Ignore Hash Check</div>
+                                <div className="text-[10px] text-slate-500 dark:text-slate-400">Process even if key mismatch</div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {ignoreHashCheck && (
+                          <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/50 flex items-start gap-2 animate-in fade-in slide-in-from-top-1">
+                            <AlertCircle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                            <p className="text-[10px] font-bold text-amber-700 dark:text-amber-400 leading-tight">
+                              Warning: Ignoring hash check may result in a corrupted or incorrectly unscrambled file if the key is not for this specific PDF.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -2272,6 +2611,32 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                           </div>
                         )}
 
+                        {/* Completion Time Display */}
+                        {completionTime && (activeTab === 'scramble-pdf' || activeTab === 'unscramble-pdf') && (() => {
+                          const formatTime = (ms: number) => {
+                            const seconds = Math.floor(ms / 1000);
+                            const minutes = Math.floor(seconds / 60);
+                            const hours = Math.floor(minutes / 60);
+
+                            if (hours > 0) {
+                              return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+                            } else if (minutes > 0) {
+                              return `${minutes}m ${seconds % 60}s`;
+                            } else {
+                              return `${seconds}s`;
+                            }
+                          };
+
+                          return (
+                            <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 border-2 border-emerald-200 dark:border-emerald-800">
+                              <div className="flex items-center justify-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
+                                <CheckCircle2 size={20} />
+                                <span>Completed in {formatTime(completionTime)}</span>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
                         <div className="flex flex-col sm:flex-row gap-4 animate-in fade-in slide-in-from-bottom-2">
                           <a
                             href={downloadUrl!}
@@ -2308,7 +2673,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                         {status === MergeStatus.PROCESSING ? (
                           <>
                             <Loader2 size={24} className="animate-spin" />
-                            Processing...
+                            {processingProgress ? (
+                              <span>Processing page {processingProgress.current} of {processingProgress.total}...</span>
+                            ) : (
+                              <span>Processing...</span>
+                            )}
                           </>
                         ) : (
                           <>
@@ -2331,6 +2700,63 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
                         )}
                       </button>
                     )}
+
+                    {/* Progress Bar for Scramble/Unscramble Operations */}
+                    {processingProgress && status === MergeStatus.PROCESSING && (activeTab === 'scramble-pdf' || activeTab === 'unscramble-pdf') && (() => {
+                      const elapsed = startTime ? Date.now() - startTime : 0;
+                      const progress = processingProgress.current / processingProgress.total;
+                      const estimatedTotal = progress > 0 ? elapsed / progress : 0;
+                      const remaining = estimatedTotal - elapsed;
+
+                      const formatTime = (ms: number) => {
+                        const seconds = Math.floor(ms / 1000);
+                        const minutes = Math.floor(seconds / 60);
+                        const hours = Math.floor(minutes / 60);
+
+                        if (hours > 0) {
+                          return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+                        } else if (minutes > 0) {
+                          return `${minutes}m ${seconds % 60}s`;
+                        } else {
+                          return `${seconds}s`;
+                        }
+                      };
+
+                      return (
+                        <div className="mt-4 space-y-3">
+                          <div className="flex items-center justify-between text-sm font-bold text-slate-600 dark:text-slate-400">
+                            <span>Processing pages...</span>
+                            <span>{Math.round(progress * 100)}%</span>
+                          </div>
+                          <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-orange-500 to-amber-500 transition-all duration-300 ease-out rounded-full"
+                              style={{ width: `${progress * 100}%` }}
+                            />
+                          </div>
+                          {/* Timing Information */}
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-500">
+                            <span>⏱️ Elapsed: {formatTime(elapsed)}</span>
+                            {remaining > 0 && progress > 0.05 && (
+                              <span>⏳ Remaining: ~{formatTime(remaining)}</span>
+                            )}
+                          </div>
+                          {/* Cancel Button */}
+                          <button
+                            onClick={() => {
+                              if (abortControllerRef.current) {
+                                abortControllerRef.current.abort();
+                                setCancelRequested(true);
+                              }
+                            }}
+                            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border-2 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-all font-bold text-sm"
+                          >
+                            <X size={18} />
+                            Cancel Operation
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     {error && (
                       <div className="mt-6 p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center gap-3 border border-rose-100 font-bold text-sm italic">
