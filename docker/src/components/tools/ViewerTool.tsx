@@ -5105,39 +5105,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
 
 
-        {/* Global Floating Action: Finish Signing */}
-        {pendingSignatures.length > 0 && (
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-in slide-in-from-bottom-8 duration-500 z-[70]">
-            <div className="bg-slate-900 text-white px-8 py-4 rounded-3xl shadow-2xl border border-slate-700 flex items-center gap-6 backdrop-blur-xl">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center animate-bounce">
-                  <span className="text-xs font-black">{pendingSignatures.length}</span>
-                </div>
-                <div>
-                  <p className="text-sm font-black">{t(pendingSignatures.length === 1 ? 'Signature Placed' : 'Signatures Placed', { count: pendingSignatures.length })}</p>
-                  <p className="text-[10px] text-slate-400 uppercase font-black tracking-widest">{t('Ready to certify document')}</p>
-                </div>
-              </div>
-              <div className="h-8 w-[1px] bg-slate-700"></div>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setPendingSignatures([])}
-                  className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition-colors"
-                >
-                  {t('Clear All')}
-                </button>
-                <button
-                  onClick={burnSignature}
-                  className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2 group"
-                >
-                  {t('CERTIFY & DOWNLOAD')}
-                  <Download size={14} className="group-hover:translate-y-0.5 transition-transform" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Status Overlay */}
         {loading && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-white/40 dark:bg-black/40 backdrop-blur-[2px]">
