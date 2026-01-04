@@ -1571,6 +1571,19 @@ export interface WatermarkOptions {
   yOffset?: number; // Offset from calculated position (-100 to 100 percentage of height)
   includePages?: string; // e.g. "1, 3-5, 8"
   excludePages?: string; // e.g. "2, 6"
+  // Password protection options
+  passwordProtect?: boolean; // Enable password protection
+  userPassword?: string; // Password to open the PDF
+  ownerPassword?: string; // Password for full permissions
+  permissions?: {
+    printing?: 'highResolution' | 'lowResolution' | false;
+    modifying?: boolean;
+    copying?: boolean;
+    annotating?: boolean;
+    fillingForms?: boolean;
+    contentAccessibility?: boolean;
+    documentAssembly?: boolean;
+  };
 }
 
 /**
@@ -1905,8 +1918,29 @@ export const watermarkPdf = async (
   }
 
   // Apply permissions if requested
-  if (removePermissions) {
-    // Generate a secure random owner password
+  if (options.passwordProtect) {
+    // Use custom password protection settings
+    const userPwd = options.userPassword || '';
+    const ownerPwd = options.ownerPassword || Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+
+    const perms = options.permissions || {};
+
+    pdfDoc.encrypt({
+      userPassword: userPwd,
+      ownerPassword: ownerPwd,
+      permissions: {
+        printing: perms.printing !== undefined ? perms.printing : 'lowResolution',
+        modifying: perms.modifying !== undefined ? perms.modifying : false,
+        copying: perms.copying !== undefined ? perms.copying : false,
+        annotating: perms.annotating !== undefined ? perms.annotating : false,
+        fillingForms: perms.fillingForms !== undefined ? perms.fillingForms : false,
+        contentAccessibility: perms.contentAccessibility !== undefined ? perms.contentAccessibility : true,
+        documentAssembly: perms.documentAssembly !== undefined ? perms.documentAssembly : false,
+      }
+    });
+  } else if (removePermissions) {
+    // Legacy behavior: Generate a secure random owner password
     const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
       .map(b => b.toString(16).padStart(2, '0')).join('');
 
