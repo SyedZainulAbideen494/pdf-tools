@@ -970,9 +970,16 @@ const generateScrambleHash = async (pdfBytes: Uint8Array): Promise<string> => {
 
   // Fallback to node-forge (Works in all contexts, including HTTP/IP)
   const md = forge.md.sha256.create();
+
   // Convert Uint8Array to binary string format that forge expects
-  // Use createBuffer with the underlying ArrayBuffer, then convert to bytes
-  const binaryString = forge.util.createBuffer(pdfBytes.buffer).getBytes();
+  // Process in chunks to avoid "Maximum call stack size exceeded"
+  let binaryString = '';
+  const chunkSize = 32768; // 32KB chunks
+  for (let i = 0; i < pdfBytes.length; i += chunkSize) {
+    const chunk = pdfBytes.subarray(i, Math.min(i + chunkSize, pdfBytes.length));
+    binaryString += String.fromCharCode.apply(null, Array.from(chunk));
+  }
+
   md.update(binaryString);
   return md.digest().toHex();
 };
@@ -1273,11 +1280,21 @@ export const unscramblePdf = async (
         ? transformation.renderRotation
         : normalizeRotation(transformation.originalRotation + transformation.rotationDelta);
 
-      // Calculate inverse rotation: to undo rotation R, we need to rotate by (360 - R) or equivalently (-R mod 360)
-      // For R=0: inverse=0, R=90: inverse=270, R=180: inverse=180, R=270: inverse=90
-      const inverseRotation = actualRenderRotation === 0 ? 0 : 360 - actualRenderRotation;
+      // Calculate inverse rotation:
+      // If NOT mirrored: Inverse is (360 - R)
+      // If MIRRORED: The transformation (M * R) is its own inverse! So we use R directly.
+      // Proof: (M * R)^2 = I for R in {0, 90, 180, 270}
+      let finalRenderRotation = 0;
 
-      const viewport = page.getViewport({ scale, rotation: inverseRotation });
+      if (transformation.mirrored) {
+        // Identity for mirrored is self-inverse
+        finalRenderRotation = actualRenderRotation;
+      } else {
+        // Standard inverse for non-mirrored
+        finalRenderRotation = actualRenderRotation === 0 ? 0 : 360 - actualRenderRotation;
+      }
+
+      const viewport = page.getViewport({ scale, rotation: finalRenderRotation });
 
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width);
