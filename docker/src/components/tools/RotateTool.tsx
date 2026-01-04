@@ -79,6 +79,17 @@ interface PageItem {
   userLocked?: boolean; // Flag to prevent OCR from overwriting user's manual changes
 }
 
+// Tesseract OSD (Orientation and Script Detection) data structure
+// These properties exist at runtime but aren't in the official TypeScript definitions
+interface TesseractOSDData {
+  text: string;
+  confidence: number;
+  orientation?: number; // Detected rotation angle (0, 90, 180, 270)
+  orientation_conf?: number; // Confidence score for orientation detection
+  script?: string;
+  script_conf?: number;
+}
+
 interface RotatePageProps {
   page: PageItem;
   isSelected: boolean;
@@ -521,120 +532,241 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ file, pageIndex, totalPages
     setOcrRunning(true);
 
     try {
-      // Initialize worker with quiet logger and specific parameters
+      // MAGIC FIX 1: Use ULTRA-HIGH quality for better detection
+      const ultraQuality = Math.max(3.0, ocrSettings.quality); // Minimum 3x
+
+      // STRATEGY 1: Try Tesseract OSD (Orientation and Script Detection) first
+      // This directly detects the rotation angle without testing all orientations
       const worker = await createWorker('eng', 1, {
         logger: () => { } // Quiet logger
       });
 
-      // Set explicit DPI to stop "Estimating resolution" noise and improve consistency
-      await worker.setParameters({
-        user_defined_dpi: (72 * ocrSettings.quality).toString(),
-        tessedit_pageseg_mode: '1' as any, // PASS 1: Automatic segmentation with OSD (Orientation and Script Detection)
-        tessedit_char_whitelist: '',
-      });
+      // CRITICAL FIX: Render the PDF with the CURRENT rotation applied
+      // This ensures OCR evaluates what the user currently sees, not the original orientation
+      const baseCanvas = document.createElement('canvas');
+      const baseCtx = baseCanvas.getContext('2d');
+      const view = pdfPage.getViewport({ scale: ultraQuality });
+      baseCanvas.width = view.width;
+      baseCanvas.height = view.height;
 
-      // Use the high-res canvas if possible or render a temporary one
-      const tempCanvas = document.createElement('canvas');
-      const tempCtx = tempCanvas.getContext('2d');
-      const view = pdfPage.getViewport({ scale: ocrSettings.quality }); // Use quality setting
-      tempCanvas.width = view.width;
-      tempCanvas.height = view.height;
-
-      if (tempCtx) {
-        // CRITICAL: Fill white background to prevent OCR artifacts on transparent PDFs
-        tempCtx.fillStyle = 'white';
-        tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-
+      if (baseCtx) {
+        baseCtx.fillStyle = 'white';
+        baseCtx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
         await pdfPage.render({
-          canvasContext: tempCtx,
+          canvasContext: baseCtx,
           viewport: view,
           background: 'transparent'
         }).promise;
       }
 
-      const tests = [
-        { rotation: 0, mirrored: false, mirroredV: false },
-        { rotation: 90, mirrored: false, mirroredV: false },
-        { rotation: 180, mirrored: false, mirroredV: false },
-        { rotation: 270, mirrored: false, mirroredV: false },
-        { rotation: 0, mirrored: true, mirroredV: false },
-        { rotation: 90, mirrored: true, mirroredV: false },
-        { rotation: 180, mirrored: true, mirroredV: false },
-        { rotation: 270, mirrored: true, mirroredV: false },
-      ];
+      // Now apply the current UI rotation to create what the user sees
+      const tempCanvas = document.createElement('canvas');
+      const tempCtx = tempCanvas.getContext('2d');
+      if (!tempCtx) throw new Error("Canvas context failed");
 
-      let bestResult = { rotation: rotation, mirrored: mirrored, mirroredV: mirroredV, confidence: 0, textLength: 0 };
-      let currentUIConfidence = 0;
-      let currentUITextLength = 0;
-      let currentUIResultFound = false;
+      // Adjust canvas size based on current rotation
+      if (rotation === 90 || rotation === 270) {
+        tempCanvas.width = baseCanvas.height;
+        tempCanvas.height = baseCanvas.width;
+      } else {
+        tempCanvas.width = baseCanvas.width;
+        tempCanvas.height = baseCanvas.height;
+      }
 
-      // Run OCR on all test orientations to find the absolute best one
-      // We don't "Check current orientation first" separately anymore to avoid logic errors
-      for (const test of tests) {
-        const testCanvas = document.createElement('canvas');
-        const testCtx = testCanvas.getContext('2d');
-        if (!testCtx) continue;
+      // Apply current rotation and mirroring
+      tempCtx.fillStyle = 'white';
+      tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+      tempCtx.save();
+      tempCtx.translate(tempCanvas.width / 2, tempCanvas.height / 2);
+      tempCtx.rotate((rotation * Math.PI) / 180);
+      tempCtx.scale(mirrored ? -1 : 1, mirroredV ? -1 : 1);
+      tempCtx.drawImage(baseCanvas, -baseCanvas.width / 2, -baseCanvas.height / 2);
+      tempCtx.restore();
 
-        if (test.rotation === 90 || test.rotation === 270) {
-          testCanvas.width = tempCanvas.height;
-          testCanvas.height = tempCanvas.width;
-        } else {
-          testCanvas.width = tempCanvas.width;
-          testCanvas.height = tempCanvas.height;
-        }
+      console.log(`Current UI state: ${rotation}° rotation, mirrored: ${mirrored}, mirroredV: ${mirroredV}`);
 
-        testCtx.fillStyle = 'white';
-        testCtx.fillRect(0, 0, testCanvas.width, testCanvas.height);
-        testCtx.save();
-        testCtx.translate(testCanvas.width / 2, testCanvas.height / 2);
-        testCtx.rotate((test.rotation * Math.PI) / 180);
-        testCtx.scale(test.mirrored ? -1 : 1, test.mirroredV ? -1 : 1);
-        testCtx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
-        testCtx.restore();
+      // MAGIC FIX 2: Use ULTRA preprocessing for better text detection
+      applySmartHybridPreprocessing(tempCanvas, 'ultra');
 
-        // DEEP CLEAN: Pre-process each test canvas to maximize OCR confidence deltas
-        applySmartHybridPreprocessing(testCanvas, 'aggressive');
+      let detectedRotation: number | null = null;
+      let detectedMirrored = mirrored;
+      let detectedMirroredV = mirroredV;
+      let osdConfidence = 0;
 
-        const { data } = await worker.recognize(testCanvas);
-        const textLen = data.text.trim().length;
-        const confidence = data.confidence || 0;
+      try {
+        // Try OSD mode first (Page Segmentation Mode 0)
+        // This tests the CURRENT rotated view to see if it needs further rotation
+        await worker.setParameters({
+          user_defined_dpi: (72 * ultraQuality).toString(),
+          tessedit_pageseg_mode: '0' as any, // OSD only
+        });
 
-        // If this test matches the current UI state, update our baseline tracking
-        if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) {
-          currentUIConfidence = confidence;
-          currentUITextLength = textLen;
-          currentUIResultFound = true;
-        }
+        const { data: osdData } = await worker.recognize(tempCanvas);
+        // Cast to our custom interface since Tesseract's types are incomplete
+        const osdResult = osdData as unknown as TesseractOSDData;
 
-        // HEURISTIC: Combination of confidence and text density
-        // For sideways text (90/270), we are more sensitive (1.1x instead of 1.3x)
-        const isSignificantlyBetter = (confidence > bestResult.confidence + 5) || (textLen > bestResult.textLength * 1.1 && confidence > 30);
+        // Tesseract OSD returns orientation in degrees (0, 90, 180, 270)
+        // 0 = correct orientation, 90/180/270 = needs that much clockwise rotation to fix
+        if (osdResult.orientation_conf && osdResult.orientation_conf > 1.5) {
+          const osdRotation = osdResult.orientation || 0;
+          osdConfidence = osdResult.orientation_conf;
 
-        if (confidence >= 20) { // Lower floor to catch extremely illegible sideways text
-          if (isSignificantlyBetter || bestResult.confidence === 0) {
-            bestResult = { ...test, confidence: confidence, textLength: textLen };
+          console.log(`OSD Detection on current view (${rotation}°): needs ${osdRotation}° additional rotation (confidence: ${osdConfidence.toFixed(2)})`);
+
+          if (osdRotation === 0) {
+            // Current orientation is correct!
+            console.log(`✓ OSD confirms current ${rotation}° orientation is correct`);
+            detectedRotation = rotation;
+          } else {
+            // Need to apply additional rotation
+            detectedRotation = (rotation + osdRotation) % 360;
+            console.log(`→ Suggested rotation: ${detectedRotation}°`);
           }
+        } else {
+          console.log(`OSD confidence too low (${osdResult.orientation_conf?.toFixed(2) || 'N/A'}), will use fallback`);
+        }
+      } catch (osdError) {
+        console.warn("OSD detection failed, falling back to multi-orientation test:", osdError);
+      }
+
+      // STRATEGY 2: If OSD failed or has low confidence, test all orientations
+      if (detectedRotation === null || osdConfidence < 2.0) {
+        console.log("Using fallback: testing all orientations from base PDF...");
+
+        await worker.setParameters({
+          user_defined_dpi: (72 * ultraQuality).toString(),
+          tessedit_pageseg_mode: '1' as any, // Automatic with OSD
+          tessedit_char_whitelist: '',
+        });
+
+        const tests = [
+          { rotation: 0, mirrored: false, mirroredV: false },
+          { rotation: 90, mirrored: false, mirroredV: false },
+          { rotation: 180, mirrored: false, mirroredV: false },
+          { rotation: 270, mirrored: false, mirroredV: false },
+          { rotation: 0, mirrored: true, mirroredV: false },
+          { rotation: 90, mirrored: true, mirroredV: false },
+          { rotation: 180, mirrored: true, mirroredV: false },
+          { rotation: 270, mirrored: true, mirroredV: false },
+        ];
+
+        let bestResult = { rotation: 0, mirrored: false, mirroredV: false, confidence: 0, textLength: 0, wordCount: 0 };
+        let currentUIConfidence = 0;
+        let currentUITextLength = 0;
+        let currentUIWordCount = 0;
+
+        // Test all orientations from the BASE PDF (not the already-rotated canvas)
+        for (const test of tests) {
+          const testCanvas = document.createElement('canvas');
+          const testCtx = testCanvas.getContext('2d');
+          if (!testCtx) continue;
+
+          // Size based on test rotation
+          if (test.rotation === 90 || test.rotation === 270) {
+            testCanvas.width = baseCanvas.height;
+            testCanvas.height = baseCanvas.width;
+          } else {
+            testCanvas.width = baseCanvas.width;
+            testCanvas.height = baseCanvas.height;
+          }
+
+          testCtx.fillStyle = 'white';
+          testCtx.fillRect(0, 0, testCanvas.width, testCanvas.height);
+          testCtx.save();
+          testCtx.translate(testCanvas.width / 2, testCanvas.height / 2);
+          testCtx.rotate((test.rotation * Math.PI) / 180);
+          testCtx.scale(test.mirrored ? -1 : 1, test.mirroredV ? -1 : 1);
+          testCtx.drawImage(baseCanvas, -baseCanvas.width / 2, -baseCanvas.height / 2);
+          testCtx.restore();
+
+          // MAGIC FIX 3: Apply ULTRA preprocessing to each test
+          applySmartHybridPreprocessing(testCanvas, 'ultra');
+
+          const { data } = await worker.recognize(testCanvas);
+          const textLen = data.text.trim().length;
+          const confidence = data.confidence || 0;
+
+          // MAGIC FIX 4: Count actual words (not just characters)
+          const words = data.text.trim().split(/\s+/).filter(w => w.length > 2);
+          const wordCount = words.length;
+
+          console.log(`Test ${test.rotation}° (mirrored: ${test.mirrored}): confidence=${confidence.toFixed(1)}, textLen=${textLen}, words=${wordCount}`);
+
+          // Track current UI state - this test matches what user currently sees
+          if (test.rotation === rotation && test.mirrored === mirrored && test.mirroredV === mirroredV) {
+            currentUIConfidence = confidence;
+            currentUITextLength = textLen;
+            currentUIWordCount = wordCount;
+            console.log(`  ↑ This is the CURRENT UI state`);
+          }
+
+          // MAGIC FIX 5: HEAVILY penalize 90/270 degree orientations
+          // Sideways text should have MUCH lower scores
+          let rotationPenalty = 1.0;
+          if (test.rotation === 90 || test.rotation === 270) {
+            rotationPenalty = 0.5; // 50% penalty for sideways text
+            console.log(`  ⚠ Applying 50% penalty for sideways orientation`);
+          }
+
+          // MAGIC FIX 6: Improved scoring that prioritizes word count over raw text length
+          // Formula: (confidence × 0.4) + (wordCount × 0.4) + (textLength × 0.2)
+          const score = ((confidence * 0.4) + (wordCount * 0.4) + (textLen * 0.2)) * rotationPenalty;
+          const bestScore = (bestResult.confidence * 0.4) + (bestResult.wordCount * 0.4) + (bestResult.textLength * 0.2);
+
+          console.log(`  Score: ${score.toFixed(2)} (best so far: ${bestScore.toFixed(2)})`);
+
+          if (score > bestScore && confidence >= 15) { // Lower threshold to catch poor scans
+            bestResult = { ...test, confidence: confidence, textLength: textLen, wordCount: wordCount };
+            console.log(`  ✓ New best result!`);
+          }
+        }
+
+        console.log(`\n=== FINAL RESULTS ===`);
+        console.log(`Best result: ${bestResult.rotation}° (confidence: ${bestResult.confidence.toFixed(1)}, words: ${bestResult.wordCount}, textLen: ${bestResult.textLength})`);
+        console.log(`Current state: ${rotation}° (confidence: ${currentUIConfidence.toFixed(1)}, words: ${currentUIWordCount}, textLen: ${currentUITextLength})`);
+
+        // MAGIC FIX 7: Much more aggressive "better than current" detection
+        const rotationChanged = bestResult.rotation !== rotation || bestResult.mirrored !== mirrored || bestResult.mirroredV !== mirroredV;
+
+        // If current is 90/270 and best is 0/180, apply it even with small improvement
+        const currentIsSideways = (rotation === 90 || rotation === 270);
+        const bestIsNormal = (bestResult.rotation === 0 || bestResult.rotation === 180);
+
+        const isActuallyBetter =
+          (currentIsSideways && bestIsNormal && bestResult.confidence > 20) || // Force fix sideways
+          (bestResult.confidence > currentUIConfidence + 2) ||
+          (bestResult.wordCount > currentUIWordCount * 1.1 && bestResult.confidence > 25);
+
+        console.log(`Rotation changed: ${rotationChanged}, Actually better: ${isActuallyBetter}`);
+        console.log(`Current sideways: ${currentIsSideways}, Best normal: ${bestIsNormal}`);
+
+        if (rotationChanged && isActuallyBetter) {
+          console.log(`✓ Applying better orientation: ${bestResult.rotation}°`);
+          setRotation(bestResult.rotation);
+          setMirrored(bestResult.mirrored);
+          setMirroredV(bestResult.mirroredV);
+        } else {
+          console.log(`✗ Current orientation is already best`);
+          alert(t("rotate_tool.page_already_correct"));
+        }
+      } else {
+        // OSD was successful - apply the detected rotation
+        if (detectedRotation !== rotation || detectedMirrored !== mirrored || detectedMirroredV !== mirroredV) {
+          console.log(`✓ Applying OSD-detected orientation: ${detectedRotation}°`);
+          setRotation(detectedRotation);
+          setMirrored(detectedMirrored);
+          setMirroredV(detectedMirroredV);
+        } else {
+          console.log(`✓ OSD confirms current orientation is correct`);
+          alert(t("rotate_tool.page_already_correct"));
         }
       }
 
       await worker.terminate();
 
-      // Final Check: Is the best found DIFFERENT and actually better than current?
-      const rotationChanged = bestResult.rotation !== rotation || bestResult.mirrored !== mirrored || bestResult.mirroredV !== mirroredV;
-
-      // We are much more sensitive to 90/270 degree improvements now
-      const isActuallyBetter = (bestResult.confidence > currentUIConfidence + 2) ||
-        (bestResult.textLength > currentUITextLength * 1.1 && bestResult.confidence > 40);
-
-      if (rotationChanged && isActuallyBetter) {
-        setRotation(bestResult.rotation);
-        setMirrored(bestResult.mirrored);
-        setMirroredV(bestResult.mirroredV);
-      } else {
-        alert(t("rotate_tool.page_already_correct"));
-      }
     } catch (err) {
       console.error("OCR Page Error:", err);
+      alert("OCR detection failed. Please try rotating manually or adjusting OCR quality settings.");
     } finally {
       setOcrRunning(false);
     }
@@ -1456,6 +1588,9 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
     setOcrEstimatedTime('Calculating...');
 
     try {
+      // MAGIC FIX 1: Use ULTRA-HIGH quality for better detection
+      const ultraQuality = Math.max(3.0, ocrQuality); // Minimum 3x
+
       // Initialize worker with quiet logger and specific parameters
       const worker = await createWorker('eng', 1, {
         logger: () => { } // Quiet logger
@@ -1463,7 +1598,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
 
       // Set explicit DPI to stop "Estimating resolution" noise and improve consistency
       await worker.setParameters({
-        user_defined_dpi: (72 * ocrQuality).toString(),
+        user_defined_dpi: (72 * ultraQuality).toString(),
         tessedit_pageseg_mode: '1' as any, // PASS 1: Automatic segmentation with OSD (Orientation and Script Detection)
       });
 
@@ -1503,11 +1638,11 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
         }
 
         try {
-          // Render page at high resolution
+          // Render page at ULTRA-HIGH resolution
           const pdfPage = await pdf.getPage(page.originalIndex + 1);
           const tempCanvas = document.createElement('canvas');
           const tempCtx = tempCanvas.getContext('2d');
-          const view = pdfPage.getViewport({ scale: ocrQuality });
+          const view = pdfPage.getViewport({ scale: ultraQuality });
           tempCanvas.width = view.width;
           tempCanvas.height = view.height;
 
@@ -1540,11 +1675,12 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             mirrored: page.mirrored,
             mirroredV: page.mirroredV,
             confidence: 0,
-            textLength: 0
+            textLength: 0,
+            wordCount: 0
           };
           let currentUIConfidence = 0;
           let currentUITextLength = 0;
-          let currentUIResultFound = false;
+          let currentUIWordCount = 0;
           let currentConfidence = 0;
 
           for (const test of tests) {
@@ -1569,50 +1705,63 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             ctx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
             ctx.restore();
 
-            // DEEP CLEAN: Enhance each orientation for the batch engine
-            applySmartHybridPreprocessing(canvas, 'aggressive');
+            // MAGIC FIX 2 & 3: Apply ULTRA preprocessing to each test
+            applySmartHybridPreprocessing(canvas, 'ultra');
 
             const { data } = await worker.recognize(canvas);
             const textLen = data.text.trim().length;
             const confidence = data.confidence || 0;
 
+            // MAGIC FIX 4: Count actual words (not just characters)
+            const words = data.text.trim().split(/\s+/).filter(w => w.length > 2);
+            const wordCount = words.length;
+
             // Baseline: Store current orientation's performance
             if (test.rotation === page.rotation && test.mirrored === page.mirrored && test.mirroredV === page.mirroredV) {
               currentUIConfidence = confidence;
               currentUITextLength = textLen;
+              currentUIWordCount = wordCount;
               currentConfidence = confidence;
-              currentUIResultFound = true;
             }
 
-            // HEURISTIC: Combination of confidence and text density
-            const isSignificantlyBetter = (confidence > bestConfig.confidence + 5) || (textLen > bestConfig.textLength * 1.1 && confidence > 30);
+            // MAGIC FIX 5: HEAVILY penalize 90/270 degree orientations
+            let rotationPenalty = 1.0;
+            if (test.rotation === 90 || test.rotation === 270) {
+              rotationPenalty = 0.5; // 50% penalty for sideways text
+            }
 
-            if (confidence >= 20) {
-              if (isSignificantlyBetter || bestConfig.confidence === 0) {
-                bestConfig = {
-                  rotation: test.rotation,
-                  mirrored: test.mirrored,
-                  mirroredV: test.mirroredV,
-                  confidence: confidence,
-                  textLength: textLen
-                };
-              }
+            // MAGIC FIX 6: Improved scoring that prioritizes word count over raw text length
+            const score = ((confidence * 0.4) + (wordCount * 0.4) + (textLen * 0.2)) * rotationPenalty;
+            const bestScore = (bestConfig.confidence * 0.4) + (bestConfig.wordCount * 0.4) + (bestConfig.textLength * 0.2);
+
+            if (score > bestScore && confidence >= 15) {
+              bestConfig = {
+                rotation: test.rotation,
+                mirrored: test.mirrored,
+                mirroredV: test.mirroredV,
+                confidence: confidence,
+                textLength: textLen,
+                wordCount: wordCount
+              };
             }
           }
 
-          // Decide if correction is warranted
-          const confidenceImprovement = bestConfig.confidence - currentUIConfidence;
-          const textImprovement = bestConfig.textLength - currentUITextLength;
-
+          // MAGIC FIX 7: Much more aggressive "better than current" detection
           const rotationChanged = bestConfig.rotation !== page.rotation || bestConfig.mirrored !== page.mirrored || bestConfig.mirroredV !== page.mirroredV;
 
-          // Special sensitivity for 90/180/270 degree checks
-          const isActuallyBetter = (confidenceImprovement > 2) ||
-            (textImprovement > 10 && bestConfig.confidence > 40) ||
-            (currentUITextLength <= 10 && bestConfig.textLength > 25);
+          // If current is 90/270 and best is 0/180, apply it even with small improvement
+          const currentIsSideways = (page.rotation === 90 || page.rotation === 270);
+          const bestIsNormal = (bestConfig.rotation === 0 || bestConfig.rotation === 180);
+
+          const isActuallyBetter =
+            (currentIsSideways && bestIsNormal && bestConfig.confidence > 20) || // Force fix sideways
+            (bestConfig.confidence > currentUIConfidence + 2) ||
+            (bestConfig.wordCount > currentUIWordCount * 1.1 && bestConfig.confidence > 25);
 
           if (rotationChanged && isActuallyBetter) {
             changesNeeded++;
+            console.log(`Page ${page.originalIndex + 1}: ${page.rotation}° → ${bestConfig.rotation}° (confidence: ${currentUIConfidence.toFixed(1)} → ${bestConfig.confidence.toFixed(1)}, words: ${currentUIWordCount} → ${bestConfig.wordCount})`);
+
             // Update page in real-time as soon as OCR completes for that page
             setPages(prevPages => prevPages.map(p => {
               if (p.id === page.id && !p.userLocked) { // Don't update if user has locked this page
