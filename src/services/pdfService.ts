@@ -1227,7 +1227,8 @@ export const unscramblePdf = async (
   keyFile: File,
   onProgress?: (current: number, total: number) => void,
   useGPU: boolean = true,
-  abortSignal?: AbortSignal
+  abortSignal?: AbortSignal,
+  options: { ignoreHashCheck?: boolean } = {}
 ): Promise<Uint8Array> => {
   // Validate that both files are provided
   if (!scrambledPdf || !keyFile) {
@@ -1249,7 +1250,7 @@ export const unscramblePdf = async (
 
   // Verify the PDF matches the key file
   const currentHash = await generateScrambleHash(scrambledBytes);
-  if (currentHash !== metadata.verificationHash) {
+  if (!options.ignoreHashCheck && currentHash !== metadata.verificationHash) {
     throw new Error("The JSON key file does not match this PDF. Please ensure you're using the correct key file for this scrambled PDF.");
   }
 
