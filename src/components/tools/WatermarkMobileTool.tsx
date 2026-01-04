@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus, ToolType } from '../../types';
-import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Type, RefreshCw, Layout, Eye, ChevronRight, ChevronLeft, Settings2, Palette, Image as ImageIcon, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -21,6 +21,9 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
     const [error, setError] = useState<string | null>(null);
     const [loadingFile, setLoadingFile] = useState(false);
     const [totalPages, setTotalPages] = useState<number>(0);
+    const [currentPreviewPage, setCurrentPreviewPage] = useState<number>(1);
+    const [pagePreviewUrl, setPagePreviewUrl] = useState<string | null>(null);
+    const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
 
     // Configuration
     const [text, setText] = useState('CONFIDENTIAL');
@@ -101,6 +104,54 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
         }
     };
 
+    // Real-time preview effect for mobile
+    useEffect(() => {
+        let isMounted = true;
+        const generatePreview = async () => {
+            if (!file || (style !== 'image' && !text) || (style === 'image' && !watermarkImage)) {
+                setPagePreviewUrl(null);
+                return;
+            }
+
+            setIsPreviewLoading(true);
+            try {
+                let imageBytes: Uint8Array | undefined;
+                if (style === 'image' && watermarkImage) {
+                    imageBytes = new Uint8Array(await watermarkImage.arrayBuffer());
+                }
+
+                const options: WatermarkOptions = {
+                    text: text.toUpperCase(),
+                    position,
+                    colorHex: color,
+                    opacity,
+                    style,
+                    rotation: position === 'center' ? 45 : 0,
+                    imageBytes,
+                    xOffset,
+                    yOffset
+                };
+
+                const previewUrl = await generateWatermarkPreview(file.file, options, currentPreviewPage);
+                if (isMounted) {
+                    setPagePreviewUrl(previewUrl);
+                }
+            } catch (err) {
+                console.error("Preview generation failed:", err);
+            } finally {
+                if (isMounted) {
+                    setIsPreviewLoading(false);
+                }
+            }
+        };
+
+        const timeoutId = setTimeout(generatePreview, 500);
+        return () => {
+            isMounted = false;
+            clearTimeout(timeoutId);
+        };
+    }, [file, text, position, color, opacity, style, watermarkImage, xOffset, yOffset, currentPreviewPage]);
+
     const handleProcess = async () => {
         if (!file) return;
         if (style !== 'image' && !text) return;
@@ -156,11 +207,11 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
             URL.revokeObjectURL(watermarkImageUrl);
             setWatermarkImageUrl(null);
         }
-        setXOffset(0);
-        setYOffset(0);
         setIncludePages('');
         setExcludePages('');
         setTotalPages(0);
+        setPagePreviewUrl(null);
+        setCurrentPreviewPage(1);
     };
 
     if (!file) {
@@ -248,6 +299,53 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
                     <>
                         {/* Configuration Card */}
                         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-6">
+                            {/* Visual Preview */}
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                        <Eye size={12} /> {t("Live Preview")}
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-bold text-slate-400">{currentPreviewPage} / {totalPages || 1}</span>
+                                        <div className="flex gap-1">
+                                            <button
+                                                onClick={() => setCurrentPreviewPage(prev => Math.max(1, prev - 1))}
+                                                disabled={currentPreviewPage <= 1 || isPreviewLoading}
+                                                className="p-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-400 disabled:opacity-30"
+                                            >
+                                                <ChevronLeft size={14} />
+                                            </button>
+                                            <button
+                                                onClick={() => setCurrentPreviewPage(prev => Math.min(totalPages || 1, prev + 1))}
+                                                disabled={currentPreviewPage >= (totalPages || 1) || isPreviewLoading}
+                                                className="p-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-400 disabled:opacity-30"
+                                            >
+                                                <ChevronRight size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="relative aspect-[4/3] bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-2">
+                                    {pagePreviewUrl ? (
+                                        <div className="relative w-full h-full flex items-center justify-center animate-in fade-in duration-300">
+                                            <img src={pagePreviewUrl} alt="Preview" className="max-w-full max-h-full object-contain shadow-lg" />
+                                            {isPreviewLoading && (
+                                                <div className="absolute inset-0 bg-white/40 dark:bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center">
+                                                    <Loader2 className="animate-spin text-indigo-500" size={24} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="text-[10px] font-bold text-slate-300 text-center px-4">
+                                            {t("Select configuration to see preview")}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="h-px bg-slate-100 dark:bg-slate-700" />
+
                             {/* Text Input */}
                             <div className="space-y-2">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">

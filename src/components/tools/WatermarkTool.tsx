@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
@@ -68,6 +68,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
   const [watermarkImageUrl, setWatermarkImageUrl] = useState<string | null>(null);
   const [pagePreviewUrl, setPagePreviewUrl] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
+  const [currentPreviewPage, setCurrentPreviewPage] = useState<number>(1);
 
   const presets = [
     { label: 'CONFIDENTIAL', color: '#94a3b8', icon: Eye },
@@ -114,14 +115,14 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
           opacity,
           style,
           fontSize: fontSize > 0 ? fontSize : undefined,
-          rotation: rotation,
+          rotation,
           fontFamily,
           imageBytes,
           xOffset,
           yOffset
         };
 
-        const previewUrl = await generateWatermarkPreview(files[0].file, options);
+        const previewUrl = await generateWatermarkPreview(files[0].file, options, currentPreviewPage);
         if (isMounted) {
           setPagePreviewUrl(previewUrl);
         }
@@ -139,7 +140,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
       isMounted = false;
       clearTimeout(timeoutId);
     };
-  }, [files, text, position, color, opacity, style, fontSize, rotation, fontFamily, watermarkImage, xOffset, yOffset]);
+  }, [files, text, position, color, opacity, style, fontSize, rotation, fontFamily, watermarkImage, xOffset, yOffset, currentPreviewPage]);
 
   const styleOptions = [
     { value: 'text' as WatermarkStyle, label: t('Text'), icon: Type, desc: t('Simple text overlay') },
@@ -330,6 +331,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
     setMetaProducer('');
     setWatermarkImage(null);
     setPagePreviewUrl(null);
+    setCurrentPreviewPage(1);
     setXOffset(0);
     setYOffset(0);
     setIncludePages('');
@@ -587,6 +589,29 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
                 <Eye size={16} className="text-indigo-500" />
                 {t("Live Preview")}
               </h3>
+
+              <div className="flex items-center justify-between mb-4 px-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></div>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t("Page")} {currentPreviewPage} / {totalPages || 1}</span>
+                </div>
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={() => setCurrentPreviewPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPreviewPage <= 1 || isPreviewLoading}
+                    className="p-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-400 hover:text-indigo-600 hover:border-indigo-100 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    onClick={() => setCurrentPreviewPage(prev => Math.min(totalPages || 1, prev + 1))}
+                    disabled={currentPreviewPage >= (totalPages || 1) || isPreviewLoading}
+                    className="p-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-400 hover:text-indigo-600 hover:border-indigo-100 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
 
               <div className="relative w-full aspect-[4/3] bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-6 shadow-inner">
                 {pagePreviewUrl ? (

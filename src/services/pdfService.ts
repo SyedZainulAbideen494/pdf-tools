@@ -1940,19 +1940,25 @@ export const watermarkPdf = async (
 
 export const generateWatermarkPreview = async (
   file: File,
-  options: WatermarkOptions
+  options: WatermarkOptions,
+  pageNumber: number = 1
 ): Promise<string> => {
-  // Only process the first page for preview
+  // Load the PDF
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const totalPagesInDoc = pdfDoc.getPageCount();
 
-  // Keep only the first page to speed up saving
-  const totalPages = pdfDoc.getPageCount();
-  if (totalPages > 1) {
-    for (let i = totalPages - 1; i > 0; i--) {
-      pdfDoc.removePage(i);
-    }
+  // Ensure pageNumber is within range
+  const targetIndex = Math.max(0, Math.min(pageNumber - 1, totalPagesInDoc - 1));
+
+  // Remove all other pages to speed up saving
+  const indicesToRemove = [];
+  for (let i = 0; i < totalPagesInDoc; i++) {
+    if (i !== targetIndex) indicesToRemove.push(i);
   }
+
+  // Sort in descending order to remove from end without shifting indices
+  indicesToRemove.sort((a, b) => b - a).forEach(idx => pdfDoc.removePage(idx));
 
   // Reuse watermarkPdf logic (simplified for single page preview)
   const savedBytes = await pdfDoc.save();
@@ -1965,7 +1971,7 @@ export const generateWatermarkPreview = async (
   // Render to image
   const loadingTask = pdfjsLib.getDocument({ data: watermarkedBytes });
   const pdf = await loadingTask.promise;
-  const page = await pdf.getPage(1);
+  const page = await pdf.getPage(1); // After removing pages, target page is index 1
   const viewport = page.getViewport({ scale: 1.0 });
 
   const canvas = document.createElement('canvas');
