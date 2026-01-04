@@ -953,7 +953,7 @@ const normalizeRotation = (angle: number): number => {
 };
 
 // Helper function to generate a verification hash for scrambled PDFs
-const generateScrambleHash = async (pdfBytes: Uint8Array): Promise<string> => {
+export const generateScrambleHash = async (pdfBytes: Uint8Array): Promise<string> => {
   try {
     // Try using the native Web Crypto API if available (Secured Contexts only)
     const cryptoObj = typeof window !== 'undefined' ? window.crypto : (typeof crypto !== 'undefined' ? crypto : null);
@@ -999,16 +999,22 @@ export const scramblePdf = async (
 ): Promise<ScrambleResult> => {
   const arrayBuffer = await file.arrayBuffer();
 
-  // If we need to flatten, grayscale, or mirror, we need to rasterize
+  // If we need to flatten, grayscale, or mirror, we need to consider rasterization PER PAGE
   if (options.flattenPages || options.grayscalePages || options.mirrorPages) {
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    // Clone buffer because pdfjs transfers it to worker, detaching the original
+    const pdfjsBuffer = arrayBuffer.slice(0);
+    const loadingTask = pdfjsLib.getDocument({ data: pdfjsBuffer });
     const pdfDoc = await loadingTask.promise;
+
+    // Load vector PDF for copying non-flattened pages (uses original buffer)
+    const originalPdfVector = await PDFDocument.load(arrayBuffer);
+
     const newPdf = await PDFDocument.create();
     const totalPages = pdfDoc.numPages;
 
     // Create array of page indices
     let pageIndices = Array.from({ length: totalPages }, (_, i) => i + 1);
-    const originalOrder = [...pageIndices];
+    // const originalOrder = [...pageIndices]; // Unused
 
     // Shuffle if reorder is enabled
     if (options.reorderPages) {
@@ -1018,7 +1024,7 @@ export const scramblePdf = async (
       }
     }
 
-    const scale = 1.5; // Balanced quality - reduced from 2.0 to save file size
+    const scale = 1.5; // Balanced quality
     const rotations = [0, 90, 180, 270];
     const transformations: PageTransformation[] = [];
 
@@ -1030,6 +1036,7 @@ export const scramblePdf = async (
 
       const pageNum = pageIndices[newIndex];
       const page = await pdfDoc.getPage(pageNum);
+      // page.rotate gives the original rotation of the page
 
       // Report progress
       if (onProgress) {
@@ -1048,67 +1055,87 @@ export const scramblePdf = async (
       // Determine grayscale (randomly apply to ~50% of pages if enabled)
       const grayscaled = options.grayscalePages && Math.random() > 0.5;
 
-      // Adjust viewport for rotation - ADDITIVE to intrinsic rotation
-      const targetAbsoluteRotation = normalizeRotation(page.rotate + rotationDelta);
+      // Determine flattening (randomly apply to ~50% of pages if enabled)
+      const flattened = options.flattenPages && Math.random() > 0.5;
 
-      // Track transformation with actual render rotation
+      // Decide if we MUST rasterize this page
+      // We must rasterize if: mirrored (vector doesn't support easy mirror), grayscaled (vector grayscale is hard), or flattened
+      const shouldRasterize = mirrored || grayscaled || flattened;
+
+      const originalRotation = normalizeRotation(page.rotate);
+      const targetAbsoluteRotation = normalizeRotation(originalRotation + rotationDelta);
+
+      // Track transformation
       transformations.push({
-        originalIndex: pageNum - 1,  // Convert to 0-based
+        originalIndex: pageNum - 1,
         newIndex: newIndex,
         rotationDelta: rotationDelta,
-        originalRotation: normalizeRotation(page.rotate),
+        originalRotation: originalRotation,
         mirrored: mirrored,
         grayscaled: grayscaled,
-        renderRotation: targetAbsoluteRotation  // Save actual rotation used for rendering
+        renderRotation: targetAbsoluteRotation // For vector pages, this is the rotation property we set
       });
 
-      const viewport = page.getViewport({ scale, rotation: targetAbsoluteRotation });
+      if (shouldRasterize) {
+        // --- RASTERIZATION PATH ---
+        const viewport = page.getViewport({ scale, rotation: targetAbsoluteRotation });
 
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      // GPU acceleration controlled by user preference
-      const context = useGPU
-        ? canvas.getContext('2d', { alpha: false, willReadFrequently: false })
-        : canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
 
-      if (!context) continue;
+        const context = useGPU
+          ? canvas.getContext('2d', { alpha: false, willReadFrequently: false })
+          : canvas.getContext('2d', { alpha: false, willReadFrequently: true });
 
-      // Set white background
-      context.fillStyle = 'white';
-      context.fillRect(0, 0, canvas.width, canvas.height);
+        if (!context) continue;
 
-      // Apply random mirroring if enabled
-      if (mirrored) {
-        context.translate(canvas.width, 0);
-        context.scale(-1, 1);
-      }
+        context.fillStyle = 'white';
+        context.fillRect(0, 0, canvas.width, canvas.height);
 
-      await page.render({ canvasContext: context, viewport }).promise;
-
-      // Apply grayscale if this specific page was randomly selected for grayscale
-      if (grayscaled) {
-        const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-        const data = imageData.data;
-        for (let j = 0; j < data.length; j += 4) {
-          const avg = (data[j] + data[j + 1] + data[j + 2]) / 3;
-          data[j] = avg;     // R
-          data[j + 1] = avg; // G
-          data[j + 2] = avg; // B
+        // Apply mirroring if enabled
+        if (mirrored) {
+          context.translate(canvas.width, 0);
+          context.scale(-1, 1);
         }
-        context.putImageData(imageData, 0, 0);
+
+        await page.render({ canvasContext: context, viewport }).promise;
+
+        // Apply grayscale
+        if (grayscaled) {
+          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imageData.data;
+          for (let j = 0; j < data.length; j += 4) {
+            const avg = (data[j] + data[j + 1] + data[j + 2]) / 3;
+            data[j] = avg;
+            data[j + 1] = avg;
+            data[j + 2] = avg;
+          }
+          context.putImageData(imageData, 0, 0);
+        }
+
+        const imgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.75);
+        const embeddedImage = await newPdf.embedJpg(imgBytes);
+        const pdfPage = newPdf.addPage([viewport.width / scale, viewport.height / scale]);
+
+        pdfPage.drawImage(embeddedImage, {
+          x: 0,
+          y: 0,
+          width: viewport.width / scale,
+          height: viewport.height / scale
+        });
+
+      } else {
+        // --- VECTOR COPY PATH (Preserves quality & size) ---
+        // Copy the specific page from original vector PDF
+        // copyPages uses 0-based indices
+        const [copiedPage] = await newPdf.copyPages(originalPdfVector, [pageNum - 1]);
+
+        // Apply rotation
+        copiedPage.setRotation(degrees(targetAbsoluteRotation));
+
+        newPdf.addPage(copiedPage);
       }
-
-      const imgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.75); // Reduced from 0.9 to save file size
-      const embeddedImage = await newPdf.embedJpg(imgBytes);
-      const pdfPage = newPdf.addPage([viewport.width / scale, viewport.height / scale]);
-
-      pdfPage.drawImage(embeddedImage, {
-        x: 0,
-        y: 0,
-        width: viewport.width / scale,
-        height: viewport.height / scale
-      });
     }
 
     const pdfBytes = await newPdf.save();
@@ -1229,99 +1256,74 @@ export const unscramblePdf = async (
   // Check if we need to reverse mirroring (requires rasterization)
   const hasMirroredPages = metadata.transformations.some(t => t.mirrored);
 
-  // Create a map of scrambled index to transformation data for quick lookup
-  const transformMap = new Map<number, PageTransformation>();
-  metadata.transformations.forEach(t => {
-    transformMap.set(t.newIndex, t);
-  });
+  // Load vector PDF for copying non-mirrored pages
+  const scrambledPdfVector = await PDFDocument.load(arrayBuffer);
 
+  // Load raster PDF only if we have mirrored pages
+  let pdfDocRaster = null;
   if (hasMirroredPages) {
-    // Rasterization path for mirrored pages
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-    const pdfDoc = await loadingTask.promise;
+    // Clone buffer because pdfjs transfers it to worker
+    const rasterBuffer = arrayBuffer.slice(0);
+    const loadingTask = pdfjsLib.getDocument({ data: rasterBuffer });
+    pdfDocRaster = await loadingTask.promise;
+  }
 
-    // We will build the new PDF page by page in the ORIGINAL order
-    const finalPdf = await PDFDocument.create();
-    const scale = 1.5; // Balanced quality - matches scramble optimization
+  // We will build the new PDF page by page in the ORIGINAL order
+  const finalPdf = await PDFDocument.create();
+  const scale = 1.5; // Balanced quality
 
-    // We iterate from original index 0 to totalPages-1 to build in order
-    for (let originalIdx = 0; originalIdx < metadata.totalPages; originalIdx++) {
-      // Check for cancellation
-      if (abortSignal?.aborted) {
-        throw new Error('Operation cancelled by user');
-      }
+  // We iterate from original index 0 to totalPages-1 to build in order
+  for (let originalIdx = 0; originalIdx < metadata.totalPages; originalIdx++) {
+    // Check for cancellation
+    if (abortSignal?.aborted) {
+      throw new Error('Operation cancelled by user');
+    }
 
-      // Report progress
-      if (onProgress) {
-        onProgress(originalIdx + 1, metadata.totalPages);
-      }
+    // Report progress
+    if (onProgress) {
+      onProgress(originalIdx + 1, metadata.totalPages);
+    }
 
-      // Find the transformation that corresponds to this original index
-      const transformation = metadata.transformations.find(t => t.originalIndex === originalIdx);
-      if (!transformation) continue;
+    // Find the transformation that corresponds to this original index
+    const transformation = metadata.transformations.find(t => t.originalIndex === originalIdx);
+    if (!transformation) continue;
 
-      const scrambledIdx = transformation.newIndex;
-      const page = await pdfDoc.getPage(scrambledIdx + 1); // pdf.js is 1-indexed
+    const scrambledIdx = transformation.newIndex;
 
-      // IMPORTANT: We need to undo the rotation that was applied during scrambling
-      // 
-      //
-      // If we have renderRotation in metadata (new format), use it directly
-      // Otherwise fall back to calculating it (old format)
-      //
-      // The scrambled page was rendered at renderRotation (or originalRotation + rotationDelta)
-      // To get the content back to its original orientation:
-      // 1. Calculate the INVERSE rotation (not just negative, because -180 = 180 after normalization!)
-      // 2. Apply mirroring if needed
-      // 3. Render at the inverse rotation
-      // 4. Set rotation property to originalRotation
+    // If the page was mirrored, we MUST use the raster path to flip it back
+    if (transformation.mirrored && pdfDocRaster) {
+      // --- RASTER PATH FOR MIRRORED PAGES ---
+      const page = await pdfDocRaster.getPage(scrambledIdx + 1); // pdf.js is 1-indexed
 
       const actualRenderRotation = transformation.renderRotation !== undefined
         ? transformation.renderRotation
         : normalizeRotation(transformation.originalRotation + transformation.rotationDelta);
 
-      // Calculate inverse rotation:
-      // If NOT mirrored: Inverse is (360 - R)
-      // If MIRRORED: The transformation (M * R) is its own inverse! So we use R directly.
-      // Proof: (M * R)^2 = I for R in {0, 90, 180, 270}
-      let finalRenderRotation = 0;
-
-      if (transformation.mirrored) {
-        // Identity for mirrored is self-inverse
-        finalRenderRotation = actualRenderRotation;
-      } else {
-        // Standard inverse for non-mirrored
-        finalRenderRotation = actualRenderRotation === 0 ? 0 : 360 - actualRenderRotation;
-      }
+      // For mirrored pages, rotation is self-inverse (Identity)
+      const finalRenderRotation = actualRenderRotation;
 
       const viewport = page.getViewport({ scale, rotation: finalRenderRotation });
 
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
-      // GPU acceleration controlled by user preference
+
       const context = useGPU
         ? canvas.getContext('2d', { alpha: false, willReadFrequently: false })
         : canvas.getContext('2d', { alpha: false, willReadFrequently: true });
 
       if (!context) continue;
 
-      // Set white background
       context.fillStyle = 'white';
       context.fillRect(0, 0, canvas.width, canvas.height);
 
-      // IMPORTANT: Apply mirroring BEFORE rendering, just like in scramble
-      // During scramble: mirror context, then render at rotation R
-      // During unscramble: mirror context, then render at rotation -R
-      // This ensures the transformations are reversed in the correct order
-      if (transformation.mirrored) {
-        context.translate(canvas.width, 0);
-        context.scale(-1, 1);
-      }
+      // Apply mirroring BEFORE rendering to reverse it
+      context.translate(canvas.width, 0);
+      context.scale(-1, 1);
 
       await page.render({ canvasContext: context, viewport }).promise;
 
-      const imgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.8); // Reduced from 0.95 to save file size
+      const imgBytes = await canvasToBytes(canvas, 'image/jpeg', 0.8);
       const embeddedImage = await finalPdf.embedJpg(imgBytes);
       const pdfPage = finalPdf.addPage([viewport.width / scale, viewport.height / scale]);
 
@@ -1334,43 +1336,45 @@ export const unscramblePdf = async (
 
       // Restore original rotation property
       pdfPage.setRotation(degrees(normalizeRotation(transformation.originalRotation)));
-    }
+    } else {
+      // --- VECTOR PATH FOR NON-MIRRORED PAGES ---
+      // Copy the page from the scrambled vector PDF
+      const [copiedPage] = await finalPdf.copyPages(scrambledPdfVector, [scrambledIdx]);
 
-    return finalPdf.save();
-  } else {
-    // Fast path: no mirroring, just reorder and un-rotate
-    const sourcePdf = await PDFDocument.load(arrayBuffer);
-    const finalPdf = await PDFDocument.create();
+      // Determine if this was scrambled as Vector (Property change) or Raster (Baked content)
+      // Vector Scramble: Page property matches (Original + Delta)
+      // Raster Scramble: Page property is 0 (usually), content is baked at (Original + Delta)
 
-    // Prepare pages in their original order
-    const orderedPages: PDFPage[] = new Array(metadata.totalPages);
+      const currentProperty = normalizeRotation(copiedPage.getRotation().angle);
+      const expectedVectorProperty = normalizeRotation(transformation.originalRotation + transformation.rotationDelta);
 
-    // Process each page in the scrambled PDF and find its original home
-    for (let scrambledIdx = 0; scrambledIdx < sourcePdf.getPageCount(); scrambledIdx++) {
-      const transformation = transformMap.get(scrambledIdx);
-      if (!transformation) continue;
+      // Check for match (fuzzy match not needed for integers, but handle modulo carefully)
+      // If the property matches what we expect from a vector rotation, treat as vector.
+      // Note: If (Original + Delta) % 360 === 0, then a Raster page (prop 0) looks like a Vector page. 
+      // But in that case, the content is also 0, so treating it as Vector (Setting to Original) works!
 
-      const [copiedPage] = await finalPdf.copyPages(sourcePdf, [scrambledIdx]);
-
-      // Absolute restoration of rotation
-      const targetRot = transformation.originalRotation !== undefined
-        ? transformation.originalRotation
-        : normalizeRotation(normalizeRotation(copiedPage.getRotation().angle) - (transformation.rotationDelta || 0));
-
-      copiedPage.setRotation(degrees(normalizeRotation(targetRot)));
-
-      orderedPages[transformation.originalIndex] = copiedPage;
-    }
-
-    // Add pages to final PDF in the original order
-    for (let i = 0; i < orderedPages.length; i++) {
-      if (orderedPages[i]) {
-        finalPdf.addPage(orderedPages[i]);
+      if (currentProperty === expectedVectorProperty) {
+        // Case: Vector Scramble
+        // The content is native. The property is holding the rotation.
+        // We simply restore the original property.
+        copiedPage.setRotation(degrees(normalizeRotation(transformation.originalRotation)));
+      } else {
+        // Case: Raster Scramble (Baked)
+        // The content is baked with rotation (Original + Delta). The property is likely 0.
+        // We need to rotate the page to COUNTERACT the Delta to get back to the visual of 'Original'.
+        // Target Visual = Original
+        // Current Visual = Property + Baked = P + (Original + Delta)
+        // We want P + Original + Delta = Original
+        // P = -Delta
+        const correction = normalizeRotation(-transformation.rotationDelta);
+        copiedPage.setRotation(degrees(correction));
       }
-    }
 
-    return finalPdf.save();
+      finalPdf.addPage(copiedPage);
+    }
   }
+
+  return finalPdf.save();
 };
 
 // --- Page Number Logic ---

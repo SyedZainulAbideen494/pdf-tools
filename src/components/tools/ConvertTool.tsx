@@ -21,7 +21,8 @@ import {
   svgToImages,
   setPdfMetadata,
   PdfMetadata,
-  universalImageConvert
+  universalImageConvert,
+  generateScrambleHash
 } from '../../services/pdfService';
 import {
   Download,
@@ -579,6 +580,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
             );
             setProcessingProgress(null); // Clear progress when done
             let pdfBytes = await applyMetadataChanges(result.pdfBytes);
+
+            // Recalculate hash because metadata changes modified the file
+            const newHash = await generateScrambleHash(pdfBytes);
+            result.metadata.verificationHash = newHash;
+
             const baseName = file.name.replace('.pdf', '');
 
             if (generateKeyFile) {
@@ -610,6 +616,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab = 'image-co
               );
               setProcessingProgress(null); // Clear progress after each file
               let pdfBytes = await applyMetadataChanges(result.pdfBytes);
+
+              // Recalculate hash because metadata changes modified the file
+              const newHash = await generateScrambleHash(pdfBytes);
+              result.metadata.verificationHash = newHash;
+
               const baseName = file.name.replace('.pdf', '');
               zip.file(`${baseName}_scrambled.pdf`, pdfBytes);
               if (generateKeyFile) {
