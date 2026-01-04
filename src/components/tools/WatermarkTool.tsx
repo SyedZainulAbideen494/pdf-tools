@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout } from 'lucide-react';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview } from '../../services/pdfService';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
@@ -45,6 +45,10 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
   const [fontFamily, setFontFamily] = useState<string>('Helvetica');
   const [flatten, setFlatten] = useState<boolean>(false);
   const [removePermissions, setRemovePermissions] = useState<boolean>(false);
+  const [xOffset, setXOffset] = useState<number>(0);
+  const [yOffset, setYOffset] = useState<number>(0);
+  const [includePages, setIncludePages] = useState<string>('');
+  const [excludePages, setExcludePages] = useState<string>('');
 
   // Metadata sanitization state
   const [sanitizeMetadata, setSanitizeMetadata] = useState<boolean>(false);
@@ -55,10 +59,15 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
   const [metaKeywords, setMetaKeywords] = useState<string>('');
   const [metaCreator, setMetaCreator] = useState<string>('');
   const [metaProducer, setMetaProducer] = useState<string>('');
+  const [totalPages, setTotalPages] = useState<number>(0);
 
   // Store the processed PDF bytes to enable reapplying watermark
   const [processedPdfBytes, setProcessedPdfBytes] = useState<Uint8Array | null>(null);
   const [settingsChanged, setSettingsChanged] = useState<boolean>(false);
+  const [watermarkImage, setWatermarkImage] = useState<File | null>(null);
+  const [watermarkImageUrl, setWatermarkImageUrl] = useState<string | null>(null);
+  const [pagePreviewUrl, setPagePreviewUrl] = useState<string | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
 
   const presets = [
     { label: 'CONFIDENTIAL', color: '#94a3b8', icon: Eye },
@@ -72,11 +81,72 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
     { label: 'URGENT', color: '#dc2626', icon: AlertTriangle },
   ];
 
+  // Real-time preview effect
+  useEffect(() => {
+    let isMounted = true;
+    const generatePreview = async () => {
+      if (files.length === 0) {
+        setPagePreviewUrl(null);
+        return;
+      }
+
+      if (style !== 'image' && !text) {
+        setPagePreviewUrl(null);
+        return;
+      }
+
+      if (style === 'image' && !watermarkImage) {
+        setPagePreviewUrl(null);
+        return;
+      }
+
+      setIsPreviewLoading(true);
+      try {
+        let imageBytes: Uint8Array | undefined;
+        if (style === 'image' && watermarkImage) {
+          imageBytes = new Uint8Array(await watermarkImage.arrayBuffer());
+        }
+
+        const options: WatermarkOptions = {
+          text: text.toUpperCase(),
+          position,
+          colorHex: color,
+          opacity,
+          style,
+          fontSize: fontSize > 0 ? fontSize : undefined,
+          rotation: rotation,
+          fontFamily,
+          imageBytes,
+          xOffset,
+          yOffset
+        };
+
+        const previewUrl = await generateWatermarkPreview(files[0].file, options);
+        if (isMounted) {
+          setPagePreviewUrl(previewUrl);
+        }
+      } catch (err) {
+        console.error("Preview generation failed:", err);
+      } finally {
+        if (isMounted) {
+          setIsPreviewLoading(false);
+        }
+      }
+    };
+
+    const timeoutId = setTimeout(generatePreview, 500); // 500ms debounce
+    return () => {
+      isMounted = false;
+      clearTimeout(timeoutId);
+    };
+  }, [files, text, position, color, opacity, style, fontSize, rotation, fontFamily, watermarkImage, xOffset, yOffset]);
+
   const styleOptions = [
     { value: 'text' as WatermarkStyle, label: t('Text'), icon: Type, desc: t('Simple text overlay') },
     { value: 'circle' as WatermarkStyle, label: t('Seal'), icon: Circle, desc: t('Circular stamp') },
     { value: 'rectangle' as WatermarkStyle, label: t('Stamp'), icon: Square, desc: t('Rectangular style') },
     { value: 'diagonal' as WatermarkStyle, label: t('Banner'), icon: Slash, desc: t('Diagonal overlay') },
+    { value: 'image' as WatermarkStyle, label: t('Image'), icon: ImageIcon, desc: t('Upload logo/image') },
   ];
 
   const handleFileSelected = async (uploadedFiles: UploadedFile[]) => {
@@ -130,6 +200,10 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
             setShowEncryptedModal(true);
           } else {
             safeFiles.push(uploadedFile);
+            // Set total pages from the first valid file
+            if (safeFiles.length === 1) {
+              setTotalPages(pdf.numPages);
+            }
           }
         } catch (error: any) {
           console.error("Error checking PDF security:", error);
@@ -164,11 +238,22 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
   };
 
   const handleProcess = async () => {
-    if (files.length === 0 || !text) return;
+    if (files.length === 0) return;
+    if (style !== 'image' && !text) return;
+    if (style === 'image' && !watermarkImage) {
+      setError(t("Please upload an image for the watermark."));
+      return;
+    }
+
     setStatus(MergeStatus.PROCESSING);
     setError(null);
 
     try {
+      let imageBytes: Uint8Array | undefined;
+      if (style === 'image' && watermarkImage) {
+        imageBytes = new Uint8Array(await watermarkImage.arrayBuffer());
+      }
+
       const options: WatermarkOptions = {
         text: text.toUpperCase(),
         position,
@@ -188,7 +273,12 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
           keywords: metaKeywords,
           creator: metaCreator,
           producer: metaProducer
-        } : undefined
+        } : undefined,
+        imageBytes,
+        xOffset,
+        yOffset,
+        includePages,
+        excludePages
       };
 
       if (files.length === 1) {
@@ -238,14 +328,33 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
     setMetaKeywords('');
     setMetaCreator('');
     setMetaProducer('');
+    setWatermarkImage(null);
+    setPagePreviewUrl(null);
+    setXOffset(0);
+    setYOffset(0);
+    setIncludePages('');
+    setExcludePages('');
+    setTotalPages(0);
+    if (watermarkImageUrl) {
+      URL.revokeObjectURL(watermarkImageUrl);
+      setWatermarkImageUrl(null);
+    }
   };
 
   const reapplyWatermark = async () => {
-    if (!processedPdfBytes || files.length === 0 || !text) return;
+    if (!processedPdfBytes || files.length === 0) return;
+    if (style !== 'image' && !text) return;
+    if (style === 'image' && !watermarkImage) return;
+
     setStatus(MergeStatus.PROCESSING);
     setError(null);
 
     try {
+      let imageBytes: Uint8Array | undefined;
+      if (style === 'image' && watermarkImage) {
+        imageBytes = new Uint8Array(await watermarkImage.arrayBuffer());
+      }
+
       // Always start from the original file to avoid compounding effects
       const options: WatermarkOptions = {
         text: text.toUpperCase(),
@@ -266,7 +375,12 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
           keywords: metaKeywords,
           creator: metaCreator,
           producer: metaProducer
-        } : undefined
+        } : undefined,
+        imageBytes,
+        xOffset,
+        yOffset,
+        includePages,
+        excludePages
       };
 
       const pdfBytes = await watermarkPdf(files[0].file, options);
@@ -475,42 +589,81 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
               </h3>
 
               <div className="relative w-full aspect-[4/3] bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-6 shadow-inner">
-                <div className="relative w-full h-full bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 rounded-sm flex flex-col justify-between p-4 overflow-hidden transition-all duration-300">
-                  <div className="space-y-2 opacity-[0.05] dark:opacity-[0.03] select-none pointer-events-none">
-                    <div className="h-4 w-1/3 bg-slate-900 dark:bg-white rounded mb-8"></div>
-                    {Array.from({ length: 12 }).map((_, i) => (
-                      <div key={i} className={`h-1.5 rounded-full bg-slate-900 dark:bg-white`} style={{ width: `${Math.random() * 40 + 60}%` }}></div>
-                    ))}
+                {pagePreviewUrl ? (
+                  <div className="relative w-full h-full flex items-center justify-center animate-in fade-in duration-500">
+                    <img
+                      src={pagePreviewUrl}
+                      alt="Watermark Preview"
+                      className="max-w-full max-h-full object-contain shadow-2xl border border-slate-200 dark:border-slate-700"
+                    />
+                    {isPreviewLoading && (
+                      <div className="absolute inset-0 bg-white/40 dark:bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center z-20">
+                        <Loader2 className="animate-spin text-indigo-500" size={32} />
+                      </div>
+                    )}
                   </div>
-
-                  {/* Simulated Watermark */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300 z-10">
-                    <div
-                      style={{
-                        color: color,
-                        opacity: opacity,
-                        fontSize: fontSize > 0 ? `${fontSize / 3}px` : (style === 'diagonal' ? '24px' : '16px'),
-                        fontWeight: 900,
-                        textTransform: 'uppercase',
-                        position: 'absolute',
-                        textAlign: 'center',
-                        fontFamily: fontFamily === 'Courier' ? 'Courier New, Courier, monospace' : (fontFamily === 'Times' ? 'Times New Roman, Times, serif' : 'Helvetica, Arial, sans-serif'),
-                        lineHeight: 1,
-                        whiteSpace: 'nowrap',
-                        ...(position === 'center' && { top: '50%', left: '50%', transform: `translate(-50%, -50%) rotate(-${rotation}deg)` }),
-                        ...(position === 'top' && { top: '20px', left: '50%', transform: 'translateX(-50%)' }),
-                        ...(position === 'bottom' && { bottom: '20px', left: '50%', transform: 'translateX(-50%)' }),
-                        ...(position === 'tl' && { top: '20px', left: '20px' }),
-                        ...(position === 'tr' && { top: '20px', right: '20px' }),
-                        ...(position === 'bl' && { bottom: '20px', left: '20px' }),
-                        ...(position === 'br' && { bottom: '20px', right: '20px' }),
-                      }}
-                      className={style === 'seal' || style === 'circle' ? 'border-4 border-current rounded-full p-4 aspect-square flex items-center justify-center' : (style === 'rectangle' ? 'border-4 border-current p-3 px-6' : '')}
-                    >
-                      {text || 'PREVIEW'}
+                ) : (
+                  <div className="relative w-full h-full bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 rounded-sm flex flex-col justify-between p-4 overflow-hidden transition-all duration-300">
+                    <div className="space-y-2 opacity-[0.05] dark:opacity-[0.03] select-none pointer-events-none">
+                      <div className="h-4 w-1/3 bg-slate-900 dark:bg-white rounded mb-8"></div>
+                      {Array.from({ length: 12 }).map((_, i) => (
+                        <div key={i} className={`h-1.5 rounded-full bg-slate-900 dark:bg-white`} style={{ width: `${Math.random() * 40 + 60}%` }}></div>
+                      ))}
                     </div>
+
+                    {/* Simulated Watermark (Only if no real preview) */}
+                    {!pagePreviewUrl && (
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-300 z-10">
+                        <div
+                          style={{
+                            color: color,
+                            opacity: opacity,
+                            fontSize: fontSize > 0 ? `${fontSize / 3}px` : (style === 'diagonal' ? '24px' : '16px'),
+                            fontWeight: 900,
+                            textTransform: 'uppercase',
+                            position: 'absolute',
+                            textAlign: 'center',
+                            fontFamily: fontFamily === 'Courier' ? 'Courier New, Courier, monospace' : (fontFamily === 'Times' ? 'Times New Roman, Times, serif' : 'Helvetica, Arial, sans-serif'),
+                            lineHeight: 1,
+                            whiteSpace: 'nowrap',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            ...(position === 'center' && { top: `calc(50% - ${yOffset}%)`, left: `calc(50% + ${xOffset}%)`, transform: `translate(-50%, -50%) rotate(-${rotation}deg)` }),
+                            ...(position === 'top' && { top: `calc(20px - ${yOffset}%)`, left: `calc(50% + ${xOffset}%)`, transform: `translateX(-50%) rotate(-${rotation}deg)` }),
+                            ...(position === 'bottom' && { bottom: `calc(20px + ${yOffset}%)`, left: `calc(50% + ${xOffset}%)`, transform: `translateX(-50%) rotate(-${rotation}deg)` }),
+                            ...(position === 'tl' && { top: `calc(20px - ${yOffset}%)`, left: `calc(20px + ${xOffset}%)`, transform: `rotate(-${rotation}deg)` }),
+                            ...(position === 'tr' && { top: `calc(20px - ${yOffset}%)`, right: `calc(20px - ${xOffset}%)`, transform: `rotate(-${rotation}deg)` }),
+                            ...(position === 'bl' && { bottom: `calc(20px + ${yOffset}%)`, left: `calc(20px + ${xOffset}%)`, transform: `rotate(-${rotation}deg)` }),
+                            ...(position === 'br' && { bottom: `calc(20px + ${yOffset}%)`, right: `calc(20px - ${xOffset}%)`, transform: `rotate(-${rotation}deg)` }),
+                          }}
+                          className={style === 'seal' || style === 'circle' ? 'border-4 border-current rounded-full p-4 aspect-square flex items-center justify-center' : (style === 'rectangle' ? 'border-4 border-current p-3 px-6' : '')}
+                        >
+                          {style === 'image' ? (
+                            watermarkImageUrl ? (
+                              <img
+                                src={watermarkImageUrl}
+                                alt="Watermark"
+                                style={{
+                                  maxWidth: '100%',
+                                  maxHeight: '100%',
+                                  objectFit: 'contain',
+                                  opacity: opacity,
+                                  transform: position === 'center' ? 'none' : `rotate(-${rotation}deg)`
+                                }}
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center gap-2 text-slate-400">
+                                <ImageIcon size={32} />
+                                <span className="text-[10px] font-bold uppercase tracking-widest">{t("Upload Image")}</span>
+                              </div>
+                            )
+                          ) : (text || 'PREVIEW')}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Position Grid */}
@@ -526,6 +679,46 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
                   <button onClick={() => { setPosition('bl'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'bl' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Left"></button>
                   <button onClick={() => { setPosition('bottom'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'bottom' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Center"></button>
                   <button onClick={() => { setPosition('br'); markSettingsChanged(); }} className={`h-10 rounded-lg border transition-all ${position === 'br' ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100 border-slate-200'}`} title="Bottom Right"></button>
+                </div>
+
+                {/* Fine Adjustments */}
+                <div className="mt-8 space-y-4 px-2">
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                      <span>Horizontal Offset</span>
+                      <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">{xOffset}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-50"
+                      max="50"
+                      step="1"
+                      value={xOffset}
+                      onChange={(e) => { setXOffset(parseInt(e.target.value)); markSettingsChanged(); }}
+                      className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                      <span>Vertical Offset</span>
+                      <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">{yOffset}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-50"
+                      max="50"
+                      step="1"
+                      value={yOffset}
+                      onChange={(e) => { setYOffset(parseInt(e.target.value)); markSettingsChanged(); }}
+                      className="w-full accent-indigo-600 h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none cursor-pointer"
+                    />
+                  </div>
+                  <button
+                    onClick={() => { setXOffset(0); setYOffset(0); markSettingsChanged(); }}
+                    className="w-full py-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 hover:text-indigo-600 transition-colors"
+                  >
+                    Reset Offsets
+                  </button>
                 </div>
               </div>
             </div>
@@ -574,6 +767,66 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
                   </div>
                 </div>
               </div>
+
+              {/* Image Upload Area - Only shown when style is 'image' */}
+              {style === 'image' && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-top-4 duration-300">
+                  <label className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-widest text-[11px]">
+                    <ImageIcon size={14} className="text-indigo-500" />
+                    {t("Watermark Image")}
+                  </label>
+                  <div
+                    className={`relative border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center transition-all ${watermarkImage
+                      ? 'border-indigo-400 bg-indigo-50/50 dark:bg-indigo-900/10'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                      }`}
+                  >
+                    {watermarkImageUrl ? (
+                      <div className="relative group">
+                        <img
+                          src={watermarkImageUrl}
+                          alt="Watermark"
+                          className="max-h-32 rounded-lg shadow-sm"
+                        />
+                        <button
+                          onClick={() => {
+                            setWatermarkImage(null);
+                            setWatermarkImageUrl(null);
+                            markSettingsChanged();
+                          }}
+                          className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center shadow-lg transform scale-0 group-hover:scale-100 transition-transform"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-center space-y-4">
+                        <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto text-slate-400">
+                          <Upload size={32} />
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-sm font-bold text-slate-700 dark:text-white">{t("Upload Logo / Image")}</p>
+                          <p className="text-xs text-slate-400">{t("PNG or JPG recommended")}</p>
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              setWatermarkImage(file);
+                              const url = URL.createObjectURL(file);
+                              setWatermarkImageUrl(url);
+                              markSettingsChanged();
+                            }
+                          }}
+                          className="absolute inset-0 opacity-0 cursor-pointer"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Presets - Horizontal Scroll for compactness */}
               <div>
@@ -764,6 +1017,57 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
                     <div className="text-[10px] text-slate-400">{t("Prevent further edits")}</div>
                   </div>
                 </label>
+              </div>
+
+              <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
+
+              {/* Page Selection Section */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between ml-1">
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Page Selection</label>
+                  {totalPages > 0 && (
+                    <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                      <FileText size={10} className="text-slate-400" />
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        {totalPages} {totalPages === 1 ? t("Page") : t("Pages")} Total
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-slate-50/50 dark:bg-slate-900/30 p-6 rounded-3xl border border-slate-100 dark:border-slate-800">
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="w-8 h-8 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-lg flex items-center justify-center">
+                        <CheckCircle2 size={16} />
+                      </div>
+                      <span className="font-black text-xs text-slate-700 dark:text-slate-300">Include Pages</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={includePages}
+                      onChange={(e) => { setIncludePages(e.target.value); markSettingsChanged(); }}
+                      className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-emerald-50 outline-none font-bold text-sm transition-all"
+                      placeholder="e.g. 1, 3-5, 8"
+                    />
+                    <p className="text-[10px] text-slate-400 font-medium">Leave empty for all pages.</p>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="w-8 h-8 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg flex items-center justify-center">
+                        <Ban size={16} />
+                      </div>
+                      <span className="font-black text-xs text-slate-700 dark:text-slate-300">Exclude Pages</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={excludePages}
+                      onChange={(e) => { setExcludePages(e.target.value); markSettingsChanged(); }}
+                      className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-rose-50 outline-none font-bold text-sm transition-all"
+                      placeholder="e.g. 2, 4"
+                    />
+                    <p className="text-[10px] text-slate-400 font-medium">Pages to skip.</p>
+                  </div>
+                </div>
               </div>
 
               <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
