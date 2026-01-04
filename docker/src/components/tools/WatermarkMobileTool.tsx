@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus, ToolType } from '../../types';
-import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Type, RefreshCw, Layout, Eye, ChevronRight, ChevronLeft, Settings2, Palette } from 'lucide-react';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview } from '../../services/pdfService';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Type, RefreshCw, Layout, Eye, ChevronRight, ChevronLeft, Settings2, Palette, Image as ImageIcon, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import * as pdfjsLib from 'pdfjs-dist';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
@@ -20,6 +20,10 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
     const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loadingFile, setLoadingFile] = useState(false);
+    const [totalPages, setTotalPages] = useState<number>(0);
+    const [currentPreviewPage, setCurrentPreviewPage] = useState<number>(1);
+    const [pagePreviewUrl, setPagePreviewUrl] = useState<string | null>(null);
+    const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false);
 
     // Configuration
     const [text, setText] = useState('CONFIDENTIAL');
@@ -27,6 +31,12 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
     const [color, setColor] = useState('#94a3b8');
     const [opacity, setOpacity] = useState(0.4);
     const [style, setStyle] = useState<WatermarkStyle>('text');
+    const [watermarkImage, setWatermarkImage] = useState<File | null>(null);
+    const [watermarkImageUrl, setWatermarkImageUrl] = useState<string | null>(null);
+    const [xOffset, setXOffset] = useState<number>(0);
+    const [yOffset, setYOffset] = useState<number>(0);
+    const [includePages, setIncludePages] = useState<string>('');
+    const [excludePages, setExcludePages] = useState<string>('');
 
     const [showProtectedModal, setShowProtectedModal] = useState(false);
     const [showEncryptedModal, setShowEncryptedModal] = useState(false);
@@ -60,6 +70,7 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
             const bufferForPdfJs = buffer.slice(0);
             const loadingTask = pdfjsLib.getDocument({ data: bufferForPdfJs });
             const pdf = await loadingTask.promise;
+            setTotalPages(pdf.numPages);
 
             if (!isEncrypted) {
                 try {
@@ -93,22 +104,86 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
         }
     };
 
+    // Real-time preview effect for mobile
+    useEffect(() => {
+        let isMounted = true;
+        const generatePreview = async () => {
+            if (!file || (style !== 'image' && !text) || (style === 'image' && !watermarkImage)) {
+                setPagePreviewUrl(null);
+                return;
+            }
+
+            setIsPreviewLoading(true);
+            try {
+                let imageBytes: Uint8Array | undefined;
+                if (style === 'image' && watermarkImage) {
+                    imageBytes = new Uint8Array(await watermarkImage.arrayBuffer());
+                }
+
+                const options: WatermarkOptions = {
+                    text: text.toUpperCase(),
+                    position,
+                    colorHex: color,
+                    opacity,
+                    style,
+                    rotation: position === 'center' ? 45 : 0,
+                    imageBytes,
+                    xOffset,
+                    yOffset
+                };
+
+                const previewUrl = await generateWatermarkPreview(file.file, options, currentPreviewPage);
+                if (isMounted) {
+                    setPagePreviewUrl(previewUrl);
+                }
+            } catch (err) {
+                console.error("Preview generation failed:", err);
+            } finally {
+                if (isMounted) {
+                    setIsPreviewLoading(false);
+                }
+            }
+        };
+
+        const timeoutId = setTimeout(generatePreview, 500);
+        return () => {
+            isMounted = false;
+            clearTimeout(timeoutId);
+        };
+    }, [file, text, position, color, opacity, style, watermarkImage, xOffset, yOffset, currentPreviewPage]);
+
     const handleProcess = async () => {
-        if (!file || !text) return;
+        if (!file) return;
+        if (style !== 'image' && !text) return;
+        if (style === 'image' && !watermarkImage) {
+            setError(t("Please upload an image for the watermark."));
+            return;
+        }
+
         setStatus(MergeStatus.PROCESSING);
         setError(null);
 
-        const options: WatermarkOptions = {
-            text: text.toUpperCase(),
-            position,
-            colorHex: color,
-            opacity,
-            style,
-            rotation: position === 'center' ? 45 : 0,
-            flatten: true // Default on mobile for security
-        };
-
         try {
+            let imageBytes: Uint8Array | undefined;
+            if (style === 'image' && watermarkImage) {
+                imageBytes = new Uint8Array(await watermarkImage.arrayBuffer());
+            }
+
+            const options: WatermarkOptions = {
+                text: text.toUpperCase(),
+                position,
+                colorHex: color,
+                opacity,
+                style,
+                rotation: position === 'center' ? 45 : 0,
+                flatten: true, // Default on mobile for security
+                imageBytes,
+                xOffset,
+                yOffset,
+                includePages,
+                excludePages
+            };
+
             const pdfBytes = await watermarkPdf(file.file, options);
             const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
@@ -127,6 +202,16 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
         setStatus(MergeStatus.IDLE);
         setDownloadUrl(null);
         setError(null);
+        setWatermarkImage(null);
+        if (watermarkImageUrl) {
+            URL.revokeObjectURL(watermarkImageUrl);
+            setWatermarkImageUrl(null);
+        }
+        setIncludePages('');
+        setExcludePages('');
+        setTotalPages(0);
+        setPagePreviewUrl(null);
+        setCurrentPreviewPage(1);
     };
 
     if (!file) {
@@ -214,6 +299,53 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
                     <>
                         {/* Configuration Card */}
                         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-6">
+                            {/* Visual Preview */}
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                        <Eye size={12} /> {t("Live Preview")}
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-bold text-slate-400">{currentPreviewPage} / {totalPages || 1}</span>
+                                        <div className="flex gap-1">
+                                            <button
+                                                onClick={() => setCurrentPreviewPage(prev => Math.max(1, prev - 1))}
+                                                disabled={currentPreviewPage <= 1 || isPreviewLoading}
+                                                className="p-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-400 disabled:opacity-30"
+                                            >
+                                                <ChevronLeft size={14} />
+                                            </button>
+                                            <button
+                                                onClick={() => setCurrentPreviewPage(prev => Math.min(totalPages || 1, prev + 1))}
+                                                disabled={currentPreviewPage >= (totalPages || 1) || isPreviewLoading}
+                                                className="p-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-400 disabled:opacity-30"
+                                            >
+                                                <ChevronRight size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="relative aspect-[4/3] bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden flex items-center justify-center p-2">
+                                    {pagePreviewUrl ? (
+                                        <div className="relative w-full h-full flex items-center justify-center animate-in fade-in duration-300">
+                                            <img src={pagePreviewUrl} alt="Preview" className="max-w-full max-h-full object-contain shadow-lg" />
+                                            {isPreviewLoading && (
+                                                <div className="absolute inset-0 bg-white/40 dark:bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center">
+                                                    <Loader2 className="animate-spin text-indigo-500" size={24} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="text-[10px] font-bold text-slate-300 text-center px-4">
+                                            {t("Select configuration to see preview")}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="h-px bg-slate-100 dark:bg-slate-700" />
+
                             {/* Text Input */}
                             <div className="space-y-2">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
@@ -229,16 +361,73 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
                             </div>
 
                             <div className="flex flex-wrap gap-2">
-                                {['CONFIDENTIAL', 'DRAFT', 'COPY', 'ORIGINAL'].map(p => (
+                                {['CONFIDENTIAL', 'DRAFT', 'COPY', 'ORIGINAL', 'APPROVED'].map(p => (
                                     <button
                                         key={p}
-                                        onClick={() => setText(p)}
-                                        className={`text-[10px] font-black px-3 py-1.5 rounded-lg border transition-all ${text === p ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-100' : 'bg-slate-50 dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700'}`}
+                                        onClick={() => {
+                                            setText(p);
+                                            setStyle('text');
+                                        }}
+                                        className={`text-[10px] font-black px-3 py-1.5 rounded-lg border transition-all ${text === p && style !== 'image' ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-100' : 'bg-slate-50 dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700'}`}
                                     >
                                         {p}
                                     </button>
                                 ))}
+                                <button
+                                    onClick={() => setStyle('image')}
+                                    className={`text-[10px] font-black px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 ${style === 'image' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-900 text-indigo-500 border-indigo-100 dark:border-indigo-900'}`}
+                                >
+                                    <ImageIcon size={10} /> {t("IMAGE")}
+                                </button>
                             </div>
+
+                            {style === 'image' && (
+                                <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
+                                    <div
+                                        className={`relative border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center transition-all ${watermarkImage
+                                            ? 'border-indigo-400 bg-indigo-50/50 dark:bg-indigo-900/10'
+                                            : 'border-slate-200 dark:border-slate-700'
+                                            }`}
+                                    >
+                                        {watermarkImageUrl ? (
+                                            <div className="relative group">
+                                                <img
+                                                    src={watermarkImageUrl}
+                                                    alt="Watermark"
+                                                    className="max-h-24 rounded-lg"
+                                                />
+                                                <button
+                                                    onClick={() => {
+                                                        setWatermarkImage(null);
+                                                        setWatermarkImageUrl(null);
+                                                    }}
+                                                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center shadow-lg"
+                                                >
+                                                    <Trash2 size={12} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="text-center space-y-2">
+                                                <Upload size={24} className="mx-auto text-slate-400" />
+                                                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">{t("Upload Watermark Image")}</p>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0];
+                                                        if (file) {
+                                                            setWatermarkImage(file);
+                                                            const url = URL.createObjectURL(file);
+                                                            setWatermarkImageUrl(url);
+                                                        }
+                                                    }}
+                                                    className="absolute inset-0 opacity-0 cursor-pointer"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="h-px bg-slate-100 dark:bg-slate-700" />
 
@@ -257,6 +446,34 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
                                             {p === 'center' ? <span className="text-[10px] font-black">CENTER</span> : <div className="w-2 h-2 rounded-full bg-current" />}
                                         </button>
                                     ))}
+                                </div>
+
+                                {/* Fine adjustments for mobile */}
+                                <div className="grid grid-cols-2 gap-4 mt-4">
+                                    <div className="space-y-1.5">
+                                        <div className="flex justify-between text-[8px] font-black text-slate-400 uppercase tracking-tighter">
+                                            <span>X: {xOffset}%</span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min="-50" max="50" step="1"
+                                            value={xOffset}
+                                            onChange={(e) => setXOffset(parseInt(e.target.value))}
+                                            className="w-full h-1 accent-indigo-600 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <div className="flex justify-between text-[8px] font-black text-slate-400 uppercase tracking-tighter">
+                                            <span>Y: {yOffset}%</span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min="-50" max="50" step="1"
+                                            value={yOffset}
+                                            onChange={(e) => setYOffset(parseInt(e.target.value))}
+                                            className="w-full h-1 accent-indigo-600 bg-slate-100 dark:bg-slate-700 rounded-full appearance-none"
+                                        />
+                                    </div>
                                 </div>
                             </div>
 
@@ -295,6 +512,50 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
                             </div>
                         </div>
 
+                        {/* Page Selection (Mobile) */}
+                        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+                            <div className="flex items-center justify-between">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                    <Layout size={12} /> {t("Page Selection")}
+                                </label>
+                                {totalPages > 0 && (
+                                    <span className="text-[10px] font-bold text-slate-400 bg-slate-50 dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-slate-100 dark:border-slate-800">
+                                        {totalPages} {totalPages === 1 ? t("Page") : t("Pages")}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="space-y-3">
+                                <div className="space-y-1">
+                                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-tight ml-1">Include (e.g. 1, 3-5)</span>
+                                    <input
+                                        type="text"
+                                        value={includePages}
+                                        onChange={(e) => setIncludePages(e.target.value)}
+                                        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 outline-none font-bold text-sm"
+                                        placeholder="All pages"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-tight ml-1">Exclude (e.g. 2, 4)</span>
+                                    <input
+                                        type="text"
+                                        value={excludePages}
+                                        onChange={(e) => setExcludePages(e.target.value)}
+                                        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-900 outline-none font-bold text-sm"
+                                        placeholder="None"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {error && (
+                            <div className="p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl border border-rose-100 text-xs font-bold flex items-center gap-2">
+                                <AlertCircle size={16} />
+                                {error}
+                            </div>
+                        )}
+
                         {/* Fixed Action Button */}
                         <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 z-50">
                             {status === MergeStatus.SUCCESS ? (
@@ -328,13 +589,6 @@ export const WatermarkMobileTool = ({ initialFile = null, onSelectTool }: { init
                                 </button>
                             )}
                         </div>
-
-                        {error && (
-                            <div className="p-4 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl border border-rose-100 text-xs font-bold flex items-center gap-2">
-                                <AlertCircle size={16} />
-                                {error}
-                            </div>
-                        )}
                     </>
                 )}
             </div>

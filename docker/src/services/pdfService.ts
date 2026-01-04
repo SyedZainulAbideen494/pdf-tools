@@ -1536,7 +1536,7 @@ export const removePageNumbers = async (
 // --- Watermark Logic ---
 
 export type WatermarkPosition = 'center' | 'top' | 'bottom' | 'tl' | 'tr' | 'bl' | 'br';
-export type WatermarkStyle = 'text' | 'circle' | 'rectangle' | 'diagonal';
+export type WatermarkStyle = 'text' | 'circle' | 'rectangle' | 'diagonal' | 'image';
 
 const hexToRgb = (hex: string) => {
   const r = parseInt(hex.slice(1, 3), 16) / 255;
@@ -1565,16 +1565,67 @@ export interface WatermarkOptions {
     creator?: string;
     producer?: string;
   };
+  imageBytes?: Uint8Array;
+  preview?: boolean;
+  xOffset?: number; // Offset from calculated position (-100 to 100 percentage of width)
+  yOffset?: number; // Offset from calculated position (-100 to 100 percentage of height)
+  includePages?: string; // e.g. "1, 3-5, 8"
+  excludePages?: string; // e.g. "2, 6"
 }
+
+/**
+ * Parses page range strings like "1, 2-5, 8" into a set of 0-based page indices.
+ */
+const parsePageRangesToSet = (rangeStr: string, totalPages: number): Set<number> => {
+  const pages = new Set<number>();
+  if (!rangeStr || !rangeStr.trim()) return pages;
+
+  rangeStr.split(',').forEach(part => {
+    const range = part.trim().split('-');
+    if (range.length === 1) {
+      const p = parseInt(range[0]);
+      if (!isNaN(p) && p >= 1 && p <= totalPages) {
+        pages.add(p - 1);
+      }
+    } else if (range.length === 2) {
+      const start = parseInt(range[0]);
+      const end = parseInt(range[1]);
+      if (!isNaN(start) && !isNaN(end)) {
+        const s = Math.max(1, Math.min(start, end));
+        const e = Math.min(totalPages, Math.max(start, end));
+        for (let i = s; i <= e; i++) {
+          pages.add(i - 1);
+        }
+      }
+    }
+  });
+  return pages;
+};
 
 export const watermarkPdf = async (
   file: File,
   options: WatermarkOptions
 ): Promise<Uint8Array> => {
-  const { text, position, colorHex, opacity, style, fontSize: customFontSize, rotation: customRotation, fontFamily, flatten, removePermissions } = options;
+  const { text, position, colorHex, opacity, style, fontSize: customFontSize, rotation: customRotation, fontFamily, flatten, removePermissions, imageBytes, xOffset = 0, yOffset = 0, includePages, excludePages } = options;
 
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
+
+  // Embed image if provided
+  let embeddedImage: any = null;
+  if (style === 'image' && imageBytes) {
+    try {
+      // Try to embed as PNG first, then JPG
+      try {
+        embeddedImage = await pdfDoc.embedPng(imageBytes);
+      } catch (e) {
+        embeddedImage = await pdfDoc.embedJpg(imageBytes);
+      }
+    } catch (err) {
+      console.error("Failed to embed image watermark:", err);
+      throw new Error("Invalid image format. Please use PNG or JPG.");
+    }
+  }
 
   // Font selection logic
   let font;
@@ -1589,8 +1640,17 @@ export const watermarkPdf = async (
   const color = hexToRgb(colorHex);
 
   const pages = pdfDoc.getPages();
+  const totalPages = pages.length;
 
-  pages.forEach((page) => {
+  // Determine which pages to watermark
+  const includedSet = includePages ? parsePageRangesToSet(includePages, totalPages) : null;
+  const excludedSet = excludePages ? parsePageRangesToSet(excludePages, totalPages) : null;
+
+  pages.forEach((page, index) => {
+    // Check if page should be watermarked
+    if (includedSet && !includedSet.has(index)) return;
+    if (excludedSet && excludedSet.has(index)) return;
+
     const { width, height } = page.getSize();
 
     // Dynamic sizing logic based on page size and style
@@ -1656,6 +1716,10 @@ export const watermarkPdf = async (
       cx = width - margin - objectWidth / 2;
       cy = margin + objectHeight / 2;
     }
+
+    // Apply manual offsets (percentage-based for consistency across page sizes)
+    cx += (width * (xOffset / 100));
+    cy += (height * (yOffset / 100));
 
     // Helper to calculate Drawing Origin for centered rotation
     // We want the center of the aligned object (w x h) to be at (cx, cy).
@@ -1766,6 +1830,33 @@ export const watermarkPdf = async (
         rotate: rotate,
       });
 
+    } else if (style === 'image' && embeddedImage) {
+      // Image style
+      const rotVal = customRotation !== undefined ? customRotation : 0;
+      const rotate = degrees(rotVal);
+
+      // Default scale factor if not provided via fontSize
+      // We'll use fontSize as a width control if provided
+      let imgWidth = embeddedImage.width;
+      let imgHeight = embeddedImage.height;
+
+      const scale = customFontSize
+        ? (customFontSize * 5) / imgWidth // scale relative to custom "size"
+        : (Math.min(width, height) / 4) / imgWidth; // Default to 1/4 of page width
+
+      imgWidth *= scale;
+      imgHeight *= scale;
+
+      const { x, y } = getDrawOrigin(cx, cy, imgWidth, imgHeight, rotVal);
+
+      page.drawImage(embeddedImage, {
+        x,
+        y,
+        width: imgWidth,
+        height: imgHeight,
+        opacity: opacity,
+        rotate: rotate,
+      });
     } else {
       // Text / Diagonal style
       let rotVal = customRotation;
@@ -1845,6 +1936,59 @@ export const watermarkPdf = async (
   }
 
   return savedBytes;
+};
+
+export const generateWatermarkPreview = async (
+  file: File,
+  options: WatermarkOptions,
+  pageNumber: number = 1
+): Promise<string> => {
+  // Load the PDF
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const totalPagesInDoc = pdfDoc.getPageCount();
+
+  // Ensure pageNumber is within range
+  const targetIndex = Math.max(0, Math.min(pageNumber - 1, totalPagesInDoc - 1));
+
+  // Remove all other pages to speed up saving
+  const indicesToRemove = [];
+  for (let i = 0; i < totalPagesInDoc; i++) {
+    if (i !== targetIndex) indicesToRemove.push(i);
+  }
+
+  // Sort in descending order to remove from end without shifting indices
+  indicesToRemove.sort((a, b) => b - a).forEach(idx => pdfDoc.removePage(idx));
+
+  // Reuse watermarkPdf logic (simplified for single page preview)
+  const savedBytes = await pdfDoc.save();
+  const watermarkedBytes = await watermarkPdf(new File([savedBytes as any], 'preview.pdf'), {
+    ...options,
+    flatten: false, // Don't flatten preview to save time
+    removePermissions: false
+  });
+
+  // Render to image
+  const loadingTask = pdfjsLib.getDocument({ data: watermarkedBytes });
+  const pdf = await loadingTask.promise;
+  const page = await pdf.getPage(1); // After removing pages, target page is index 1
+  const viewport = page.getViewport({ scale: 1.0 });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.min(viewport.width, 1024);
+  canvas.height = (canvas.width / viewport.width) * viewport.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not get canvas context');
+
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (canvas.width < viewport.width) {
+    context.scale(canvas.width / viewport.width, canvas.width / viewport.width);
+  }
+
+  await page.render({ canvasContext: context, viewport }).promise;
+  return canvas.toDataURL('image/jpeg', 0.8);
 };
 
 // --- Encrypt Logic ---
