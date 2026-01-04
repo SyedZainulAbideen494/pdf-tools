@@ -67,8 +67,58 @@ echo [3/4] Rebuilding Docker container...
 call rebuild.bat
 popd
 
-echo [4/4] Finalizing...
+echo [4/6] Pushing to Docker Hub...
+echo [INFO] Checking Docker Hub login status...
+
+REM Prompt for Docker Hub username
+set /p DOCKER_USERNAME="Enter your Docker Hub username: "
+if "!DOCKER_USERNAME!"=="" (
+    echo [ERROR] Docker Hub username is required.
+    pause
+    exit /b 1
+)
+
+REM Check if already logged in, if not, prompt for login
+docker info 2>nul | findstr /C:"Username: !DOCKER_USERNAME!" >nul
+if !errorlevel! neq 0 (
+    echo [INFO] Logging in to Docker Hub...
+    docker login -u !DOCKER_USERNAME!
+    if !errorlevel! neq 0 (
+        echo [ERROR] Docker Hub login failed.
+        pause
+        exit /b 1
+    )
+)
+
+echo [OK] Docker Hub login successful.
+
+echo [5/6] Tagging and pushing image...
+REM Prompt for image name (or use default)
+set /p IMAGE_NAME="Enter image name (default: pdfzaf): "
+if "!IMAGE_NAME!"=="" set IMAGE_NAME=pdfzaf
+
+REM Get the local image ID or name (assuming it was just built)
+echo [INFO] Tagging image as !DOCKER_USERNAME!/!IMAGE_NAME!:latest...
+docker tag !IMAGE_NAME!:latest !DOCKER_USERNAME!/!IMAGE_NAME!:latest
+if !errorlevel! neq 0 (
+    echo [ERROR] Failed to tag image. Make sure the image exists.
+    pause
+    exit /b 1
+)
+
+echo [INFO] Pushing !DOCKER_USERNAME!/!IMAGE_NAME!:latest to Docker Hub...
+docker push !DOCKER_USERNAME!/!IMAGE_NAME!:latest
+if !errorlevel! neq 0 (
+    echo [ERROR] Failed to push image to Docker Hub.
+    pause
+    exit /b 1
+)
+
+echo [OK] Image successfully pushed to Docker Hub!
+
+echo [6/6] Finalizing...
 echo ================================================
 echo    SUCCESS: Application is live at 
 echo    http://localhost:8090
+echo    Docker Hub: https://hub.docker.com/r/!DOCKER_USERNAME!/!IMAGE_NAME!
 echo ================================================
