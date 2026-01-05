@@ -1911,7 +1911,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                 <div className="mt-1 space-y-1">
                                   <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
                                     <AlertCircle size={12} />
-                                    <span className="font-semibold">Permanent - Not reversible</span>
+                                    <span className="font-semibold">Grayscale pages will be flattened</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">~50% of pages affected randomly</span>
                                   </div>
                                   <div className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
                                     <AlertCircle size={12} />
@@ -1968,9 +1972,19 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                               <div className="font-bold text-sm text-slate-800 dark:text-white">Mirror Pages</div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">Randomly flip horizontally</div>
                               {scrambleOptions.mirrorPages && (
-                                <div className="flex items-center gap-1 mt-1 text-xs text-rose-600 dark:text-rose-400">
-                                  <AlertCircle size={12} />
-                                  <span className="font-semibold">File size will increase 2-3x</span>
+                                <div className="mt-1 space-y-1">
+                                  <div className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">Mirrored pages will be flattened</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">~50% of pages affected randomly</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+                                    <AlertCircle size={12} />
+                                    <span className="font-semibold">File size will increase 2-3x</span>
+                                  </div>
                                 </div>
                               )}
                             </div>
