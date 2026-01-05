@@ -1063,6 +1063,8 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
   const [loading, setLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [previewPage, setPreviewPage] = useState<PageItem | null>(null);
+  const [previewFile, setPreviewFile] = useState<File | null>(null); // Modified PDF for preview
+  const [previewGenerating, setPreviewGenerating] = useState(false);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState(0); // 0: Small (Default), 1: Medium, 2: Large
@@ -1161,6 +1163,30 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       }
     }
   }, [pages]); // Watch for any changes to pages array
+
+  // Generate preview file when preview page is selected or pages change
+  useEffect(() => {
+    let cancelled = false;
+
+    if (previewPage && file) {
+      console.log('🔄 Regenerating preview file for page:', previewPage.id, 'with current pages state');
+      setPreviewFile(null); // Clear old preview to show loading
+      generatePreviewFile().then(modifiedFile => {
+        if (!cancelled && modifiedFile) {
+          console.log('✅ Preview file generated successfully');
+          setPreviewFile(modifiedFile);
+        }
+      }).catch(error => {
+        if (!cancelled) {
+          console.error('❌ Failed to generate preview file:', error);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true; // Cleanup: cancel any pending async operations
+    };
+  }, [previewPage, pages]); // Regenerate when preview page OR pages state changes
 
   const handleFileSelected = (files: UploadedFile[]) => {
     if (files.length > 0) {
@@ -1498,6 +1524,28 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
     console.log('🔧 generatePdfBytes - modifications:', modifications);
     return await modifyPdfPages(file.file, modifications);
   };
+
+  // Generate a modified PDF file for preview with current transformations
+  const generatePreviewFile = async (): Promise<File | null> => {
+    if (!file || pages.length === 0) return null;
+
+    try {
+      setPreviewGenerating(true);
+      const resultBytes = await generatePdfBytes(pages);
+      if (resultBytes) {
+        const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+        const modifiedFile = new File([blob], file.name, { type: 'application/pdf' });
+        return modifiedFile;
+      }
+      return null;
+    } catch (error) {
+      console.error('Error generating preview file:', error);
+      return null;
+    } finally {
+      setPreviewGenerating(false);
+    }
+  };
+
 
   const handleSave = async () => {
     if (!file || pages.length === 0) return;
@@ -2544,16 +2592,35 @@ Click the settings button to adjust thresholds.`}
               const currentPage = pages.find(p => p.id === previewPage.id);
               if (!currentPage) return null;
 
+              // Show loading overlay while generating preview
+              if (previewGenerating || !previewFile) {
+                return (
+                  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-8 flex flex-col items-center gap-4">
+                      <Loader2 className="animate-spin text-indigo-500" size={48} />
+                      <p className="text-slate-700 dark:text-slate-300 font-bold text-lg">Generating Preview...</p>
+                      <p className="text-slate-500 dark:text-slate-400 text-sm">Applying transformations to PDF</p>
+                    </div>
+                  </div>
+                );
+              }
+
+              // IMPORTANT: The previewFile already has all transformations baked in
+              // So we pass 0 rotation and no mirroring to the PreviewModal
+              // Any changes made in the preview will be relative to the already-transformed state
               return (
                 <PreviewModal
-                  file={file.file}
+                  file={previewFile}
                   pageIndex={currentPage.originalIndex}
                   totalPages={pages.length}
-                  initialRotation={currentPage.rotation}
-                  initialMirrored={currentPage.mirrored}
-                  initialMirroredV={currentPage.mirroredV}
+                  initialRotation={0}
+                  initialMirrored={false}
+                  initialMirroredV={false}
                   ocrSettings={{ minConfidence: ocrMinConfidence, minImprovement: ocrMinImprovement, quality: ocrQuality }}
-                  onClose={() => setPreviewPage(null)}
+                  onClose={() => {
+                    setPreviewPage(null);
+                    setPreviewFile(null); // Clean up preview file
+                  }}
                   onNavigate={(newPageIndex) => {
                     // Find the page with the new originalIndex
                     const newPage = pages.find(p => p.originalIndex === newPageIndex);
@@ -2561,32 +2628,45 @@ Click the settings button to adjust thresholds.`}
                       setPreviewPage(newPage);
                     }
                   }}
-                  onKeep={(rotation, mirrored, mirroredV) => {
-                    console.log('📝 Preview onKeep called:', { rotation, mirrored, mirroredV, pageId: currentPage.id });
+                  onKeep={async (rotation, mirrored, mirroredV) => {
+                    console.log('📝 Preview onKeep called (deltas):', { rotation, mirrored, mirroredV, pageId: currentPage.id });
+                    // rotation, mirrored, mirroredV are DELTAS from the preview modal
+                    // We need to ADD them to the current page state
                     setPages(prev => prev.map(p => {
                       if (p.id === currentPage.id) {
-                        const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
-                        // If user makes changes, lock this page from OCR updates
+                        // Calculate new absolute rotation
+                        const newRotation = (currentPage.rotation + rotation) % 360;
+                        const newMirrored = currentPage.mirrored !== mirrored; // XOR for toggle
+                        const newMirroredV = currentPage.mirroredV !== mirroredV; // XOR for toggle
+
+                        const wasChanged = newRotation !== currentPage.rotation || newMirrored !== currentPage.mirrored || newMirroredV !== currentPage.mirroredV;
                         const manuallyFixed = wasChanged;
-                        const userLocked = wasChanged; // Lock page if user made changes
-                        const autoCorrected = p.autoCorrected && !wasChanged; // Keep auto-corrected only if unchanged
-                        const updated = { ...p, rotation, mirrored, mirroredV, manuallyFixed, autoCorrected, userLocked };
+                        const userLocked = wasChanged;
+                        const autoCorrected = p.autoCorrected && !wasChanged;
+
+                        const updated = { ...p, rotation: newRotation, mirrored: newMirrored, mirroredV: newMirroredV, manuallyFixed, autoCorrected, userLocked };
                         console.log('📝 Updating page (userLocked:', userLocked, '):', updated);
                         return updated;
                       }
                       return p;
                     }));
+                    // Preview will auto-regenerate via useEffect when pages state changes
                     // Don't close the dialog - let user navigate to other pages or close manually
                   }}
-                  onKeepAsOCR={(rotation, mirrored, mirroredV) => {
+                  onKeepAsOCR={async (rotation, mirrored, mirroredV) => {
+                    // rotation, mirrored, mirroredV are DELTAS from the preview modal
                     setPages(prev => prev.map(p => {
                       if (p.id === currentPage.id) {
-                        const wasChanged = rotation !== p.rotation || mirrored !== p.mirrored || mirroredV !== p.mirroredV;
-                        // Mark as auto-corrected (OCR accepted)
-                        return { ...p, rotation, mirrored, mirroredV, autoCorrected: true, manuallyFixed: false };
+                        // Calculate new absolute rotation
+                        const newRotation = (currentPage.rotation + rotation) % 360;
+                        const newMirrored = currentPage.mirrored !== mirrored; // XOR for toggle
+                        const newMirroredV = currentPage.mirroredV !== mirroredV; // XOR for toggle
+
+                        return { ...p, rotation: newRotation, mirrored: newMirrored, mirroredV: newMirroredV, autoCorrected: true, manuallyFixed: false };
                       }
                       return p;
                     }));
+                    // Preview will auto-regenerate via useEffect when pages state changes
                     // Don't close the dialog - let user navigate to other pages or close manually
                   }}
                 />
