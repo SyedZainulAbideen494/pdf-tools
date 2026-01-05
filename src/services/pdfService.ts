@@ -878,6 +878,10 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
   // Copying is preferred for non-mirrored pages as it preserves annotations/forms better
 
   for (const mod of modifications) {
+    // Get the source page to check its original rotation
+    const sourcePage = sourcePdf.getPage(mod.originalIndex);
+    const originalRotation = sourcePage.getRotation().angle;
+
     if (mod.mirrored || mod.mirroredV) {
       // Mirroring requires embedding the page and drawing it flipped
       const [embeddedPage] = await newPdf.embedPdf(sourcePdf, [mod.originalIndex]);
@@ -896,16 +900,18 @@ export const modifyPdfPages = async (file: File, modifications: PageModification
         yScale: mod.mirroredV ? -1 : 1,
       });
 
-      // Apply rotation on top of the mirrored content
-      // mod.rotation is ABSOLUTE (0, 90, 180, 270), not additive
-      console.log(`🔨 Setting rotation for page ${mod.originalIndex}: ${mod.rotation}° (mirrored: ${mod.mirrored}, mirroredV: ${mod.mirroredV})`);
-      newPage.setRotation(degrees(mod.rotation));
+      // Apply rotation: combine original rotation + user's rotation
+      const finalRotation = (originalRotation + mod.rotation) % 360;
+      console.log(`🔨 Page ${mod.originalIndex} (mirrored): original=${originalRotation}° + user=${mod.rotation}° = final=${finalRotation}°`);
+      newPage.setRotation(degrees(finalRotation));
     } else {
       // Standard copy for non-mirrored pages
       const [copiedPage] = await newPdf.copyPages(sourcePdf, [mod.originalIndex]);
-      // mod.rotation is ABSOLUTE (0, 90, 180, 270), not additive
-      console.log(`🔨 Setting rotation for page ${mod.originalIndex}: ${mod.rotation}°`);
-      copiedPage.setRotation(degrees(mod.rotation));
+
+      // Apply rotation: combine original rotation + user's rotation
+      const finalRotation = (originalRotation + mod.rotation) % 360;
+      console.log(`🔨 Page ${mod.originalIndex}: original=${originalRotation}° + user=${mod.rotation}° = final=${finalRotation}°`);
+      copiedPage.setRotation(degrees(finalRotation));
       newPdf.addPage(copiedPage);
     }
   }
