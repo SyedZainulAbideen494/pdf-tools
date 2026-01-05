@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview } from '../../services/pdfService';
-import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, EyeOff, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, Key, Shield } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
@@ -60,6 +60,20 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
   const [metaCreator, setMetaCreator] = useState<string>('');
   const [metaProducer, setMetaProducer] = useState<string>('');
   const [totalPages, setTotalPages] = useState<number>(0);
+
+  // Password protection state
+  const [passwordProtect, setPasswordProtect] = useState<boolean>(false);
+  const [userPassword, setUserPassword] = useState<string>('');
+  const [ownerPassword, setOwnerPassword] = useState<string>('');
+  const [allowPrinting, setAllowPrinting] = useState<'highResolution' | 'lowResolution' | false>('lowResolution');
+  const [allowModifying, setAllowModifying] = useState<boolean>(false);
+  const [allowCopying, setAllowCopying] = useState<boolean>(false);
+  const [allowAnnotating, setAllowAnnotating] = useState<boolean>(false);
+  const [allowFillingForms, setAllowFillingForms] = useState<boolean>(false);
+  const [allowAssembly, setAllowAssembly] = useState<boolean>(false);
+  const [showUserPassword, setShowUserPassword] = useState<boolean>(false);
+  const [showOwnerPassword, setShowOwnerPassword] = useState<boolean>(false);
+
 
   // Store the processed PDF bytes to enable reapplying watermark
   const [processedPdfBytes, setProcessedPdfBytes] = useState<Uint8Array | null>(null);
@@ -279,7 +293,19 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         xOffset,
         yOffset,
         includePages,
-        excludePages
+        excludePages,
+        passwordProtect,
+        userPassword: passwordProtect ? userPassword : undefined,
+        ownerPassword: passwordProtect ? ownerPassword : undefined,
+        permissions: passwordProtect ? {
+          printing: allowPrinting,
+          modifying: allowModifying,
+          copying: allowCopying,
+          annotating: allowAnnotating,
+          fillingForms: allowFillingForms,
+          contentAccessibility: true,
+          documentAssembly: allowAssembly,
+        } : undefined,
       };
 
       if (files.length === 1) {
@@ -337,6 +363,18 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
     setIncludePages('');
     setExcludePages('');
     setTotalPages(0);
+    // Reset password protection fields
+    setPasswordProtect(false);
+    setUserPassword('');
+    setOwnerPassword('');
+    setAllowPrinting('lowResolution');
+    setAllowModifying(false);
+    setAllowCopying(false);
+    setAllowAnnotating(false);
+    setAllowFillingForms(false);
+    setAllowAssembly(false);
+    setShowUserPassword(false);
+    setShowOwnerPassword(false);
     if (watermarkImageUrl) {
       URL.revokeObjectURL(watermarkImageUrl);
       setWatermarkImageUrl(null);
@@ -382,7 +420,19 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         xOffset,
         yOffset,
         includePages,
-        excludePages
+        excludePages,
+        passwordProtect,
+        userPassword: passwordProtect ? userPassword : undefined,
+        ownerPassword: passwordProtect ? ownerPassword : undefined,
+        permissions: passwordProtect ? {
+          printing: allowPrinting,
+          modifying: allowModifying,
+          copying: allowCopying,
+          annotating: allowAnnotating,
+          fillingForms: allowFillingForms,
+          contentAccessibility: true,
+          documentAssembly: allowAssembly,
+        } : undefined,
       };
 
       const pdfBytes = await watermarkPdf(files[0].file, options);
@@ -1021,12 +1071,19 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
                   </div>
                 </label>
 
-                <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors group relative">
+                <label className={`flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-100 transition-colors group relative ${passwordProtect ? 'opacity-50 cursor-not-allowed' : ''}`}>
                   <input
                     type="checkbox"
                     checked={removePermissions}
-                    onChange={(e) => { setRemovePermissions(e.target.checked); markSettingsChanged(); }}
-                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                    disabled={passwordProtect}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setPasswordProtect(false); // Disable password protect when enabling lock document
+                      }
+                      setRemovePermissions(e.target.checked);
+                      markSettingsChanged();
+                    }}
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-1.5">
@@ -1039,9 +1096,193 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
                         </div>
                       </div>
                     </div>
-                    <div className="text-[10px] text-slate-400">{t("Prevent further edits")}</div>
+                    <div className="text-[10px] text-slate-400">{t("Prevent further edits")}{passwordProtect && <span className="text-amber-600 ml-1">• Disabled (using Password Protect)</span>}</div>
                   </div>
                 </label>
+              </div>
+
+              {/* Password Protection Section */}
+              <div className="space-y-4">
+                <label className={`flex items-center gap-3 p-3 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl border-2 border-amber-200 dark:border-amber-800 cursor-pointer hover:from-amber-100 hover:to-orange-100 dark:hover:from-amber-900/30 dark:hover:to-orange-900/30 transition-all group relative ${removePermissions ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={passwordProtect}
+                    disabled={removePermissions}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setRemovePermissions(false); // Disable lock document when enabling password protect
+                      }
+                      setPasswordProtect(e.target.checked);
+                      markSettingsChanged();
+                    }}
+                    className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-amber-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <Key size={14} className="text-amber-600 dark:text-amber-400" />
+                      <div className="font-bold text-amber-900 dark:text-amber-200 text-xs">{t("Password Protect")}</div>
+                      <div className="group/tip relative">
+                        <Info size={12} className="text-amber-500 hover:text-amber-600 transition-colors" />
+                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-2 bg-slate-800 text-white text-[10px] rounded-lg opacity-0 group-hover/tip:opacity-100 pointer-events-none transition-opacity z-50 shadow-xl">
+                          {t("Secure your PDF with passwords and control who can view, edit, print, or copy the document. You can set a password to open the PDF and configure detailed permissions.")}
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-slate-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-[10px] text-amber-700 dark:text-amber-400">{t("Secure with passwords & permissions")}{removePermissions && <span className="text-red-600 dark:text-red-400 ml-1">• Disabled (using Lock Document)</span>}</div>
+                  </div>
+                </label>
+
+                {passwordProtect && (
+                  <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-300 bg-slate-50/50 dark:bg-slate-900/30 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+                    {/* Password Inputs */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="flex items-center gap-2 text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">
+                            <Lock size={12} className="text-indigo-500" />
+                            {t("User Password")}
+                          </label>
+                          {userPassword.length > 0 && (
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${userPassword.length >= 8 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
+                              {userPassword.length} chars
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <input
+                            type={showUserPassword ? "text" : "password"}
+                            value={userPassword}
+                            onChange={(e) => { setUserPassword(e.target.value); markSettingsChanged(); }}
+                            className="w-full p-3 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-indigo-50 dark:focus:ring-indigo-900/30 outline-none font-medium text-sm transition-all"
+                            placeholder={t("Password to open PDF")}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowUserPassword(!showUserPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 transition-colors"
+                          >
+                            {showUserPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-slate-400 font-medium">{t("Required to open the document")} {userPassword.length < 8 && userPassword.length > 0 && <span className="text-amber-600">• Min 8 chars recommended</span>}</p>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="flex items-center gap-2 text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">
+                            <Shield size={12} className="text-emerald-500" />
+                            {t("Owner Password")}
+                          </label>
+                          {ownerPassword.length > 0 && (
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${ownerPassword.length >= 10 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
+                              {ownerPassword.length} chars
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <input
+                            type={showOwnerPassword ? "text" : "password"}
+                            value={ownerPassword}
+                            onChange={(e) => { setOwnerPassword(e.target.value); markSettingsChanged(); }}
+                            className="w-full p-3 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-4 focus:ring-emerald-50 dark:focus:ring-emerald-900/30 outline-none font-medium text-sm transition-all"
+                            placeholder={t("Full permissions password")}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowOwnerPassword(!showOwnerPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors"
+                          >
+                            {showOwnerPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-slate-400 font-medium">{t("Optional - for unrestricted access")} {ownerPassword.length > 0 && ownerPassword.length < 10 && <span className="text-amber-600">• Min 10 chars recommended</span>}</p>
+                      </div>
+                    </div>
+
+                    {/* Permissions */}
+                    <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+                      <div className="flex items-center gap-2 mb-2">
+                        <ShieldCheck size={14} className="text-indigo-500" />
+                        <h4 className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">{t("Document Permissions")}</h4>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Printing Permission */}
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400">{t("Printing")}</label>
+                          <select
+                            value={allowPrinting === false ? 'none' : allowPrinting}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setAllowPrinting(val === 'none' ? false : val as 'highResolution' | 'lowResolution');
+                              markSettingsChanged();
+                            }}
+                            className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium"
+                          >
+                            <option value="none">{t("Not Allowed")}</option>
+                            <option value="lowResolution">{t("Low Resolution")}</option>
+                            <option value="highResolution">{t("High Resolution")}</option>
+                          </select>
+                        </div>
+
+                        {/* Modifying Permission */}
+                        <label className="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={allowModifying}
+                            onChange={(e) => { setAllowModifying(e.target.checked); markSettingsChanged(); }}
+                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t("Allow Modifying")}</span>
+                        </label>
+
+                        {/* Copying Permission */}
+                        <label className="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={allowCopying}
+                            onChange={(e) => { setAllowCopying(e.target.checked); markSettingsChanged(); }}
+                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t("Allow Copying")}</span>
+                        </label>
+
+                        {/* Annotating Permission */}
+                        <label className="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={allowAnnotating}
+                            onChange={(e) => { setAllowAnnotating(e.target.checked); markSettingsChanged(); }}
+                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t("Allow Annotating")}</span>
+                        </label>
+
+                        {/* Filling Forms Permission */}
+                        <label className="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={allowFillingForms}
+                            onChange={(e) => { setAllowFillingForms(e.target.checked); markSettingsChanged(); }}
+                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t("Allow Filling Forms")}</span>
+                        </label>
+
+                        {/* Document Assembly Permission */}
+                        <label className="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={allowAssembly}
+                            onChange={(e) => { setAllowAssembly(e.target.checked); markSettingsChanged(); }}
+                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t("Allow Assembly")}</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="h-px bg-slate-100 dark:bg-slate-800 w-full"></div>
