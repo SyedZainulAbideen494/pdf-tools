@@ -2276,6 +2276,10 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                     </div>
                   </div>
 
+                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-bold mb-6">
+                    {t('rotate_info.tech_desc')}
+                  </p>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {[1, 2, 3, 4].map((i) => (
                       <div key={i} className="p-4 rounded-2xl bg-white/50 dark:bg-slate-800/50 border border-indigo-50 dark:border-indigo-900/20 hover:border-indigo-200 transition-colors">
