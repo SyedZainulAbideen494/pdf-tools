@@ -101,6 +101,59 @@ export const getPdfEncryptionAlgorithm = async (file: File): Promise<string | nu
   }
 };
 
+/**
+ * Estimates the "Effective Resolution" of a PDF.
+ * For vector documents, this is 72 DPI. 
+ * For scanned/image documents, this calculates the DPI based on the largest image on the first page.
+ */
+export const estimatePdfDpi = async (file: File): Promise<number> => {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+
+    // Heuristic: Load with pdf-lib to inspect internal image resolution
+    const pdfLibDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    const pages = pdfLibDoc.getPages();
+    if (pages.length === 0) return 72;
+
+    let maxDpi = 72;
+    const firstPage = pages[0];
+    const { width: pWidth, height: pHeight } = firstPage.getSize();
+
+    // Look for images in the resources
+    const pageResources = (firstPage.node as any).Resources();
+    const xObjects = pageResources?.get(PDFName.of('XObject'));
+
+    if (xObjects instanceof PDFDict) {
+      const keys = xObjects.keys();
+      for (const key of keys) {
+        const val = xObjects.get(key);
+        const dict = firstPage.node.context.lookup(val);
+        if (dict instanceof PDFDict && dict.get(PDFName.of('Subtype')) === PDFName.of('Image')) {
+          const width = dict.get(PDFName.of('Width'));
+          const height = dict.get(PDFName.of('Height'));
+
+          if (width instanceof PDFNumber && height instanceof PDFNumber) {
+            const imgW = width.asNumber();
+            const imgH = height.asNumber();
+
+            // Calculate DPI assuming this image is meant to fill the page (common for scans)
+            const dpiW = (imgW / pWidth) * 72;
+            const dpiH = (imgH / pHeight) * 72;
+            const calcDpi = Math.round(Math.max(dpiW, dpiH));
+
+            if (calcDpi > maxDpi) maxDpi = calcDpi;
+          }
+        }
+      }
+    }
+
+    return maxDpi || 72;
+  } catch (e) {
+    console.warn('DPI Estimation failed:', e);
+    return 72;
+  }
+};
+
 
 // Set the worker source for PDF.js - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -108,10 +161,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 // --- Merge Logic ---
 
-export const mergePdfs = async (files: File[], compression: CompressionLevel = CompressionLevel.NONE, customDpi?: number, customQuality?: number): Promise<Uint8Array> => {
-  // NONE and LOSSLESS both use the original merge strategy, which creates a new clean PDF structure.
-  // This effectively performs "garbage collection" on the file structure without rasterizing content.
-  if (compression === CompressionLevel.NONE || compression === CompressionLevel.LOSSLESS) {
+export const mergePdfs = async (files: File[], compression: CompressionLevel = CompressionLevel.NONE, customDpi?: number, customQuality?: number, rasterize: boolean = true): Promise<Uint8Array> => {
+  // NONE, LOSSLESS, or explicit non-rasterize all use the original merge strategy.
+  // This maintains structural integrity and text searchability.
+  if (compression === CompressionLevel.NONE || compression === CompressionLevel.LOSSLESS || !rasterize) {
     return mergePdfsOriginal(files);
   } else {
     return compressAndMergePdfs(files, compression, customDpi, customQuality);
@@ -169,7 +222,7 @@ const mergePdfsOriginal = async (files: File[]): Promise<Uint8Array> => {
     copiedPages.forEach((page) => mergedPdf.addPage(page));
   }
 
-  return mergedPdf.save();
+  return mergedPdf.save({ useObjectStreams: true });
 };
 
 const compressAndMergePdfs = async (files: File[], level: CompressionLevel, customDpi?: number, customQuality?: number): Promise<Uint8Array> => {
@@ -185,15 +238,15 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
   } else {
     switch (level) {
       case CompressionLevel.HIGH:
-        dpi = 96; // Standard low-res for screen
-        quality = 0.4; // Aggressive JPEG compression
+        dpi = 55; // Aggressive downsampling
+        quality = 0.25; // High JPEG compression
         break;
       case CompressionLevel.MEDIUM:
-        dpi = 120; // Improved "Balanced"
-        quality = 0.55; // Better savings than 0.7
+        dpi = 72; // Standard resolution (1:1 with PDF points)
+        quality = 0.4; // Balanced JPEG compression
         break;
       default:
-        dpi = 120;
+        dpi = 90;
         quality = 0.6;
     }
   }
@@ -207,7 +260,9 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
     for (let i = 1; i <= pdfDoc.numPages; i++) {
       const page = await pdfDoc.getPage(i);
       const originalViewport = page.getViewport({ scale: 1 });
-      const scale = getSafeScale(originalViewport.width, originalViewport.height, dpi);
+
+      // Calculate scale relative to target DPI (standard PDF DPI is 72)
+      const scale = dpi / 72;
       const viewport = page.getViewport({ scale });
 
       const canvas = document.createElement('canvas');
@@ -227,24 +282,27 @@ const compressAndMergePdfs = async (files: File[], level: CompressionLevel, cust
       if (imgBytes.length === 0) continue;
 
       const embeddedImage = await mergedPdf.embedJpg(imgBytes);
-      const newPage = mergedPdf.addPage([viewport.width, viewport.height]);
+
+      // CRITICAL: New page dimensions MUST match original points, not pixel counts
+      const newPage = mergedPdf.addPage([originalViewport.width, originalViewport.height]);
 
       newPage.drawImage(embeddedImage, {
         x: 0,
         y: 0,
-        width: viewport.width,
-        height: viewport.height,
+        width: originalViewport.width,
+        height: originalViewport.height,
       });
     }
   }
 
-  const outputBytes = await mergedPdf.save();
+  const outputBytes = await mergedPdf.save({ useObjectStreams: true });
 
   // Safeguard: If we are compressing only ONE file and it got bigger (due to rasterization), return original
+  // However, we allow a bit of overhead (1.1x) to account for structural changes and metadata
   if (files.length === 1) {
     const originalBytes = await files[0].arrayBuffer();
-    if (outputBytes.length > originalBytes.byteLength) {
-      console.log('Compression increased size, returning original file');
+    if (outputBytes.length > originalBytes.byteLength * 1.1) {
+      console.log('Compression increased size significantly, returning original file');
       return new Uint8Array(originalBytes);
     }
   }
@@ -521,12 +579,12 @@ export const generatePdfDiff = async (file1: File, file2: File): Promise<{ pdfBy
 // --- Compress Logic (Single File) ---
 
 export const compressPdf = async (file: File, config: CompressionConfig): Promise<Uint8Array> => {
-  const { level, dpi, quality } = config;
+  const { level, dpi, quality, rasterize } = config;
 
   if (level === CompressionLevel.NONE || level === CompressionLevel.LOSSLESS) {
     return mergePdfs([file], level);
   } else {
-    return mergePdfs([file], level, dpi, quality);
+    return mergePdfs([file], level, dpi, quality, rasterize);
   }
 };
 
@@ -536,31 +594,38 @@ export const estimateCompressionSize = async (file: File, config: CompressionCon
   let estimatedSize = originalSize;
   let compressionRatio = 1.0;
 
-  const { level, dpi } = config;
+  const { level, dpi, rasterize } = config;
+
+  // If rasterization is OFF, it behaves like Lossless (structural only)
+  if (level !== CompressionLevel.LOSSLESS && rasterize === false) {
+    compressionRatio = 0.95;
+    estimatedSize = Math.round(originalSize * compressionRatio);
+    return { originalSize, estimatedSize, compressionRatio };
+  }
 
   // Estimation based on compression level
   if (level === CompressionLevel.LOSSLESS) {
-    // Lossless typically achieves 5-15% reduction
-    compressionRatio = 0.9;
+    // Lossless (object streams) typically achieves 2-8% reduction on already standard PDFs
+    compressionRatio = 0.95;
     estimatedSize = Math.round(originalSize * compressionRatio);
-  } else if (level === CompressionLevel.MEDIUM || (level === CompressionLevel.CUSTOM && dpi === 120)) {
-    // Medium rasterization is hit or miss on text PDFs
-    compressionRatio = 0.7;
+  } else if (level === CompressionLevel.MEDIUM || (level === CompressionLevel.CUSTOM && dpi === 72)) {
+    // Medium rasterization (72 DPI)
+    compressionRatio = 0.35;
     estimatedSize = Math.round(originalSize * compressionRatio);
-  } else if (level === CompressionLevel.HIGH || (level === CompressionLevel.CUSTOM && dpi === 96)) {
-    // High rasterization (96 DPI)
-    compressionRatio = 0.45;
+  } else if (level === CompressionLevel.HIGH || (level === CompressionLevel.CUSTOM && dpi === 55)) {
+    // High rasterization (55 DPI)
+    compressionRatio = 0.2;
     estimatedSize = Math.round(originalSize * compressionRatio);
   } else if (level === CompressionLevel.CUSTOM && dpi) {
     // Custom DPI estimation
     if (dpi >= 300) {
-      compressionRatio = 1.2; // Likely expands for text-heavy PDFs
+      compressionRatio = 1.8; // High resolution rasterization often bloats files
     } else if (dpi >= 150) {
-      compressionRatio = 0.9;
+      compressionRatio = 0.8;
     } else if (dpi >= 100) {
-      compressionRatio = 0.7;
-    } else {
       compressionRatio = 0.5;
+    } else {
+      compressionRatio = 0.3;
     }
     estimatedSize = Math.round(originalSize * compressionRatio);
   }
@@ -813,7 +878,7 @@ export const splitPdfToMultiple = async (file: File, pageRanges: string): Promis
     const rangePart = groups[i].length === 1 ? `${groups[i][0] + 1}` : `${groups[i][0] + 1}-${groups[i][groups[i].length - 1] + 1}`;
     results.push({
       name: `split-${i + 1}-${rangePart}.pdf`,
-      data: await newPdf.save()
+      data: await newPdf.save({ useObjectStreams: true })
     });
   }
 
