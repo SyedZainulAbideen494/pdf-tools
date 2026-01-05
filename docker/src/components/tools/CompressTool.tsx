@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus, CompressionLevel, CompressionConfig, CompressionEstimate } from '../../types';
-import { compressPdf, estimateCompressionSize, formatFileSize } from '../../services/pdfService';
+import { compressPdf, estimateCompressionSize, formatFileSize, estimatePdfDpi } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import JSZip from 'jszip';
 import { ShareButtons } from '../ShareButtons';
@@ -35,14 +35,16 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [compression, setCompression] = useState<CompressionLevel>(CompressionLevel.LOSSLESS);
-  const [customDpi, setCustomDpi] = useState<number>(150);
-  const [customQuality, setCustomQuality] = useState<number>(0.7);
+  const [customDpi, setCustomDpi] = useState<number>(72);
+  const [customQuality, setCustomQuality] = useState<number>(0.4);
   const [error, setError] = useState<string | null>(null);
   const [estimates, setEstimates] = useState<CompressionEstimate[]>([]);
   const [targetSize, setTargetSize] = useState<string>(''); // Target in MB
   const [suggestedLevel, setSuggestedLevel] = useState<CompressionLevel | null>(null);
   const [actualCompressedSize, setActualCompressedSize] = useState<number | null>(null);
   const [compressionProgress, setCompressionProgress] = useState<number>(0);
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [useRasterize, setUseRasterize] = useState<boolean>(true);
 
   // Update estimates when compression settings change
   const updateEstimates = React.useCallback(async () => {
@@ -52,6 +54,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
       level: compression,
       dpi: compression === CompressionLevel.CUSTOM ? customDpi : undefined,
       quality: compression === CompressionLevel.CUSTOM ? customQuality : undefined,
+      rasterize: compression === CompressionLevel.LOSSLESS ? false : useRasterize,
     };
 
     try {
@@ -90,7 +93,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
     } catch (err) {
       console.error('Estimation error:', err);
     }
-  }, [files, compression, customDpi, customQuality, targetSize, activeTab]);
+  }, [files, compression, customDpi, customQuality, targetSize, activeTab, useRasterize]);
 
   useEffect(() => {
     if (files.length > 0) {
@@ -100,6 +103,13 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
 
   const handleFilesSelected = async (selectedFiles: UploadedFile[]) => {
     if (selectedFiles.length > 0) {
+      setIsUploading(true);
+
+      // Auto-switch to batch mode if multiple files dropped
+      if (selectedFiles.length > 1 && activeTab === 'single') {
+        setActiveTab('batch');
+      }
+
       const safeFiles: UploadedFile[] = [];
       let hasEncrypted = false;
 
@@ -150,7 +160,9 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
             setShowEncryptedModal(true);
             hasEncrypted = true;
           } else {
-            safeFiles.push(uploadedFile);
+            // Estimate DPI for high-quality metadata display
+            const technicalDpi = await estimatePdfDpi(uploadedFile.file);
+            safeFiles.push({ ...uploadedFile, technicalDpi });
           }
         } catch (error: any) {
           console.error("Error checking PDF security:", error);
@@ -164,12 +176,17 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
       }
 
       if (safeFiles.length > 0) {
-        if (activeTab === 'single') {
-          setFiles([safeFiles[0]]);
-        } else {
+        if (selectedFiles.length > 1) {
           setFiles(prev => [...prev, ...safeFiles]);
+        } else {
+          if (activeTab === 'single') {
+            setFiles([safeFiles[0]]);
+          } else {
+            setFiles(prev => [...prev, ...safeFiles]);
+          }
         }
       }
+      setIsUploading(false);
       setStatus(MergeStatus.IDLE);
       setDownloadUrl(null);
       setError(null);
@@ -195,6 +212,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
       level: compression,
       dpi: compression === CompressionLevel.CUSTOM ? customDpi : undefined,
       quality: compression === CompressionLevel.CUSTOM ? customQuality : undefined,
+      rasterize: compression === CompressionLevel.LOSSLESS ? false : useRasterize,
     };
 
     try {
@@ -281,12 +299,25 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
             <ShareButtons title={t("Compress PDF Online - Fast & Private")} />
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
+          <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all relative overflow-hidden">
+            {isUploading && (
+              <div className="absolute inset-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center animate-in fade-in duration-300">
+                <div className="relative">
+                  <div className="w-20 h-20 border-4 border-indigo-100 dark:border-indigo-900/30 rounded-full"></div>
+                  <div className="w-20 h-20 border-4 border-indigo-600 rounded-full border-t-transparent animate-spin absolute top-0 left-0"></div>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Sparkles size={24} className="text-indigo-600 animate-pulse" />
+                  </div>
+                </div>
+                <h3 className="mt-6 text-xl font-black text-slate-800 dark:text-white tracking-tight">{t("Analyzing Documents...")}</h3>
+                <p className="text-sm font-bold text-slate-400 uppercase tracking-widest mt-2 px-8 text-center">{t("Ensuring your files are secure and ready for optimization")}</p>
+              </div>
+            )}
             <FileUploader
               onFilesSelected={handleFilesSelected}
               title={activeTab === 'single' ? t("Upload your PDF") : t("Upload your PDF Batch")}
               subtitle={activeTab === 'single' ? t("Select the document you want to compress") : t("Select multiple documents to compress in one go")}
-              allowMultiple={activeTab === 'batch'}
+              allowMultiple={activeTab === 'batch' || true} // Allow dropping multiple even in single to trigger auto-switch
             />
           </div>
 
@@ -418,28 +449,29 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
     <div className="flex-1 overflow-y-auto p-4 sm:p-8">
       <div className="max-w-[1400px] mx-auto space-y-6">
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-white dark:bg-slate-800 p-6 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl flex items-center justify-center">
-              {activeTab === 'batch' ? <Files size={24} /> : <FileIcon size={24} />}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-white dark:bg-slate-800 p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 gap-6">
+          <div className="flex items-center gap-5">
+            <div className="w-14 h-14 bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 rounded-2xl flex items-center justify-center shadow-inner">
+              {activeTab === 'batch' ? <Files size={28} /> : <FileIcon size={28} />}
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100">
+              <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
                 {activeTab === 'batch' ? 'Batch Compression' : 'Compression Settings'}
               </h1>
-              <p className="text-slate-500 text-sm font-medium">
+              <p className="text-slate-500 dark:text-slate-400 text-sm font-bold flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 {files.length} {files.length === 1 ? 'document' : 'documents'} ready for optimization
               </p>
             </div>
           </div>
           <div className="flex gap-3 w-full sm:w-auto">
-            <button onClick={reset} className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors font-bold text-sm">
+            <button onClick={reset} className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 transition-all font-bold text-sm shadow-sm">
               Reset All
             </button>
             {onSelectTool && (
               <button
                 onClick={() => onSelectTool(ToolType.COMPRESS_MOBILE)}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800 transition-all font-bold text-sm shadow-sm"
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition-all font-bold text-sm shadow-lg shadow-indigo-200 dark:shadow-none"
                 title={t("Switch to mobile optimized version")}
               >
                 <Layout size={18} />
@@ -453,7 +485,15 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
           {/* Main Content Area: File List */}
           <div className="flex-1 w-full">
             {/* Compact File List Area */}
-            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col h-[650px]">
+            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col h-[650px] relative">
+              {isUploading && (
+                <div className="absolute inset-0 bg-white/60 dark:bg-slate-800/60 backdrop-blur-[2px] z-50 flex items-center justify-center animate-in fade-in duration-300">
+                  <div className="flex flex-col items-center gap-3">
+                    <Loader2 className="animate-spin text-indigo-600" size={32} />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{t("Adding Files...")}</span>
+                  </div>
+                </div>
+              )}
               <div className="p-5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/20">
                 <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2 text-sm uppercase tracking-wider">
                   <FileIcon size={16} className="text-indigo-500" />
@@ -480,6 +520,12 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
                         <div className="font-bold text-slate-700 dark:text-slate-200 text-sm truncate">{file.name}</div>
                         <div className="flex items-center gap-2 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                           <span>{file.size}</span>
+                          {file.technicalDpi && (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="text-indigo-400">{file.technicalDpi} DPI ORIG</span>
+                            </>
+                          )}
                           {estimates[index] && (
                             <>
                               <span className="text-slate-300">•</span>
@@ -536,28 +582,28 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
               </div>
             </div>
 
-            {/* Stats Card - Compact & Modern */}
-            <div className="bg-slate-900 dark:bg-slate-800 text-white rounded-3xl p-6 shadow-xl border border-slate-800 dark:border-slate-700 overflow-hidden relative">
-              <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
-                <TrendingDown size={80} />
+            {/* Stats Card - Professional & Clean */}
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative">
+              <div className="absolute top-0 right-0 p-4 opacity-[0.03] dark:opacity-[0.05] pointer-events-none">
+                <TrendingDown size={100} />
               </div>
 
               <div className="relative space-y-6">
-                <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                  <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Total Stats</h3>
-                  <div className="px-2 py-1 bg-white/10 rounded text-[9px] font-black">BATCH LIVE</div>
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Compression Economics</h3>
+                  <div className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg text-[9px] font-black tracking-widest border border-indigo-100 dark:border-indigo-800">OPTIMIZING</div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-2 gap-8">
                   <div>
-                    <div className="text-[9px] font-black uppercase text-slate-500 mb-1">Input</div>
-                    <div className="text-lg font-black">{formatFileSize(totalInputSize)}</div>
+                    <div className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1.5">Total Input</div>
+                    <div className="text-xl font-black text-slate-700 dark:text-slate-200">{formatFileSize(totalInputSize)}</div>
                   </div>
                   <div>
-                    <div className="text-[9px] font-black uppercase text-slate-500 mb-1">Savings</div>
-                    <div className={`text-lg font-black transition-colors ${(status === MergeStatus.SUCCESS && actualCompressedSize && actualCompressedSize < totalInputSize) ||
+                    <div className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1.5">Efficiency</div>
+                    <div className={`text-xl font-black transition-colors ${(status === MergeStatus.SUCCESS && actualCompressedSize && actualCompressedSize < totalInputSize) ||
                       (status !== MergeStatus.SUCCESS && totalEstimatedSize < totalInputSize)
-                      ? 'text-indigo-400'
+                      ? 'text-emerald-500'
                       : 'text-slate-400'
                       }`}>
                       {(() => {
@@ -570,19 +616,19 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
                   </div>
                 </div>
 
-                <div className="p-4 bg-indigo-600 rounded-2xl flex items-center justify-between shadow-inner">
+                <div className="p-5 bg-gradient-to-br from-indigo-50 to-sky-50 dark:from-indigo-950/30 dark:to-sky-950/30 rounded-2xl flex items-center justify-between border border-indigo-100/50 dark:border-indigo-800/30">
                   <div>
-                    <div className="text-[9px] font-black text-indigo-200 uppercase mb-0.5">
+                    <div className="text-[9px] font-black text-indigo-500 dark:text-indigo-400 uppercase tracking-widest mb-1">
                       {status === MergeStatus.SUCCESS && actualCompressedSize && actualCompressedSize >= totalInputSize
-                        ? 'Original Size Kept'
-                        : 'Final Output'}
+                        ? 'Optimized Size (Original)'
+                        : 'Projected Output'}
                     </div>
-                    <div className="text-xl font-black text-white leading-none">
+                    <div className="text-2xl font-black text-indigo-700 dark:text-indigo-300 leading-none tracking-tight">
                       {formatFileSize(status === MergeStatus.SUCCESS ? actualCompressedSize! : totalEstimatedSize)}
                     </div>
                   </div>
-                  <div className="h-10 w-10 bg-white/20 rounded-full flex items-center justify-center">
-                    <CheckCircle2 size={20} className="text-white" />
+                  <div className="h-12 w-12 bg-white dark:bg-slate-800 rounded-xl flex items-center justify-center shadow-sm border border-indigo-100 dark:border-indigo-800/50">
+                    <Zap size={20} className="text-indigo-500" />
                   </div>
                 </div>
               </div>
@@ -601,39 +647,77 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
                         </div>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-3">
                       {[
-                        { level: CompressionLevel.LOSSLESS, label: 'Lossless', icon: FileCheck, desc: 'Highest Quality' },
-                        { level: CompressionLevel.MEDIUM, label: 'Balanced', icon: Image, desc: 'Optimal Save' },
-                        { level: CompressionLevel.HIGH, label: 'Strong', icon: Minimize2, desc: 'Smallest Size' },
-                        { level: CompressionLevel.CUSTOM, label: 'Custom', icon: Settings, desc: 'Manual Edit' }
+                        { level: CompressionLevel.LOSSLESS, label: 'Lossless', icon: FileCheck, desc: 'Maximum Quality', activeClass: 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-500 text-indigo-700 dark:text-indigo-300', iconActiveClass: 'bg-indigo-500 text-white', metrics: 'Original DPI' },
+                        { level: CompressionLevel.MEDIUM, label: 'Balanced', icon: Image, desc: 'Optimal Savings', activeClass: 'bg-sky-50 dark:bg-sky-900/20 border-sky-500 text-sky-700 dark:text-sky-300', iconActiveClass: 'bg-sky-500 text-white', metrics: '72 DPI / 40%' },
+                        { level: CompressionLevel.HIGH, label: 'Strong', icon: Minimize2, desc: 'Minimal Size', activeClass: 'bg-amber-50 dark:bg-amber-900/20 border-amber-500 text-amber-700 dark:text-amber-300', iconActiveClass: 'bg-amber-500 text-white', metrics: '55 DPI / 25%' },
+                        { level: CompressionLevel.CUSTOM, label: 'Custom', icon: Settings, desc: 'Manual Control', activeClass: 'bg-purple-50 dark:bg-purple-900/20 border-purple-500 text-purple-700 dark:text-purple-300', iconActiveClass: 'bg-purple-500 text-white', metrics: `${customDpi} DPI / ${Math.round(customQuality * 100)}%` }
                       ].map((opt) => (
                         <button
                           key={opt.level}
                           onClick={() => setCompression(opt.level)}
-                          className={`flex flex-col items-start gap-1 p-3 rounded-xl border-2 font-black transition-all text-left group relative ${compression === opt.level
-                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md scale-[1.02]'
+                          className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 font-black transition-all text-center relative group ${compression === opt.level
+                            ? `${opt.activeClass} shadow-sm scale-[1.02]`
                             : suggestedLevel === opt.level
-                              ? 'bg-amber-50 dark:bg-amber-900/10 text-slate-600 dark:text-slate-300 border-amber-200 dark:border-amber-900/50 hover:border-amber-300'
-                              : 'bg-slate-50 dark:bg-slate-900 text-slate-500 border-slate-100 dark:border-slate-800 hover:border-indigo-100'
+                              ? 'bg-emerald-50 dark:bg-emerald-900/10 text-slate-600 dark:text-slate-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-slate-50 dark:bg-slate-900 text-slate-400 border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700'
                             }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <opt.icon size={14} className={compression === opt.level ? 'text-white' : suggestedLevel === opt.level ? 'text-amber-600' : 'text-slate-400'} />
-                            <span className="text-[11px] uppercase tracking-tight">{opt.label}</span>
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${compression === opt.level ? opt.iconActiveClass : 'bg-white dark:bg-slate-800 text-slate-400 shadow-sm'}`}>
+                            <opt.icon size={20} />
                           </div>
-                          <span className={`text-[8px] uppercase tracking-widest opacity-60 ${compression === opt.level ? 'text-indigo-100' : ''}`}>
-                            {opt.desc}
-                          </span>
+                          <div className="space-y-0.5">
+                            <span className="text-xs uppercase tracking-wider block">{opt.label}</span>
+                            <span className={`text-[8px] uppercase tracking-widest font-bold opacity-60 block`}>
+                              {opt.metrics}
+                            </span>
+                          </div>
 
                           {suggestedLevel === opt.level && compression !== opt.level && (
-                            <div className="absolute -top-2 -right-1 bg-amber-500 text-white text-[7px] px-1.5 py-0.5 rounded-full font-black shadow-sm animate-bounce">
-                              SUGGESTED
+                            <div className="absolute -top-2 -right-1 bg-emerald-500 text-white text-[7px] px-2 py-0.5 rounded-full font-black shadow-sm animate-bounce">
+                              AI BEST FIT
                             </div>
                           )}
                         </button>
                       ))}
                     </div>
+
+                    {compression !== CompressionLevel.LOSSLESS && (
+                      <div className="pt-2">
+                        <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                              <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-200">Quality Guard</h5>
+                              <p className="text-[9px] font-medium text-slate-400 leading-tight">Rasterization ensures the smallest file size but removes text searchability.</p>
+                            </div>
+                            <button
+                              onClick={() => setUseRasterize(!useRasterize)}
+                              className={`group relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${useRasterize ? 'bg-indigo-600' : 'bg-slate-200 dark:bg-slate-700'}`}
+                            >
+                              <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${useRasterize ? 'translate-x-5' : 'translate-x-0'}`} />
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-4 text-[9px] font-black uppercase tracking-widest border-t border-slate-100 dark:border-slate-800 pt-3 mt-1">
+                            <div className="flex items-center gap-1.5 text-slate-500">
+                              <Search size={12} className={!useRasterize ? 'text-emerald-500' : 'text-slate-400'} />
+                              SEARCH: <span className={!useRasterize ? 'text-emerald-500' : 'text-slate-400'}>{!useRasterize ? 'ON' : 'OFF'}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-slate-500">
+                              <Minimize2 size={12} className={useRasterize ? 'text-indigo-500' : 'text-slate-400'} />
+                              REDUCTION: <span className={useRasterize ? 'text-indigo-500' : 'text-slate-400'}>{useRasterize ? 'MAX' : 'MODERATE'}</span>
+                            </div>
+                            {files.length > 0 && files[0].technicalDpi && (
+                              <div className="flex items-center gap-1.5 text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md ml-auto">
+                                <Gauge size={10} />
+                                SRC: {files[0].technicalDpi} DPI
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {activeTab === 'batch' && (
@@ -664,20 +748,116 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
                   )}
 
                   {compression === CompressionLevel.CUSTOM && (
-                    <div className="space-y-4 pt-4 animate-in fade-in">
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-[10px] font-black uppercase text-slate-400">
-                          <span>Resolution</span>
-                          <span className="text-indigo-600">{customDpi} DPI</span>
+                    <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                      {/* Resolution Slider */}
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-end">
+                          <div>
+                            <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 flex items-center gap-1.5">
+                              <Minimize2 size={10} /> Resolution
+                            </h5>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[8px] font-black px-2 py-0.5 rounded-full ${customDpi <= 60 ? 'bg-rose-50 text-rose-600 border border-rose-100' :
+                                customDpi <= 100 ? 'bg-amber-50 text-amber-600 border border-amber-100' :
+                                  'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                                } uppercase tracking-tighter transition-colors`}>
+                                {customDpi <= 60 ? 'Worst' : customDpi <= 100 ? 'Fair' : customDpi <= 200 ? 'Good' : 'High'}
+                              </span>
+                              <div className="relative group">
+                                <input
+                                  type="number"
+                                  value={customDpi}
+                                  onChange={(e) => setCustomDpi(Math.max(1, parseInt(e.target.value) || 1))}
+                                  className="w-16 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1 text-sm font-black text-slate-700 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-mono"
+                                />
+                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[8px] font-black text-slate-400 uppercase tracking-widest pointer-events-none">DPI</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[8px] font-black text-slate-300 dark:text-slate-500 uppercase tracking-[0.2em] block mb-1.5">Presets</span>
+                            <div className="flex gap-1.5 justify-end">
+                              {[72, 96, 150, 300].map(m => (
+                                <button
+                                  key={m}
+                                  onClick={() => setCustomDpi(m)}
+                                  className={`text-[8px] font-black px-2 py-1 rounded-md transition-all ${customDpi === m ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-200 scale-105' : 'bg-slate-100 dark:bg-slate-700 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
+                                >
+                                  {m}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
-                        <input type="range" min="72" max="300" step="1" value={customDpi} onChange={(e) => setCustomDpi(parseInt(e.target.value))} className="w-full h-1 bg-slate-100 rounded-full appearance-none accent-indigo-600" />
+
+                        <input
+                          type="range" min="30" max="300" step="1"
+                          value={customDpi}
+                          onChange={(e) => setCustomDpi(parseInt(e.target.value))}
+                          className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full appearance-none accent-indigo-600 cursor-pointer hover:accent-indigo-500 transition-all outline-none"
+                        />
+
+                        <div className="flex justify-between text-[7px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.15em] px-0.5">
+                          <span>Blurry</span>
+                          <span>Balanced</span>
+                          <span>Sharp</span>
+                          <span>Original</span>
+                        </div>
                       </div>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-[10px] font-black uppercase text-slate-400">
-                          <span>Quality</span>
-                          <span className="text-indigo-600">{Math.round(customQuality * 100)}%</span>
+
+                      {/* Quality Slider */}
+                      <div className="space-y-3 pt-2">
+                        <div className="flex justify-between items-end">
+                          <div>
+                            <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5 flex items-center gap-1.5">
+                              <Image size={10} /> Image Quality
+                            </h5>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[8px] font-black px-2 py-0.5 rounded-full ${customQuality <= 0.3 ? 'bg-rose-50 text-rose-600 border border-rose-100' :
+                                customQuality <= 0.6 ? 'bg-amber-50 text-amber-600 border border-amber-100' :
+                                  'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                                } uppercase tracking-tighter transition-colors`}>
+                                {customQuality <= 0.3 ? 'Lowest' : customQuality <= 0.6 ? 'Medium' : 'Premium'}
+                              </span>
+                              <div className="relative group">
+                                <input
+                                  type="number"
+                                  value={Math.round(customQuality * 100)}
+                                  onChange={(e) => setCustomQuality(Math.min(100, Math.max(1, parseInt(e.target.value) || 1)) / 100)}
+                                  className="w-16 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1 text-sm font-black text-slate-700 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all font-mono"
+                                />
+                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[8px] font-black text-slate-400 uppercase tracking-widest pointer-events-none">%</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[8px] font-black text-slate-300 dark:text-slate-500 uppercase tracking-[0.2em] block mb-1.5">Presets</span>
+                            <div className="flex gap-1.5 justify-end">
+                              {[25, 50, 75, 90].map(m => (
+                                <button
+                                  key={m}
+                                  onClick={() => setCustomQuality(m / 100)}
+                                  className={`text-[8px] font-black px-2 py-1 rounded-md transition-all ${Math.round(customQuality * 100) === m ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-200 scale-105' : 'bg-slate-100 dark:bg-slate-700 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
+                                >
+                                  {m}%
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
-                        <input type="range" min="0.1" max="1.0" step="0.05" value={customQuality} onChange={(e) => setCustomQuality(parseFloat(e.target.value))} className="w-full h-1 bg-slate-100 rounded-full appearance-none accent-indigo-600" />
+
+                        <input
+                          type="range" min="0.1" max="1.0" step="0.05"
+                          value={customQuality}
+                          onChange={(e) => setCustomQuality(parseFloat(e.target.value))}
+                          className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full appearance-none accent-indigo-600 cursor-pointer hover:accent-indigo-500 transition-all outline-none"
+                        />
+
+                        <div className="flex justify-between text-[7px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.15em] px-0.5">
+                          <span>Smallest</span>
+                          <span>Balanced</span>
+                          <span>Best Quality</span>
+                        </div>
                       </div>
                     </div>
                   )}

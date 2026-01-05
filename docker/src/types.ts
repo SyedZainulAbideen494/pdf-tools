@@ -4,6 +4,7 @@ export interface UploadedFile {
   name: string;
   size: string;
   pageCount?: number;
+  technicalDpi?: number;
 }
 
 export enum MergeStatus {
@@ -25,6 +26,7 @@ export interface CompressionConfig {
   level: CompressionLevel;
   dpi?: number; // Custom DPI for image-based compression
   quality?: number; // JPEG quality (0.0 - 1.0)
+  rasterize?: boolean; // Whether to rasterize pages for maximum size reduction
 }
 
 export interface CompressionEstimate {
