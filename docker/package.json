@@ -12,7 +12,7 @@
     "sync-translations": "node scripts/sync-translations.js",
     "prebuild": "npm run sync-translations",
     "pwa:reinstall": "powershell -ExecutionPolicy Bypass -File ./scripts/pwa/auto-reinstall-pwa.ps1",
-    "publish": "scripts\\publish_ngrok.bat"
+    "publish": "node scripts/publish-ngrok.js"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.5.3",
@@ -36,6 +36,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@ngrok/ngrok": "^1.4.1",
     "@types/jszip": "^3.4.0",
     "@types/node": "^22.14.0",
     "@types/node-forge": "^1.3.14",

@@ -934,6 +934,10 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
         }
     };
 
+    const handleReverse = () => {
+        setPages(prevPages => [...prevPages].reverse());
+    };
+
     if (!file) {
         return (
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
@@ -1111,6 +1115,16 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                     >
                         <Hash size={18} />
                         <span className="hidden sm:inline">{t('rotate_tool.rearrange_by_numbers')}</span>
+                    </button>
+
+                    {/* Reverse PDF Button */}
+                    <button
+                        onClick={handleReverse}
+                        disabled={processing}
+                        className="px-4 py-2 rounded-xl bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 hover:bg-orange-100 transition-colors flex items-center gap-2 border border-orange-100 dark:border-orange-800"
+                    >
+                        <ArrowUpDown size={18} />
+                        <span className="hidden sm:inline">{t('reorganize_tool.reverse_order')}</span>
                     </button>
 
                     {/* Preview in Browser Button */}

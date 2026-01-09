@@ -416,6 +416,7 @@
         "fast_delete": "حذف سريع",
         "fast_delete_desc": "إزالة الصفحات غير المرغوب فيها بنقرة واحدة.",
         "remove_selected": "إزالة المحدد",
+        "reverse_order": "عكس PDF",
         "reset_order": "إعادة تعيين الترتيب",
         "selection": "التحديد:",
         "all": "الكل",

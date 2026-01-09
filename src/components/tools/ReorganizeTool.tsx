@@ -1124,7 +1124,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                         className="px-4 py-2 rounded-xl bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 hover:bg-orange-100 transition-colors flex items-center gap-2 border border-orange-100 dark:border-orange-800"
                     >
                         <ArrowUpDown size={18} />
-                        <span className="hidden sm:inline">{t('reorganize_tool.reverse_pages')}</span>
+                        <span className="hidden sm:inline">{t('reorganize_tool.reverse_order')}</span>
                     </button>
 
                     {/* Preview in Browser Button */}
