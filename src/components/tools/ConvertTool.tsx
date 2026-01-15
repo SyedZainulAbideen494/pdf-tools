@@ -22,7 +22,9 @@ import {
   setPdfMetadata,
   PdfMetadata,
   universalImageConvert,
-  generateScrambleHash
+  generateScrambleHash,
+  pdfToBase64,
+  base64ToPdf
 } from '../../services/pdfService';
 import {
   Download,
@@ -59,7 +61,8 @@ import {
   Info,
   HelpCircle,
   X,
-  Copy
+  Copy,
+  Upload
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -70,12 +73,12 @@ import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter';
+type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter' | 'pdf-to-base64' | 'base64-to-pdf';
 
 const VALID_CONVERT_TABS: ConvertTab[] = [
   'pdf-to-office', 'img-to-pdf', 'pdf-to-img', 'pdfa-archive', 'text-extract',
   'mirror-pdf', 'pdf-diff', 'flatten-pdf', 'grayscale-pdf', 'scramble-pdf',
-  'unscramble-pdf', 'img-to-svg', 'svg-to-img', 'image-converter'
+  'unscramble-pdf', 'img-to-svg', 'svg-to-img', 'image-converter', 'pdf-to-base64', 'base64-to-pdf'
 ];
 
 interface ConvertToolProps {
@@ -177,6 +180,13 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
   const abortControllerRef = useRef<AbortController | null>(null);
   const [startTime, setStartTime] = useState<number | null>(null);
   const [completionTime, setCompletionTime] = useState<number | null>(null);
+
+  // Base64 conversion state
+  const [base64Output, setBase64Output] = useState<string>('');
+  const [base64Input, setBase64Input] = useState<string>('');
+  const base64FileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUploadingBase64, setIsUploadingBase64] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
 
   // Persist tab and sync dependent state
   useEffect(() => {
@@ -501,7 +511,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
   };
 
   const handleConvert = async () => {
-    if (files.length === 0) return;
+    // Allow base64-to-pdf to proceed without files
+    if (activeTab !== 'base64-to-pdf' && files.length === 0) return;
+
     setStatus(MergeStatus.PROCESSING);
     setError(null);
     setStartTime(Date.now());
@@ -829,14 +841,53 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           setDownloadName('converted_images.zip');
         }
       }
+      else if (activeTab === 'pdf-to-base64') {
+        const file = files[0];
+        const base64String = await pdfToBase64(file.file);
+        setBase64Output(base64String);
+
+        // Create a downloadable text file with the base64 string
+        const blob = new Blob([base64String], { type: 'text/plain' });
+        setDownloadName(`${file.name.replace('.pdf', '')}_base64.txt`);
+        setDownloadUrl(URL.createObjectURL(blob));
+      }
+      else if (activeTab === 'base64-to-pdf') {
+        if (!base64Input.trim()) {
+          throw new Error('Please paste a base64 string to convert.');
+        }
+
+        console.log('Starting base64 to PDF conversion...');
+        console.log('Base64 input length:', base64Input.length);
+
+        const pdfBytes = await base64ToPdf(base64Input.trim());
+        console.log('PDF bytes generated:', pdfBytes.length);
+
+        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+        console.log('Blob created:', blob.size);
+
+        const url = URL.createObjectURL(blob);
+        setDownloadName('converted_from_base64.pdf');
+        setDownloadUrl(url);
+
+        // Trigger automatic download
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'converted_from_base64.pdf';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        console.log('Download triggered successfully');
+      }
 
       setStatus(MergeStatus.SUCCESS);
       if (startTime) {
         setCompletionTime(Date.now() - startTime);
       }
-    } catch (err) {
-      console.error(err);
-      setError("Conversion failed. Please try again with different settings.");
+    } catch (err: any) {
+      console.error('Conversion error:', err);
+      const errorMessage = err?.message || 'Conversion failed. Please try again with different settings.';
+      setError(errorMessage);
       setStatus(MergeStatus.ERROR);
       setStartTime(null);
     }
@@ -908,6 +959,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
             { id: 'pdfa-archive', icon: Archive, label: 'PDF/A' },
             { id: 'pdf-to-office', icon: FileText, label: 'To Word' },
             { id: 'text-extract', icon: AlignLeft, label: 'Extract Text' },
+            { id: 'pdf-to-base64', icon: Code, label: 'PDF to Base64' },
+            { id: 'base64-to-pdf', icon: Code, label: 'Base64 to PDF' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -926,7 +979,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
 
       <div className="flex-1 overflow-y-auto p-8">
         <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500">
-          {files.length === 0 ? (
+          {(files.length === 0 && !(activeTab === 'base64-to-pdf' && downloadUrl)) ? (
             <div className="space-y-10">
               <ToolInitialHeader
                 title={activeTab === 'img-to-pdf' ? t('Images to PDF') :
@@ -942,7 +995,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                     activeTab === 'img-to-svg' ? 'Convert Image to SVG' :
                                       activeTab === 'svg-to-img' ? 'Convert SVG to Image' :
                                         activeTab === 'image-converter' ? t('Universal Image Converter') :
-                                          t('PDF to Office')}
+                                          activeTab === 'pdf-to-base64' ? 'PDF to Base64' :
+                                            activeTab === 'base64-to-pdf' ? 'Base64 to PDF' :
+                                              t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
                   ? t('convert_tool.subtitle_img_to_pdf')
                   : activeTab === 'pdf-to-img'
@@ -969,7 +1024,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                         ? 'Render SVG files into raster images (PNG, JPG) for universal compatibility.'
                                         : activeTab === 'image-converter'
                                           ? t('convert_tool.subtitle_image_converter')
-                                          : t('convert_tool.subtitle_office')}
+                                          : activeTab === 'pdf-to-base64'
+                                            ? 'Convert PDF files to Base64 encoded strings for embedding or data transmission.'
+                                            : activeTab === 'base64-to-pdf'
+                                              ? 'Convert Base64 encoded strings back to PDF files.'
+                                              : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
                     activeTab === 'pdfa-archive' ? Archive :
@@ -983,17 +1042,157 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                     activeTab === 'img-to-svg' ? FileCode :
                                       activeTab === 'svg-to-img' ? ImageIcon :
                                         activeTab === 'image-converter' ? Zap :
-                                          FileText}
+                                          activeTab === 'pdf-to-base64' ? Code :
+                                            activeTab === 'base64-to-pdf' ? Code :
+                                              FileText}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
-                <FileUploader
-                  onFilesSelected={handleFilesSelected}
-                  title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : activeTab === 'image-converter' ? 'Drop images or PDF pages' : t('convert_tool.drop_pdf')}
-                  subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : activeTab === 'image-converter' ? 'Supports all image formats & PDF' : t('convert_tool.supports_pdf')}
-                  allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img' || activeTab === 'image-converter'}
-                  accept={activeTab === 'img-to-pdf' || activeTab === 'img-to-svg' || activeTab === 'image-converter' ? "image/*,application/pdf" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : activeTab === 'svg-to-img' ? "image/svg+xml" : "application/pdf"}
-                />
+                {activeTab === 'base64-to-pdf' ? (
+                  <div className="space-y-6">
+                    {/* File Upload Option */}
+                    <div className="space-y-3">
+                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
+                        Option 1: Upload Base64 Text File
+                      </label>
+                      <div className="relative">
+                        <input
+                          ref={base64FileInputRef}
+                          type="file"
+                          accept=".txt"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              try {
+                                setIsUploadingBase64(true);
+                                setUploadProgress(0);
+
+                                // Simulate progress for file reading
+                                const progressInterval = setInterval(() => {
+                                  setUploadProgress(prev => Math.min(prev + 10, 90));
+                                }, 100);
+
+                                const text = await file.text();
+
+                                clearInterval(progressInterval);
+                                setUploadProgress(100);
+
+                                setBase64Input(text.trim());
+
+                                setTimeout(() => {
+                                  setIsUploadingBase64(false);
+                                  setUploadProgress(0);
+                                }, 500);
+                              } catch (err) {
+                                console.error('Failed to read file:', err);
+                                setError('Failed to read the text file. Please try again.');
+                                setIsUploadingBase64(false);
+                                setUploadProgress(0);
+                              }
+                            }
+                          }}
+                          className="hidden"
+                          id="base64-file-input"
+                        />
+                        <label
+                          htmlFor="base64-file-input"
+                          className="flex items-center justify-center gap-3 w-full px-6 py-4 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl hover:border-indigo-500 dark:hover:border-indigo-500 transition-colors cursor-pointer bg-slate-50 dark:bg-slate-900/50"
+                        >
+                          <Upload size={20} className="text-slate-500 dark:text-slate-400" />
+                          <span className="font-bold text-slate-700 dark:text-slate-300">
+                            {isUploadingBase64 ? 'Uploading...' : 'Click to upload .txt file'}
+                          </span>
+                        </label>
+
+                        {/* Upload Progress */}
+                        {isUploadingBase64 && (
+                          <div className="mt-3 space-y-2">
+                            <div className="flex items-center justify-between text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                              <span>Reading file...</span>
+                              <span>{uploadProgress}%</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300 ease-out"
+                                style={{ width: `${uploadProgress}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-slate-200 dark:border-slate-700"></div>
+                      </div>
+                      <div className="relative flex justify-center text-xs">
+                        <span className="px-4 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
+                          OR
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Paste Option */}
+                    <div className="space-y-3">
+                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
+                        Option 2: Paste Base64 String
+                      </label>
+                      <textarea
+                        value={base64Input}
+                        onChange={(e) => setBase64Input(e.target.value)}
+                        placeholder="Paste your base64 encoded PDF string here..."
+                        className="w-full h-48 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white font-mono text-xs resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                      {base64Input && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Length: {base64Input.length.toLocaleString()} characters
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Convert and Clear Buttons */}
+                    <div className="flex gap-3">
+                      <button
+                        onClick={handleConvert}
+                        disabled={!base64Input.trim() || status === MergeStatus.PROCESSING}
+                        className="flex-1 px-6 py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white font-black rounded-xl transition-all shadow-lg hover:shadow-xl disabled:cursor-not-allowed"
+                      >
+                        {status === MergeStatus.PROCESSING ? (
+                          <span className="flex items-center justify-center gap-2">
+                            <Loader2 size={20} className="animate-spin" />
+                            Converting...
+                          </span>
+                        ) : (
+                          'Convert to PDF'
+                        )}
+                      </button>
+
+                      {base64Input && (
+                        <button
+                          onClick={() => {
+                            setBase64Input('');
+                            if (base64FileInputRef.current) {
+                              base64FileInputRef.current.value = '';
+                            }
+                          }}
+                          className="px-6 py-4 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-black rounded-xl transition-all"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <FileUploader
+                    onFilesSelected={handleFilesSelected}
+                    title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : activeTab === 'image-converter' ? 'Drop images or PDF pages' : activeTab === 'pdf-to-base64' ? 'Drop PDF file' : t('convert_tool.drop_pdf')}
+                    subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : activeTab === 'image-converter' ? 'Supports all image formats & PDF' : activeTab === 'pdf-to-base64' ? 'Supports PDF files' : t('convert_tool.supports_pdf')}
+                    allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img' || activeTab === 'image-converter'}
+                    accept={activeTab === 'img-to-pdf' || activeTab === 'img-to-svg' || activeTab === 'image-converter' ? "image/*,application/pdf" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : activeTab === 'svg-to-img' ? "image/svg+xml" : "application/pdf"}
+                  />
+                )}
               </div>
 
               {/* Dynamic Informational Section */}
@@ -2652,28 +2851,79 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                         })()}
 
                         <div className="flex flex-col sm:flex-row gap-4 animate-in fade-in slide-in-from-bottom-2">
-                          <a
-                            href={downloadUrl!}
-                            download={downloadName}
+                          <button
+                            onClick={() => {
+                              const a = document.createElement('a');
+                              a.href = downloadUrl!;
+                              a.download = downloadName;
+                              document.body.appendChild(a);
+                              a.click();
+                              document.body.removeChild(a);
+                            }}
                             className="flex-1 flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-5 rounded-3xl font-black shadow-xl shadow-emerald-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
                           >
                             <Download size={22} />
                             Download {downloadName.split('.').pop()?.toUpperCase()}
-                          </a>
+                          </button>
+
+                          {/* View PDF button for base64-to-pdf */}
+                          {activeTab === 'base64-to-pdf' && (
+                            <button
+                              onClick={() => {
+                                window.open(downloadUrl!, '_blank');
+                              }}
+                              className="flex-1 flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-5 rounded-3xl font-black shadow-xl shadow-indigo-600/20 transition-all hover:scale-[1.02] active:scale-95 text-lg"
+                            >
+                              <FileText size={22} />
+                              View PDF
+                            </button>
+                          )}
+
                           <button onClick={reset} className="px-8 py-5 rounded-3xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-black transition-all hover:bg-slate-200">
                             <RefreshCw size={22} className="mr-2 inline" />
                             {t('Start Over')}
                           </button>
                         </div>
+
+                        {/* Base64 Output Display */}
+                        {activeTab === 'pdf-to-base64' && base64Output && (
+                          <div className="mt-6 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
+                                Base64 Output
+                              </label>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(base64Output);
+                                  // You could add a toast notification here
+                                }}
+                                className="px-4 py-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg font-bold text-sm hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition-colors flex items-center gap-2"
+                              >
+                                <Copy size={16} />
+                                Copy to Clipboard
+                              </button>
+                            </div>
+                            <textarea
+                              value={base64Output}
+                              readOnly
+                              className="w-full h-48 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white font-mono text-xs resize-none focus:outline-none"
+                            />
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Length: {base64Output.length.toLocaleString()} characters
+                            </p>
+                          </div>
+                        )}
                       </>
                     ) : (
                       <button
                         onClick={handleConvert}
                         disabled={
                           status === MergeStatus.PROCESSING ||
-                          (activeTab === 'unscramble-pdf'
-                            ? (files.length === 0 || !keyFile)
-                            : files.length === 0)
+                          (activeTab === 'base64-to-pdf'
+                            ? !base64Input.trim()
+                            : activeTab === 'unscramble-pdf'
+                              ? (files.length === 0 || !keyFile)
+                              : files.length === 0)
                         }
                         className={`w-full flex items-center justify-center gap-3 px-8 py-6 rounded-3xl font-black text-xl shadow-2xl transition-all hover:scale-[1.01] active:scale-95 group disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'img-to-pdf' || activeTab === 'pdfa-archive' || activeTab === 'mirror-pdf' || activeTab === 'flatten-pdf' || activeTab === 'pdf-diff' || activeTab === 'unscramble-pdf' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
                           activeTab === 'pdf-to-img' ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20 text-white' :
@@ -2708,7 +2958,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                                 activeTab === 'grayscale-pdf' ? t('convert_tool.btn_grayscale_pdf') :
                                                   activeTab === 'scramble-pdf' ? (files.length > 1 ? `Scramble ${files.length} PDFs` : 'Scramble PDF') :
                                                     activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
-                                                      t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
+                                                      activeTab === 'pdf-to-base64' ? 'Convert to Base64' :
+                                                        activeTab === 'base64-to-pdf' ? 'Convert to PDF' :
+                                                          t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
                             <ArrowRightLeft size={22} className="group-hover:translate-x-1 transition-transform" />
                           </>
                         )}

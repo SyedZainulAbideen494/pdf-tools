@@ -1,4 +1,4 @@
-import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict, PDFNumber } from '@cantoo/pdf-lib';
+﻿import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict, PDFNumber } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
 import forge from 'node-forge';
@@ -4730,4 +4730,53 @@ export const detectSteganography = async (
       overallRisk: 'low'
     };
   }
+};
+
+// --- Base64 Conversion ---
+
+/**
+ * Convert PDF file to Base64 string
+ * @param file - PDF file to convert
+ * @returns Base64 encoded string of the PDF
+ */
+export const pdfToBase64 = async (file: File): Promise<string> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const uint8Array = new Uint8Array(arrayBuffer);
+
+  // Convert Uint8Array to binary string
+  let binaryString = '';
+  for (let i = 0; i < uint8Array.length; i++) {
+    binaryString += String.fromCharCode(uint8Array[i]);
+  }
+
+  // Encode to base64
+  return btoa(binaryString);
+};
+
+/**
+ * Convert Base64 string to PDF bytes
+ * @param base64String - Base64 encoded PDF string
+ * @returns Uint8Array containing the PDF bytes
+ */
+export const base64ToPdf = async (base64String: string): Promise<Uint8Array> => {
+  // Remove data URL prefix if present (e.g., "data:application/pdf;base64,")
+  const base64Data = base64String.replace(/^data:application\/pdf;base64,/, '');
+
+  // Decode base64 to binary string
+  const binaryString = atob(base64Data);
+
+  // Convert binary string to Uint8Array
+  const uint8Array = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    uint8Array[i] = binaryString.charCodeAt(i);
+  }
+
+  // Validate that it's a valid PDF by checking header
+  const textDecoder = new TextDecoder('latin1');
+  const header = textDecoder.decode(uint8Array.slice(0, 5));
+  if (!header.startsWith('%PDF-')) {
+    throw new Error('Invalid PDF data: Missing PDF header');
+  }
+
+  return uint8Array;
 };
