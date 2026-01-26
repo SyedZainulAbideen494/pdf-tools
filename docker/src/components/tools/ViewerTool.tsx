@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useTransition, useLayoutEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, ToolType } from '../../types';
-import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, SteganographyAnalysisResult } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, setPdfMetadata, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, SteganographyAnalysisResult } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -3389,8 +3389,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         }))
       );
 
+      // Set producer metadata to PDFZAF for saves from Viewer & Signer
+      const tempFile = new File([new Uint8Array(finalPdfBytes)], 'temp.pdf', { type: 'application/pdf' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+
       const fileName = isSaveAs ? `edited_${file.name}` : file.name;
-      const newBlob = new Blob([new Uint8Array(finalPdfBytes)], { type: 'application/pdf' });
+      const newBlob = new Blob([new Uint8Array(bytesWithProducer)], { type: 'application/pdf' });
       const newFileObj = new File([newBlob], fileName, { type: 'application/pdf' });
 
       // 3. Trigger Download

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview } from '../../services/pdfService';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview, setPdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, EyeOff, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, Key, Shield } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
@@ -312,7 +312,9 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         const pdfBytes = await watermarkPdf(files[0].file, options);
         setProcessedPdfBytes(pdfBytes); // Store for reapplying
         setSettingsChanged(false); // Reset settings changed flag
-        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+        const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
         setDownloadName(`watermarked_${files[0].name}`);
@@ -322,7 +324,9 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
 
         for (const file of files) {
           const pdfBytes = await watermarkPdf(file.file, options);
-          zip.file(`watermarked_${file.name}`, pdfBytes);
+          const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          zip.file(`watermarked_${file.name}`, bytesWithProducer);
         }
 
         const content = await zip.generateAsync({ type: "blob" });
@@ -438,7 +442,9 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
       const pdfBytes = await watermarkPdf(files[0].file, options);
       setProcessedPdfBytes(pdfBytes);
       setSettingsChanged(false); // Reset settings changed flag
-      const newBlob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+      const newBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
 
       if (downloadUrl) {
         URL.revokeObjectURL(downloadUrl);

@@ -20,7 +20,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { createWorker } from 'tesseract.js';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { reorderPdfPages } from '../../services/pdfService';
+import { reorderPdfPages, setPdfMetadata } from '../../services/pdfService';
 import {
     Loader2,
     Download,
@@ -892,7 +892,9 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
             const resultBytes = await reorderPdfPages(file.file, newOrder);
 
             if (resultBytes) {
-                const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+                const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 setDownloadUrl(url);
                 setStatus(MergeStatus.SUCCESS);
@@ -916,7 +918,9 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
             const newOrder = pages.map(p => p.originalIndex);
             const resultBytes = await reorderPdfPages(file.file, newOrder);
             if (resultBytes) {
-                const blob = new Blob([resultBytes as any], { type: 'application/pdf' });
+                const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 window.open(url, '_blank');
             }

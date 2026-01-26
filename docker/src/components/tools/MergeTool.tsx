@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { FileList } from '../FileList';
 import { ToolType, UploadedFile, MergeStatus, CompressionLevel } from '../../types';
-import { mergePdfs, formatFileSize } from '../../services/pdfService';
+import { mergePdfs, formatFileSize, setPdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Settings, Info, Gauge, Files, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
@@ -164,11 +164,14 @@ export const MergeTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
       const rawFiles = files.map((f) => f.file);
       const mergedPdfBytes = await mergePdfs(rawFiles, 压缩);
 
-      const blob = new Blob([mergedPdfBytes as any], { type: 'application/pdf' });
+      const tempFile = new File([mergedPdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+
+      const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
 
       setDownloadUrl(url);
-      setFinalSize(formatFileSize(mergedPdfBytes.byteLength));
+      setFinalSize(formatFileSize(blob.size));
       setStatus(MergeStatus.SUCCESS);
     } catch (error) {
       console.error("Merge error:", error);

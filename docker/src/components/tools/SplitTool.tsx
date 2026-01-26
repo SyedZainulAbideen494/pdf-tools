@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { splitPdf, splitPdfToMultiple } from '../../services/pdfService';
+import { splitPdf, splitPdfToMultiple, setPdfMetadata } from '../../services/pdfService';
 import JSZip from 'jszip';
 import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
@@ -458,7 +458,9 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
 
       if (mergeAll) {
         const splitBytes = await splitPdf(file.file, rangeStr);
-        const blob = new Blob([splitBytes as any], { type: 'application/pdf' });
+        const tempFile = new File([splitBytes as any], 'temp.pdf', { type: 'application/pdf' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         setDownloadUrl(URL.createObjectURL(blob));
         setZipResult(false);
       } else {
@@ -471,14 +473,18 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
         }
 
         if (results.length === 1) {
-          const blob = new Blob([results[0].data as any], { type: 'application/pdf' });
+          const tempFile = new File([results[0].data as any], 'temp.pdf', { type: 'application/pdf' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
           setDownloadUrl(URL.createObjectURL(blob));
           setZipResult(false);
         } else {
           const zip = new JSZip();
-          results.forEach(res => {
-            zip.file(res.name, res.data);
-          });
+          for (const res of results) {
+            const tempFile = new File([res.data as any], 'temp.pdf', { type: 'application/pdf' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            zip.file(res.name, bytesWithProducer);
+          }
           const zipBlob = await zip.generateAsync({ type: 'blob' });
           setDownloadUrl(URL.createObjectURL(zipBlob));
           setZipResult(true);

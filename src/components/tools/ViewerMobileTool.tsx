@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
-import { applyFullModificationsToPdf } from '../../services/pdfService';
+import { applyFullModificationsToPdf, setPdfMetadata } from '../../services/pdfService';
 
 // Set worker
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -474,7 +474,11 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                 }))
             );
 
-            const blob = new Blob([new Uint8Array(modifiedBytes)], { type: 'application/pdf' });
+            // Set producer metadata to PDFZAF for saves from Viewer & Signer
+            const tempFile = new File([new Uint8Array(modifiedBytes)], 'temp.pdf', { type: 'application/pdf' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+
+            const blob = new Blob([new Uint8Array(bytesWithProducer)], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;

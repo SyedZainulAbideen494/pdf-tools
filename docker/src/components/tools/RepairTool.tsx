@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult } from '../../services/pdfService';
+import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
 import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
@@ -221,7 +221,9 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
         try {
             if (files.length === 1) {
                 const repairedBytes = await repairPdf(files[0].file);
-                const blob = new Blob([repairedBytes as any], { type: 'application/pdf' });
+                const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 setDownloadUrl(url);
                 setRepairedSize(blob.size);
@@ -232,7 +234,9 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                 for (const fileItem of files) {
                     try {
                         const repairedBytes = await repairPdf(fileItem.file);
-                        zip.file(`repaired_${fileItem.name}`, repairedBytes);
+                        const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
+                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                        zip.file(`repaired_${fileItem.name}`, bytesWithProducer);
                     } catch (e) {
                         console.error(`Failed to repair ${fileItem.name}`, e);
                         zip.file(`error_${fileItem.name}.txt`, `Failed to repair file: ${e instanceof Error ? e.message : 'Unknown error'}`);

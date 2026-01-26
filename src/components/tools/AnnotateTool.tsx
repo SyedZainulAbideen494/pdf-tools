@@ -68,7 +68,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
-import { unprotectPdf, getPdfMetadata } from '../../services/pdfService';
+import { unprotectPdf, getPdfMetadata, setPdfMetadata } from '../../services/pdfService';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
@@ -1960,7 +1960,12 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             const blob = await generateBurnedPdfBlob();
             if (!blob) throw new Error('Failed to generate PDF');
 
-            const url = URL.createObjectURL(blob);
+            // Set producer metadata to PDFZAF for saves from Annotate
+            const tempFile = new File([blob], 'temp.pdf', { type: 'application/pdf' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const finalBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
+
+            const url = URL.createObjectURL(finalBlob);
             const link = document.createElement('a');
             link.href = url;
             link.download = isSaveAs ? `edited_${file.name}` : file.name;
@@ -1969,7 +1974,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
 
             if (!isSaveAs) {
                 // Reload the file with burned-in annotations
-                const newFile = new File([blob], file.name, { type: 'application/pdf' });
+                const newFile = new File([finalBlob], file.name, { type: 'application/pdf' });
                 await loadFile({ ...file, file: newFile });
                 setAnnotations([]);
                 setUndoStack([]);

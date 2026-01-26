@@ -60,6 +60,7 @@ call npm run sync-translations
 popd
 
 echo [2/4] Updating Docker sync folder...
+set PORT=8920
 pushd "%~dp0..\docker"
 call sync_source.bat
 
@@ -119,6 +120,6 @@ echo [OK] Image successfully pushed to Docker Hub!
 echo [6/6] Finalizing...
 echo ================================================
 echo    SUCCESS: Application is live at 
-echo    http://localhost:8090
+echo    http://localhost:8920
 echo    Docker Hub: https://hub.docker.com/r/!DOCKER_USERNAME!/!IMAGE_NAME!
 echo ================================================

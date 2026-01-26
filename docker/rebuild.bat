@@ -6,7 +6,7 @@ echo    PDF Gator - Update Source ^& Rebuild
 echo ================================================
 
 REM Set default port if not provided
-if "%PORT%"=="" set PORT=8090
+if "%PORT%"=="" set PORT=8920
 
 echo [INFO] 1. Cleaning up existing container...
 docker rm -f pdfzaf >nul 2>&1

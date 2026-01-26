@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus, ToolType } from '../../types';
-import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat } from '../../services/pdfService';
+import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat, setPdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw, Eraser, Plus, Files, File as FileIcon, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
@@ -140,7 +140,9 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
         } else {
           pdfBytes = await removePageNumbers(files[0].file, position, color);
         }
-        const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+        const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
       } else {
@@ -152,7 +154,9 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
           } else {
             pdfBytes = await removePageNumbers(files[i].file, position, color);
           }
-          zip.file(`numbered_${files[i].name}`, pdfBytes);
+          const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          zip.file(`numbered_${files[i].name}`, bytesWithProducer);
           setProgress(Math.round(((i + 1) / files.length) * 100));
         }
 
