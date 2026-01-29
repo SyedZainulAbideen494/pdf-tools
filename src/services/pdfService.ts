@@ -1,4 +1,4 @@
-﻿import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict, PDFNumber } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFPage, degrees, StandardFonts, rgb, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton, PDFName, PDFDict, PDFNumber } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import { CompressionLevel, CompressionConfig, CompressionEstimate, ImageConvertOptions } from '../types';
 import forge from 'node-forge';
@@ -2981,6 +2981,89 @@ export const setPdfMetadata = async (file: File, metadata: PdfMetadata): Promise
 
   return pdfDoc.save();
 }
+
+/** PDFZAF expiration marker prefix in Keywords metadata */
+export const PDF_EXPIRATION_KEYWORD_PREFIX = 'PDFZAF_EXPIRES:';
+
+/**
+ * Set an expiration date/time on a PDF. The date is stored in the document's Keywords metadata
+ * (PDFZAF_EXPIRES:ISO8601). Optionally adds a visible "Expires: &lt;date&gt;" notice on the first page.
+ * Note: Standard PDF viewers do not block access after the date; use getPdfExpirationDate + viewer check.
+ */
+export const setPdfExpiration = async (
+  file: File,
+  expirationDate: Date,
+  options?: { addVisibleNotice?: boolean }
+): Promise<Uint8Array> => {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdfDoc = await PDFDocument.load(arrayBuffer);
+
+  const existingRaw = pdfDoc.getKeywords();
+  const existingList: string[] = typeof existingRaw === 'string'
+    ? (existingRaw ? existingRaw.split(',').map((s: string) => s.trim()).filter(Boolean) : [])
+    : [];
+  const filtered = existingList.filter((k: string) => !k.startsWith(PDF_EXPIRATION_KEYWORD_PREFIX));
+  const iso = expirationDate.toISOString();
+  pdfDoc.setKeywords([...filtered, `${PDF_EXPIRATION_KEYWORD_PREFIX}${iso}`]);
+  pdfDoc.setModificationDate(new Date());
+  pdfDoc.setCreator('PDFZAF');
+  pdfDoc.setProducer('PDFZAF');
+
+  if (options?.addVisibleNotice) {
+    const pages = pdfDoc.getPages();
+    if (pages.length > 0) {
+      const page = pages[0];
+      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const fontSize = 11;
+      const label = `Expires: ${expirationDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
+      const { width, height } = page.getSize();
+      const textWidth = font.widthOfTextAtSize(label, fontSize);
+      const x = (width - textWidth) / 2;
+      const y = 28;
+      const padding = 4;
+      page.drawRectangle({
+        x: x - padding,
+        y: y - 2,
+        width: textWidth + padding * 2,
+        height: fontSize + 6,
+        color: rgb(1, 1, 1),
+        opacity: 0.92,
+      });
+      page.drawRectangle({
+        x: x - padding,
+        y: y - 2,
+        width: textWidth + padding * 2,
+        height: fontSize + 6,
+        borderColor: rgb(0.4, 0.4, 0.4),
+        borderWidth: 0.5,
+      });
+      page.drawText(label, {
+        x,
+        y,
+        size: fontSize,
+        font,
+        color: rgb(0.15, 0.15, 0.15),
+      });
+    }
+  }
+
+  return await pdfDoc.save();
+}
+
+/**
+ * Returns the expiration date stored in the PDF's Keywords metadata (PDFZAF_EXPIRES:...), or null if none.
+ */
+export const getPdfExpirationDate = async (file: File): Promise<Date | null> => {
+  const meta = await getPdfMetadata(file);
+  const keywords = meta.keywords;
+  if (!keywords || !Array.isArray(keywords)) return null;
+  const expKey = keywords.find((k: string) => k.startsWith(PDF_EXPIRATION_KEYWORD_PREFIX));
+  if (!expKey) return null;
+  const iso = expKey.slice(PDF_EXPIRATION_KEYWORD_PREFIX.length).trim();
+  if (!iso) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
 
 export interface TextAnnotationAddition {
   text: string;

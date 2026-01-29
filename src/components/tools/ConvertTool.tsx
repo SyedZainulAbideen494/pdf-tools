@@ -21,6 +21,7 @@ import {
   svgToImages,
   setPdfMetadata,
   PdfMetadata,
+  setPdfExpiration,
   universalImageConvert,
   generateScrambleHash,
   pdfToBase64,
@@ -62,7 +63,8 @@ import {
   HelpCircle,
   X,
   Copy,
-  Upload
+  Upload,
+  Clock
 } from 'lucide-react';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
@@ -73,12 +75,12 @@ import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter' | 'pdf-to-base64' | 'base64-to-pdf';
+type ConvertTab = 'pdf-to-office' | 'img-to-pdf' | 'pdf-to-img' | 'pdfa-archive' | 'text-extract' | 'mirror-pdf' | 'pdf-diff' | 'flatten-pdf' | 'grayscale-pdf' | 'scramble-pdf' | 'unscramble-pdf' | 'img-to-svg' | 'svg-to-img' | 'image-converter' | 'pdf-to-base64' | 'base64-to-pdf' | 'expire-pdf';
 
 const VALID_CONVERT_TABS: ConvertTab[] = [
   'pdf-to-office', 'img-to-pdf', 'pdf-to-img', 'pdfa-archive', 'text-extract',
   'mirror-pdf', 'pdf-diff', 'flatten-pdf', 'grayscale-pdf', 'scramble-pdf',
-  'unscramble-pdf', 'img-to-svg', 'svg-to-img', 'image-converter', 'pdf-to-base64', 'base64-to-pdf'
+  'unscramble-pdf', 'img-to-svg', 'svg-to-img', 'image-converter', 'pdf-to-base64', 'base64-to-pdf', 'expire-pdf'
 ];
 
 interface ConvertToolProps {
@@ -188,6 +190,10 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
   const [isUploadingBase64, setIsUploadingBase64] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
 
+  // Expire PDF state
+  const [expirationDateTime, setExpirationDateTime] = useState<string>('');
+  const [addExpirationNotice, setAddExpirationNotice] = useState<boolean>(true);
+
   // Persist tab and sync dependent state
   useEffect(() => {
     localStorage.setItem('pdf-zaf-convert-tab', activeTab);
@@ -200,6 +206,12 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
     else if (activeTab === 'text-extract') setFormat('txt');
     else if (activeTab === 'svg-to-img') setFormat('png');
     else if (activeTab === 'image-converter') setConvFormat('png');
+    else if (activeTab === 'expire-pdf') {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      tomorrow.setHours(23, 59, 0, 0);
+      setExpirationDateTime(tomorrow.toISOString().slice(0, 16));
+    }
   }, [activeTab]);
 
   // Sync tab if prop changes
@@ -284,6 +296,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
             console.error("Failed to parse key file for hash", err);
           }
         }
+      } else if (activeTab === 'expire-pdf') {
+        setFiles([selectedFiles[0]]);
       } else {
         setFiles([selectedFiles[0]]);
       }
@@ -510,6 +524,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
     return await setPdfMetadata(pdfFile, metadata);
   };
 
+  const withPdfZafProducer = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
+    const pdfFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
+    return await setPdfMetadata(pdfFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+  };
+
   const handleConvert = async () => {
     // Allow base64-to-pdf to proceed without files
     if (activeTab !== 'base64-to-pdf' && files.length === 0) return;
@@ -570,6 +589,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           bytes = await convertFromPdfA(file.file);
           setDownloadName(`${file.name.replace('.pdf', '')}_standard.pdf`);
         }
+        bytes = await withPdfZafProducer(bytes);
         bytes = await applyMetadataChanges(bytes);
         setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
@@ -592,6 +612,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           // Single file mode
           const file = files[0];
           let bytes = await flattenPdf(file.file);
+          bytes = await withPdfZafProducer(bytes);
           bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_flattened.pdf`);
           setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -600,6 +621,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           const zip = new JSZip();
           for (const file of files) {
             let bytes = await flattenPdf(file.file);
+            bytes = await withPdfZafProducer(bytes);
             bytes = await applyMetadataChanges(bytes);
             zip.file(`${file.name.replace('.pdf', '')}_flattened.pdf`, bytes);
           }
@@ -613,6 +635,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           // Single file mode
           const file = files[0];
           let bytes = await convertToGrayscale(file.file);
+          bytes = await withPdfZafProducer(bytes);
           bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_grayscale.pdf`);
           setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -621,6 +644,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           const zip = new JSZip();
           for (const file of files) {
             let bytes = await convertToGrayscale(file.file);
+            bytes = await withPdfZafProducer(bytes);
             bytes = await applyMetadataChanges(bytes);
             zip.file(`${file.name.replace('.pdf', '')}_grayscale.pdf`, bytes);
           }
@@ -655,7 +679,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
               abortControllerRef.current.signal
             );
             setProcessingProgress(null); // Clear progress when done
-            let pdfBytes = await applyMetadataChanges(result.pdfBytes);
+            let pdfBytes = await withPdfZafProducer(result.pdfBytes);
+            pdfBytes = await applyMetadataChanges(pdfBytes);
 
             // Recalculate hash because metadata changes modified the file
             const newHash = await generateScrambleHash(pdfBytes);
@@ -691,7 +716,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                 abortControllerRef.current.signal
               );
               setProcessingProgress(null); // Clear progress after each file
-              let pdfBytes = await applyMetadataChanges(result.pdfBytes);
+              let pdfBytes = await withPdfZafProducer(result.pdfBytes);
+              pdfBytes = await applyMetadataChanges(pdfBytes);
 
               // Recalculate hash because metadata changes modified the file
               const newHash = await generateScrambleHash(pdfBytes);
@@ -730,7 +756,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
 
         try {
           const file = files[0];
-          const bytes = await unscramblePdf(
+          let bytes = await unscramblePdf(
             file.file,
             keyFile.file,
             (current, total) => {
@@ -741,6 +767,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
             { ignoreHashCheck }
           );
           setProcessingProgress(null);
+          bytes = await withPdfZafProducer(bytes);
           const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
           setDownloadName(`${baseName}_unscrambled.pdf`);
           setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -859,8 +886,10 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
         console.log('Starting base64 to PDF conversion...');
         console.log('Base64 input length:', base64Input.length);
 
-        const pdfBytes = await base64ToPdf(base64Input.trim());
+        let pdfBytes = await base64ToPdf(base64Input.trim());
         console.log('PDF bytes generated:', pdfBytes.length);
+
+        pdfBytes = await withPdfZafProducer(pdfBytes);
 
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         console.log('Blob created:', blob.size);
@@ -878,6 +907,19 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
         document.body.removeChild(a);
 
         console.log('Download triggered successfully');
+      }
+      else if (activeTab === 'expire-pdf') {
+        if (!expirationDateTime.trim()) {
+          throw new Error('Please set an expiration date and time.');
+        }
+        const file = files[0];
+        const expirationDate = new Date(expirationDateTime);
+        if (Number.isNaN(expirationDate.getTime())) {
+          throw new Error('Invalid expiration date/time.');
+        }
+        const bytes = await setPdfExpiration(file.file, expirationDate, { addVisibleNotice: addExpirationNotice });
+        setDownloadName(`${file.name.replace('.pdf', '')}_expires.pdf`);
+        setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
 
       setStatus(MergeStatus.SUCCESS);
@@ -919,6 +961,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
     setIgnoreHashCheck(false);
     setPdfHash(null);
     setJsonHash(null);
+    setExpirationDateTime('');
+    setAddExpirationNotice(true);
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -961,6 +1005,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
             { id: 'text-extract', icon: AlignLeft, label: 'Extract Text' },
             { id: 'pdf-to-base64', icon: Code, label: 'PDF to Base64' },
             { id: 'base64-to-pdf', icon: Code, label: 'Base64 to PDF' },
+            { id: 'expire-pdf', icon: Clock, label: 'Expire PDF' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -997,7 +1042,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                         activeTab === 'image-converter' ? t('Universal Image Converter') :
                                           activeTab === 'pdf-to-base64' ? 'PDF to Base64' :
                                             activeTab === 'base64-to-pdf' ? 'Base64 to PDF' :
-                                              t('PDF to Office')}
+                                              activeTab === 'expire-pdf' ? t('Expire PDF') :
+                                                t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
                   ? t('convert_tool.subtitle_img_to_pdf')
                   : activeTab === 'pdf-to-img'
@@ -1028,7 +1074,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                             ? 'Convert PDF files to Base64 encoded strings for embedding or data transmission.'
                                             : activeTab === 'base64-to-pdf'
                                               ? 'Convert Base64 encoded strings back to PDF files.'
-                                              : t('convert_tool.subtitle_office')}
+                                              : activeTab === 'expire-pdf'
+                                                ? t('Expire PDF after set date/time')
+                                                : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
                     activeTab === 'pdfa-archive' ? Archive :
@@ -1044,7 +1092,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                         activeTab === 'image-converter' ? Zap :
                                           activeTab === 'pdf-to-base64' ? Code :
                                             activeTab === 'base64-to-pdf' ? Code :
-                                              FileText}
+                                              activeTab === 'expire-pdf' ? Clock :
+                                                FileText}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">
@@ -1187,8 +1236,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                 ) : (
                   <FileUploader
                     onFilesSelected={handleFilesSelected}
-                    title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : activeTab === 'image-converter' ? 'Drop images or PDF pages' : activeTab === 'pdf-to-base64' ? 'Drop PDF file' : t('convert_tool.drop_pdf')}
-                    subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : activeTab === 'image-converter' ? 'Supports all image formats & PDF' : activeTab === 'pdf-to-base64' ? 'Supports PDF files' : t('convert_tool.supports_pdf')}
+                    title={activeTab === 'img-to-pdf' ? t('convert_tool.drop_images') : activeTab === 'unscramble-pdf' ? 'Drop scrambled PDF and key file' : activeTab === 'img-to-svg' ? 'Drop images to convert to SVG' : activeTab === 'svg-to-img' ? 'Drop SVG files' : activeTab === 'image-converter' ? 'Drop images or PDF pages' : activeTab === 'pdf-to-base64' ? 'Drop PDF file' : activeTab === 'expire-pdf' ? t('convert_tool.drop_pdf') : t('convert_tool.drop_pdf')}
+                    subtitle={activeTab === 'img-to-pdf' ? t('convert_tool.supports_images') : activeTab === 'unscramble-pdf' ? 'Upload both .pdf and .json files' : activeTab === 'img-to-svg' ? 'Supports JPG, PNG' : activeTab === 'svg-to-img' ? 'Supports .svg files' : activeTab === 'image-converter' ? 'Supports all image formats & PDF' : activeTab === 'pdf-to-base64' ? 'Supports PDF files' : activeTab === 'expire-pdf' ? t('convert_tool.supports_pdf') : t('convert_tool.supports_pdf')}
                     allowMultiple={activeTab === 'img-to-pdf' || activeTab === 'pdf-diff' || activeTab === 'scramble-pdf' || activeTab === 'flatten-pdf' || activeTab === 'grayscale-pdf' || activeTab === 'unscramble-pdf' || activeTab === 'img-to-svg' || activeTab === 'svg-to-img' || activeTab === 'image-converter'}
                     accept={activeTab === 'img-to-pdf' || activeTab === 'img-to-svg' || activeTab === 'image-converter' ? "image/*,application/pdf" : activeTab === 'unscramble-pdf' ? "application/pdf,.json" : activeTab === 'svg-to-img' ? "image/svg+xml" : "application/pdf"}
                   />
@@ -1340,7 +1389,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
                       {activeTab === 'unscramble-pdf'
                         ? `${files.length > 0 ? '1 PDF' : 'No PDF'} & ${keyFile ? '1 Key' : 'No Key'} selected`
-                        : `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`}
+                        : activeTab === 'expire-pdf'
+                          ? (files.length > 0 ? '1 PDF selected' : '1 file')
+                          : `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`}
                     </p>
                   </div>
                 </div>
@@ -1527,6 +1578,28 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                           });
                         })()}
                       </div>
+                    </div>
+                  )}
+
+                  {status !== MergeStatus.SUCCESS && activeTab === 'expire-pdf' && (
+                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{t('Expiration date & time')}</label>
+                      <input
+                        type="datetime-local"
+                        value={expirationDateTime}
+                        onChange={(e) => setExpirationDateTime(e.target.value)}
+                        min={new Date().toISOString().slice(0, 16)}
+                        className="w-full max-w-xs px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white font-bold focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                      <label className="flex items-center gap-3 cursor-pointer group">
+                        <input
+                          type="checkbox"
+                          checked={addExpirationNotice}
+                          onChange={(e) => setAddExpirationNotice(e.target.checked)}
+                          className="w-5 h-5 rounded border-2 border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span className="text-sm font-bold text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{t('Add visible "Expires" notice on first page')}</span>
+                      </label>
                     </div>
                   )}
 
@@ -2923,15 +2996,18 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                             ? !base64Input.trim()
                             : activeTab === 'unscramble-pdf'
                               ? (files.length === 0 || !keyFile)
-                              : files.length === 0)
+                              : activeTab === 'expire-pdf'
+                                ? (files.length === 0 || !expirationDateTime.trim())
+                                : files.length === 0)
                         }
-                        className={`w-full flex items-center justify-center gap-3 px-8 py-6 rounded-3xl font-black text-xl shadow-2xl transition-all hover:scale-[1.01] active:scale-95 group disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'img-to-pdf' || activeTab === 'pdfa-archive' || activeTab === 'mirror-pdf' || activeTab === 'flatten-pdf' || activeTab === 'pdf-diff' || activeTab === 'unscramble-pdf' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
+                        className={`w-full flex items-center justify-center gap-3 px-8 py-6 rounded-3xl font-black text-xl shadow-2xl transition-all hover:scale-[1.01] active:scale-95 group disabled:opacity-50 disabled:cursor-not-allowed ${activeTab === 'img-to-pdf' || activeTab === 'pdfa-archive' || activeTab === 'mirror-pdf' || activeTab === 'flatten-pdf' || activeTab === 'pdf-diff' || activeTab === 'unscramble-pdf'                         ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
                           activeTab === 'pdf-to-img' ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20 text-white' :
                             activeTab === 'grayscale-pdf' ? 'bg-slate-700 hover:bg-slate-800 shadow-slate-600/20 text-white' :
                               activeTab === 'scramble-pdf' ? 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/20 text-white' :
                                 activeTab === 'text-extract' ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 text-white' :
                                   activeTab === 'image-converter' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 text-white' :
-                                    'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 text-white'
+                                    activeTab === 'expire-pdf' ? 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/20 text-white' :
+                                      'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 text-white'
                           }`}
                       >
                         {status === MergeStatus.PROCESSING ? (
@@ -2960,7 +3036,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                                     activeTab === 'unscramble-pdf' ? 'Restore Original PDF' :
                                                       activeTab === 'pdf-to-base64' ? 'Convert to Base64' :
                                                         activeTab === 'base64-to-pdf' ? 'Convert to PDF' :
-                                                          t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
+                                                          activeTab === 'expire-pdf' ? t('Set expiration') :
+                                                            t('convert_tool.btn_convert_to', { format: format.toUpperCase() })}
                             <ArrowRightLeft size={22} className="group-hover:translate-x-1 transition-transform" />
                           </>
                         )}

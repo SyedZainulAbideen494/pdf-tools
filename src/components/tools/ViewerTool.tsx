@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useTransition, useLayoutEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, ToolType } from '../../types';
-import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, setPdfMetadata, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, SteganographyAnalysisResult } from '../../services/pdfService';
+import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, setPdfMetadata, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, getPdfExpirationDate, SteganographyAnalysisResult } from '../../services/pdfService';
 import * as pdfjsLib from 'pdfjs-dist';
 import {
   ZoomIn, ZoomOut, RotateCw, RotateCcw, Printer,
@@ -1963,6 +1963,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   }, [showMetadata]);
 
   const [healthData, setHealthData] = useState<any>(null);
+  const [pdfExpirationDate, setPdfExpirationDate] = useState<Date | null>(null);
   const [stegoData, setStegoData] = useState<SteganographyAnalysisResult | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [propertiesTab, setPropertiesTab] = useState<'general' | 'technical' | 'security' | 'health' | 'stego' | 'stats'>('general');
@@ -3122,6 +3123,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const loadFile = useCallback(async (rawFile: File, meta: UploadedFile, password?: string) => {
     setLoading(true);
     setShowStegoAlert(false);
+    setPdfExpirationDate(null);
     // Store password status on the file object for cleaner metadata detection later
     if (password) {
       (meta as any)._passwordUsedToLoad = true;
@@ -3141,6 +3143,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, password });
       const pdf = await loadingTask.promise;
       setPdfDoc(pdf);
+
+      getPdfExpirationDate(rawFile).then(setPdfExpirationDate).catch(() => setPdfExpirationDate(null));
 
       // Load Pages
       const pagesPromises = [];
@@ -4518,6 +4522,16 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
           </div>
         </>
+      )}
+
+      {/* PDF Expiration Notice */}
+      {file && pdfExpirationDate && (
+        <div className={`shrink-0 px-4 py-2 flex items-center justify-center gap-2 text-sm font-bold border-b ${pdfExpirationDate.getTime() < Date.now() ? 'bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800' : 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800'}`}>
+          <Timer size={18} />
+          {pdfExpirationDate.getTime() < Date.now()
+            ? t('This document has expired.')
+            : t('This document expires on {{date}}', { date: pdfExpirationDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) })}
+        </div>
       )}
 
       {/* Floating Toolbar Toggle Button - Shows when toolbar is hidden */}
