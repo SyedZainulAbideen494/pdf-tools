@@ -6,19 +6,56 @@ import {
     Minimize2, Wrench, Stamp, Hash, Info,
     ShieldCheck, Shield, ScanEye, HelpCircle,
     Search, Star, ArrowRight, Zap, Ghost,
-    Lock, FileText, Image, Terminal, Layers, Smartphone, Monitor
+    Lock, FileText, Image, Images, Terminal, Layers, Smartphone, Monitor,
+    LayoutGrid, List, Form, FileCode, FlipHorizontal, Diff, Palette,
+    Shuffle, Unlock, Archive, AlignLeft, Code, Clock
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import zafLogo from '../../assets/PDFZAF.svg';
+
+const CONVERT_TAB_KEY = 'pdf-zaf-convert-tab';
+
+/** Item is either a main app tool (ToolType) or a Convert sub-tool (opens Convert with that tab). */
+type HomeToolItem =
+    | { id: ToolType; label: string; icon: LucideIcon; desc: string; color: string }
+    | { convertTabId: string; label: string; icon: LucideIcon; desc: string; color: string };
+
+function isConvertSubTool(item: HomeToolItem): item is { convertTabId: string; label: string; icon: LucideIcon; desc: string; color: string } {
+    return 'convertTabId' in item;
+}
+
+function getItemKey(item: HomeToolItem): string {
+    return isConvertSubTool(item) ? `convert-${item.convertTabId}` : item.id;
+}
 
 interface HomeToolProps {
     onSelectTool: (tool: ToolType, preserveFile?: boolean) => void;
     initialFile?: UploadedFile | null;
 }
 
+const HOME_VIEW_KEY = 'pdf-zaf-home-view';
+type HomeViewMode = 'cards' | 'compact';
+
+function getStoredHomeView(): HomeViewMode {
+    try {
+        const stored = localStorage.getItem(HOME_VIEW_KEY);
+        if (stored === 'compact' || stored === 'cards') return stored;
+    } catch { /* ignore */ }
+    return 'cards';
+}
+
 export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile }) => {
     const { t } = useTranslation();
     const [searchQuery, setSearchQuery] = useState('');
     const [showRouterDialog, setShowRouterDialog] = useState(false);
+    const [homeView, setHomeView] = useState<HomeViewMode>(getStoredHomeView);
+
+    const setHomeViewPersisted = (mode: HomeViewMode) => {
+        setHomeView(mode);
+        try {
+            localStorage.setItem(HOME_VIEW_KEY, mode);
+        } catch { /* ignore */ }
+    };
 
     // Show router dialog when a file is opened
     React.useEffect(() => {
@@ -62,15 +99,38 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
             ]
         },
         {
+            title: t('Convert & transform'),
+            description: t('Convert PDFs, images, OCR, and forms'),
+            color: 'violet',
+            items: [
+                { convertTabId: 'image-converter', label: t('Image Converter'), icon: Zap, desc: t('Resize & transform image formats'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+                { convertTabId: 'img-to-pdf', label: t('Image to PDF'), icon: Image, desc: t('Combine images into a PDF'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
+                { convertTabId: 'pdf-to-img', label: t('PDF to Image'), icon: Images, desc: t('Export PDF pages as images'), color: 'text-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+                { convertTabId: 'img-to-svg', label: t('Image to SVG'), icon: FileCode, desc: t('Convert raster images to SVG'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
+                { convertTabId: 'svg-to-img', label: t('SVG to Image'), icon: Image, desc: t('Render SVG to PNG/JPG'), color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
+                { convertTabId: 'mirror-pdf', label: t('Mirror PDF'), icon: FlipHorizontal, desc: t('Flip PDF pages horizontally'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
+                { convertTabId: 'pdf-diff', label: t('Compare PDF'), icon: Diff, desc: t('Compare two PDFs visually'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+                { convertTabId: 'flatten-pdf', label: t('Flatten PDF'), icon: Layers, desc: t('Remove layers and annotations'), color: 'text-teal-500 bg-teal-50 dark:bg-teal-900/20' },
+                { convertTabId: 'grayscale-pdf', label: t('Grayscale'), icon: Palette, desc: t('Convert PDF to grayscale'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+                { convertTabId: 'scramble-pdf', label: t('Scramble PDF'), icon: Shuffle, desc: t('Shuffle and obfuscate pages'), color: 'text-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-900/20' },
+                { convertTabId: 'unscramble-pdf', label: t('Unscramble PDF'), icon: Unlock, desc: t('Restore scrambled PDF with key'), color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+                { convertTabId: 'pdfa-archive', label: t('PDF/A'), icon: Archive, desc: t('Archive as PDF/A'), color: 'text-blue-500 bg-blue-50 dark:bg-blue-900/20' },
+                { convertTabId: 'pdf-to-office', label: t('To Word'), icon: FileText, desc: t('To/From Word, Excel, and more'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
+                { convertTabId: 'text-extract', label: t('Extract Text'), icon: AlignLeft, desc: t('Extract text from PDF'), color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20' },
+                { convertTabId: 'pdf-to-base64', label: t('PDF to Base64'), icon: Code, desc: t('Encode PDF as Base64'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+                { convertTabId: 'base64-to-pdf', label: t('Base64 to PDF'), icon: Code, desc: t('Decode Base64 to PDF'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
+                { convertTabId: 'expire-pdf', label: t('Expire PDF'), icon: Clock, desc: t('Set expiration date on PDF'), color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20' },
+                { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('Convert scans to editable text'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
+                { id: ToolType.FORM_FILLER, label: t('Automated Form Filler'), icon: Form, desc: t('AI-Powered Bulk Fill'), color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/20' },
+            ]
+        },
+        {
             title: t('Security & Advanced'),
             description: t('Protect and advanced analysis'),
             color: 'rose',
             items: [
                 { id: ToolType.SIGN, label: t('Cert Sign & Verify'), icon: ShieldCheck, desc: t('Add digital signatures and verify authenticity'), color: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
                 { id: ToolType.ENCRYPT, label: t('Protect & Unlock'), icon: Lock, desc: t('Secure documents with passwords'), color: 'text-rose-500 bg-rose-50 dark:bg-rose-900/20' },
-                { id: ToolType.CONVERT, label: t('Convert PDF'), icon: FileText, desc: t('To/From Word, Excel, and more'), color: 'text-violet-500 bg-violet-50 dark:bg-violet-900/20' },
-                { id: ToolType.IMAGE_CONVERTER, label: t('Image Converter'), icon: Image, desc: t('Resize & transform image formats'), color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' },
-                { id: ToolType.OCR, label: t('OCR PDF'), icon: FileText, desc: t('Convert scans to editable text'), color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
                 { id: ToolType.STEGANOGRAPHY, label: t('Steganography'), icon: ScanEye, desc: t('Find hidden data in PDF files'), color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
                 { id: ToolType.HASH, label: t('Generate Hash'), icon: Shield, desc: t('Verify file integrity with SHA-256'), color: 'text-slate-500 bg-slate-50 dark:bg-slate-900/20' },
             ]
@@ -122,10 +182,20 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
         })).filter(cat => cat.items.length > 0);
     }, [searchQuery, categories]);
 
+    const allToolsFlat = useMemo(() =>
+        categories.flatMap(cat => cat.items), [categories]);
+    const filteredToolsFlat = useMemo(() => {
+        if (!searchQuery.trim()) return allToolsFlat;
+        return allToolsFlat.filter(item =>
+            item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.desc.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+    }, [searchQuery, allToolsFlat]);
+
     return (
         <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-900 transition-colors duration-200 custom-scrollbar">
-            {/* Hero Section */}
-            <section className="relative overflow-hidden pt-16 pb-20 px-6 sm:px-10">
+            {/* Hero Section - compact so tools are visible sooner */}
+            <section className="relative overflow-hidden pt-6 pb-6 px-6 sm:px-10">
                 {/* Abstract Background Shapes */}
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full -z-10 opacity-20 dark:opacity-10 pointer-events-none">
                     <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-400 rounded-full blur-[120px] -mr-40 -mt-20 anim-pulse-slow" />
@@ -133,11 +203,11 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                 </div>
 
                 <div className="max-w-6xl mx-auto flex flex-col items-center text-center">
-                    <div className="w-24 h-24 bg-white dark:bg-slate-800 rounded-3xl shadow-2xl flex items-center justify-center p-4 mb-8 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center p-2 mb-3 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
                         <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
                     </div>
 
-                    <h1 className="text-4xl md:text-6xl font-black text-slate-900 dark:text-white mb-6 tracking-tight leading-tight">
+                    <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight leading-tight">
                         {initialFile ? (
                             <>
                                 {t('Open File with')} <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">{initialFile.name}</span>
@@ -149,7 +219,7 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                         )}
                     </h1>
 
-                    <p className="text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl font-medium mb-10">
+                    <p className="text-sm md:text-base text-slate-500 dark:text-slate-400 max-w-2xl font-medium mb-4">
                         {initialFile
                             ? t('Select a tool below to process your file. Everything happens securely on your device.')
                             : t('The fastest, most secure way to manage your PDF files. No uploads, no servers, just pure privacy.')
@@ -158,15 +228,15 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
 
                     {/* Search Bar */}
                     <div className="w-full max-w-xl relative group">
-                        <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-                            <Search className="h-5 w-5 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
+                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <Search className="h-4 w-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
                         </div>
                         <input
                             type="text"
                             placeholder={t('Search for a tool (e.g. merge, compress, protect)...')}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="block w-full pl-14 pr-16 py-5 bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl shadow-xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500/50 outline-none transition-all text-lg"
+                            className="block w-full pl-11 pr-14 py-2.5 bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-xl shadow-md focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500/50 outline-none transition-all text-base"
                         />
                         {searchQuery && (
                             <button
@@ -176,84 +246,169 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                                 <ArrowRight className="h-5 w-5 rotate-180" />
                             </button>
                         )}
-                        <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none px-3 bg-slate-50 dark:bg-slate-700 rounded-lg my-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden sm:flex">
+                        <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none px-2 bg-slate-50 dark:bg-slate-700 rounded-lg my-1.5 text-[9px] font-bold text-slate-400 uppercase tracking-widest hidden sm:flex">
                             {t('Search')}
                         </div>
+                    </div>
+
+                    {/* View toggle: Cards / Compact (desktop) */}
+                    <div className="flex items-center justify-center gap-1 mt-3 p-1 bg-white dark:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-700 shadow-sm">
+                        <button
+                            type="button"
+                            onClick={() => setHomeViewPersisted('cards')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+                                homeView === 'cards'
+                                    ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'
+                                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                            aria-pressed={homeView === 'cards'}
+                            title={t('Show tools as large cards with categories')}
+                        >
+                            <LayoutGrid size={18} />
+                            {t('Cards')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setHomeViewPersisted('compact')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+                                homeView === 'compact'
+                                    ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'
+                                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                            aria-pressed={homeView === 'compact'}
+                            title={t('Show all tools in a compact list')}
+                        >
+                            <List size={18} />
+                            {t('Compact')}
+                        </button>
                     </div>
                 </div>
             </section>
 
             {/* Tools Grid */}
             <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-20">
-                {filteredCategories.length > 0 ? (
-                    <div className="space-y-16">
+                {homeView === 'compact' ? (
+                    /* Compact view: all tools, icon + label only */
+                    filteredToolsFlat.length > 0 ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 animate-fade-in-up">
+                            {filteredToolsFlat.map((tool) => (
+                                <button
+                                    key={getItemKey(tool)}
+                                    type="button"
+                                    onClick={() => {
+                                        if (isConvertSubTool(tool)) {
+                                            try { localStorage.setItem(CONVERT_TAB_KEY, tool.convertTabId); } catch { /* ignore */ }
+                                            onSelectTool(ToolType.CONVERT);
+                                        } else {
+                                            onSelectTool(tool.id);
+                                        }
+                                    }}
+                                    className="group flex flex-col items-center gap-2 p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-indigo-500/50 hover:shadow-lg hover:shadow-indigo-500/10 transition-all duration-200 text-center cursor-pointer"
+                                >
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm transition-transform duration-200 group-hover:scale-110 ${tool.color}`}>
+                                        <tool.icon size={20} />
+                                    </div>
+                                    <span className="text-xs font-semibold text-slate-800 dark:text-white leading-tight line-clamp-2">
+                                        {tool.label}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center py-20 text-center">
+                            <div className="w-20 h-20 bg-slate-100 dark:bg-slate-800 rounded-3xl flex items-center justify-center mb-6 text-slate-400">
+                                <Ghost size={40} />
+                            </div>
+                            <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">{t('No tools matched your search')}</h3>
+                            <p className="text-slate-500 dark:text-slate-400">{t('Try searching for something else or browse categories.')}</p>
+                            <button
+                                onClick={() => setSearchQuery('')}
+                                className="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors"
+                            >
+                                {t('Clear Search')}
+                            </button>
+                        </div>
+                    )
+                ) : filteredCategories.length > 0 ? (
+                    <div className="space-y-8">
                         {filteredCategories.map((category) => (
                             <div key={category.title} className="animate-fade-in-up">
-                                <div className="mb-8 border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                                <div className="mb-3 border-b border-slate-100 dark:border-slate-800 pb-2 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                                     <div>
-                                        <h2 className="text-2xl font-black text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-3">
-                                            <span className={`w-2 h-8 rounded-full bg-${category.color}-500 shadow-lg shadow-${category.color}-500/30`} />
+                                        <h2 className="text-sm font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                                            <span className={`w-1.5 h-5 rounded-full bg-${category.color}-500`} />
                                             {category.title}
                                         </h2>
-                                        <p className="text-slate-500 dark:text-slate-400 font-medium ml-5">{category.description}</p>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium ml-3.5">{category.description}</p>
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                                     {category.items.map((tool) => {
-                                        const isFavorite = favorites.includes(tool.id);
-                                        const mobileToolId = mobileToolsMap[tool.id as ToolType];
+                                        const isConvert = isConvertSubTool(tool);
+                                        const isFavorite = !isConvert && favorites.includes(tool.id);
+                                        const mobileToolId = !isConvert ? mobileToolsMap[tool.id as ToolType] : undefined;
+                                        const handleClick = () => {
+                                            if (isConvert) {
+                                                try { localStorage.setItem(CONVERT_TAB_KEY, tool.convertTabId); } catch { /* ignore */ }
+                                                onSelectTool(ToolType.CONVERT);
+                                            } else {
+                                                onSelectTool(tool.id);
+                                            }
+                                        };
                                         return (
                                             <div
-                                                key={tool.id}
-                                                onClick={() => onSelectTool(tool.id)}
-                                                className="group relative flex flex-col items-center p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-indigo-500/50 hover:shadow-2xl hover:shadow-indigo-500/10 hover:-translate-y-1.5 transition-all duration-300 text-center h-full cursor-pointer"
+                                                key={getItemKey(tool)}
+                                                onClick={handleClick}
+                                                className="group relative flex flex-col items-center p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-indigo-500/50 hover:shadow-xl hover:shadow-indigo-500/10 hover:-translate-y-0.5 transition-all duration-300 text-center h-full cursor-pointer"
                                             >
                                                 {/* Favorite Badge */}
                                                 {isFavorite && (
-                                                    <div className="absolute top-4 right-4 text-amber-400">
-                                                        <Star size={16} fill="currentColor" />
+                                                    <div className="absolute top-2 right-2 text-amber-400">
+                                                        <Star size={12} fill="currentColor" />
                                                     </div>
                                                 )}
 
-                                                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-6 shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 ${tool.color} relative`}>
-                                                    <tool.icon size={28} />
-                                                    <div className={`absolute -bottom-1.5 -right-1.5 w-6 h-6 bg-white dark:bg-slate-800 rounded-lg shadow-md border ${mobileToolId ? 'border-indigo-100 dark:border-indigo-900/50 text-indigo-500' : 'border-slate-100 dark:border-slate-700 text-slate-400'} flex items-center justify-center animate-in zoom-in duration-500`}>
-                                                        {mobileToolId ? <Smartphone size={12} /> : <Monitor size={12} />}
-                                                    </div>
+                                                <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-3 shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 ${tool.color} relative`}>
+                                                    <tool.icon size={22} />
+                                                    {!isConvert && (
+                                                        <div className={`absolute -bottom-1 -right-1 w-5 h-5 bg-white dark:bg-slate-800 rounded-md shadow border ${mobileToolId ? 'border-indigo-100 dark:border-indigo-900/50 text-indigo-500' : 'border-slate-100 dark:border-slate-700 text-slate-400'} flex items-center justify-center`}>
+                                                            {mobileToolId ? <Smartphone size={10} /> : <Monitor size={10} />}
+                                                        </div>
+                                                    )}
                                                 </div>
 
-                                                <div className="flex-1 w-full">
-                                                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2 flex items-center justify-center gap-2">
+                                                <div className="flex-1 w-full min-h-0">
+                                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1 flex items-center justify-center gap-1 line-clamp-2">
                                                         {tool.label}
-                                                        <ArrowRight size={14} className="opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-indigo-500" />
+                                                        <ArrowRight size={12} className="opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-indigo-500 shrink-0" />
                                                     </h3>
-                                                    <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed px-2">
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug px-1 line-clamp-2">
                                                         {tool.desc}
                                                     </p>
                                                 </div>
 
-                                                <div className="mt-auto pt-6 w-full flex flex-col items-center gap-3">
-                                                    {mobileToolId ? (
+                                                <div className="mt-auto pt-3 w-full flex flex-col items-center gap-2">
+                                                    {!isConvert && (mobileToolId ? (
                                                         <button
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 onSelectTool(mobileToolId);
                                                             }}
-                                                            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-900/10 border border-indigo-100/50 dark:border-indigo-800/30 hover:border-indigo-400 dark:hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:hover:text-white text-[10px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400 transition-all w-full shadow-sm hover:shadow-indigo-500/20 group/mobile"
+                                                            className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-indigo-50/50 dark:bg-indigo-900/10 border border-indigo-100/50 dark:border-indigo-800/30 hover:border-indigo-400 dark:hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:hover:text-white text-[9px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 transition-all w-full group/mobile"
                                                         >
-                                                            <Smartphone size={13} className="group-hover/mobile:scale-110 transition-transform" />
-                                                            {t('Mobile Version')}
+                                                            <Smartphone size={10} className="group-hover/mobile:scale-110 transition-transform" />
+                                                            {t('Mobile')}
                                                         </button>
                                                     ) : (
-                                                        <div className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100/30 dark:bg-slate-800/20 border border-slate-100 dark:border-slate-700/50 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 transition-all w-full cursor-default">
-                                                            <Monitor size={13} />
-                                                            {t('Desktop Version')}
+                                                        <div className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100/30 dark:bg-slate-800/20 border border-slate-100 dark:border-slate-700/50 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 w-full cursor-default">
+                                                            <Monitor size={10} />
+                                                            {t('Desktop')}
                                                         </div>
-                                                    )}
+                                                    ))}
 
-                                                    <div className="flex items-center justify-center text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        {t('Launch Tool')} <Zap size={10} className="ml-1 fill-current" />
+                                                    <div className="flex items-center justify-center text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        {t('Launch Tool')} <Zap size={8} className="ml-0.5 fill-current" />
                                                     </div>
                                                 </div>
                                             </div>
