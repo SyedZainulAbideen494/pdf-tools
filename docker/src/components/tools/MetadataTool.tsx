@@ -344,7 +344,9 @@ export const MetadataTool = ({ initialFile = null, onSelectTool }: { initialFile
     text += `--- TECHNICAL PROPERTIES ---\n`;
     text += `PDF Version: ${originalMeta.version || 'N/A'}\n`;
     text += `PDF Standard: ${originalMeta.pdfStandard || 'N/A'}\n`;
-    text += `Document Format: ${originalMeta.pdfFormat || 'Standard PDF'}\n`;
+    const docFmt = originalMeta.pdfFormat || 'Standard PDF';
+    const isPDFA = docFmt.startsWith('PDF/A');
+    text += `Document Format: ${docFmt} (${isPDFA ? 'PDF/A Archival' : 'Standard'})\n`;
     text += `Linearized (Fast Web View): ${originalMeta.isLinearized ? 'Yes' : 'No'}\n`;
     text += `Tagged PDF (Accessible): ${originalMeta.isTagged ? 'Yes' : 'No'}\n`;
     text += `File Size: ${(originalMeta.fileSize || 0)} bytes\n`;
@@ -1220,9 +1222,20 @@ export const MetadataTool = ({ initialFile = null, onSelectTool }: { initialFile
                               </div>
                               <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
                                 <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Document Format")}</div>
-                                <div className="text-slate-800 dark:text-slate-100 font-bold text-lg truncate">
-                                  {originalMeta?.pdfFormat || t('Standard PDF')}
-                                </div>
+                                {(() => {
+                                  const pdfFormat = originalMeta?.pdfFormat || 'Standard PDF';
+                                  const isPDFA = pdfFormat.startsWith('PDF/A');
+                                  return (
+                                    <div className="space-y-0.5" title={isPDFA ? t('Archival format') : t('Standard document format')}>
+                                      <div className={`font-bold text-lg ${isPDFA ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-800 dark:text-slate-100'}`}>
+                                        {isPDFA ? pdfFormat : t('Standard PDF')}
+                                      </div>
+                                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                        {isPDFA ? t('Document format PDF/A') : t('Document format standard')}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                               <div className="bg-slate-50 dark:bg-slate-900/50 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-900/50 transition-colors">
                                 <div className="text-slate-400 uppercase text-[10px] font-bold tracking-wider mb-2">{t("Fast Web View")}</div>

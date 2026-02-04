@@ -3481,14 +3481,18 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
 
-  // Flatten forms - required by most archiving standards
-  const form = pdfDoc.getForm();
-  if (form) {
-    try {
-      form.flatten();
-    } catch (e) {
-      console.warn('Form flattening skipped or failed', e);
+  // Flatten forms - required by most archiving standards (skip if document has no form)
+  try {
+    const form = pdfDoc.getForm();
+    if (form) {
+      try {
+        form.flatten();
+      } catch (e) {
+        console.warn('Form flattening skipped or failed', e);
+      }
     }
+  } catch (e) {
+    console.warn('Form access skipped (no AcroForm)', e);
   }
 
   // Set standard info fields
@@ -3519,13 +3523,17 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
 </x:xmpmeta>
 <?xpacket end="w"?>`;
 
-  // Attach XMP to document catalog
-  const xmpStream = pdfDoc.context.stream(xmpMetadata, {
-    Type: 'Metadata',
-    Subtype: 'XML',
-  });
-  const xmpStreamRef = pdfDoc.context.register(xmpStream);
-  pdfDoc.catalog.set(PDFName.of('Metadata'), xmpStreamRef);
+  // Attach XMP to document catalog (optional; Producer above is enough for our PDF/A detection)
+  try {
+    const xmpStream = pdfDoc.context.stream(xmpMetadata, {
+      Type: 'Metadata',
+      Subtype: 'XML',
+    });
+    const xmpStreamRef = pdfDoc.context.register(xmpStream);
+    pdfDoc.catalog.set(PDFName.of('Metadata'), xmpStreamRef);
+  } catch (e) {
+    console.warn('XMP metadata attachment skipped', e);
+  }
 
   return pdfDoc.save();
 };

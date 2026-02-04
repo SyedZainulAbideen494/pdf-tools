@@ -585,12 +585,14 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
         if (format === 'pdfa') {
           bytes = await convertToPdfA(file.file);
           setDownloadName(`${file.name.replace('.pdf', '')}_archive.pdf`);
+          // Do not call withPdfZafProducer for PDF/A — it would overwrite "PDFZaf Archive Engine" and break PDF/A detection
+          bytes = await applyMetadataChanges(bytes);
         } else {
           bytes = await convertFromPdfA(file.file);
           setDownloadName(`${file.name.replace('.pdf', '')}_standard.pdf`);
+          bytes = await withPdfZafProducer(bytes);
+          bytes = await applyMetadataChanges(bytes);
         }
-        bytes = await withPdfZafProducer(bytes);
-        bytes = await applyMetadataChanges(bytes);
         setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
       }
       else if (activeTab === 'text-extract') {
@@ -1040,8 +1042,8 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                     activeTab === 'img-to-svg' ? 'Convert Image to SVG' :
                                       activeTab === 'svg-to-img' ? 'Convert SVG to Image' :
                                         activeTab === 'image-converter' ? t('Universal Image Converter') :
-                                          activeTab === 'pdf-to-base64' ? 'PDF to Base64' :
-                                            activeTab === 'base64-to-pdf' ? 'Base64 to PDF' :
+                                          activeTab === 'pdf-to-base64' ? t('PDF to Base64') :
+                                            activeTab === 'base64-to-pdf' ? t('Base64 to PDF') :
                                               activeTab === 'expire-pdf' ? t('Expire PDF') :
                                                 t('PDF to Office')}
                 subtitle={activeTab === 'img-to-pdf'
@@ -1071,11 +1073,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                         : activeTab === 'image-converter'
                                           ? t('convert_tool.subtitle_image_converter')
                                           : activeTab === 'pdf-to-base64'
-                                            ? 'Convert PDF files to Base64 encoded strings for embedding or data transmission.'
+                                            ? t('convert_tool.subtitle_pdf_to_base64')
                                             : activeTab === 'base64-to-pdf'
-                                              ? 'Convert Base64 encoded strings back to PDF files.'
+                                              ? t('convert_tool.subtitle_base64_to_pdf')
                                               : activeTab === 'expire-pdf'
-                                                ? t('Expire PDF after set date/time')
+                                                ? t('convert_tool.subtitle_expire_pdf')
                                                 : t('convert_tool.subtitle_office')}
                 icon={activeTab === 'img-to-pdf' ? ImageIcon :
                   activeTab === 'pdf-to-img' ? Images :
@@ -1260,7 +1262,10 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                   'svg-to-img': 'convert_tool.svg_to_img_info',
                   'pdf-to-office': 'convert_tool.to_word_info',
                   'text-extract': 'convert_tool.extract_text_info',
-                  'image-converter': 'image_converter_info'
+                  'image-converter': 'image_converter_info',
+                  'pdf-to-base64': 'convert_tool.pdf_to_base64_info',
+                  'base64-to-pdf': 'convert_tool.base64_to_pdf_info',
+                  'expire-pdf': 'convert_tool.expire_pdf_info'
                 };
                 const rootKey = infoMap[activeTab] || 'convert_info';
 

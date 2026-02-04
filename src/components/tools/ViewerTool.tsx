@@ -5752,7 +5752,20 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       </div>
                       <div>
                         <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Document Format')}</span>
-                        <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{metadata.pdfFormat || t('Standard PDF')}</span>
+                        {(() => {
+                          const pdfFormat = metadata.pdfFormat || 'Standard PDF';
+                          const isPDFA = pdfFormat.startsWith('PDF/A');
+                          return (
+                            <>
+                              <span className={`text-sm font-bold ${isPDFA ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                                {isPDFA ? pdfFormat : t('Standard PDF')}
+                              </span>
+                              <span className="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                {isPDFA ? t('Document format PDF/A') : t('Document format standard')}
+                              </span>
+                            </>
+                          );
+                        })()}
                       </div>
                       <div className="col-span-1 sm:col-span-2">
                         <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">{t('Creator')}</span>
