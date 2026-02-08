@@ -2267,6 +2267,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [showZoomMenu, setShowZoomMenu] = useState(false);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // Force re-render counter for flipbook when toolbar visibility changes
+  const [toolbarChangeCounter, setToolbarChangeCounter] = useState(0);
 
   // Fullscreen Toolbar Position (draggable) - NOT persisted, resets to center
   const [toolbarPosition, setToolbarPosition] = useState({ x: 0, y: 0 });
@@ -2766,11 +2768,23 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       };
 
       // Add a substantial delay for fullscreen transitions to allow browser to finish animating
+      // Also add delay when toolbar visibility changes to allow the DOM to update
       const delay = fullScreen ? 500 : 100;
       const timeoutId = setTimeout(performAutoFit, delay);
       return () => clearTimeout(timeoutId);
     }
-  }, [readerMode, fullScreen, rotation]);
+  }, [readerMode, fullScreen, rotation, showToolbar]);
+
+  // Force flipbook dimensions recalculation when toolbar visibility changes
+  useEffect(() => {
+    if (!readerMode) return;
+    // Increased delay to ensure DOM and container dimensions have fully updated
+    const timeoutId = setTimeout(() => {
+      setToolbarChangeCounter(prev => prev + 1);
+    }, 200);
+    return () => clearTimeout(timeoutId);
+  }, [showToolbar, readerMode]);
+
 
   // Initial Fit to Page on Document Load
   useEffect(() => {
@@ -4916,7 +4930,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
                       return (
                         <HTMLFlipBook
-                          key={`${readerMode}-${scale}-${rotation}-${fullScreen}`}
+                          key={`${readerMode}-${scale}-${rotation}-${fullScreen}-${showToolbar}-${toolbarChangeCounter}`}
                           width={flipbookWidth}
                           height={flipbookHeight}
                           size="fixed"
