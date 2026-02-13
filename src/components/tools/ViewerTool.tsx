@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useTransition, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useTransition, useLayoutEffect, useMemo } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, ToolType } from '../../types';
 import { addSignaturesToPdf, addTextAnnotationsToPdf, applyFullModificationsToPdf, setPdfMetadata, analyzePdfStructure, formatFileSize, detectSteganography, getRawPdfPermissions, getPdfExpirationDate, SteganographyAnalysisResult } from '../../services/pdfService';
@@ -179,6 +179,8 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
   // Smooth Zoom Logic
   const [renderedScale, setRenderedScale] = useState(scale);
   const renderTaskRef = useRef<any>(null);
+  const phase2HandleRef = useRef<ReturnType<typeof setTimeout> | number | null>(null);
+  const hasPaintedRef = useRef(false);
 
   // Debounce scale updates for smooth wheel zoom, but update immediately for large leaps (Fit to Width/Page)
   useEffect(() => {
@@ -195,41 +197,23 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
   useEffect(() => {
     let isCurrent = true;
-    const renderPage = async () => {
-      if (!canvasRef.current || !page) return;
+    if (!canvasRef.current || canvasRef.current.width === 0 || canvasRef.current.height === 0) {
+      hasPaintedRef.current = false;
+    }
 
-      // Cancel any previous task
+    const runPhase2 = async () => {
+      if (!canvasRef.current || !page || !isCurrent) return;
       if (renderTaskRef.current) {
         renderTaskRef.current.cancel();
         renderTaskRef.current = null;
       }
-
-      setLoading(true);
-
-      // No delay needed for reader mode anymore
-      if (isReaderMode) {
-        await Promise.resolve();
-      }
-
-      if (!isCurrent) return;
-
-      // Use renderedScale for the actual canvas buffer dimensions (crispness)
-      const viewport = page.getViewport({ scale: renderedScale, rotation: 0 });
       const canvas = canvasRef.current;
-      if (!canvas) return;
       const context = canvas.getContext('2d');
-
       if (!context) return;
 
-      // Configure canvas context for optimal quality and performance
-      // Enable smoothing for antialiasing (prevents jagged edges)
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = 'high';
-
-      // Handle HiDPI / Retina displays - use native pixel ratio for best performance
+      const viewport = page.getViewport({ scale: renderedScale, rotation: 0 });
       const outputScale = window.devicePixelRatio || 1;
 
-      // Double-Buffering: Copy current content to placeholder before resizing main canvas
       if (canvas.width > 0 && canvas.height > 0 && placeholderRef.current) {
         const ph = placeholderRef.current;
         ph.width = canvas.width;
@@ -237,41 +221,41 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
         const phCtx = ph.getContext('2d');
         if (phCtx) {
           phCtx.drawImage(canvas, 0, 0);
-          ph.style.opacity = '1'; // Show placeholder
-          canvas.style.opacity = '0'; // Hide main canvas momentarily
+          placeholderRef.current.style.opacity = '1';
+          canvas.style.opacity = '0';
         }
       }
 
-      // Set canvas dimensions (this clears the canvas)
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
-
-      // Force logic: Visual size matches viewport, Buffer size matches pixels
-      // Note: We don't set style.width here because it's handled by the parent container or CSS
-
-      // Use a slightly larger output scale for sharper text during zoom
-      const transform = outputScale !== 1
-        ? [outputScale, 0, 0, outputScale, 0, 0]
-        : null;
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
 
       try {
         renderTaskRef.current = page.render({
           canvasContext: context,
           viewport: viewport,
           transform: transform as any,
-          intent: 'display', // Optimize for display rather than print
+          intent: 'display',
           renderInteractiveForms: true,
-          annotationMode: 2 // Enable annotations
+          annotationMode: 2,
         });
         await renderTaskRef.current.promise;
+      } catch (err: any) {
+        if (isCurrent && err.name !== 'RenderingCancelledException') {
+          console.error("Page render error (Phase 2):", err);
+        }
+      }
+      if (!isCurrent) return;
+      renderTaskRef.current = null;
 
-        // Render Text Layer
-        if (textLayerRef.current && isCurrent) {
+      if (textLayerRef.current && isCurrent) {
+        try {
           textLayerRef.current.innerHTML = '';
           textLayerRef.current.style.width = `${viewport.width}px`;
           textLayerRef.current.style.height = `${viewport.height}px`;
           textLayerRef.current.style.setProperty('--scale-factor', String(renderedScale));
-
           const textContent = await page.getTextContent();
           const textLayer = new pdfjsLib.TextLayer({
             textContentSource: textContent,
@@ -279,19 +263,22 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             viewport: viewport,
           });
           await textLayer.render();
+        } catch (textErr: any) {
+          if (isCurrent && textErr.name !== 'RenderingCancelledException') {
+            console.warn("Text layer render warning (non-critical):", textErr.message || textErr);
+          }
         }
+      }
 
-        // Render Annotation Layer
-        if (annotationLayerRef.current && isCurrent) {
+      if (annotationLayerRef.current && isCurrent) {
+        try {
           annotationLayerRef.current.innerHTML = '';
           annotationLayerRef.current.style.width = `${viewport.width}px`;
           annotationLayerRef.current.style.height = `${viewport.height}px`;
-
           const [annotations, fieldObjects] = await Promise.all([
             page.getAnnotations(),
             pdfDoc?.getFieldObjects?.() || Promise.resolve(null),
           ]);
-
           const annLayer = new pdfjsLib.AnnotationLayer({
             div: annotationLayerRef.current,
             viewport: viewport,
@@ -301,7 +288,6 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             annotationEditorUIManager: null,
             structTreeLayer: null,
           });
-
           await annLayer.render({
             viewport: viewport,
             div: annotationLayerRef.current,
@@ -332,22 +318,119 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
               },
             } as any,
           } as any);
+        } catch (annErr: any) {
+          if (isCurrent && annErr.name !== 'RenderingCancelledException') {
+            console.warn("Annotation layer render warning (non-critical):", annErr.message || annErr);
+          }
         }
+      }
+
+      if (isCurrent && canvasRef.current && placeholderRef.current) {
+        canvasRef.current.style.opacity = '1';
+        placeholderRef.current.style.opacity = '0';
+        hasPaintedRef.current = true;
+      }
+    };
+
+    const renderPage = async () => {
+      if (!canvasRef.current || !page) return;
+
+      if (typeof performance !== 'undefined' && performance.mark) {
+        performance.mark(`pdf-page-render-start-${pageIndex}`);
+      }
+
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+      if (phase2HandleRef.current != null) {
+        if (typeof cancelIdleCallback !== 'undefined') {
+          cancelIdleCallback(phase2HandleRef.current as number);
+        } else {
+          clearTimeout(phase2HandleRef.current);
+        }
+        phase2HandleRef.current = null;
+      }
+
+      setLoading(true);
+      if (isReaderMode) await Promise.resolve();
+      if (!isCurrent) return;
+
+      const quickScale = Math.min(1.2, renderedScale * 0.4);
+      const viewport = page.getViewport({ scale: quickScale, rotation: 0 });
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      const outputScale = window.devicePixelRatio || 1;
+
+      if (canvas.width > 0 && canvas.height > 0 && placeholderRef.current) {
+        const ph = placeholderRef.current;
+        ph.width = canvas.width;
+        ph.height = canvas.height;
+        const phCtx = ph.getContext('2d');
+        if (phCtx) {
+          phCtx.drawImage(canvas, 0, 0);
+          ph.style.opacity = '1';
+          canvas.style.opacity = '0';
+        }
+      }
+
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+      const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+
+      try {
+        renderTaskRef.current = page.render({
+          canvasContext: context,
+          viewport: viewport,
+          transform: transform as any,
+          intent: 'display',
+          renderInteractiveForms: true,
+          annotationMode: 2,
+        });
+        await renderTaskRef.current.promise;
       } catch (err: any) {
         if (isCurrent && err.name !== 'RenderingCancelledException') {
           console.error("Page render error:", err);
         }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-          renderTaskRef.current = null;
-          // Render finished: Show main canvas, fade out placeholder
-          if (canvasRef.current && placeholderRef.current) {
-            canvasRef.current.style.opacity = '1';
-            placeholderRef.current.style.opacity = '0';
-          }
-        }
       }
+
+      if (!isCurrent) return;
+      renderTaskRef.current = null;
+      setLoading(false);
+      hasPaintedRef.current = true;
+      if (canvasRef.current && placeholderRef.current) {
+        canvasRef.current.style.opacity = '1';
+        placeholderRef.current.style.opacity = '0';
+      }
+
+      if (typeof performance !== 'undefined' && performance.mark && performance.measure) {
+        performance.mark(`pdf-page-first-paint-${pageIndex}`);
+        try {
+          performance.measure(
+            `pdf-page-first-paint-${pageIndex}`,
+            `pdf-page-render-start-${pageIndex}`,
+            `pdf-page-first-paint-${pageIndex}`
+          );
+          const entries = performance.getEntriesByName(`pdf-page-first-paint-${pageIndex}`);
+          if (entries.length && import.meta.env?.DEV) {
+            console.debug(`[PdfPage ${pageIndex + 1}] first paint: ${entries[0].duration.toFixed(0)}ms`);
+          }
+        } catch (_) { /* ignore */ }
+      }
+
+      const schedulePhase2 = () => {
+        const cb = () => { runPhase2(); phase2HandleRef.current = null; };
+        if (typeof requestIdleCallback !== 'undefined') {
+          phase2HandleRef.current = requestIdleCallback(cb, { timeout: 200 });
+        } else {
+          phase2HandleRef.current = setTimeout(cb, 0);
+        }
+      };
+      schedulePhase2();
     };
 
     renderPage();
@@ -356,9 +439,18 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       isCurrent = false;
       if (renderTaskRef.current) {
         renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+      if (phase2HandleRef.current != null) {
+        if (typeof cancelIdleCallback !== 'undefined') {
+          cancelIdleCallback(phase2HandleRef.current as number);
+        } else {
+          clearTimeout(phase2HandleRef.current);
+        }
+        phase2HandleRef.current = null;
       }
     };
-  }, [page, renderedScale, isNightMode, isGrayscale]); // Depend on renderedScale instead of scale, removed rotation for smooth CSS rotation
+  }, [page, renderedScale, isNightMode, isGrayscale]);
 
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -497,6 +589,19 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
       height: rect.height * scale,
     };
   };
+
+  if (!page) {
+    return (
+      <div
+        id={`pdf-page-${pageIndex}`}
+        className="min-h-[300px] flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-sm"
+        style={{ minWidth: 200 }}
+      >
+        <Loader2 className="animate-spin text-indigo-500" size={28} />
+        <span className="mt-2 text-sm text-slate-500 dark:text-slate-400">{t('Loading page')}...</span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -1000,7 +1105,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
 
 
       {
-        loading && (
+        loading && !hasPaintedRef.current && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
             <Loader2 className="animate-spin text-indigo-500" size={32} />
           </div>
@@ -1747,6 +1852,26 @@ const Thumbnail: React.FC<{
   const renderTaskRef = useRef<any>(null);
   const [visualRotation, setVisualRotation] = useState(rotation);
 
+  // Placeholder when page is not yet loaded (lazy-loaded docs)
+  if (!page) {
+    const w = targetWidth || 80;
+    const h = (w * 4) / 3;
+    return (
+      <div
+        onClick={() => onClick(pageIndex)}
+        className={className || `p-2 cursor-pointer transition-all ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50 border-transparent'} border-l-4 mb-2`}
+      >
+        <div
+          className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-sm flex items-center justify-center mx-auto"
+          style={{ width: w, height: h }}
+        >
+          <Loader2 size={20} className="animate-spin text-slate-400" />
+        </div>
+        {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
+      </div>
+    );
+  }
+
   // Smooth rotation transition - same as PdfPage
   useEffect(() => {
     const currentBase = visualRotation;
@@ -1868,6 +1993,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [isGridView, setIsGridView] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [gridThumbnailSize, setGridThumbnailSize] = useState(200);
+
+  // ── Grid Viewport Focus Tracking ──
+  // Track which tiles are visible so the batch loader can prioritize them
+  const gridVisibleTilesRef = useRef<Set<number>>(new Set());
+  const gridScrollCenterRef = useRef<number>(0);
+  const gridObserverRef = useRef<IntersectionObserver | null>(null);
+  const gridTileRefsMap = useRef<Map<number, HTMLDivElement>>(new Map());
+
   const { theme, toggleTheme } = useTheme();
   const [isNightMode, setIsNightMode] = useState(false);
   const [isPresentationMode, setIsPresentationMode] = useState(false);
@@ -2140,6 +2273,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
           for (let i = 0; i < pages.length; i++) {
             const page = pages[i];
+            if (!page) continue;
             const viewport = page.getViewport({ scale: 1.0 });
             const { width, height } = viewport;
             const area = width * height;
@@ -2209,7 +2343,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [currentPage, setCurrentPage] = useState(0);
   const [displayedPage, setDisplayedPage] = useState(0);
   const [pageInput, setPageInput] = useState('1');
-
   // Search
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{
@@ -2317,17 +2450,41 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
 
   const scrollToPage = (pageIndex: number) => {
-    if (readerMode && flipBookRef.current) {
-      const pageFlip = flipBookRef.current.pageFlip();
-      if (pageIndex > currentPage) pageFlip.flipNext();
-      else if (pageIndex < currentPage) pageFlip.flipPrev();
-      else pageFlip.flip(pageIndex);
+    // Validate page index
+    if (pageIndex < 0 || pageIndex >= pages.length) {
+      console.warn(`Invalid page index: ${pageIndex}`);
       return;
     }
-    const element = document.getElementById(`pdf-page-${pageIndex}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    if (readerMode && flipBookRef.current) {
+      try {
+        const pageFlip = flipBookRef.current.pageFlip();
+        if (!pageFlip) {
+          console.warn('PageFlip API not available');
+          return;
+        }
+        // Use flip() directly with the target page index for more reliable navigation
+        pageFlip.flip(pageIndex);
+      } catch (error) {
+        console.error('Error flipping page:', error);
+      }
+      return;
     }
+
+    // For non-reader mode, scroll to the page element (retry until DOM is ready after view switch)
+    const attemptScroll = (retriesLeft: number) => {
+      const element = document.getElementById(`pdf-page-${pageIndex}`);
+      if (element) {
+        requestAnimationFrame(() => {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      } else if (retriesLeft > 0) {
+        setTimeout(() => attemptScroll(retriesLeft - 1), 250);
+      } else {
+        console.warn(`Page element not found after retries: pdf-page-${pageIndex}`);
+      }
+    };
+    attemptScroll(15); // up to 15 retries (~3.75s) so view switch from grid has time to mount
   };
 
   const handlePresPageChange = useCallback((direction: 'next' | 'prev' | 'none', targetIdx?: number) => {
@@ -2755,16 +2912,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         const availableWidth = containerWidth - horizontalPadding;
         const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
 
-        // Fit scale calculation for 2-pages
-        const widthFitScale = (availableWidth / 2) / (aspectRatio * availableHeight);
-
-        // When entering fullscreen, we prioritize fitting the width more aggressively as requested
-        let idealScale = fullScreen ? widthFitScale : Math.min(1.0, widthFitScale);
-
-        // Ensure we don't go too crazy with scale
-        idealScale = Math.min(2.5, Math.max(0.1, idealScale));
-
-        setScale(idealScale);
+        // Reader flipbook uses fit-to-width base × scale; 1.0 = fit to width
+        setScale(1.0);
       };
 
       // Add a substantial delay for fullscreen transitions to allow browser to finish animating
@@ -2797,20 +2946,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         const isRotated = (rotation / 90) % 2 !== 0;
 
         if (readerMode) {
-          const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-          const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-          const verticalPadding = fullScreen ? 20 : 60;
-          const availableHeight = containerHeight - verticalPadding;
-          const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-          const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-          const newScale = Math.min(1.0, widthFitScale);
-          setScale(Math.min(3, Math.max(0.2, newScale)));
+          setScale(1.0);
         } else {
           const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
           const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
-          const gap = 80;
+          const gap = 80; // 5rem grid gap
+          const scrollbarWidth = 17;
+          const contentPadding = 64; // 2rem * 2 sides
           const h = containerHeight - 80;
-          const w = containerWidth - 100 - (gap * (columns - 1));
+          const w = containerWidth - scrollbarWidth - contentPadding - (gap * (columns - 1));
 
           let targetScale;
           if (isDesktop) {
@@ -2851,42 +2995,54 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       setScale(Math.min(3, Math.max(0.2, targetScale)));
     }
   }, [columns, pageDimensions, rotation, isManualZoom]);
-  // Auto-track current page on scroll
+  // Auto-track current page on scroll (throttled with rAF for performance)
+  const scrollRafRef = useRef<number | null>(null);
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container || readerMode) return;
 
     const handleScroll = () => {
-      const pageElements = container.querySelectorAll('[data-page-index]');
-      let mostVisiblePage = 0;
-      let maxVisibleHeight = 0;
-
-      pageElements.forEach((el: any) => {
-        const rect = el.getBoundingClientRect();
+      // Throttle: skip if a rAF is already queued
+      if (scrollRafRef.current) return;
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
         const containerRect = container.getBoundingClientRect();
-        const visibleHeight = Math.min(rect.bottom, containerRect.bottom) - Math.max(rect.top, containerRect.top);
+        const pageElements = container.querySelectorAll('[data-page-index]');
+        let mostVisiblePage = 0;
+        let maxVisibleHeight = 0;
 
-        if (visibleHeight > maxVisibleHeight) {
-          maxVisibleHeight = visibleHeight;
-          mostVisiblePage = parseInt(el.getAttribute('data-page-index') || '0');
+        pageElements.forEach((el: any) => {
+          const rect = el.getBoundingClientRect();
+          const visibleHeight = Math.min(rect.bottom, containerRect.bottom) - Math.max(rect.top, containerRect.top);
+
+          if (visibleHeight > maxVisibleHeight) {
+            maxVisibleHeight = visibleHeight;
+            mostVisiblePage = parseInt(el.getAttribute('data-page-index') || '0');
+          }
+        });
+
+        setCurrentPage(mostVisiblePage);
+        setPageInput((mostVisiblePage + 1).toString());
+
+        // Show scroll indicator
+        setIsScrolling(true);
+        if (scrollTimeoutRef.current) {
+          clearTimeout(scrollTimeoutRef.current);
         }
+        scrollTimeoutRef.current = setTimeout(() => {
+          setIsScrolling(false);
+        }, 1000);
       });
-
-      setCurrentPage(mostVisiblePage);
-      setPageInput((mostVisiblePage + 1).toString());
-
-      // Show scroll indicator
-      setIsScrolling(true);
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-      scrollTimeoutRef.current = setTimeout(() => {
-        setIsScrolling(false);
-      }, 1000);
     };
 
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', handleScroll);
+      if (scrollRafRef.current) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
   }, [file, pages, readerMode]);
 
   // Ctrl Key Tracking for Pan Mode
@@ -3151,6 +3307,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setOutline([]);
     setSearchResults([]);
     setSearchQuery('');
+    setUseSwapMode(false);
 
     try {
       const arrayBuffer = await rawFile.arrayBuffer();
@@ -3160,31 +3317,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
       getPdfExpirationDate(rawFile).then(setPdfExpirationDate).catch(() => setPdfExpirationDate(null));
 
-      // Load Pages
-      const pagesPromises = [];
-      for (let i = 1; i <= pdf.numPages; i++) {
-        pagesPromises.push(pdf.getPage(i));
-      }
-      const loadedPages = await Promise.all(pagesPromises);
-      setPages(loadedPages);
+      // Lazy-load pages: load first page only so the viewer opens quickly (fixes hang for large PDFs e.g. 600+ pages)
+      const numPages = pdf.numPages;
+      const firstPage = await pdf.getPage(1);
+      const initialPages: (typeof firstPage | null)[] = Array.from({ length: numPages }, (_, i) => (i === 0 ? firstPage : null));
+      setPages(initialPages);
 
-      if (loadedPages.length > 0) {
-        // Calculate dimensions for first page (used for normal view)
-        const viewport = loadedPages[0].getViewport({ scale: 1 });
-        setPageDimensions({ width: viewport.width, height: viewport.height });
+      const viewport = firstPage.getViewport({ scale: 1 });
+      setPageDimensions({ width: viewport.width, height: viewport.height });
+      setMaxPageDimensions({ width: viewport.width, height: viewport.height });
 
-        // Find the maximum dimensions across all pages for book reading mode
-        let maxWidth = 0;
-        let maxHeight = 0;
-        loadedPages.forEach(page => {
-          const pageViewport = page.getViewport({ scale: 1 });
-          maxWidth = Math.max(maxWidth, pageViewport.width);
-          maxHeight = Math.max(maxHeight, pageViewport.height);
-        });
-        setMaxPageDimensions({ width: maxWidth, height: maxHeight });
-      }
-
-      // Load Outline
+      // Load Outline (can be slow on huge docs; keep for TOC)
       const toc = await pdf.getOutline();
       setOutline(toc || []);
 
@@ -3223,6 +3366,188 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
   }, [initialFile, loadFile]);
 
+  // ── Viewport-Priority Page Loading ──
+  // When navigating to any page (e.g. page 432 from tile view), IMMEDIATELY load
+  // that page + ±10 surrounding pages in one batch with NO delay.
+  const viewportLoadingRef = useRef(false);
+  const lastViewportCenterRef = useRef(-1);
+  const VIEWPORT_RADIUS = 10;
+
+  useEffect(() => {
+    if (!pdfDoc || pages.length === 0) return;
+    const idx = currentPage;
+    if (idx < 0 || idx >= pages.length) return;
+
+    const start = Math.max(0, idx - VIEWPORT_RADIUS);
+    const end = Math.min(pages.length - 1, idx + VIEWPORT_RADIUS);
+    const missing: number[] = [];
+    for (let i = start; i <= end; i++) {
+      if (pages[i] == null) missing.push(i);
+    }
+
+    if (missing.length === 0) {
+      lastViewportCenterRef.current = idx;
+      return;
+    }
+
+    missing.sort((a, b) => Math.abs(a - idx) - Math.abs(b - idx));
+
+    let cancelled = false;
+    viewportLoadingRef.current = true;
+
+    Promise.all(missing.map(i => pdfDoc.getPage(i + 1))).then((loaded) => {
+      if (!cancelled) {
+        setPages(prev => {
+          const n = [...prev];
+          missing.forEach((pageIdx, j) => { n[pageIdx] = loaded[j]; });
+          return n;
+        });
+        lastViewportCenterRef.current = idx;
+      }
+    }).catch((err: any) => {
+      console.error('Viewport page load error', err);
+    }).finally(() => {
+      viewportLoadingRef.current = false;
+    });
+
+    return () => { cancelled = true; viewportLoadingRef.current = false; };
+  }, [pdfDoc, currentPage, pages]);
+
+  // ── Full PDF in-memory preload (background) ──
+  const FULL_PRELOAD_BATCH = 25;
+  const FULL_PRELOAD_DELAY_MS = 60;
+  const MAX_PAGES_IN_MEMORY = 200; // cap when using swap to avoid OOM
+  const SWAP_WINDOW = 75; // keep currentPage ± this in memory when swap is active
+  const [fullPreloadTick, setFullPreloadTick] = useState(0);
+  const [useSwapMode, setUseSwapMode] = useState(false);
+  const [memoryUsedMB, setMemoryUsedMB] = useState<number | null>(null);
+  const [showMemoryBar, setShowMemoryBar] = useState(() => {
+    try { return localStorage.getItem('PDFZafShowMemoryBar') !== 'false'; } catch { return true; }
+  });
+  const pdfDocRef = useRef<typeof pdfDoc>(null);
+
+  useEffect(() => {
+    try { localStorage.setItem('PDFZafShowMemoryBar', String(showMemoryBar)); } catch (_) {}
+  }, [showMemoryBar]);
+
+  const pagesInMemory = useMemo(() => pages.filter(p => p != null).length, [pages]);
+  const totalPages = pages.length;
+
+  useEffect(() => {
+    if (!pdfDoc || totalPages === 0) return;
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    if (mem?.usedJSHeapSize != null) {
+      setMemoryUsedMB(Math.round(mem.usedJSHeapSize / (1024 * 1024)));
+      const id = setInterval(() => {
+        const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+        if (m?.usedJSHeapSize != null) setMemoryUsedMB(Math.round(m.usedJSHeapSize / (1024 * 1024)));
+      }, 2000);
+      return () => clearInterval(id);
+    }
+  }, [pdfDoc, totalPages]);
+
+  useEffect(() => {
+    if (!pdfDoc || pages.length === 0) return;
+    if (useSwapMode) return;
+    pdfDocRef.current = pdfDoc;
+
+    const viewportStart = Math.max(0, currentPage - VIEWPORT_RADIUS);
+    const viewportEnd = Math.min(pages.length - 1, currentPage + VIEWPORT_RADIUS);
+
+    let nextPages = pages;
+    const inMemory = nextPages.filter(p => p != null).length;
+    if (inMemory >= MAX_PAGES_IN_MEMORY) {
+      setUseSwapMode(true);
+      nextPages = nextPages.map((p, i) => {
+        if (p == null) return null;
+        if (i >= currentPage - SWAP_WINDOW && i <= currentPage + SWAP_WINDOW) return p;
+        return null;
+      }) as typeof pages;
+      setPages(nextPages);
+      return;
+    }
+
+    const nullIndices = nextPages
+      .map((p, i) => (p == null ? i : -1))
+      .filter(i => i >= 0 && (i < viewportStart || i > viewportEnd));
+
+    if (nullIndices.length === 0) return;
+
+    const docRef = pdfDoc;
+    const batch = nullIndices.slice(0, FULL_PRELOAD_BATCH);
+
+    Promise.all(batch.map(i => docRef.getPage(i + 1))).then((loaded) => {
+      if (pdfDocRef.current !== docRef) return;
+      setPages(prev => {
+        const n = [...prev];
+        const inMem = n.filter(p => p != null).length + batch.length;
+        if (inMem >= MAX_PAGES_IN_MEMORY) {
+          setUseSwapMode(true);
+          batch.forEach((pageIdx, j) => { n[pageIdx] = loaded[j]; });
+          for (let i = 0; i < n.length; i++) {
+            if (n[i] != null && (i < currentPage - SWAP_WINDOW || i > currentPage + SWAP_WINDOW)) n[i] = null;
+          }
+          return n;
+        }
+        batch.forEach((pageIdx, j) => { n[pageIdx] = loaded[j]; });
+        return n;
+      });
+      setTimeout(() => setFullPreloadTick(t => t + 1), FULL_PRELOAD_DELAY_MS);
+    }).catch((err: any) => {
+      if (pdfDocRef.current === docRef) console.error('Full preload batch error', err);
+    });
+  }, [pdfDoc, pages, currentPage, fullPreloadTick, useSwapMode]);
+
+  // ── Background Batch Loader (fallback when full preload hasn't filled yet) ──
+  // Loads remaining (non-viewport) pages in staggered batches for thumbnails/grid.
+  // When in grid view, prioritises tiles the user is actually looking at.
+  const batchLoadingRef = useRef(false);
+  const BATCH_SIZE = 20;
+  const GRID_BATCH_SIZE = 40;
+  useEffect(() => {
+    if (!pdfDoc || pages.length === 0) return;
+    if (viewportLoadingRef.current || batchLoadingRef.current) return;
+
+    const nullIndices = pages.map((p, i) => (p == null ? i : -1)).filter(i => i >= 0);
+    if (nullIndices.length === 0) return;
+
+    const viewportStart = Math.max(0, currentPage - VIEWPORT_RADIUS);
+    const viewportEnd = Math.min(pages.length - 1, currentPage + VIEWPORT_RADIUS);
+    const nonViewportMissing = nullIndices.filter(i => i < viewportStart || i > viewportEnd);
+    if (nonViewportMissing.length === 0) return;
+
+    batchLoadingRef.current = true;
+
+    let sorted: number[];
+    const batchSize = isGridView ? GRID_BATCH_SIZE : BATCH_SIZE;
+    const staggerDelay = isGridView ? 100 : 500;
+
+    if (isGridView) {
+      const visibleTiles = gridVisibleTilesRef.current;
+      const center = gridScrollCenterRef.current;
+      const visibleMissing = nonViewportMissing.filter(i => visibleTiles.has(i));
+      const otherMissing = nonViewportMissing.filter(i => !visibleTiles.has(i));
+      visibleMissing.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+      otherMissing.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+      sorted = [...visibleMissing, ...otherMissing];
+    } else {
+      sorted = [...nonViewportMissing].sort((a, b) => Math.abs(a - currentPage) - Math.abs(b - currentPage));
+    }
+
+    const batch = sorted.slice(0, batchSize);
+    let cancelled = false;
+
+    Promise.all(batch.map(i => pdfDoc.getPage(i + 1))).then((loaded) => {
+      if (!cancelled) {
+        setPages(prev => { const n = [...prev]; batch.forEach((idx, j) => { n[idx] = loaded[j]; }); return n; });
+      }
+    }).catch((err: any) => console.error('Background page load error', err)).finally(() => {
+      setTimeout(() => { batchLoadingRef.current = false; }, staggerDelay);
+    });
+
+    return () => { cancelled = true; batchLoadingRef.current = false; };
+  }, [pdfDoc, pages, currentPage, isGridView]);
+
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
       if (readerMode) {
@@ -3247,6 +3572,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       rect: { x: number, y: number, width: number, height: number }
     }[] = [];
 
+    // Load any missing pages in batches so search can run over full document
+    let pagesToSearch = [...pages];
+    const missing = pagesToSearch.map((p, i) => (p == null ? i : -1)).filter(i => i >= 0);
+    const BATCH = 20;
+    for (let s = 0; s < missing.length; s += BATCH) {
+      const batch = missing.slice(s, s + BATCH);
+      const loaded = await Promise.all(batch.map(i => pdfDoc.getPage(i + 1)));
+      batch.forEach((idx, j) => { pagesToSearch[idx] = loaded[j]; });
+      setPages(prev => { const n = [...prev]; batch.forEach((idx, j) => { n[idx] = loaded[j]; }); return n; });
+    }
+
     let regex: RegExp;
     try {
       if (useRegex) {
@@ -3265,8 +3601,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       return;
     }
 
-    for (let i = 0; i < pages.length; i++) {
-      const textContent = await pages[i].getTextContent();
+    for (let i = 0; i < pagesToSearch.length; i++) {
+      const pg = pagesToSearch[i];
+      if (!pg) continue;
+      const textContent = await pg.getTextContent();
 
       textContent.items.forEach((item: any) => {
         const str = item.str || '';
@@ -4195,17 +4533,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       const containerHeight = scrollContainerRef.current.clientHeight;
 
                       if (readerMode) {
-                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                        const verticalPadding = fullScreen ? 20 : 60;
-                        const availableHeight = containerHeight - verticalPadding;
-                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                        const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                        setScale(1.0);
+                        setToolbarChangeCounter((c) => c + 1);
                       } else {
                         const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
-                        const gap = 80;
-                        const availableWidth = containerWidth - 100 - (gap * (columns - 1));
+                        const gap = 80; // 5rem grid gap
+                        // Account for content padding (2rem * 2 = 64px) + scrollbar (~17px) + margins
+                        const scrollbarWidth = 17;
+                        const contentPadding = 64; // 2rem * 2 sides
+                        const availableWidth = containerWidth - scrollbarWidth - contentPadding - (gap * (columns - 1));
                         setScale(Math.min(3, Math.max(0.2, (availableWidth / columns) / effectiveWidth)));
                       }
                     }
@@ -4223,20 +4559,16 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       const containerHeight = scrollContainerRef.current.clientHeight;
 
                       if (readerMode) {
-                        const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                        const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                        const verticalPadding = fullScreen ? 20 : 60;
-                        const availableHeight = containerHeight - verticalPadding;
-                        const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                        const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                        const newScale = Math.min(1.0, widthFitScale);
-                        setScale(Math.min(3, Math.max(0.2, newScale)));
+                        setScale(1.0);
+                        setToolbarChangeCounter((c) => c + 1);
                       } else {
                         const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
                         const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
-                        const gap = 80;
+                        const gap = 80; // 5rem grid gap
+                        const scrollbarWidth = 17;
+                        const contentPadding = 64; // 2rem * 2 sides
                         const h = containerHeight - 80;
-                        const w = containerWidth - 100 - (gap * (columns - 1));
+                        const w = containerWidth - scrollbarWidth - contentPadding - (gap * (columns - 1));
                         const targetScale = Math.min(h / effectiveHeight, (w / columns) / effectiveWidth) * 0.95;
                         setScale(Math.min(3, Math.max(0.2, targetScale)));
                       }
@@ -4253,7 +4585,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               <div className="hidden sm:flex items-center gap-1 bg-slate-100/50 dark:bg-slate-800/50 rounded-xl p-1 border border-slate-200 dark:border-slate-700 shrink-0 flex-wrap">
                 <button
                   disabled={currentPage <= 0}
-                  onClick={() => scrollToPage(Math.max(0, currentPage - columns))}
+                  onClick={() => {
+                    const prev = Math.max(0, currentPage - columns);
+                    setCurrentPage(prev);
+                    setPageInput((prev + 1).toString());
+                    scrollToPage(prev);
+                  }}
                   className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg disabled:opacity-30 transition-all text-slate-500 hover:text-indigo-600"
                 >
                   <ChevronLeft size={18} />
@@ -4263,14 +4600,53 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     type="text"
                     value={pageInput}
                     onChange={(e) => setPageInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && scrollToPage(parseInt(pageInput) - 1)}
+                    onKeyDown={async (e) => {
+                      if (e.key === 'Enter') {
+                        const target = parseInt(pageInput) - 1;
+                        if (target >= 0 && target < pages.length) {
+                          if (pdfDoc && pages[target] == null) {
+                            try {
+                              const loaded = await pdfDoc.getPage(target + 1);
+                              setPages(prev => {
+                                const n = [...prev];
+                                n[target] = loaded;
+                                return n;
+                              });
+                            } catch (err) {
+                              console.error('Error pre-loading page for jump:', err);
+                            }
+                          }
+                          setCurrentPage(target);
+                          setPageInput((target + 1).toString());
+                          requestAnimationFrame(() => {
+                            setTimeout(() => scrollToPage(target), 50);
+                          });
+                        } else {
+                          setPageInput((currentPage + 1).toString());
+                        }
+                        (e.target as HTMLInputElement).blur();
+                      }
+                    }}
+                    onBlur={() => {
+                      // Only reset if the input value doesn't match a valid page
+                      // (prevents stale closure from overwriting a successful jump)
+                      const val = parseInt(pageInput);
+                      if (isNaN(val) || val < 1 || val > pages.length) {
+                        setPageInput((currentPage + 1).toString());
+                      }
+                    }}
                     className="w-8 bg-transparent text-center text-xs font-black text-indigo-600 dark:text-indigo-400 focus:outline-none"
                   />
                   <span className="text-[10px] text-slate-400 font-bold">/ {pages.length}</span>
                 </div>
                 <button
                   disabled={currentPage >= pages.length - 1}
-                  onClick={() => scrollToPage(Math.min(pages.length - 1, currentPage + columns))}
+                  onClick={() => {
+                    const next = Math.min(pages.length - 1, currentPage + columns);
+                    setCurrentPage(next);
+                    setPageInput((next + 1).toString());
+                    scrollToPage(next);
+                  }}
                   className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-lg disabled:opacity-30 transition-all text-slate-500 hover:text-indigo-600"
                 >
                   <ChevronRight size={18} />
@@ -4286,6 +4662,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     setIsGridView(false);
                     setReaderMode(false);
                     setIsSplitView(false);
+                    setTimeout(() => scrollToPage(currentPage), 50);
                   }}
                   className={`p-2 rounded-lg transition-all hidden sm:block ${isPresentationMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600'}`}
                   title={`${t('Presentation Mode')}: ${t('Presentation Mode Desc')}`}
@@ -4301,6 +4678,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       setReaderMode(false);
                       setIsPresentationMode(false);
                     }
+                    setTimeout(() => scrollToPage(currentPage), 50);
                   }}
                   className={`p-2 rounded-lg transition-all hidden sm:block ${isSplitView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                   title={`${t('Split View')}: ${t('Split View Desc')}`}
@@ -4318,6 +4696,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       setReaderMode(false);
                       setIsPresentationMode(false);
                       setIsSplitView(false);
+                    } else {
+                      setTimeout(() => scrollToPage(currentPage), 50);
                     }
                   }}
                   className={`p-2 rounded-lg transition-all hidden sm:block ${isGridView ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
@@ -4333,6 +4713,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       setIsGridView(false);
                       setIsPresentationMode(false);
                       setIsSplitView(false);
+                    } else {
+                      setTimeout(() => scrollToPage(currentPage), 50);
                     }
                   }}
                   className={`p-2 rounded-lg transition-all hidden sm:block ${readerMode ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
@@ -4713,6 +5095,47 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         key={idx}
                         className="w-full text-left px-3 py-2 text-sm text-slate-600 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 hover:text-indigo-600 rounded-lg transition-all font-medium truncate"
                         title={item.title}
+                        onClick={async () => {
+                          if (!pdfDoc || !item.dest) return;
+                          try {
+                            // Resolve the outline destination to a page index
+                            let dest = item.dest;
+                            // If dest is a string (named destination), resolve it
+                            if (typeof dest === 'string') {
+                              dest = await pdfDoc.getDestination(dest);
+                            }
+                            if (!dest || !Array.isArray(dest)) return;
+                            // dest[0] is a page reference object, resolve it to a page index
+                            const pageIndex = await pdfDoc.getPageIndex(dest[0]);
+                            // Eagerly load the page if not loaded
+                            if (pages[pageIndex] == null) {
+                              try {
+                                const start = Math.max(0, pageIndex - VIEWPORT_RADIUS);
+                                const end = Math.min(pages.length - 1, pageIndex + VIEWPORT_RADIUS);
+                                const missing: number[] = [];
+                                for (let i = start; i <= end; i++) {
+                                  if (pages[i] == null) missing.push(i);
+                                }
+                                missing.sort((a, b) => Math.abs(a - pageIndex) - Math.abs(b - pageIndex));
+                                const loaded = await Promise.all(missing.map(i => pdfDoc.getPage(i + 1)));
+                                setPages(prev => {
+                                  const n = [...prev];
+                                  missing.forEach((pIdx, j) => { n[pIdx] = loaded[j]; });
+                                  return n;
+                                });
+                              } catch (loadErr) {
+                                console.error('Error pre-loading outline page:', loadErr);
+                              }
+                            }
+                            // If in grid view, exit it first
+                            if (isGridView) setIsGridView(false);
+                            setCurrentPage(pageIndex);
+                            setPageInput((pageIndex + 1).toString());
+                            setTimeout(() => scrollToPage(pageIndex), 100);
+                          } catch (err) {
+                            console.error('Error navigating to outline item:', err);
+                          }
+                        }}
                       >
                         {item.title}
                       </button>
@@ -4740,6 +5163,48 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             }}
             onMouseDown={startPan}
           >
+            {pdfDoc && totalPages > 0 && (
+              <>
+                {showMemoryBar ? (
+                  <div className="sticky bottom-0 left-0 right-0 z-10 flex items-center justify-center gap-2 py-1 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-700 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_-2px_8px_rgba(0,0,0,0.2)]">
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{t('Memory')}</span>
+                    <div className="w-16 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-500 dark:bg-indigo-600 transition-all duration-300"
+                        style={{ width: `${totalPages ? Math.round((pagesInMemory / totalPages) * 100) : 0}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-600 dark:text-slate-300">{pagesInMemory}/{totalPages}</span>
+                    {memoryUsedMB != null && (
+                      <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">~{memoryUsedMB} MB</span>
+                    )}
+                    {useSwapMode && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-medium max-w-[140px] truncate" title={t('Only nearby pages kept in memory (limit reached)')}>
+                        {t('Swap')}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowMemoryBar(false)}
+                      className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors"
+                      title={t('Hide memory bar')}
+                      aria-label={t('Hide memory bar')}
+                    >
+                      <EyeOff size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowMemoryBar(true)}
+                    className="sticky bottom-2 left-1/2 -translate-x-1/2 z-10 py-1 px-2 rounded-full bg-slate-200/90 dark:bg-slate-700/90 hover:bg-slate-300 dark:hover:bg-slate-600 text-[10px] font-medium text-slate-600 dark:text-slate-300 shadow-md transition-colors"
+                    title={t('Show memory bar')}
+                  >
+                    {t('Memory')}
+                  </button>
+                )}
+              </>
+            )}
             {isGridView ? (
               <div className="flex-1 flex flex-col min-h-0 bg-slate-50 dark:bg-slate-900">
                 {/* Tile Mode (Grid View) Zoom Controls */}
@@ -4819,7 +5284,45 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 sm:p-10 custom-scrollbar pb-32">
+                <div
+                  className="flex-1 overflow-y-auto p-4 sm:p-10 custom-scrollbar pb-32"
+                  ref={(el: HTMLDivElement | null) => {
+                    // ── IntersectionObserver for grid tiles ──
+                    // Observes which tiles scroll into view so the batch loader
+                    // can prioritise them. The observer is recreated whenever
+                    // the scroll container changes.
+                    if (gridObserverRef.current) {
+                      gridObserverRef.current.disconnect();
+                      gridObserverRef.current = null;
+                    }
+                    if (!el) return;
+                    const observer = new IntersectionObserver(
+                      (entries) => {
+                        entries.forEach((entry) => {
+                          const pageIdx = Number(entry.target.getAttribute('data-grid-idx'));
+                          if (isNaN(pageIdx)) return;
+                          if (entry.isIntersecting) {
+                            gridVisibleTilesRef.current.add(pageIdx);
+                          } else {
+                            gridVisibleTilesRef.current.delete(pageIdx);
+                          }
+                        });
+                        // Compute the centre of what's visible
+                        const visible = gridVisibleTilesRef.current;
+                        if (visible.size > 0) {
+                          const arr: number[] = Array.from(visible);
+                          const min = Math.min(...arr);
+                          const max = Math.max(...arr);
+                          gridScrollCenterRef.current = Math.round((min + max) / 2);
+                        }
+                      },
+                      { root: el, rootMargin: '200px 0px', threshold: 0 }
+                    );
+                    gridObserverRef.current = observer;
+                    // Observe any tiles already mounted
+                    gridTileRefsMap.current.forEach((node) => observer.observe(node));
+                  }}
+                >
 
                   <div
                     className="grid gap-8 justify-center"
@@ -4835,6 +5338,17 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       return (
                         <div
                           key={idx}
+                          data-grid-idx={idx}
+                          ref={(node: HTMLDivElement | null) => {
+                            if (node) {
+                              gridTileRefsMap.current.set(idx, node);
+                              gridObserverRef.current?.observe(node);
+                            } else {
+                              const prev = gridTileRefsMap.current.get(idx);
+                              if (prev) gridObserverRef.current?.unobserve(prev);
+                              gridTileRefsMap.current.delete(idx);
+                            }
+                          }}
                           className="flex flex-col gap-3 group"
                         >
                           {/* Selection Checkbox */}
@@ -4850,23 +5364,48 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                             />
                           </div>
                           <div
-                            onClick={() => {
-                              setIsGridView(false);
-                              requestAnimationFrame(() => scrollToPage(idx));
+                            onClick={async () => {
+                              if (pdfDoc && pages[idx] == null) {
+                                try {
+                                  const loaded = await pdfDoc.getPage(idx + 1);
+                                  setPages(prev => {
+                                    const n = [...prev];
+                                    n[idx] = loaded;
+                                    return n;
+                                  });
+                                } catch (err) {
+                                  console.error('Error pre-loading page from grid:', err);
+                                }
+                              }
+                              // Defer view switch so React commits the pages update and single/two-page layout paints.
+                              setTimeout(() => {
+                                setCurrentPage(idx);
+                                setPageInput((idx + 1).toString());
+                                setIsGridView(false);
+                                setTimeout(() => {
+                                  requestAnimationFrame(() => scrollToPage(idx));
+                                }, 150);
+                              }, 50);
                             }}
                             className="cursor-pointer"
                           >
                             <div className={`relative aspect-[3/4] bg-white dark:bg-slate-800 rounded-xl shadow-sm overflow-hidden border-2 transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-2 ${isSelected ? 'border-sky-600 ring-4 ring-sky-500/20' : currentPage === idx ? 'border-indigo-600 ring-4 ring-indigo-500/20' : 'border-transparent group-hover:border-indigo-400'}`}>
-                              <Thumbnail
-                                page={p}
-                                pageIndex={idx}
-                                isActive={currentPage === idx}
-                                onClick={() => { }}
-                                className="p-0 border-none mb-0 bg-transparent"
-                                showPageNumber={false}
-                                targetWidth={gridThumbnailSize}
-                                rotation={pageRotation}
-                              />
+                              {p ? (
+                                <Thumbnail
+                                  page={p}
+                                  pageIndex={idx}
+                                  isActive={currentPage === idx}
+                                  onClick={() => { }}
+                                  className="p-0 border-none mb-0 bg-transparent"
+                                  showPageNumber={false}
+                                  targetWidth={gridThumbnailSize}
+                                  rotation={pageRotation}
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-800">
+                                  <Loader2 size={32} className="animate-spin text-indigo-500" />
+                                </div>
+                              )}
                               <div className="absolute inset-0 bg-indigo-600/0 group-hover:bg-indigo-600/5 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
                                 <div className="bg-indigo-600 text-white px-4 py-2 rounded-full text-xs font-black shadow-xl scale-90 group-hover:scale-100 transition-all">
                                   {t('VIEW PAGE')}
@@ -4905,34 +5444,40 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       const isRotated = (rotation / 90) % 2 !== 0;
                       const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
                       const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
+                      const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
 
-                      // Calculate flipbook dimensions using the tallest page to ensure all pages fit consistently
-                      // Use consistent dimension calculation: in fullScreen, window dimensions are most stable
-                      const containerWidth = fullScreen ? window.innerWidth : (scrollContainerRef.current?.clientWidth || window.innerWidth);
-                      const containerHeight = fullScreen ? window.innerHeight : (scrollContainerRef.current?.clientHeight || window.innerHeight);
+                      // Use visible viewport so flipbook never exceeds what the user sees (avoids cut-off)
+                      const containerWidth = fullScreen ? window.innerWidth : Math.min(scrollContainerRef.current?.clientWidth ?? window.innerWidth, window.innerWidth);
+                      const containerHeight = fullScreen ? window.innerHeight : Math.min(scrollContainerRef.current?.clientHeight ?? window.innerHeight, window.innerHeight);
 
-                      // Use most of the available height - adjust for full screen
                       const verticalPadding = fullScreen ? 20 : 60;
                       const horizontalPadding = fullScreen ? 40 : 120;
                       const availableHeight = containerHeight - verticalPadding;
                       const availableWidth = containerWidth - horizontalPadding;
 
-                      // Calculate width based on max page aspect ratio, allowing it to scale larger
-                      let flipbookHeight = Math.round(availableHeight * scale);
-                      let flipbookWidth = Math.round((effectiveMaxWidth / effectiveMaxHeight) * flipbookHeight);
-
-                      // Safety check: if width is too large for container, scale down
-                      if (flipbookWidth * 2 > availableWidth) {
-                        const ratio = (availableWidth / 2) / flipbookWidth;
-                        flipbookWidth = Math.floor(availableWidth / 2);
-                        flipbookHeight = Math.floor(flipbookHeight * ratio);
+                      // Fit-to-width first: each page gets half the width; height from aspect ratio
+                      let flipbookWidth = Math.floor(availableWidth / 2);
+                      let flipbookHeight = Math.round((effectiveMaxHeight / effectiveMaxWidth) * flipbookWidth);
+                      if (flipbookHeight > availableHeight) {
+                        flipbookHeight = Math.floor(availableHeight);
+                        flipbookWidth = Math.floor((effectiveMaxWidth / effectiveMaxHeight) * flipbookHeight);
                       }
+                      // Apply user zoom (scale); then clamp so we never exceed viewport (no cut-off)
+                      let w = Math.round(flipbookWidth * scale);
+                      let h = Math.round(flipbookHeight * scale);
+                      if (w * 2 > availableWidth || h > availableHeight) {
+                        const r = Math.min((availableWidth / 2) / w, availableHeight / h);
+                        w = Math.floor(w * r);
+                        h = Math.floor(h * r);
+                      }
+                      const finalFlipbookWidth = Math.max(100, w);
+                      const finalFlipbookHeight = Math.max(100, h);
 
                       return (
                         <HTMLFlipBook
-                          key={`${readerMode}-${scale}-${rotation}-${fullScreen}-${showToolbar}-${toolbarChangeCounter}`}
-                          width={flipbookWidth}
-                          height={flipbookHeight}
+                          key={`${readerMode}-${rotation}-${fullScreen}-${toolbarChangeCounter}`}
+                          width={finalFlipbookWidth}
+                          height={finalFlipbookHeight}
                           size="fixed"
                           minWidth={100}
                           maxWidth={5000}
@@ -4961,10 +5506,30 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           startPage={currentPage}
                         >
                           {pages.map((p, idx) => {
+                            // Performance: Only fully render pages near the current page
+                            // For large PDFs (1000+ pages), rendering all pages as PdfPage 
+                            // components crashes the browser. Use lightweight placeholders 
+                            // for distant pages.
+                            const RENDER_WINDOW = 6; // pages before/after current to fully render
+                            const isNearCurrent = Math.abs(idx - currentPage) <= RENDER_WINDOW;
+
+                            if (!p || !isNearCurrent) {
+                              return (
+                                <div key={idx} className="bg-white dark:bg-slate-800 overflow-hidden flex items-center justify-center">
+                                  {!p && isNearCurrent ? (
+                                    <Loader2 className="animate-spin text-indigo-500" size={32} />
+                                  ) : (
+                                    <div className="w-full h-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center">
+                                      <span className="text-slate-300 dark:text-slate-600 text-xs font-bold">{idx + 1}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            }
+
                             // Calculate local scale for this page to fit perfectly into the flipbook page size
                             const pVp = p.getViewport({ scale: 1, rotation: pageRotations[idx] || rotation });
-                            // Determine fit based on actual page aspect ratio
-                            const pScale = Math.min(flipbookWidth / pVp.width, flipbookHeight / pVp.height);
+                            const pScale = Math.min(finalFlipbookWidth / pVp.width, finalFlipbookHeight / pVp.height);
 
                             return (
                               <div key={idx} className="bg-white overflow-hidden flex items-center justify-center">
@@ -5038,44 +5603,76 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         width: 'fit-content'
                       }}
                     >
-                      {pages.map((p, idx) => (
-                        <div key={idx} className="flex justify-center">
-                          <PdfPage
-                            page={p}
-                            pageIndex={idx}
-                            scale={scale}
-                            rotation={pageRotations[idx] || rotation}
-                            isSigningMode={isSigningMode}
-                            isNightMode={isNightMode}
-                            isGrayscale={isGrayscale}
-                            signatureData={signatureData}
-                            pendingSignatures={pendingSignatures}
-                            onPageClick={handlePageClick}
-                            onUpdatePending={updatePendingSignature}
-                            onRemovePending={removePendingSignature}
-                            isReaderMode={false}
-                            searchResults={searchResults}
-                            isTextMode={isTextMode}
-                            textAnnotations={textAnnotations}
-                            onTextClick={handleTextClick}
-                            onUpdateText={updateTextAnnotation}
-                            onRemoveText={removeTextAnnotation}
-                            selectedTextId={selectedTextId}
-                            onSelectText={setSelectedTextId}
-                            editingTextId={editingTextId}
-                            onEditText={setEditingTextId}
-                            pdfDoc={pdfDoc}
-                            isInverted={isInverted}
-                            currentMatchIndex={currentResultIndex}
-                            isMeasureMode={isMeasureMode}
-                            measurements={measurements.filter(m => m.pageIndex === idx)}
-                            onAddMeasurement={handleAddMeasurement}
-                            onRemoveMeasurement={handleRemoveMeasurement}
-                            measureType={measureType}
-                            measureUnit={measureUnit}
-                          />
-                        </div>
-                      ))}
+                      {pages.map((p, idx) => {
+                        // Virtualization: only render full PdfPage for pages near the viewport
+                        const SCROLL_RENDER_WINDOW = 5;
+                        const isNearViewport = Math.abs(idx - currentPage) <= SCROLL_RENDER_WINDOW;
+
+                        if (!isNearViewport || !p) {
+                          // Lightweight placeholder with correct dimensions for scroll sizing
+                          const isRotated90 = ((pageRotations[idx] || rotation) / 90) % 2 !== 0;
+                          const placeholderW = (isRotated90 ? pageDimensions.height : pageDimensions.width) * scale;
+                          const placeholderH = (isRotated90 ? pageDimensions.width : pageDimensions.height) * scale;
+                          return (
+                            <div key={idx} className="flex justify-center">
+                              <div
+                                id={`pdf-page-${idx}`}
+                                data-page-index={idx}
+                                className="bg-white dark:bg-slate-800 rounded-sm shadow-xl flex items-center justify-center"
+                                style={{ width: placeholderW, height: placeholderH }}
+                              >
+                                {!p && isNearViewport ? (
+                                  <div className="flex flex-col items-center gap-2">
+                                    <Loader2 className="animate-spin text-indigo-500" size={28} />
+                                    <span className="text-xs text-slate-400">{idx + 1}</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-300 dark:text-slate-600 text-sm font-bold">{idx + 1}</span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div key={idx} className="flex justify-center">
+                            <PdfPage
+                              page={p}
+                              pageIndex={idx}
+                              scale={scale}
+                              rotation={pageRotations[idx] || rotation}
+                              isSigningMode={isSigningMode}
+                              isNightMode={isNightMode}
+                              isGrayscale={isGrayscale}
+                              signatureData={signatureData}
+                              pendingSignatures={pendingSignatures}
+                              onPageClick={handlePageClick}
+                              onUpdatePending={updatePendingSignature}
+                              onRemovePending={removePendingSignature}
+                              isReaderMode={false}
+                              searchResults={searchResults}
+                              isTextMode={isTextMode}
+                              textAnnotations={textAnnotations}
+                              onTextClick={handleTextClick}
+                              onUpdateText={updateTextAnnotation}
+                              onRemoveText={removeTextAnnotation}
+                              selectedTextId={selectedTextId}
+                              onSelectText={setSelectedTextId}
+                              editingTextId={editingTextId}
+                              onEditText={setEditingTextId}
+                              pdfDoc={pdfDoc}
+                              isInverted={isInverted}
+                              currentMatchIndex={currentResultIndex}
+                              isMeasureMode={isMeasureMode}
+                              measurements={measurements.filter(m => m.pageIndex === idx)}
+                              onAddMeasurement={handleAddMeasurement}
+                              onRemoveMeasurement={handleRemoveMeasurement}
+                              measureType={measureType}
+                              measureUnit={measureUnit}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -5302,9 +5899,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 const availableHeight = containerHeight - (fullScreen ? 20 : 60);
 
                                 if (readerMode) {
-                                  const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                                  const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                                  setScale(Math.min(3, Math.max(0.2, newScale)));
+                                  setScale(1.0);
+                                  setToolbarChangeCounter((c) => c + 1);
                                 } else {
                                   const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
                                   const gap = 80;
@@ -5326,13 +5922,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 const containerHeight = scrollContainerRef.current.clientHeight;
 
                                 if (readerMode) {
-                                  // Same as fit width for reader mode basically, or fit height? 
-                                  const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                                  const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                                  const availableHeight = containerHeight - (fullScreen ? 20 : 60);
-                                  const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                                  const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                                  setScale(Math.min(3, Math.max(0.2, Math.min(1.0, widthFitScale))));
+                                  setScale(1.0);
+                                  setToolbarChangeCounter((c) => c + 1);
                                 } else {
                                   const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
                                   const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
@@ -5361,13 +5952,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           const containerHeight = scrollContainerRef.current.clientHeight;
 
                           if (readerMode) {
-                            const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                            const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                            const verticalPadding = fullScreen ? 20 : 60;
-                            const availableHeight = containerHeight - verticalPadding;
-                            const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                            const newScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                            setScale(Math.min(3, Math.max(0.2, newScale)));
+                            setScale(1.0);
+                            setToolbarChangeCounter((c) => c + 1);
                           } else {
                             const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
                             const gap = 80;
@@ -5389,14 +5975,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           const containerHeight = scrollContainerRef.current.clientHeight;
 
                           if (readerMode) {
-                            const effectiveMaxWidth = isRotated ? maxPageDimensions.height : maxPageDimensions.width;
-                            const effectiveMaxHeight = isRotated ? maxPageDimensions.width : maxPageDimensions.height;
-                            const verticalPadding = fullScreen ? 20 : 60;
-                            const availableHeight = containerHeight - verticalPadding;
-                            const aspectRatio = effectiveMaxWidth / effectiveMaxHeight;
-                            const widthFitScale = (containerWidth - 120) / (2 * aspectRatio * availableHeight);
-                            const newScale = Math.min(1.0, widthFitScale);
-                            setScale(Math.min(3, Math.max(0.2, newScale)));
+                            setScale(1.0);
+                            setToolbarChangeCounter((c) => c + 1);
                           } else {
                             const effectiveWidth = isRotated ? pageDimensions.height : pageDimensions.width;
                             const effectiveHeight = isRotated ? pageDimensions.width : pageDimensions.height;
@@ -5530,18 +6110,38 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         type="text"
                         value={pageInput}
                         onChange={(e) => setPageInput(e.target.value)}
-                        onKeyDown={(e) => {
+                        onKeyDown={async (e) => {
                           if (e.key === 'Enter') {
                             const pageNum = parseInt(pageInput);
                             if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= pages.length) {
-                              scrollToPage(pageNum - 1);
+                              const target = pageNum - 1;
+                              if (pdfDoc && pages[target] == null) {
+                                try {
+                                  const loaded = await pdfDoc.getPage(target + 1);
+                                  setPages(prev => {
+                                    const n = [...prev];
+                                    n[target] = loaded;
+                                    return n;
+                                  });
+                                } catch (err) {
+                                  console.error('Error pre-loading page for jump:', err);
+                                }
+                              }
+                              setCurrentPage(target);
+                              setPageInput((target + 1).toString());
+                              requestAnimationFrame(() => {
+                                setTimeout(() => scrollToPage(target), 50);
+                              });
                               (e.target as HTMLInputElement).blur();
                             } else {
                               setPageInput((currentPage + 1).toString());
                             }
                           }
                         }}
-                        onBlur={() => setPageInput((currentPage + 1).toString())}
+                        onBlur={() => {
+                          const val = parseInt(pageInput);
+                          if (isNaN(val) || val < 1 || val > pages.length) setPageInput((currentPage + 1).toString());
+                        }}
                         onMouseDown={(e) => e.stopPropagation()}
                         onFocus={(e) => e.target.select()}
                         className="w-12 bg-white/10 border border-white/20 rounded-md px-1 text-center text-white font-mono font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 hover:bg-white/20 hover:border-white/40 transition-all tabular-nums cursor-text"
@@ -5569,6 +6169,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                           if (!isGridView) {
                             setReaderMode(false);
                             setIsSidebarOpen(false);
+                          } else {
+                            setTimeout(() => scrollToPage(currentPage), 50);
                           }
                         }}
                         className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${isGridView ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
@@ -5600,6 +6202,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       onClick={() => {
                         setReaderMode(!readerMode);
                         if (!readerMode) setIsGridView(false);
+                        else setTimeout(() => scrollToPage(currentPage), 50);
                       }}
                       className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
                       title={t('Reader Mode (Book View)')}
@@ -5613,6 +6216,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                         setColumns(newColumns);
                         setIsGridView(false);
                         setReaderMode(false);
+                        setTimeout(() => scrollToPage(currentPage), 50);
                       }}
                       className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${columns === 2 && !isGridView && !readerMode ? 'bg-indigo-600 text-white' : 'hover:bg-white/10'}`}
                       title={t('Two Page View')}
