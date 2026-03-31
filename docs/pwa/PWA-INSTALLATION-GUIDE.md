@@ -1,7 +1,7 @@
-# PDFZaf PWA Installation Guide
+# CraniumIT - PDF Tools PWA Installation Guide
 
 ## 🎯 Goal
-Install PDFZaf PWA cleanly without duplicate entries in the "Open With" menu.
+Install CraniumIT - PDF Tools PWA cleanly without duplicate entries in the "Open With" menu.
 
 ## ✅ What We Fixed
 1. **Added unique `id` to manifest** - Prevents Windows from creating duplicate registrations
@@ -38,13 +38,13 @@ Wait for the server to start at `http://localhost:3000`
 
 ### Step 4: Verify Installation
 1. Go to `edge://apps`
-2. You should see **ONE** PDFZaf entry
+2. You should see **ONE** CraniumIT - PDF Tools entry
 3. Right-click a PDF file → "Open with"
-4. You should see **ONE** "PDFZaf - Free & Secure PDF Tools" entry
+4. You should see **ONE** "CraniumIT - PDF Tools - Free & Secure PDF Tools" entry
 
 ### Step 5: Test File Handling
 1. Right-click any PDF file
-2. Select "Open with" → "PDFZaf - Free & Secure PDF Tools"
+2. Select "Open with" → "CraniumIT - PDF Tools - Free & Secure PDF Tools"
 3. The PWA should open to the **Launcher page**
 4. Select a tool (Viewer, Annotate, etc.)
 5. The file should load in that tool
@@ -74,8 +74,8 @@ This means there are duplicate PWA registrations. Run the nuclear cleanup and re
 **PWAs CANNOT have submenus in Windows "Open With" menu.** This is a fundamental limitation of the Web Platform.
 
 The File Handling API only allows:
-- ✅ One entry per app: "Open with PDFZaf"
-- ❌ NO submenus: "Open with PDFZaf → Viewer", etc.
+- ✅ One entry per app: "Open with CraniumIT - PDF Tools"
+- ❌ NO submenus: "Open with CraniumIT - PDF Tools → Viewer", etc.
 
 ### The Launcher Solution
 The **Launcher page** is the industry-standard approach for PWAs with multiple tools:
@@ -87,7 +87,7 @@ The **Launcher page** is the industry-standard approach for PWAs with multiple t
 This is how major PWAs like Google Drive, Microsoft Office Online, and Figma handle multiple tools.
 
 ### Why the `id` Field Matters
-The `id: '/pdfzaf'` in the manifest ensures Windows recognizes this as the same app across:
+The `id: '/pdf-tools'` in the manifest ensures Windows recognizes this as the same app across:
 - Different URLs (localhost vs production)
 - Different installations
 - Browser updates
@@ -121,7 +121,7 @@ If you continue to see duplicates after following all steps:
 ## ✨ Success Criteria
 
 You know the installation was successful when:
-- ✅ Only ONE PDFZaf entry in "Open with" menu
+- ✅ Only ONE CraniumIT - PDF Tools entry in "Open with" menu
 - ✅ Only ONE file opens when you select it
 - ✅ Launcher page appears with tool options
 - ✅ Selected tool loads the file correctly

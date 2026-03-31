@@ -1,9 +1,9 @@
-# PDFZaf - YouTube Video Speech Script 🎬
+# CraniumIT - PDF Tools - YouTube Video Speech Script 🎬
 
 ## 🎯 Video Title Suggestions:
-1. "PDFZaf: 20+ FREE PDF Tools That PROTECT Your Privacy! (No Upload Required)"
+1. "CraniumIT - PDF Tools: 20+ FREE PDF Tools That PROTECT Your Privacy! (No Upload Required)"
 2. "This FREE PDF Tool Changed Everything - Complete Privacy + 20+ Features!"
-3. "Stop Uploading Your PDFs! Meet PDFZaf - The Privacy-First PDF Solution"
+3. "Stop Uploading Your PDFs! Meet CraniumIT - PDF Tools - The Privacy-First PDF Solution"
 
 ---
 
@@ -21,9 +21,9 @@ But what if I told you there's a way to do EVERYTHING with PDFs without ever upl
 
 ### [0:15-0:40] INTRODUCTION - The Problem & Solution
 
-**[Transition to PDFZaf interface]**
+**[Transition to CraniumIT - PDF Tools interface]**
 
-"Meet **PDFZaf** - the world's most comprehensive, 100% client-side PDF toolkit. Everything happens right in your browser. Your files NEVER leave your device. Zero uploads. Zero cloud storage. Complete privacy.
+"Meet **CraniumIT - PDF Tools** - the world's most comprehensive, 100% client-side PDF toolkit. Everything happens right in your browser. Your files NEVER leave your device. Zero uploads. Zero cloud storage. Complete privacy.
 
 And the best part? It's completely FREE and open-source!"
 
@@ -37,14 +37,14 @@ And the best part? It's completely FREE and open-source!"
 
 #### 🔒 **Feature #1: Military-Grade PDF Protection**
 
-"Let's start with security. PDFZaf doesn't just encrypt PDFs - it gives you BANK-LEVEL protection:
+"Let's start with security. CraniumIT - PDF Tools doesn't just encrypt PDFs - it gives you BANK-LEVEL protection:
 
 ✅ **Password Protection** with 256-bit AES encryption  
 ✅ **Set Permissions** - control who can edit, print, or copy  
 ✅ **Remove Passwords** without quality loss  
 ✅ **Smart Detection** - identifies if PDFs are already protected  
 
-And here's the crazy part - most online tools destroy your PDF quality when removing passwords. Not PDFZaf. We preserve EVERY pixel, EVERY font, perfectly."
+And here's the crazy part - most online tools destroy your PDF quality when removing passwords. Not CraniumIT - PDF Tools. We preserve EVERY pixel, EVERY font, perfectly."
 
 ---
 
@@ -52,7 +52,7 @@ And here's the crazy part - most online tools destroy your PDF quality when remo
 
 **[Show mysterious interface with PDF analysis]**
 
-"This one is INSANE. PDFZaf can detect HIDDEN data in PDFs:
+"This one is INSANE. CraniumIT - PDF Tools can detect HIDDEN data in PDFs:
 
 🔍 **Invisible Watermarks** - text hidden in 0.5pt font that's invisible to the naked eye  
 🔍 **Embedded Files** - documents secretly attached inside PDFs  
@@ -101,7 +101,7 @@ And all annotations are EMBEDDED into the PDF - no separate file needed!"
 
 Say you have 20 job applications, all asking for the same info. Normally, you'd fill each one manually... 20 TIMES.
 
-With PDFZaf's AI Form Filler:
+With CraniumIT - PDF Tools's AI Form Filler:
 1. Enter your information ONCE
 2. Upload all 20 forms
 3. AI automatically maps fields across different layouts
@@ -178,7 +178,7 @@ These are tools usually found in $300+ professional software!"
 
 **[Show security diagram]**
 
-"But here's what makes PDFZaf TRULY special:
+"But here's what makes CraniumIT - PDF Tools TRULY special:
 
 🔒 **100% Client-Side Processing** - Your files NEVER touch a server  
 🚫 **No Account Required** - No email, no tracking, no BS  
@@ -194,7 +194,7 @@ This is what PDF tools SHOULD have been all along!"
 
 **[Show developer console with instant processing]**
 
-"Under the hood, PDFZaf uses cutting-edge web technology:
+"Under the hood, CraniumIT - PDF Tools uses cutting-edge web technology:
 
 ⚡ **PDF.js** - Mozilla's powerful rendering engine  
 ⚡ **pdf-lib** - Advanced PDF manipulation  
@@ -209,7 +209,7 @@ Processing happens at LIGHTNING speed - even 100+ page documents process in seco
 
 **[Show use case icons]**
 
-"PDFZaf is perfect for:
+"CraniumIT - PDF Tools is perfect for:
 
 👔 **Professionals** - contracts, reports, presentations  
 🎓 **Students** - assignments, research papers, notes  
@@ -228,7 +228,7 @@ Basically, if you work with PDFs... you NEED this."
 
 "And for the tech enthusiasts out there:
 
-Deploy PDFZaf on your own server in 30 SECONDS:
+Deploy CraniumIT - PDF Tools on your own server in 30 SECONDS:
 
 ```bash
 cd docker
@@ -245,7 +245,7 @@ It's THAT easy!"
 
 **[Show GitHub repository]**
 
-"PDFZaf is 100% open-source:
+"CraniumIT - PDF Tools is 100% open-source:
 
 ⭐ Star us on GitHub: `github.com/zafrullakhan001/pdf-tools`  
 🐛 Report bugs and request features  
@@ -260,9 +260,9 @@ We believe in transparency, community, and privacy-first design."
 
 **[Show comparison table]**
 
-"Let's compare PDFZaf to other popular tools:
+"Let's compare CraniumIT - PDF Tools to other popular tools:
 
-| Feature | PDFZaf | Others |
+| Feature | CraniumIT - PDF Tools | Others |
 |---------|-----------|--------|
 | Privacy | ✅ 100% Local | ❌ Cloud Upload |
 | Cost | ✅ FREE | ❌ $10-30/month |
@@ -277,16 +277,16 @@ We believe in transparency, community, and privacy-first design."
 
 ### [6:30-7:00] FINAL CALL TO ACTION
 
-**[Show PDFZaf logo with URL]**
+**[Show CraniumIT - PDF Tools logo with URL]**
 
 "So what are you waiting for?
 
-🔗 **Visit pdf-zaf.COM** (or your domain) right now  
+🔗 **Visit CraniumIT - PDF Tools.COM** (or your domain) right now  
 📥 **No Download Required** - works instantly in your browser  
 💾 **Or Install as PWA** - for offline access  
 🐳 **Self-Host with Docker** - for enterprise use  
 
-Stop risking your privacy with cloud-based tools. Start using PDFZaf today!
+Stop risking your privacy with cloud-based tools. Start using CraniumIT - PDF Tools today!
 
 👍 If this video helped you, give it a thumbs up  
 🔔 Subscribe for more privacy-focused tech  
@@ -316,7 +316,7 @@ Thanks for watching, and remember - **your data, your device, your control!** �
 ### Thumbnail Ideas:
 1. "🔒 20+ FREE PDF Tools (100% Private!)"
 2. Split screen: Sad face with "Cloud Upload ❌" | Happy face with "Local Processing ✅"
-3. PDFZaf logo with surrounding tool icons
+3. CraniumIT - PDF Tools logo with surrounding tool icons
 
 ### SEO Keywords to Include:
 - Free PDF tools
@@ -355,4 +355,4 @@ Thanks for watching, and remember - **your data, your device, your control!** �
 
 ---
 
-**Remember:** The key to viral YouTube videos is showcasing VALUE immediately, maintaining high energy, and giving viewers a clear reason to act NOW. PDFZaf offers all three! 🚀
+**Remember:** The key to viral YouTube videos is showcasing VALUE immediately, maintaining high energy, and giving viewers a clear reason to act NOW. CraniumIT - PDF Tools offers all three! 🚀

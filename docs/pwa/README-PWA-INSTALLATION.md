@@ -1,8 +1,8 @@
 # 🔧 PWA Installation & Duplicate Prevention Guide
 
 ## 🎯 Problem
-When installing the PDFZaf PWA multiple times, Windows creates duplicate entries in the "Open With" menu, leading to:
-- Two or more "PDFZaf - Free & Secure PDF Tools" entries
+When installing the CraniumIT - PDF Tools PWA multiple times, Windows creates duplicate entries in the "Open With" menu, leading to:
+- Two or more "CraniumIT - PDF Tools - Free & Secure PDF Tools" entries
 - "Open and edit 2 files" dialog when opening PDFs
 - Confusion about which entry to use
 
@@ -20,7 +20,7 @@ npm run pwa:reinstall
 ```
 
 This will:
-1. ✅ Automatically find and remove existing PDFZaf installations
+1. ✅ Automatically find and remove existing CraniumIT - PDF Tools installations
 2. ✅ Close all browsers
 3. ✅ Clear browser caches
 4. ✅ Clear file associations
@@ -58,7 +58,7 @@ npm run dev
 ### **Step 4: Verify**
 1. Right-click any PDF file
 2. Select "Open with"
-3. You should see **ONLY ONE** "PDFZaf - Free & Secure PDF Tools" entry
+3. You should see **ONLY ONE** "CraniumIT - PDF Tools - Free & Secure PDF Tools" entry
 
 ---
 
@@ -66,7 +66,7 @@ npm run dev
 
 ### `npm run pwa:reinstall`
 **Use this before every PWA installation!**
-- Removes all existing PDFZaf installations
+- Removes all existing CraniumIT - PDF Tools installations
 - Clears browser caches
 - Prepares for clean installation
 - **Prevents duplicates**
@@ -130,7 +130,7 @@ This means there are duplicate PWA registrations. Follow the steps above.
 powershell -ExecutionPolicy Bypass -File ./check-pwa-status.ps1
 ```
 
-This will show all PDFZaf registrations currently in the system.
+This will show all CraniumIT - PDF Tools registrations currently in the system.
 
 ---
 
@@ -141,17 +141,17 @@ This will show all PDFZaf registrations currently in the system.
 PWAs **cannot have submenus** in the Windows "Open With" menu. This is a fundamental limitation of the Web Platform's File Handling API.
 
 **What's possible:**
-- ✅ One entry: "Open with PDFZaf"
+- ✅ One entry: "Open with CraniumIT - PDF Tools"
 
 **What's NOT possible:**
-- ❌ Submenus: "Open with PDFZaf → Viewer"
-- ❌ Submenus: "Open with PDFZaf → Annotate"
+- ❌ Submenus: "Open with CraniumIT - PDF Tools → Viewer"
+- ❌ Submenus: "Open with CraniumIT - PDF Tools → Annotate"
 - ❌ Multiple entries for different tools
 
 ### **The Launcher Solution**
 
 Instead of submenus, we use a **Launcher page**:
-1. User opens PDF with PDFZaf
+1. User opens PDF with CraniumIT - PDF Tools
 2. PWA shows the Launcher page with all tools
 3. User selects desired tool
 4. File loads in that tool
@@ -168,14 +168,14 @@ This is the **industry-standard approach** used by:
 
 ### **What causes duplicates?**
 
-1. **Missing PWA ID** - Fixed by adding `id: '/pdfzaf'` to manifest
+1. **Missing PWA ID** - Fixed by adding `id: '/pdf-tools'` to manifest
 2. **Browser cache** - Old manifests cached by browser
 3. **Multiple installations** - Installing before uninstalling previous version
 4. **Windows caching** - Windows caches file handler registrations
 
 ### **How the auto-reinstall script works**
 
-1. Scans registry for existing PDFZaf installations
+1. Scans registry for existing CraniumIT - PDF Tools installations
 2. Removes all found registrations
 3. Removes PWA packages
 4. Clears browser Service Worker and cache
@@ -208,7 +208,7 @@ If you continue to see duplicates after following all steps:
 
 You know everything is working correctly when:
 
-- ✅ Only ONE PDFZaf entry in "Open with" menu
+- ✅ Only ONE CraniumIT - PDF Tools entry in "Open with" menu
 - ✅ Only ONE file opens when you select it
 - ✅ Launcher page appears with tool options
 - ✅ Selected tool loads the file correctly

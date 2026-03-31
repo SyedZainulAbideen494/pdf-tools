@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
-        includeAssets: ['favicon.ico', 'favicon.svg', 'CraniumIT.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: ['cranium-favicon.ico', 'CraniumIT.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           name: 'CraniumIT - PDF Tools',
           short_name: 'CraniumIT',

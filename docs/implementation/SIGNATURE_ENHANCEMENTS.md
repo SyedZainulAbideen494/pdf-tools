@@ -82,7 +82,7 @@ The signature functionality in the PDF Viewer & Signer has been significantly en
 ## Technical Implementation
 
 ### State Management
-- Saved signatures stored in localStorage as `PDFZafSavedSignatures`
+- Saved signatures stored in localStorage as `CraniumIT - PDF ToolsSavedSignatures`
 - Automatic persistence on changes
 - Error handling for localStorage operations
 

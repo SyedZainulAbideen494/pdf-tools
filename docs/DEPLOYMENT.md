@@ -1,8 +1,8 @@
-# PDFZaf - Deployment Guide
+# CraniumIT - PDF Tools - Deployment Guide
  
  ## Overview
  
- PDFZaf can be deployed to either the root directory of your web server or to a subdirectory. The application uses Vite's base path configuration to handle both scenarios.
+ CraniumIT - PDF Tools can be deployed to either the root directory of your web server or to a subdirectory. The application uses Vite's base path configuration to handle both scenarios.
 
 ## Configuration
 
