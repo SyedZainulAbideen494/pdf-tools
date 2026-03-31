@@ -1096,6 +1096,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                             activeTab === 'base64-to-pdf' ? Code :
                                               activeTab === 'expire-pdf' ? Clock :
                                                 FileText}
+                shareTitle={activeTab === 'image-converter'
+                  ? `${t("Universal Image Converter")} | CraniumIT - PDF Tools`
+                  : activeTab === 'flatten-pdf'
+                    ? `${t("Flatten PDF Title")} | CraniumIT - PDF Tools`
+                    : `${t("Convert to/from PDF Title")} | CraniumIT - PDF Tools`}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">

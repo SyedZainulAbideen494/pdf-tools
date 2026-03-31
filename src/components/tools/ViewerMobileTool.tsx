@@ -12,6 +12,7 @@ import {
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 import { applyFullModificationsToPdf, setPdfMetadata } from '../../services/pdfService';
+import { ShareButtons } from '../ShareButtons';
 
 // Set worker
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -706,6 +707,10 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                         </div>
                         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{t("Viewer & Signer (Mobile)")}</h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("View, sign and annotate your PDFs with ease on mobile.")}</p>
+                    </div>
+
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={`${t("Viewer & Signer Mobile Title")} | CraniumIT - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

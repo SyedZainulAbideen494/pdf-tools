@@ -5,6 +5,7 @@ import { UploadedFile, MergeStatus, ToolType } from '../../types';
 import { encryptPdf, unprotectPdf, getPdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Layout, Lock, Unlock, Key, Eye, EyeOff, ShieldCheck, ShieldAlert, Check, Settings2, Trash2 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
+import { ShareButtons } from '../ShareButtons';
 
 export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
     const { t } = useTranslation();
@@ -106,6 +107,10 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
                         </div>
                         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{t("Protect & Unlock (Mobile)")}</h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("Secure your PDFs with passwords or remove protection on the go.")}</p>
+                    </div>
+
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={`${t("Protect PDF Mobile Title")} | CraniumIT - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

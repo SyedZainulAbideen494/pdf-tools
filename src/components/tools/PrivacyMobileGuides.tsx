@@ -46,6 +46,10 @@ export const PrivacyMobileGuides: React.FC<PrivacyMobileGuidesProps> = ({ onSele
                         <img src={craniumLogo} alt="CraniumIT" className="w-full h-full object-contain" />
                     </div>
                 </div>
+
+                <div className="flex justify-center -mt-2 mb-2 px-6">
+                    <ShareButtons title="CraniumIT - PDF Tools - Privacy First PDF Tools" />
+                </div>
             </div>
 
             {/* Privacy Hero - Compact */}
@@ -58,9 +62,6 @@ export const PrivacyMobileGuides: React.FC<PrivacyMobileGuidesProps> = ({ onSele
                     <p className="text-xs text-indigo-100 font-medium mb-5 leading-relaxed">
                         {t('privacy.pwa.desc')}
                     </p>
-                    <div className="flex justify-start">
-                        <ShareButtons title="CraniumIT - PDF Tools - Privacy First PDF Tools" />
-                    </div>
                 </div>
             </div>
 

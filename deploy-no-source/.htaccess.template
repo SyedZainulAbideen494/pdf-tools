@@ -1,0 +1,47 @@
+RewriteEngine On
+# Replace {{SUBFOLDER}} with your subfolder name (e.g. pdf-tools, my-app). No leading/trailing slashes.
+# Examples: pdf-tools -> RewriteBase /pdf-tools/   |   tools/pdf -> RewriteBase /tools/pdf/
+RewriteBase /{{SUBFOLDER}}/
+
+# 1. MIME Types & Headers
+<IfModule mod_mime.c>
+  AddType application/javascript .js .mjs
+  AddType text/css .css
+  AddType application/manifest+json .webmanifest
+  AddType application/json .json
+  AddType image/png .png
+  AddType image/svg+xml .svg
+</IfModule>
+
+# Force fresh manifest and icons during fixes
+<IfModule mod_headers.c>
+  <FilesMatch "\.(webmanifest|js|png)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires 0
+  </FilesMatch>
+</IfModule>
+
+# 2. Static File Mapping (Explicit)
+# Map known root-level static files to the dist folder
+RewriteRule ^(favicon\.ico|favicon\.svg|logo\.svg|PDFZAF\.png|manifest\.webmanifest|sw\.js|registerSW\.js|robots\.txt|sitemap\.xml|PDF-Gator-Fav\.png|PDF-Gator-Icon-v2\.png|pwa-192x192\.png|pwa-512x512\.png|metadata\.json)$ dist/$1 [L]
+RewriteRule ^locales/(.*)$ dist/locales/$1 [L]
+
+# 3. Assets Mapping
+# Vite hashed assets are always in dist/assets/
+RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
+
+# 4. Public Tools Mapping
+# Debug tools are in the public/ folder (not dist)
+RewriteRule ^pwa-debug\.html$ public/pwa-debug.html [L]
+
+# 5. Root request -> dist/index.html
+RewriteRule ^$ dist/index.html [L]
+RewriteRule ^index.html$ dist/index.html [L]
+
+# 6. SPA Fallback
+# If it's not a real file and not already caught by rules above, 
+# it's a React Router route.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . dist/index.html [L]

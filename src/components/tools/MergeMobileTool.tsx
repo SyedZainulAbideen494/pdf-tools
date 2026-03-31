@@ -186,6 +186,10 @@ export const MergeMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("Combine multiple PDFs quickly and securely on your mobile device.")}</p>
                     </div>
 
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={t("Merge PDFs securely with CraniumIT - PDF Tools Mobile")} />
+                    </div>
+
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">
                         <FileUploader
                             onFilesSelected={handleFilesSelected}
@@ -203,10 +207,6 @@ export const MergeMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                             <div className="w-8 h-8 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-lg flex items-center justify-center mx-auto mb-2"><Sparkles size={18} /></div>
                             <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">{t("Fast")}</h4>
                         </div>
-                    </div>
-
-                    <div className="flex justify-center">
-                        <ShareButtons title={t("Merge PDFs securely with CraniumIT - PDF Tools Mobile")} />
                     </div>
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}

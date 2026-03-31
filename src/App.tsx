@@ -41,8 +41,6 @@ import { HomeTool } from './components/tools/HomeTool';
 import { HomeMobileTool } from './components/tools/HomeMobileTool';
 import { Footer } from './components/Footer';
 
-
-
 import { EULADialog } from './components/EULADialog';
 import { GoogleAd } from './components/GoogleAd';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
@@ -94,7 +92,44 @@ export default function App() {
     return localStorage.getItem('pdf-zaf-eula-accepted') !== 'true';
   });
   const { t, i18n } = useTranslation();
-
+  const toolTitles: Record<ToolType, string> = {
+    [ToolType.VIEW]: t("PDF Viewer & Signer Title"),
+    [ToolType.SIGN]: t("Cert Sign and Verify PDF Title"),
+    [ToolType.ANNOTATE]: t("Annotate & Edit PDF Title"),
+    [ToolType.MERGE]: t("Merge PDF Files Title"),
+    [ToolType.MERGE_MOBILE]: t("Merge PDF Mobile Title"),
+    [ToolType.SPLIT]: t("Split PDF Pages Title"),
+    [ToolType.SPLIT_MOBILE]: t("Split PDF Mobile Title"),
+    [ToolType.REORGANIZE]: t("Reorganize & Reorder PDF Title"),
+    [ToolType.ROTATE]: t("Rotate PDF Pages Title"),
+    [ToolType.CONVERT]: t("Convert to/from PDF Title"),
+    [ToolType.COMPRESS]: t("Compress & Optimize PDF Title"),
+    [ToolType.COMPRESS_MOBILE]: t("Compress PDF Mobile Title"),
+    [ToolType.NUMBER_PAGES]: t("Add PDF Page Numbers Title"),
+    [ToolType.NUMBER_PAGES_MOBILE]: t("Add PDF Page Numbers Mobile Title"),
+    [ToolType.WATERMARK]: t("Add PDF Watermark Title"),
+    [ToolType.WATERMARK_MOBILE]: t("Add PDF Watermark Mobile Title"),
+    [ToolType.ENCRYPT]: t("Protect & Encrypt PDF Title"),
+    [ToolType.ENCRYPT_MOBILE]: t("Protect PDF Mobile Title"),
+    [ToolType.METADATA]: t("Edit & View PDF Metadata Title"),
+    [ToolType.METADATA_MOBILE]: t("Edit PDF Metadata Mobile Title"),
+    [ToolType.HASH]: t("Generate PDF Hash Title"),
+    [ToolType.HASH_MOBILE]: t("Generate PDF Hash Mobile Title"),
+    [ToolType.HELP]: t("Help & Support Title"),
+    [ToolType.ABOUT]: t("About CraniumIT - PDF Tools Title"),
+    [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
+    [ToolType.DONATE]: t("Support Us"),
+    [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
+    [ToolType.REPAIR]: t("Repair PDF Title"),
+    [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
+    [ToolType.STEGANOGRAPHY_MOBILE]: t("Detect Steganography Mobile Title"),
+    [ToolType.SIGN_MOBILE]: t("Cert Sign and Verify Mobile Title"),
+    [ToolType.VIEW_MOBILE]: t("Viewer & Signer Mobile Title"),
+    [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
+    [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
+    [ToolType.LAUNCHER]: t("Tool Launcher"),
+    [ToolType.FLATTEN_PDF]: t("Flatten PDF Title"),
+  };
   // Persist sidebar state
   useEffect(() => {
     localStorage.setItem('pdf-zaf-sidebar-open', sidebarOpen.toString());
@@ -102,45 +137,6 @@ export default function App() {
 
   // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
-    const toolTitles: Record<ToolType, string> = {
-      [ToolType.VIEW]: t("PDF Viewer & Signer Title"),
-      [ToolType.SIGN]: t("Cert Sign and Verify PDF Title"),
-      [ToolType.ANNOTATE]: t("Annotate & Edit PDF Title"),
-      [ToolType.MERGE]: t("Merge PDF Files Title"),
-      [ToolType.MERGE_MOBILE]: t("Merge PDF Mobile Title"),
-      [ToolType.SPLIT]: t("Split PDF Pages Title"),
-      [ToolType.SPLIT_MOBILE]: t("Split PDF Mobile Title"),
-      [ToolType.REORGANIZE]: t("Reorganize & Reorder PDF Title"),
-      [ToolType.ROTATE]: t("Rotate PDF Pages Title"),
-      [ToolType.CONVERT]: t("Convert to/from PDF Title"),
-      [ToolType.COMPRESS]: t("Compress & Optimize PDF Title"),
-      [ToolType.COMPRESS_MOBILE]: t("Compress PDF Mobile Title"),
-      [ToolType.NUMBER_PAGES]: t("Add PDF Page Numbers Title"),
-      [ToolType.NUMBER_PAGES_MOBILE]: t("Add PDF Page Numbers Mobile Title"),
-      [ToolType.WATERMARK]: t("Add PDF Watermark Title"),
-      [ToolType.WATERMARK_MOBILE]: t("Add PDF Watermark Mobile Title"),
-      [ToolType.ENCRYPT]: t("Protect & Encrypt PDF Title"),
-      [ToolType.ENCRYPT_MOBILE]: t("Protect PDF Mobile Title"),
-      [ToolType.METADATA]: t("Edit & View PDF Metadata Title"),
-      [ToolType.METADATA_MOBILE]: t("Edit PDF Metadata Mobile Title"),
-      [ToolType.HASH]: t("Generate PDF Hash Title"),
-      [ToolType.HASH_MOBILE]: t("Generate PDF Hash Mobile Title"),
-      [ToolType.HELP]: t("Help & Support Title"),
-      [ToolType.ABOUT]: t("About CraniumIT - PDF Tools Title"),
-      [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
-      [ToolType.DONATE]: t("Support Us"),
-      [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
-      [ToolType.REPAIR]: t("Repair PDF Title"),
-      [ToolType.STEGANOGRAPHY]: t("Detect Steganography in PDF Title"),
-      [ToolType.STEGANOGRAPHY_MOBILE]: t("Detect Steganography Mobile Title"),
-      [ToolType.SIGN_MOBILE]: t("Cert Sign and Verify Mobile Title"),
-      [ToolType.VIEW_MOBILE]: t("Viewer & Signer Mobile Title"),
-      [ToolType.OCR]: t("OCR PDF to Text, Word & HTML Title"),
-      [ToolType.IMAGE_CONVERTER]: t("Universal Image Converter"),
-      [ToolType.LAUNCHER]: t("Tool Launcher"),
-      [ToolType.FLATTEN_PDF]: t("Flatten PDF Title"),
-    };
-
     const toolDescriptions: Record<ToolType, string> = {
       [ToolType.VIEW]: t("View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required."),
       [ToolType.SIGN]: t("Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily."),

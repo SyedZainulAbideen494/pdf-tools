@@ -3,6 +3,7 @@ import { Info, Shield, Zap, Globe, Heart, Smartphone, Download, EyeOff, FileText
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import craniumLogo from '../../assets/CraniumIT.png';
+import { ShareButtons } from '../ShareButtons';
 
 interface AboutMobileToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -41,6 +42,10 @@ export const AboutMobileTool: React.FC<AboutMobileToolProps> = ({ onSelectTool }
                     <div className="w-12 h-12 flex items-center justify-center drop-shadow-md">
                         <img src={craniumLogo} alt="CraniumIT" className="w-full h-full object-contain" />
                     </div>
+                </div>
+
+                <div className="flex justify-center -mt-2 mb-2 px-6">
+                    <ShareButtons title={`${t("About CraniumIT - PDF Tools Title")} | CraniumIT - PDF Tools`} />
                 </div>
             </div>
 

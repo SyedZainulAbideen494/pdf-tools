@@ -690,6 +690,13 @@ export const OCRTool = ({ initialFile = null }: { initialFile?: UploadedFile | n
             {!file ? (
                 <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto">
                     <div className="w-full max-w-4xl space-y-12">
+                        <ToolInitialHeader
+                            title={t("ocr_info.title") || t("OCR PDF Tool")}
+                            subtitle={t("ocr_info.subtitle") || t("Convert scanned PDFs to editable Text, Word, and HTML.")}
+                            icon={Sparkles}
+                            shareTitle={`${t("OCR PDF to Text, Word & HTML Title")} | CraniumIT - PDF Tools`}
+                        />
+
                         <div className="bg-white dark:bg-slate-800 rounded-[3rem] shadow-2xl shadow-indigo-100/50 dark:shadow-none border border-slate-100 dark:border-slate-700/50 p-8 sm:p-12 transform hover:scale-[1.005] transition-transform">
                             <FileUploader
                                 onFilesSelected={handleFilesSelected}

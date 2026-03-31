@@ -94,6 +94,7 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                 title={t('about.title')}
                 subtitle={t('about.subtitle')}
                 icon={Info}
+                shareTitle={`${t("About CraniumIT - PDF Tools Title")} | CraniumIT - PDF Tools`}
             />
 
             {/* PWA Promotion */}

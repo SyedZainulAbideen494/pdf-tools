@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDFZaf Health Dashboard</title>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="shortcut icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="apple-touch-icon" href="./logo.svg" />
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            background: var(--bg);
+            color: var(--text-main);
+            line-height: 1.5;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .logo {
+            height: 100px;
+            width: auto;
+            filter: drop-shadow(0 10px 15px rgba(0, 0, 0, 0.1));
+            transition: transform 0.3s ease;
+        }
+
+        .logo:hover {
+            transform: scale(1.05);
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            margin-bottom: 24px;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-sub);
+            font-weight: 700;
+            font-size: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-btn.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h2 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .health-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        .health-item {
+            padding: 16px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .health-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .health-status-badge {
+            padding: 2px 8px;
+            border-radius: 99px;
+            font-size: 10px;
+            font-weight: 900;
+        }
+
+        .badge-success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .badge-warning {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .badge-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .health-desc {
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        button.action-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 700;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button.action-btn:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        button.btn-danger {
+            background: var(--error);
+        }
+
+        button.btn-danger:hover {
+            background: #dc2626;
+        }
+
+        button.btn-secondary {
+            background: #64748b;
+        }
+
+        button.btn-secondary:hover {
+            background: #475569;
+        }
+
+        .status-container {
+            max-height: 200px;
+            overflow-y: auto;
+            border-radius: 12px;
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 16px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 11px;
+            margin-top: 16px;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+        }
+
+        .log-success {
+            color: #10b981;
+        }
+
+        .log-error {
+            color: #f87171;
+        }
+
+        .log-info {
+            color: #60a5fa;
+        }
+
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .pwa-promo {
+            background: linear-gradient(135deg, #4f46e5, #9333ea);
+            color: white;
+            padding: 30px;
+            border-radius: 20px;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pwa-promo h2 {
+            color: white;
+            margin-bottom: 8px;
+        }
+
+        .pwa-promo p {
+            margin: 0;
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <img src="./logo.svg" alt="PDFZaf Logo" class="logo">
+    </div>
+
+    <div class="pwa-promo">
+        <h2>🚀 Application Health Check</h2>
+        <p>Comprehensive system diagnostics and PWA management dashboard for PDFZaf.</p>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('general')">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+            System Health
+        </button>
+        <button class="tab-btn" onclick="switchTab('stack')">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path
+                    d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+            Tech Stack
+        </button>
+        <button class="tab-btn" onclick="switchTab('pwa')">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
+            PWA Dashboard
+        </button>
+    </div>
+
+    <!-- General Health Tab -->
+    <div id="general-tab" class="tab-content active">
+        <div class="card">
+            <h2>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                System Diagnostics
+            </h2>
+            <div class="health-grid" id="health-grid">
+                <!-- Items populated by JS -->
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>Loading...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-group" style="margin-top: 24px;">
+                <button class="action-btn" onclick="runDiagnostics()">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M21.5 2v6h-6M2.5 22v-6h6M2 12c0-4.4 3.6-8 8-8 3.3 0 6.1 2 7.4 4.9M22 12c0 4.4-3.6 8-8 8-3.3 0-6.1-2-7.4-4.9" />
+                    </svg>
+                    Re-run Diagnostics
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Detailed Logs</h2>
+            <div class="status-container" id="diagnostic-logs">
+                <div class="log-entry">Waiting for diagnostic scan...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tech Stack Tab -->
+    <div id="stack-tab" class="tab-content">
+        <div class="card">
+            <h2>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                    <polyline points="2 17 12 22 22 17" />
+                    <polyline points="2 12 12 17 22 12" />
+                </svg>
+                Technology Stack
+            </h2>
+            <div class="health-grid">
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>Core</span>
+                        <span class="health-status-badge badge-info">v1.6.0</span>
+                    </div>
+                    <div class="health-desc">React 19.2, Vite 6.2, TypeScript 5.8</div>
+                </div>
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>PDF Engines</span>
+                    </div>
+                    <div class="health-desc">PDF.js 4.10, PDF-Lib 2.5, PDF-Encrypt-Lite 1.0</div>
+                </div>
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>OCR & AI</span>
+                    </div>
+                    <div class="health-desc">Tesseract.js 7.0, Google Gemini AI 1.33</div>
+                </div>
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>UI & Styling</span>
+                    </div>
+                    <div class="health-desc">Tailwind CSS 3.4, Lucide Icons, DnD Kit</div>
+                </div>
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>Storage & ZIP</span>
+                    </div>
+                    <div class="health-desc">JSZip 3.10, Node-Forge 1.3, LocalStorage</div>
+                </div>
+                <div class="health-item">
+                    <div class="health-item-header">
+                        <span>i18n</span>
+                    </div>
+                    <div class="health-desc">i18next 25.7, Multi-language Support</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Full Dependency List (package.json)</h2>
+            <div class="status-container" style="max-height: 300px;">
+                <pre id="full-dependencies">Loading dependencies...</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- PWA Tab -->
+    <div id="pwa-tab" class="tab-content">
+        <div class="card">
+            <h2>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+                PWA Controls
+            </h2>
+            <div class="btn-group">
+                <button class="action-btn btn-danger" onclick="clearAllData()">🗑️ Clear Site Data</button>
+                <button class="action-btn btn-secondary" onclick="unregisterSW()">❌ Unregister SW</button>
+                <button class="action-btn" onclick="checkPWAStatus()">🔍 Refresh Status</button>
+                <button class="action-btn" onclick="simulatePrompt()">🎯 Simulate Install</button>
+                <button class="action-btn" style="background: #10b981;" onclick="goToApp()">🚀 Launch App</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>PWA Environment Info</h2>
+            <div id="pwa-status-raw" class="status-container" style="max-height: 400px;">
+                <pre>Click "Refresh Status" to view environment variables.</pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Troubleshooting Guide</h2>
+            <ol style="font-size: 14px; color: var(--text-sub); padding-left: 20px;">
+                <li><strong>Clear All Site Data:</strong> Resets the browser's view of the app (Offline first logic
+                    often caches old bugs).</li>
+                <li><strong>Unregister SW:</strong> Forces the browser to discard the current service worker.</li>
+                <li><strong>Localhost exemption:</strong> Remember that Chrome allows PWA on localhost without HTTPS,
+                    but production requires SSL.</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        // Tab Management
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            event.currentTarget.classList.add('active');
+            document.getElementById(tab + '-tab').classList.add('active');
+
+            if (tab === 'general') runDiagnostics();
+            if (tab === 'pwa') checkPWAStatus();
+            if (tab === 'stack') loadTechStack();
+        }
+
+        // Diagnostic Logic
+        function log(message, type = 'info') {
+            const container = document.getElementById('diagnostic-logs');
+            if (!container) return;
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            const time = new Date().toLocaleTimeString();
+            entry.textContent = `[${time}] ${message}`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function runDiagnostics() {
+            const grid = document.getElementById('health-grid');
+            const logContainer = document.getElementById('diagnostic-logs');
+            logContainer.innerHTML = '';
+            grid.innerHTML = '';
+
+            log('Starting comprehensive system diagnostics...', 'info');
+
+            const checks = [
+                {
+                    name: 'App Manifest',
+                    test: async () => {
+                        const res = await fetch('./manifest.webmanifest');
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        const contentType = res.headers.get('content-type');
+                        if (!contentType || !contentType.includes('json')) {
+                            return { status: 'warning', msg: 'JSON, but MIME type is ' + contentType };
+                        }
+                        return { status: 'success', msg: 'Found & Valid' };
+                    },
+                    desc: 'Checks if manifest.webmanifest is accessible and has correct MIME type.'
+                },
+                {
+                    name: 'Service Worker',
+                    test: async () => {
+                        const res = await fetch('./sw.js');
+                        if (!res.ok) throw new Error('sw.js not found');
+                        return { status: 'success', msg: 'Script Ready' };
+                    },
+                    desc: 'Verifies service worker script presence for offline support.'
+                },
+                {
+                    name: 'Core Application',
+                    test: async () => {
+                        const res = await fetch('./index.html');
+                        if (!res.ok) throw new Error('index.html not found');
+                        return { status: 'success', msg: 'Alive' };
+                    },
+                    desc: 'Ensures the entry point index.html is reachable.'
+                },
+                {
+                    name: 'Storage Access',
+                    test: async () => {
+                        localStorage.setItem('health-test', '1');
+                        localStorage.removeItem('health-test');
+                        return { status: 'success', msg: 'Available' };
+                    },
+                    desc: 'Verifies LocalStorage permissions and availability.'
+                },
+                {
+                    name: 'Service Worker API',
+                    test: async () => {
+                        if (!('serviceWorker' in navigator)) throw new Error('Not supported');
+                        return { status: 'success', msg: 'Supported' };
+                    },
+                    desc: 'Checks if the browser supports PWA Service Workers.'
+                },
+                {
+                    name: 'Offline Caching',
+                    test: async () => {
+                        if (!('caches' in window)) throw new Error('Not supported');
+                        return { status: 'success', msg: 'Supported' };
+                    },
+                    desc: 'Verifies browser support for the Cache API.'
+                },
+                {
+                    name: 'Asset Check (Logo)',
+                    test: async () => {
+                        const res = await fetch('./logo.svg');
+                        if (!res.ok) throw new Error('Icon 404');
+                        return { status: 'success', msg: 'Loaded' };
+                    },
+                    desc: 'Ensures primary visual assets are correctly linked.'
+                },
+                {
+                    name: 'Network Status',
+                    test: async () => {
+                        return {
+                            status: navigator.onLine ? 'success' : 'warning',
+                            msg: navigator.onLine ? 'Online' : 'Offline Mode'
+                        };
+                    },
+                    desc: 'Reports current browser connectivity state.'
+                }
+            ];
+
+            for (const check of checks) {
+                const item = document.createElement('div');
+                item.className = 'health-item';
+
+                try {
+                    const result = await check.test();
+                    log(`✓ ${check.name}: ${result.msg}`, 'success');
+                    item.innerHTML = `
+                        <div class="health-item-header">
+                            <span>${check.name}</span>
+                            <span class="health-status-badge badge-${result.status}">${result.msg}</span>
+                        </div>
+                        <div class="health-desc">${check.desc}</div>
+                    `;
+                } catch (e) {
+                    log(`✗ ${check.name} Failed: ${e.message}`, 'error');
+                    item.innerHTML = `
+                        <div class="health-item-header">
+                            <span>${check.name}</span>
+                            <span class="health-status-badge badge-error">Failed</span>
+                        </div>
+                        <div class="health-desc">${e.message}</div>
+                    `;
+                }
+                grid.appendChild(item);
+            }
+        }
+
+        function loadTechStack() {
+            const pre = document.getElementById('full-dependencies');
+            // Hardcoded for now since package.json is outside public
+            const deps = {
+                "react": "^19.2.3",
+                "pdfjs-dist": "^4.10.38",
+                "pdf-lib": "^2.5.3",
+                "tesseract.js": "^7.0.0",
+                "@google/genai": "^1.33.0",
+                "tailwindcss": "^3.4.19",
+                "vite": "^6.2.0",
+                "typescript": "~5.8.2"
+            };
+            pre.textContent = JSON.stringify(deps, null, 2);
+        }
+
+        // PWA Controls Logic
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            log('PWA: beforeinstallprompt received', 'success');
+        });
+
+        async function clearAllData() {
+            if (!confirm('This will wipe all LocalStorage and Caches. Proceed?')) return;
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+                if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    for (const r of registrations) await r.unregister();
+                }
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    for (const k of keys) await caches.delete(k);
+                }
+                alert('Success: Site data cleared.');
+                switchTab('pwa');
+            } catch (e) { log('Clear failed: ' + e.message, 'error'); }
+        }
+
+        async function unregisterSW() {
+            try {
+                const registrations = await navigator.serviceWorker.getRegistrations();
+                for (const r of registrations) await r.unregister();
+                alert(`Unregistered ${registrations.length} workers.`);
+                checkPWAStatus();
+            } catch (e) { log('Unregister failed: ' + e.message, 'error'); }
+        }
+
+        async function checkPWAStatus() {
+            const container = document.getElementById('pwa-status-raw');
+            const status = {
+                app_version: '1.6.0',
+                user_agent: navigator.userAgent,
+                protocol: window.location.protocol,
+                hostname: window.location.hostname,
+                pwa_mode: window.matchMedia('(display-mode: standalone)').matches ? 'Installed' : 'Browser',
+                manifest_detected: !!document.querySelector('link[rel="manifest"]'),
+                sw_support: 'serviceWorker' in navigator,
+                sw_active: !!navigator.serviceWorker.controller,
+                sw_state: navigator.serviceWorker.controller ? navigator.serviceWorker.controller.state : 'None',
+                installable_event: !!deferredPrompt
+            };
+            container.innerHTML = `<pre>${JSON.stringify(status, null, 2)}</pre>`;
+        }
+
+        function simulatePrompt() {
+            log('Simulating install prompt event...', 'info');
+            const event = new Event('beforeinstallprompt');
+            event.prompt = () => { log('Simulated prompt triggered', 'success'); return Promise.resolve(); };
+            window.dispatchEvent(event);
+        }
+
+        function goToApp() { window.location.href = './'; }
+
+        // Initial Load
+        window.addEventListener('load', () => {
+            runDiagnostics();
+        });
+    </script>
+</body>
+
+</html>

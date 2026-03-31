@@ -106,6 +106,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
                 title={t('help.title')}
                 subtitle={t('help.subtitle')}
                 icon={HelpCircle}
+                shareTitle={`${t("Help & Support Title")} | CraniumIT - PDF Tools`}
             />
 
             {/* Quick Start Guide */}

@@ -133,6 +133,10 @@ export const CompressMobileTool = ({ initialFile = null, onSelectTool }: { initi
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("Reduce PDF file size on the go with our mobile-optimized compressor.")}</p>
                     </div>
 
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={t("Compress PDF Online - CraniumIT - PDF Tools Mobile")} />
+                    </div>
+
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">
                         <FileUploader
                             onFilesSelected={(files) => setFile(files[0])}
@@ -151,10 +155,6 @@ export const CompressMobileTool = ({ initialFile = null, onSelectTool }: { initi
                             <div className="w-8 h-8 bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg flex items-center justify-center mx-auto mb-2"><CheckCircle2 size={18} /></div>
                             <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">{t("Secure")}</h4>
                         </div>
-                    </div>
-
-                    <div className="flex justify-center">
-                        <ShareButtons title={t("Compress PDF Online - CraniumIT - PDF Tools Mobile")} />
                     </div>
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}

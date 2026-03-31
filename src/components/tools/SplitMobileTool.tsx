@@ -7,7 +7,6 @@ import { splitPdf, splitPdfToMultiple, formatFileSize } from '../../services/pdf
 import JSZip from 'jszip';
 import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
-import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import { EncryptionWarningModal } from '../EncryptionWarningModal';
 import { PDFDocument } from 'pdf-lib';
@@ -196,6 +195,10 @@ export const SplitMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("Extract pages or split your PDF into parts on your mobile device.")}</p>
                     </div>
 
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={t("Split PDF Pages Online - CraniumIT - PDF Tools Mobile")} />
+                    </div>
+
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">
                         <FileUploader
                             onFilesSelected={(files) => setFile(files[0])}
@@ -214,10 +217,6 @@ export const SplitMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                             <div className="w-8 h-8 bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-lg flex items-center justify-center mx-auto mb-2"><Sparkles size={18} /></div>
                             <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">{t("Simple")}</h4>
                         </div>
-                    </div>
-
-                    <div className="flex justify-center">
-                        <ShareButtons title={t("Split PDF Pages Online - CraniumIT - PDF Tools Mobile")} />
                     </div>
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}

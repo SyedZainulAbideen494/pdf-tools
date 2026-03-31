@@ -9,6 +9,7 @@ import {
     Sparkles, ShieldAlert, History
 } from 'lucide-react';
 import craniumLogo from '../../assets/CraniumIT.png';
+import { ShareButtons } from '../ShareButtons';
 
 interface HomeMobileToolProps {
     onSelectTool: (tool: ToolType, preserveFile?: boolean) => void;
@@ -83,6 +84,10 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
                     <div className="w-28 h-10 flex items-center justify-center transition-all drop-shadow-md">
                         <img src={craniumLogo} alt="CraniumIT - PDF Tools" className="w-full h-full object-contain" />
                     </div>
+                </div>
+
+                <div className="flex justify-center -mt-2 mb-4">
+                    <ShareButtons title={`${t("Tool Launcher")} | CraniumIT - PDF Tools`} />
                 </div>
 
                 {/* Search */}

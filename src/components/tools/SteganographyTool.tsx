@@ -1190,24 +1190,24 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
                         : (t('steg_tool.extract_subtitle') || 'Retrieve hidden data from steganography PDFs')
                 }
                 icon={mode === 'detect' ? Eye : mode === 'create' ? Lock : Download}
+                shareTitle={`${t("Detect Steganography in PDF Title")} | CraniumIT - PDF Tools`}
+                afterHeader={onSelectTool ? (
+                    <div className="flex justify-center mb-6 -mt-8">
+                        <button
+                            onClick={() => onSelectTool(ToolType.STEGANOGRAPHY_MOBILE)}
+                            className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                        >
+                            <Layout size={16} />
+                            {t("Switch to mobile version")}
+                        </button>
+                    </div>
+                ) : undefined}
             />
-
-            {onSelectTool && (
-                <div className="flex justify-center mb-6 -mt-8">
-                    <button
-                        onClick={() => onSelectTool(ToolType.STEGANOGRAPHY_MOBILE)}
-                        className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
-                    >
-                        <Layout size={16} />
-                        {t("Switch to mobile version")}
-                    </button>
-                </div>
-            )}
 
             <EthicalGuidelinesWarning toolId="steganography" />
 
             {/* Mode Tabs */}
-            <div className="flex justify-center -mt-6 mb-12">
+            <div className="flex justify-center mt-4 mb-12">
                 <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm">
                     <button
                         onClick={() => { setMode('detect'); setFiles([]); setResults([]); resetCreateMode(); resetExtractMode(); }}

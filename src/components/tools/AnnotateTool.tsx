@@ -2058,6 +2058,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                         title={t('Annotate & Edit PDF Title')}
                         subtitle={t('annotate_tool.subtitle')}
                         icon={PenTool}
+                        shareTitle={`${t("Annotate & Edit PDF Title")} | CraniumIT - PDF Tools`}
                     />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">

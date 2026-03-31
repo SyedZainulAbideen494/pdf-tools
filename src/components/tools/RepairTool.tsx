@@ -4,7 +4,6 @@ import { UploadedFile, MergeStatus } from '../../types';
 import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
 import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle, Sparkles } from 'lucide-react';
-import { ShareButtons } from '../ShareButtons';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
@@ -563,37 +562,36 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                                 : t("Intentionally corrupt PDF files for testing repair tools and understanding PDF structure.")
                         }
                         icon={activeTab === 'repair' ? Wrench : activeTab === 'analyze' ? Activity : AlertTriangle}
+                        shareTitle={t("Repair PDF Online - Free Tool")}
+                        afterHeader={
+                            <>
+                                <EthicalGuidelinesWarning toolId="repair" />
+
+                                <div className="flex justify-center">
+                                    <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700">
+                                        <button
+                                            onClick={() => setActiveTab('repair')}
+                                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'repair' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                        >
+                                            {t("Repair Tool")}
+                                        </button>
+                                        <button
+                                            onClick={() => setActiveTab('analyze')}
+                                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'analyze' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                        >
+                                            {t("Structure Analysis")}
+                                        </button>
+                                        <button
+                                            onClick={() => setActiveTab('corrupt')}
+                                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'corrupt' ? 'bg-white dark:bg-slate-700 shadow-sm text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                        >
+                                            {t("Corrupt Tool")}
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        }
                     />
-
-                    <EthicalGuidelinesWarning toolId="repair" />
-
-                    {/* Tab Switcher */}
-                    <div className="flex justify-center">
-                        <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700">
-                            <button
-                                onClick={() => setActiveTab('repair')}
-                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'repair' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                            >
-                                {t("Repair Tool")}
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('analyze')}
-                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'analyze' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                            >
-                                {t("Structure Analysis")}
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('corrupt')}
-                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'corrupt' ? 'bg-white dark:bg-slate-700 shadow-sm text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                            >
-                                {t("Corrupt Tool")}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-center mt-6">
-                        <ShareButtons title={t("Repair PDF Online - Free Tool")} />
-                    </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader

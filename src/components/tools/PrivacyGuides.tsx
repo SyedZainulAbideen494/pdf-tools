@@ -1,7 +1,6 @@
 import React from 'react';
 import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash, Layout, Brain, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import craniumLogo from '../../assets/CraniumIT.png';
@@ -215,10 +214,8 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                     title={t('privacy.title')}
                     subtitle={t('privacy.subtitle')}
                     icon={Shield}
+                    shareTitle="CraniumIT - PDF Tools - Privacy First PDF Tools"
                 />
-                <div className="flex justify-center -mt-8">
-                    <ShareButtons title="CraniumIT - PDF Tools - Privacy First PDF Tools" />
-                </div>
             </div>
 
             {/* Core Principles */}

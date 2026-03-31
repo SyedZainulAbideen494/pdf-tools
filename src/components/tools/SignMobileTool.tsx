@@ -5,6 +5,7 @@ import { UploadedFile, ToolType } from '../../types';
 import { ShieldCheck, SearchCheck, FileDigit, Loader2, RefreshCw, Layout, Info, User, Calendar, CheckCircle2, ChevronRight, X } from 'lucide-react';
 import { PDFDocument, PDFDict, PDFName, PDFString, PDFHexString } from '@cantoo/pdf-lib';
 import forge from 'node-forge';
+import { ShareButtons } from '../ShareButtons';
 
 export const SignMobileTool = ({ initialFile = null, onSelectTool }: { initialFile?: UploadedFile | null, onSelectTool?: (tool: ToolType) => void }) => {
     const { t } = useTranslation();
@@ -75,6 +76,10 @@ export const SignMobileTool = ({ initialFile = null, onSelectTool }: { initialFi
                         </div>
                         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{t("Cert Sign & Verify (Mobile)")}</h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("Verify digital signatures or sign documents with certificates.")}</p>
+                    </div>
+
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={`${t("Cert Sign and Verify Mobile Title")} | CraniumIT - PDF Tools`} />
                     </div>
 
                     {/* Tab Switcher */}

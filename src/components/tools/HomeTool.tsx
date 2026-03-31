@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import craniumLogo from '../../assets/CraniumIT.png';
+import { ShareButtons } from '../ShareButtons';
 
 const CONVERT_TAB_KEY = 'pdf-zaf-convert-tab';
 
@@ -228,6 +229,10 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                             : t('The fastest, most secure way to manage your PDF files. No uploads, no servers, just pure privacy.')
                         }
                     </p>
+
+                    <div className="flex justify-center -mt-2 mb-4 w-full">
+                        <ShareButtons title={`${t("Tool Launcher")} | CraniumIT - PDF Tools`} />
+                    </div>
 
                     {/* Search Bar */}
                     <div className="w-full max-w-xl relative group">

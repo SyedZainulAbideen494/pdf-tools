@@ -21,11 +21,15 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../hooks/useTheme';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ShareButtons } from '../ShareButtons';
 import { PasswordPromptModal } from '../PasswordPromptModal';
 import { LocalEmbedPDF } from '../viewer/LocalEmbedPDF';
 
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 import { pdfWorkerManager } from '../../services/pdfWorkerManager';
+
+/** Narrow `import.meta` for Vite env when `@types/node` wins Interface Merging for `ImportMeta`. */
+const viewerImportMeta = import.meta as ImportMeta & { readonly env: ImportMetaEnv };
 
 // Ensure worker is set
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -427,7 +431,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             `pdf-page-first-paint-${pageIndex}`
           );
           const entries = performance.getEntriesByName(`pdf-page-first-paint-${pageIndex}`);
-          if (entries.length && import.meta.env?.DEV) {
+          if (entries.length && viewerImportMeta.env.DEV) {
             console.debug(`[PdfPage ${pageIndex + 1}] first paint: ${entries[0].duration.toFixed(0)}ms`);
           }
         } catch (_) { /* ignore */ }
@@ -4250,26 +4254,43 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     return (
       <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
         <div className="w-full max-w-4xl space-y-12">
-          {!hideHeader && (
+          {!hideHeader ? (
             <ToolInitialHeader
               title={t('PDF Viewer & Signer Title')}
               subtitle={initialSigning
                 ? t('Sign PDF documents with digital signatures or handwritten-style signs. Verify PDF authenticity easily.')
                 : t('View, read, and edit PDF documents online with our free and secure PDF viewer. No installation required.')}
               icon={Eye}
+              shareTitle={`${t('PDF Viewer & Signer Title')} | CraniumIT - PDF Tools`}
+              afterHeader={onSelectTool ? (
+                <div className="flex justify-center mb-6 -mt-8">
+                  <button
+                    onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                  >
+                    <Layout size={16} />
+                    {t("Switch to mobile version")}
+                  </button>
+                </div>
+              ) : undefined}
             />
-          )}
-
-          {onSelectTool && (
-            <div className="flex justify-center mb-6 -mt-8">
-              <button
-                onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
-              >
-                <Layout size={16} />
-                {t("Switch to mobile version")}
-              </button>
-            </div>
+          ) : (
+            <>
+              {onSelectTool && (
+                <div className="flex justify-center mb-6 -mt-8">
+                  <button
+                    onClick={() => onSelectTool(ToolType.VIEW_MOBILE)}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                  >
+                    <Layout size={16} />
+                    {t("Switch to mobile version")}
+                  </button>
+                </div>
+              )}
+              <div className="flex justify-center -mt-6">
+                <ShareButtons title={`${t('PDF Viewer & Signer Title')} | CraniumIT - PDF Tools`} />
+              </div>
+            </>
           )}
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
@@ -4388,9 +4409,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             </div>
           </div>
 
-          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+          {viewerImportMeta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
             <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+              <GoogleAd slot={viewerImportMeta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
             </div>
           )}
         </div>

@@ -934,6 +934,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                         title={t('Reorganize PDF')}
                         subtitle={t('reorganize_tool.subtitle')}
                         icon={Layout}
+                        shareTitle={`${t("Reorganize & Reorder PDF Title")} | CraniumIT - PDF Tools`}
                     />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
