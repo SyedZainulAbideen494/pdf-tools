@@ -52,7 +52,6 @@ import { Menu, Files, Moon, Sun, ChevronRight, Home } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
 import { useFileHandling } from './hooks/useFileHandling';
-import zafLogo from './assets/PDFZAF.svg';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW
@@ -318,10 +317,12 @@ export default function App() {
           <div className="flex items-center justify-between gap-4">
             {/* Left: Brand */}
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 flex items-center justify-center transition-all">
-                <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain drop-shadow-sm" />
+              <div className="w-11 flex flex-col items-center justify-center transition-all">
+                <img src="/dist/CraniumIT.png" alt="CraniumIT" className="w-9 h-9 object-contain drop-shadow-sm" />
+                <span className="text-[9px] leading-none font-semibold tracking-wide text-slate-700 dark:text-slate-200 mt-0.5">
+                  PDF Tools
+                </span>
               </div>
-              <span className="font-black text-xl font-sans tracking-tight text-slate-800 dark:text-slate-100">PDFZaf</span>
             </div>
 
             {/* Right: Controls */}

@@ -11,7 +11,6 @@ import {
     Shuffle, Unlock, Archive, AlignLeft, Code, Clock
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import zafLogo from '../../assets/PDFZAF.svg';
 
 const CONVERT_TAB_KEY = 'pdf-zaf-convert-tab';
 
@@ -203,9 +202,12 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                 </div>
 
                 <div className="max-w-6xl mx-auto flex flex-col items-center text-center">
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center p-2 mb-3 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
-                        <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center p-2 mb-2 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
+                        <img src="/dist/CraniumIT.png" alt="CraniumIT" className="w-full h-full object-contain" />
                     </div>
+                    <p className="text-xs sm:text-sm font-semibold tracking-wide text-slate-700 dark:text-slate-200 mb-2">
+                        PDF Tools
+                    </p>
 
                     <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight leading-tight">
                         {initialFile ? (

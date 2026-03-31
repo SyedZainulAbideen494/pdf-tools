@@ -6,9 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
-import zafLogo from '../assets/PDFZAF.svg';
-
-
 interface SidebarProps {
   activeTool: ToolType;
   onSelectTool: (tool: ToolType) => void;
@@ -273,12 +270,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
           <div className="p-5 border-b border-slate-100 dark:border-slate-700 transition-colors">
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
-              <div className="flex items-center justify-center gap-3 px-1">
+              <div className="flex flex-col items-center justify-center gap-1 px-1">
                 <img
-                  src={zafLogo}
-                  alt="PDFZaf"
+                  src="/dist/CraniumIT.png"
+                  alt="CraniumIT"
                   className={`h-16 sm:h-24 w-auto object-contain hover:scale-105 transition-transform logo-swipe-transition ${isOpen ? 'visible' : ''}`}
                 />
+                <p className="text-xs sm:text-sm font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+                  PDF Tools
+                </p>
               </div>
 
               {/* Controls Row */}
