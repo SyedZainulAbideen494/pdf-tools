@@ -206,7 +206,7 @@ export const MergeMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                     </div>
 
                     <div className="flex justify-center">
-                        <ShareButtons title={t("Merge PDFs securely with PDFZaf Mobile")} />
+                        <ShareButtons title={t("Merge PDFs securely with CraniumIT - PDF Tools Mobile")} />
                     </div>
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}

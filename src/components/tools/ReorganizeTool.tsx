@@ -810,7 +810,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
 
             const pdfBytes = await newPdfDoc.save();
             const tempFile = new File([pdfBytes], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
             const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
             
@@ -861,7 +861,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
 
                 const pdfBytes = await newPdfDoc.save();
                 const tempFile = new File([pdfBytes], 'temp.pdf', { type: 'application/pdf' });
-                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
                 
                 zip.file(`reorganized_${pdfToSave.name}`, bytesWithProducer);
             }

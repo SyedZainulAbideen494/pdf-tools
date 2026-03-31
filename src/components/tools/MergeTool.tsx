@@ -165,7 +165,7 @@ export const MergeTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
       const mergedPdfBytes = await mergePdfs(rawFiles, 压缩);
 
       const tempFile = new File([mergedPdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
 
       const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
@@ -369,7 +369,7 @@ export const MergeTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
             <p className="text-slate-500 text-sm font-medium">{t("Arrange your documents in the exact order you need.")}</p>
           </div>
           <div className="flex items-center gap-6">
-            <ShareButtons title={t("Merging PDFs with PDFZaf")} />
+            <ShareButtons title={t("Merging PDFs with CraniumIT - PDF Tools")} />
             <div className="flex gap-3">
               <button
                 onClick={() => document.getElementById('add-more-input-merge')?.click()}

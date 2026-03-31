@@ -52,6 +52,7 @@ import { Menu, Files, Moon, Sun, ChevronRight, Home } from 'lucide-react';
 import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
 import { useFileHandling } from './hooks/useFileHandling';
+import craniumLogo from './assets/CraniumIT.png';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW
@@ -125,7 +126,7 @@ export default function App() {
       [ToolType.HASH]: t("Generate PDF Hash Title"),
       [ToolType.HASH_MOBILE]: t("Generate PDF Hash Mobile Title"),
       [ToolType.HELP]: t("Help & Support Title"),
-      [ToolType.ABOUT]: t("About PDFZaf Title"),
+      [ToolType.ABOUT]: t("About CraniumIT - PDF Tools Title"),
       [ToolType.GUIDES]: t("Privacy & Security Guides Title"),
       [ToolType.DONATE]: t("Support Us"),
       [ToolType.FORM_FILLER]: t("Automated PDF Form Filler Title"),
@@ -163,10 +164,10 @@ export default function App() {
       [ToolType.METADATA_MOBILE]: t("View and edit PDF metadata on the go. Mobile-optimized metadata editor."),
       [ToolType.HASH]: t("Generate cryptographic hash values (SHA-256) for PDF files to verify integrity and detect tampering. Compare multiple files and export hash in JSON format."),
       [ToolType.HASH_MOBILE]: t("Generate PDF fingerprints on mobile. Fast SHA-256 hash generation for your documents."),
-      [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use PDFZaf tools effectively."),
-      [ToolType.ABOUT]: t("Learn more about PDFZaf, our mission to provide free, secure, and easy-to-use PDF solutions."),
+      [ToolType.HELP]: t("Find answers to frequently asked questions and learn how to use CraniumIT - PDF Tools tools effectively."),
+      [ToolType.ABOUT]: t("Learn more about CraniumIT - PDF Tools, our mission to provide free, secure, and easy-to-use PDF solutions."),
       [ToolType.GUIDES]: t("Step-by-step guides on how to manage your PDFs securely without ever uploading them to a server."),
-      [ToolType.DONATE]: t("Help keep PDFZaf free"),
+      [ToolType.DONATE]: t("Help keep CraniumIT - PDF Tools free"),
       [ToolType.FORM_FILLER]: t("Automatically fill multiple PDF forms by entering your information only once. Powered by AI to intelligently merge fields across different documents."),
       [ToolType.REPAIR]: t("Recover data from corrupted or damaged PDF files. Restores headers and cross-reference tables."),
       [ToolType.STEGANOGRAPHY]: t("Detect hidden data and steganography in PDF files. Analyze for embedded files, hidden text, metadata anomalies, and suspicious content."),
@@ -179,7 +180,7 @@ export default function App() {
       [ToolType.FLATTEN_PDF]: t("Flatten PDF forms and layers into a single static image layer. Remove interactive elements and make documents read-only."),
     };
 
-    const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | PDFZaf`;
+    const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | CraniumIT - PDF Tools`;
     const description = toolDescriptions[activeTool] || t("Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.");
 
     document.title = title;
@@ -317,9 +318,9 @@ export default function App() {
           <div className="flex items-center justify-between gap-4">
             {/* Left: Brand */}
             <div className="flex items-center gap-2.5">
-              <div className="w-11 flex flex-col items-center justify-center transition-all">
-                <img src="/dist/CraniumIT.png" alt="CraniumIT" className="w-9 h-9 object-contain drop-shadow-sm" />
-                <span className="text-[9px] leading-none font-semibold tracking-wide text-slate-700 dark:text-slate-200 mt-0.5">
+              <div className="w-28 flex flex-col items-center justify-center transition-all">
+                <img src={craniumLogo} alt="CraniumIT" className="w-28 h-8 object-contain drop-shadow-sm" />
+                <span className="text-[10px] leading-none font-semibold tracking-wide text-slate-700 dark:text-slate-200 mt-0.5 text-center">
                   PDF Tools
                 </span>
               </div>

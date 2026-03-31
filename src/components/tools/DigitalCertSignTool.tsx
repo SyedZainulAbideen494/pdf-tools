@@ -176,7 +176,7 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
         metadata: { reason: string, location: string, contact: string }
     ) => {
         const pdfDoc = await PDFDocument.load(pdfBytes);
-        pdfDoc.setProducer('PDFZaf Digital Signer');
+        pdfDoc.setProducer('CraniumIT - PDF Tools Digital Signer');
         pdfDoc.setKeywords(['Digitally Signed', metadata.reason]);
 
         const SIGNATURE_LENGTH = 16384;

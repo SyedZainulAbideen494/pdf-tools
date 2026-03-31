@@ -141,7 +141,7 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
           pdfBytes = await removePageNumbers(files[0].file, position, color);
         }
         const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -155,7 +155,7 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
             pdfBytes = await removePageNumbers(files[i].file, position, color);
           }
           const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
           zip.file(`numbered_${files[i].name}`, bytesWithProducer);
           setProgress(Math.round(((i + 1) / files.length) * 100));
         }

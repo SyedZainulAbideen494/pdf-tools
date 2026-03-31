@@ -1556,7 +1556,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       const resultBytes = await generatePdfBytes(pages);
       if (resultBytes) {
         const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -1584,7 +1584,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       const resultBytes = await generatePdfBytes(pages);
       if (resultBytes) {
         const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         window.open(url, '_blank');
@@ -1608,7 +1608,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       const resultBytes = await generatePdfBytes(selectedPages);
       if (resultBytes) {
         const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

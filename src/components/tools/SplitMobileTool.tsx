@@ -217,7 +217,7 @@ export const SplitMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                     </div>
 
                     <div className="flex justify-center">
-                        <ShareButtons title={t("Split PDF Pages Online - PDFZaf Mobile")} />
+                        <ShareButtons title={t("Split PDF Pages Online - CraniumIT - PDF Tools Mobile")} />
                     </div>
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}

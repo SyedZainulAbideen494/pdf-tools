@@ -474,9 +474,9 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                 }))
             );
 
-            // Set producer metadata to PDFZAF for saves from Viewer & Signer
+            // Set producer metadata to CraniumIT - PDF Tools for saves from Viewer & Signer
             const tempFile = new File([new Uint8Array(modifiedBytes)], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
 
             const blob = new Blob([new Uint8Array(bytesWithProducer)], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);

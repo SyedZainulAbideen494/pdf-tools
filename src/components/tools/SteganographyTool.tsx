@@ -363,7 +363,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
 
                 // Check for steganography tool signature
                 if (info.Producer && typeof info.Producer === 'string') {
-                    if (info.Producer.includes('PDFZaf Steganography Tool') ||
+                    if (info.Producer.includes('CraniumIT - PDF Tools Steganography Tool') ||
                         info.Producer.includes('Steganography') ||
                         info.Producer.includes('Stego') ||
                         info.Producer.includes('[ZW:') ||
@@ -771,7 +771,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
                 console.log('[ZW Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `PDFZaf [ZW:${base64Encoded}]`;
+                const producerValue = `CraniumIT - PDF Tools [ZW:${base64Encoded}]`;
                 console.log('[ZW Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             } else if (stegoMethod === 'whitespace') {
@@ -786,7 +786,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
                 console.log('[WS Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `PDFZaf [WS:${base64Encoded}]`;
+                const producerValue = `CraniumIT - PDF Tools [WS:${base64Encoded}]`;
                 console.log('[WS Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             }

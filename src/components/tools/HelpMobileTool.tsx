@@ -2,7 +2,7 @@ import React from 'react';
 import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck, Globe, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
-import zafLogo from '../../assets/PDFZAF.svg';
+import craniumLogo from '../../assets/CraniumIT.png';
 
 interface HelpMobileToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -94,7 +94,7 @@ export const HelpMobileTool: React.FC<HelpMobileToolProps> = ({ onSelectTool }) 
                         </p>
                     </div>
                     <div className="w-12 h-12 flex items-center justify-center drop-shadow-md">
-                        <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
+                        <img src={craniumLogo} alt="CraniumIT" className="w-full h-full object-contain" />
                     </div>
                 </div>
             </div>
@@ -163,7 +163,7 @@ export const HelpMobileTool: React.FC<HelpMobileToolProps> = ({ onSelectTool }) 
                 <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
                     <h3 className="text-sm font-black text-slate-800 dark:text-white mb-3 flex items-center gap-2">
                         <Smartphone size={18} className="text-indigo-500" />
-                        Install PDFZaf
+                        Install CraniumIT - PDF Tools
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed mb-4">
                         Access all tools offline by installing the app on your home screen.

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
+import craniumLogo from '../assets/CraniumIT.png';
 interface SidebarProps {
   activeTool: ToolType;
   onSelectTool: (tool: ToolType) => void;
@@ -187,7 +188,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       headerColor: 'bg-slate-500',
       items: [
         { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
-        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About CraniumIT - PDF Tools'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
         { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
       ]
     }
@@ -272,11 +273,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
               {/* Brand Row */}
               <div className="flex flex-col items-center justify-center gap-1 px-1">
                 <img
-                  src="/dist/CraniumIT.png"
+                  src={craniumLogo}
                   alt="CraniumIT"
                   className={`h-16 sm:h-24 w-auto object-contain hover:scale-105 transition-transform logo-swipe-transition ${isOpen ? 'visible' : ''}`}
                 />
-                <p className="text-xs sm:text-sm font-semibold tracking-wide text-slate-700 dark:text-slate-200">
+                <p className="text-base sm:text-lg font-extrabold tracking-wide text-slate-800 dark:text-slate-100">
                   PDF Tools
                 </p>
               </div>

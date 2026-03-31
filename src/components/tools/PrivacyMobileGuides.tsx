@@ -3,7 +3,7 @@ import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText
 import { useTranslation } from 'react-i18next';
 import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
-import zafLogo from '../../assets/PDFZAF.svg';
+import craniumLogo from '../../assets/CraniumIT.png';
 
 interface PrivacyMobileGuidesProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -43,7 +43,7 @@ export const PrivacyMobileGuides: React.FC<PrivacyMobileGuidesProps> = ({ onSele
                         </p>
                     </div>
                     <div className="w-12 h-12 flex items-center justify-center drop-shadow-md">
-                        <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
+                        <img src={craniumLogo} alt="CraniumIT" className="w-full h-full object-contain" />
                     </div>
                 </div>
             </div>
@@ -59,7 +59,7 @@ export const PrivacyMobileGuides: React.FC<PrivacyMobileGuidesProps> = ({ onSele
                         {t('privacy.pwa.desc')}
                     </p>
                     <div className="flex justify-start">
-                        <ShareButtons title="PDFZaf - Privacy First PDF Tools" />
+                        <ShareButtons title="CraniumIT - PDF Tools - Privacy First PDF Tools" />
                     </div>
                 </div>
             </div>
@@ -120,7 +120,7 @@ export const PrivacyMobileGuides: React.FC<PrivacyMobileGuidesProps> = ({ onSele
             </div>
 
             <div className="flex justify-center mb-10 opacity-50 grayscale">
-                <img src={zafLogo} alt="PDFZaf" className="h-8 w-auto" />
+                <img src={craniumLogo} alt="CraniumIT" className="h-8 w-auto" />
             </div>
         </div>
     );

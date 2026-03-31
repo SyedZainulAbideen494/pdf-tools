@@ -1973,8 +1973,8 @@ export const watermarkPdf = async (
     pdfDoc.setAuthor('');
     pdfDoc.setSubject('');
     pdfDoc.setKeywords([]);
-    pdfDoc.setCreator('PDFZaf Privacy Tool');
-    pdfDoc.setProducer('PDFZaf Privacy Tool');
+    pdfDoc.setCreator('CraniumIT - PDF Tools Privacy Tool');
+    pdfDoc.setProducer('CraniumIT - PDF Tools Privacy Tool');
   } else if (options.metadata) {
     // Apply custom metadata if provided and not sanitizing
     if (options.metadata.title !== undefined) pdfDoc.setTitle(options.metadata.title);
@@ -2139,8 +2139,8 @@ export const encryptPdf = async (file: File, config: EncryptionConfig): Promise<
     pdfDoc.setAuthor('');
     pdfDoc.setSubject('');
     pdfDoc.setKeywords([]);
-    pdfDoc.setCreator('PDFZaf Privacy Tool');
-    pdfDoc.setProducer('PDFZaf Privacy Tool');
+    pdfDoc.setCreator('CraniumIT - PDF Tools Privacy Tool');
+    pdfDoc.setProducer('CraniumIT - PDF Tools Privacy Tool');
   } else if (config.metadata) {
     // Apply custom metadata if provided and not sanitizing
     if (config.metadata.title !== undefined) pdfDoc.setTitle(config.metadata.title);
@@ -2982,12 +2982,12 @@ export const setPdfMetadata = async (file: File, metadata: PdfMetadata): Promise
   return pdfDoc.save();
 }
 
-/** PDFZAF expiration marker prefix in Keywords metadata */
-export const PDF_EXPIRATION_KEYWORD_PREFIX = 'PDFZAF_EXPIRES:';
+/** CraniumIT - PDF Tools expiration marker prefix in Keywords metadata */
+export const PDF_EXPIRATION_KEYWORD_PREFIX = 'CraniumIT - PDF Tools_EXPIRES:';
 
 /**
  * Set an expiration date/time on a PDF. The date is stored in the document's Keywords metadata
- * (PDFZAF_EXPIRES:ISO8601). Optionally adds a visible "Expires: &lt;date&gt;" notice on the first page.
+ * (CraniumIT - PDF Tools_EXPIRES:ISO8601). Optionally adds a visible "Expires: &lt;date&gt;" notice on the first page.
  * Note: Standard PDF viewers do not block access after the date; use getPdfExpirationDate + viewer check.
  */
 export const setPdfExpiration = async (
@@ -3006,8 +3006,8 @@ export const setPdfExpiration = async (
   const iso = expirationDate.toISOString();
   pdfDoc.setKeywords([...filtered, `${PDF_EXPIRATION_KEYWORD_PREFIX}${iso}`]);
   pdfDoc.setModificationDate(new Date());
-  pdfDoc.setCreator('PDFZAF');
-  pdfDoc.setProducer('PDFZAF');
+  pdfDoc.setCreator('CraniumIT - PDF Tools');
+  pdfDoc.setProducer('CraniumIT - PDF Tools');
 
   if (options?.addVisibleNotice) {
     const pages = pdfDoc.getPages();
@@ -3051,7 +3051,7 @@ export const setPdfExpiration = async (
 }
 
 /**
- * Returns the expiration date stored in the PDF's Keywords metadata (PDFZAF_EXPIRES:...), or null if none.
+ * Returns the expiration date stored in the PDF's Keywords metadata (CraniumIT - PDF Tools_EXPIRES:...), or null if none.
  */
 export const getPdfExpirationDate = async (file: File): Promise<Date | null> => {
   const meta = await getPdfMetadata(file);
@@ -3496,8 +3496,8 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
   }
 
   // Set standard info fields
-  pdfDoc.setProducer('PDFZaf Archive Engine');
-  pdfDoc.setCreator('PDFZaf');
+  pdfDoc.setProducer('CraniumIT - PDF Tools Archive Engine');
+  pdfDoc.setCreator('CraniumIT - PDF Tools');
   const now = new Date();
   pdfDoc.setCreationDate(now);
   pdfDoc.setModificationDate(now);
@@ -3512,8 +3512,8 @@ export const convertToPdfA = async (file: File): Promise<Uint8Array> => {
     xmlns:xmp="http://ns.adobe.com/xap/1.0/"
     xmlns:dc="http://purl.org/dc/elements/1.1/"
     xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
-   <pdf:Producer>PDFZaf Archive Engine</pdf:Producer>
-   <xmp:CreatorTool>PDFZaf</xmp:CreatorTool>
+   <pdf:Producer>CraniumIT - PDF Tools Archive Engine</pdf:Producer>
+   <xmp:CreatorTool>CraniumIT - PDF Tools</xmp:CreatorTool>
    <xmp:CreateDate>${now.toISOString()}</xmp:CreateDate>
    <xmp:ModifyDate>${now.toISOString()}</xmp:ModifyDate>
    <pdfaid:part>1</pdfaid:part>

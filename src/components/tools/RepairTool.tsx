@@ -222,7 +222,7 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             if (files.length === 1) {
                 const repairedBytes = await repairPdf(files[0].file);
                 const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
                 const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 setDownloadUrl(url);
@@ -235,7 +235,7 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                     try {
                         const repairedBytes = await repairPdf(fileItem.file);
                         const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
                         zip.file(`repaired_${fileItem.name}`, bytesWithProducer);
                     } catch (e) {
                         console.error(`Failed to repair ${fileItem.name}`, e);

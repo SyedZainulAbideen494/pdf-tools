@@ -2423,7 +2423,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [showControls, setShowControls] = useState(false);
   const [showToolbar, setShowToolbar] = useState(() => {
     try {
-      return localStorage.getItem('PDFZafShowToolbar') !== 'false';
+      return localStorage.getItem('CraniumIT - PDF ToolsShowToolbar') !== 'false';
     } catch {
       return true;
     }
@@ -2436,7 +2436,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
   useEffect(() => {
     try {
-      localStorage.setItem('PDFZafShowToolbar', String(showToolbar));
+      localStorage.setItem('CraniumIT - PDF ToolsShowToolbar', String(showToolbar));
     } catch (_) { }
   }, [showToolbar]);
 
@@ -2450,7 +2450,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Toolbar Color - Load from localStorage
   const [toolbarColor, setToolbarColor] = useState(() => {
     try {
-      return localStorage.getItem('PDFZafToolbarColor') || '#1e293b';
+      return localStorage.getItem('CraniumIT - PDF ToolsToolbarColor') || '#1e293b';
     } catch {
       return '#1e293b';
     }
@@ -2459,7 +2459,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Toolbar Orientation - Load from localStorage
   const [toolbarOrientation, setToolbarOrientation] = useState<'horizontal' | 'vertical'>(() => {
     try {
-      return (localStorage.getItem('PDFZafToolbarOrientation') as 'horizontal' | 'vertical') || 'horizontal';
+      return (localStorage.getItem('CraniumIT - PDF ToolsToolbarOrientation') as 'horizontal' | 'vertical') || 'horizontal';
     } catch {
       return 'horizontal';
     }
@@ -2468,7 +2468,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Persist toolbar color to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('PDFZafToolbarColor', toolbarColor);
+      localStorage.setItem('CraniumIT - PDF ToolsToolbarColor', toolbarColor);
     } catch (error) {
       console.error('Failed to save toolbar color:', error);
     }
@@ -2477,7 +2477,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Persist toolbar orientation to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('PDFZafToolbarOrientation', toolbarOrientation);
+      localStorage.setItem('CraniumIT - PDF ToolsToolbarOrientation', toolbarOrientation);
     } catch (error) {
       console.error('Failed to save toolbar orientation:', error);
     }
@@ -2895,7 +2895,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Saved Signatures
   const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() => {
     try {
-      const saved = localStorage.getItem('PDFZafSavedSignatures');
+      const saved = localStorage.getItem('CraniumIT - PDF ToolsSavedSignatures');
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -2905,7 +2905,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Persist saved signatures to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('PDFZafSavedSignatures', JSON.stringify(savedSignatures));
+      localStorage.setItem('CraniumIT - PDF ToolsSavedSignatures', JSON.stringify(savedSignatures));
     } catch (error) {
       console.error('Failed to save signatures to localStorage:', error);
     }
@@ -3549,12 +3549,12 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const [useSwapMode, setUseSwapMode] = useState(false);
   const [memoryUsedMB, setMemoryUsedMB] = useState<number | null>(null);
   const [showMemoryBar, setShowMemoryBar] = useState(() => {
-    try { return localStorage.getItem('PDFZafShowMemoryBar') !== 'false'; } catch { return true; }
+    try { return localStorage.getItem('CraniumIT - PDF ToolsShowMemoryBar') !== 'false'; } catch { return true; }
   });
   const pdfDocRef = useRef<typeof pdfDoc>(null);
 
   useEffect(() => {
-    try { localStorage.setItem('PDFZafShowMemoryBar', String(showMemoryBar)); } catch (_) { }
+    try { localStorage.setItem('CraniumIT - PDF ToolsShowMemoryBar', String(showMemoryBar)); } catch (_) { }
   }, [showMemoryBar]);
 
   const pagesInMemory = useMemo(() => pages.filter(p => p != null).length, [pages]);
@@ -3872,9 +3872,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         }))
       );
 
-      // Set producer metadata to PDFZAF for saves from Viewer & Signer
+      // Set producer metadata to CraniumIT - PDF Tools for saves from Viewer & Signer
       const tempFile = new File([new Uint8Array(finalPdfBytes)], 'temp.pdf', { type: 'application/pdf' });
-      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
 
       const fileName = isSaveAs ? `edited_${file.name}` : file.name;
       const newBlob = new Blob([new Uint8Array(bytesWithProducer)], { type: 'application/pdf' });

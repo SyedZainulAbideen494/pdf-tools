@@ -219,7 +219,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
       if (files.length === 1) {
         const compressedBytes = await compressPdf(files[0].file, config);
         const tempFile = new File([compressedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -229,7 +229,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
         for (let i = 0; i < files.length; i++) {
           const compressedBytes = await compressPdf(files[i].file, config);
           const tempFile = new File([compressedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
           zip.file(`compressed_${files[i].name}`, bytesWithProducer);
           setCompressionProgress(Math.round(((i + 1) / files.length) * 100));
         }

@@ -21,10 +21,10 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
-        includeAssets: ['favicon.ico', 'favicon.svg', 'PDFZAF.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: ['favicon.ico', 'favicon.svg', 'CraniumIT.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
-          name: 'PDFZaf - Free & Secure PDF Tools',
-          short_name: 'PDFZaf',
+          name: 'CraniumIT - PDF Tools',
+          short_name: 'CraniumIT',
           description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
           theme_color: '#4f46e5',
           background_color: '#ffffff',

@@ -1960,9 +1960,9 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             const blob = await generateBurnedPdfBlob();
             if (!blob) throw new Error('Failed to generate PDF');
 
-            // Set producer metadata to PDFZAF for saves from Annotate
+            // Set producer metadata to CraniumIT - PDF Tools for saves from Annotate
             const tempFile = new File([blob], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
             const finalBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
 
             const url = URL.createObjectURL(finalBlob);

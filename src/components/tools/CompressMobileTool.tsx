@@ -154,7 +154,7 @@ export const CompressMobileTool = ({ initialFile = null, onSelectTool }: { initi
                     </div>
 
                     <div className="flex justify-center">
-                        <ShareButtons title={t("Compress PDF Online - PDFZaf Mobile")} />
+                        <ShareButtons title={t("Compress PDF Online - CraniumIT - PDF Tools Mobile")} />
                     </div>
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}

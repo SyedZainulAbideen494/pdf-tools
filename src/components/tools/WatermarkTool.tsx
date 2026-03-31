@@ -313,7 +313,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         setProcessedPdfBytes(pdfBytes); // Store for reapplying
         setSettingsChanged(false); // Reset settings changed flag
         const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -325,7 +325,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         for (const file of files) {
           const pdfBytes = await watermarkPdf(file.file, options);
           const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
           zip.file(`watermarked_${file.name}`, bytesWithProducer);
         }
 
@@ -443,7 +443,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
       setProcessedPdfBytes(pdfBytes);
       setSettingsChanged(false); // Reset settings changed flag
       const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
       const newBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
 
       if (downloadUrl) {

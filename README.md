@@ -1,4 +1,4 @@
-# 🐊 PDFZaf - Complete PDF Toolkit
+# 🐊 CraniumIT - PDF Tools - Complete PDF Toolkit
 
 **Your privacy-first, all-in-one PDF solution** - Process PDFs entirely in your browser with zero server uploads. Fast, secure, and feature-rich.
 
@@ -10,7 +10,7 @@
 
 ---
 
-## ✨ Why PDFZaf?
+## ✨ Why CraniumIT - PDF Tools?
 
 *   🔒 **100% Privacy** - All processing happens in your browser. Your files never leave your device.
 *   🚀 **Lightning Fast** - No uploads, no waiting. Instant processing with modern web technologies.
@@ -55,7 +55,7 @@
 
 ### 🐳 Option 1: Docker (Recommended for Production)
 
-The fastest and most isolated way to deploy PDFZaf. Optimized for performance and security.
+The fastest and most isolated way to deploy CraniumIT - PDF Tools. Optimized for performance and security.
 
 ```bash
 # 1. Clone the repository
@@ -90,7 +90,7 @@ npm run build
 
 ### ☁️ Option 3: Static Hosting (Vercel, Netlify, GitHub Pages)
 
-PDFZaf is a purely client-side SPA and can be hosted on any static provider.
+CraniumIT - PDF Tools is a purely client-side SPA and can be hosted on any static provider.
 
 1.  **Vercel/Netlify**: Just point to the repository and set the build command to `npm run build` and output directory to `dist/`.
 2.  **GitHub Pages**: Use the `gh-pages` branch or a GitHub Action to deploy the `dist/` folder.
@@ -125,7 +125,7 @@ npm run dev
 
 ## 📱 Progressive Web App
 
-Install PDFZaf on your desktop or mobile device for a native experience:
+Install CraniumIT - PDF Tools on your desktop or mobile device for a native experience:
 1. Open the app in a modern browser.
 2. Click the **Install** icon in the address bar.
 3. Access all tools (except AI) even when offline!

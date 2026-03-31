@@ -2,7 +2,7 @@ import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import zafLogo from '../assets/PDFZAF.svg';
+import craniumLogo from '../assets/CraniumIT.png';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -79,8 +79,8 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
                 className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
               >
                 <img
-                  src={zafLogo}
-                  alt="PDFZaf"
+                  src={craniumLogo}
+                  alt="CraniumIT"
                   className={`h-10 sm:h-16 w-auto object-contain logo-swipe-transition ${isVisible ? 'visible' : ''}`}
                 />
               </div>
