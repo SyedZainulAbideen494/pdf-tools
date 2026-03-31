@@ -22,8 +22,10 @@ import { useTheme } from '../../hooks/useTheme';
 import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { PasswordPromptModal } from '../PasswordPromptModal';
+import { LocalEmbedPDF } from '../viewer/LocalEmbedPDF';
 
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
+import { pdfWorkerManager } from '../../services/pdfWorkerManager';
 
 // Ensure worker is set
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -288,6 +290,10 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             annotationCanvasMap: null,
             annotationEditorUIManager: null,
             structTreeLayer: null,
+            // pdf.js v5 types require these in the constructor (even if render() also receives them)
+            commentManager: null,
+            linkService: null as any,
+            annotationStorage: pdfDoc?.annotationStorage || null,
           });
           await annLayer.render({
             viewport: viewport,
@@ -1857,28 +1863,10 @@ const Thumbnail: React.FC<{
   const renderTaskRef = useRef<any>(null);
   const [visualRotation, setVisualRotation] = useState(rotation);
 
-  // Placeholder when page is not yet loaded (lazy-loaded docs)
-  if (!page) {
-    const w = targetWidth || 80;
-    const h = (w * 4) / 3;
-    return (
-      <div
-        onClick={() => onClick(pageIndex)}
-        className={className || `p-2 cursor-pointer transition-all ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50 border-transparent'} border-l-4 mb-2`}
-      >
-        <div
-          className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-sm flex items-center justify-center mx-auto"
-          style={{ width: w, height: h }}
-        >
-          <Loader2 size={20} className="animate-spin text-slate-400" />
-        </div>
-        {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
-      </div>
-    );
-  }
-
-  // Smooth rotation transition - same as PdfPage
+  // All hooks must run unconditionally (no early return before hooks)
+  // Smooth rotation transition - same as PdfPage (skip when placeholder to avoid mass setState)
   useEffect(() => {
+    if (!page) return;
     const currentBase = visualRotation;
     const targetBase = rotation;
     let delta = (targetBase - (currentBase % 360) + 540) % 360 - 180;
@@ -1886,6 +1874,7 @@ const Thumbnail: React.FC<{
   }, [rotation]);
 
   useEffect(() => {
+    if (!page) return; // placeholder: no render work, no cleanup
     let isCurrent = true;
     const renderThumbnail = async () => {
       if (!canvasRef.current || !page) return;
@@ -1932,7 +1921,27 @@ const Thumbnail: React.FC<{
         renderTaskRef.current.cancel();
       }
     };
-  }, [page, targetWidth]); // Removed rotation from dependencies since we use CSS transform
+  }, [page, targetWidth]); // rotation used inside but omitted from deps to avoid re-render loops; we use CSS transform
+
+  // Placeholder when page is not yet loaded (lazy-loaded docs) — after all hooks
+  if (!page) {
+    const w = targetWidth || 80;
+    const h = (w * 4) / 3;
+    return (
+      <div
+        onClick={() => onClick(pageIndex)}
+        className={className || `p-2 cursor-pointer transition-all ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50 border-transparent'} border-l-4 mb-2`}
+      >
+        <div
+          className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-sm flex items-center justify-center mx-auto"
+          style={{ width: w, height: h }}
+        >
+          <Loader2 size={20} className="animate-spin text-slate-400" />
+        </div>
+        {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
+      </div>
+    );
+  }
 
   const baseViewport = page.getViewport({ scale: 1.0 });
   const rotatedViewport = page.getViewport({ scale: 1.0, rotation });
@@ -1978,6 +1987,13 @@ const Thumbnail: React.FC<{
 export const ViewerTool = ({ initialSigning = false, hideHeader = false, initialFile = null, onToggleAppSidebar, onSelectTool }: { initialSigning?: boolean, hideHeader?: boolean, initialFile?: UploadedFile | null, onToggleAppSidebar?: () => void, onSelectTool?: (tool: ToolType) => void }) => {
   const { t } = useTranslation();
   const [file, setFile] = useState<UploadedFile | null>(initialFile);
+  const [useFastEmbedViewer, setUseFastEmbedViewer] = useState(() => {
+    try {
+      return localStorage.getItem('pdfToolsUseFastEmbedViewer') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<any[]>([]);
@@ -2365,6 +2381,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   // Scroll Indicator
   const [isScrolling, setIsScrolling] = useState(false);
   const scrollTimeoutRef = useRef<any>(null);
+  // When set, scroll handler won't overwrite currentPage until we've reached this page (stops spinner during programmatic nav)
+  const programmaticScrollTargetRef = useRef<number | null>(null);
+  const programmaticScrollTimeoutRef = useRef<any>(null);
 
   // Signing
   const [isSigningMode, setIsSigningMode] = useState(false);
@@ -2418,7 +2437,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   useEffect(() => {
     try {
       localStorage.setItem('PDFZafShowToolbar', String(showToolbar));
-    } catch (_) {}
+    } catch (_) { }
   }, [showToolbar]);
 
   // Fullscreen Toolbar Position (draggable) - NOT persisted, resets to center
@@ -2490,6 +2509,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
 
     // For non-reader mode, scroll to the page element (retry until DOM is ready after view switch)
+    // Prevent scroll handler from overwriting currentPage during smooth scroll so viewport loading keeps the target page
+    programmaticScrollTargetRef.current = pageIndex;
+    if (programmaticScrollTimeoutRef.current) clearTimeout(programmaticScrollTimeoutRef.current);
+    programmaticScrollTimeoutRef.current = setTimeout(() => {
+      programmaticScrollTargetRef.current = null;
+      programmaticScrollTimeoutRef.current = null;
+    }, 3500);
+
     const attemptScroll = (retriesLeft: number) => {
       const element = document.getElementById(`pdf-page-${pageIndex}`);
       if (element) {
@@ -2500,6 +2527,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         setTimeout(() => attemptScroll(retriesLeft - 1), 250);
       } else {
         console.warn(`Page element not found after retries: pdf-page-${pageIndex}`);
+        programmaticScrollTargetRef.current = null;
+        if (programmaticScrollTimeoutRef.current) clearTimeout(programmaticScrollTimeoutRef.current);
       }
     };
     attemptScroll(15); // up to 15 retries (~3.75s) so view switch from grid has time to mount
@@ -2777,29 +2806,25 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     };
   }, [scale, isManualZoom]);
 
-  // Restore scroll position after zoom scale update
+  // Restore scroll position after zoom scale update (keeps point under cursor fixed)
+  const ZOOM_RESTORE_PADDING = 32; // matches content padding 2rem
   useLayoutEffect(() => {
     if (zoomCenterRef.current && scrollContainerRef.current && contentRef.current) {
       const container = scrollContainerRef.current;
-      const { x, y, viewportOffsetX, viewportOffsetY } = zoomCenterRef.current as any;
+      const { x, y, viewportOffsetX, viewportOffsetY } = zoomCenterRef.current as { x: number; y: number; viewportOffsetX: number; viewportOffsetY: number };
 
-      // Use a fixed padding that matches the JSX (2rem = 32px)
-      const basePadding = 32;
+      const newScrollLeft = (x * scale) - viewportOffsetX + ZOOM_RESTORE_PADDING;
+      const newScrollTop = (y * scale) - viewportOffsetY + ZOOM_RESTORE_PADDING;
 
-      // Re-calculate scroll to maintain the EXACT same visual offset (viewportOffset)
-      // New Scroll = (PDF Coord * Scale) - Visual Viewport Offset + Fixed Padding
-      const newScrollLeft = (x * scale) - viewportOffsetX + basePadding;
-      const newScrollTop = (y * scale) - viewportOffsetY + basePadding;
-
-      container.scrollLeft = newScrollLeft;
-      container.scrollTop = newScrollTop;
+      const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+      const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      container.scrollLeft = Math.max(0, Math.min(maxScrollLeft, newScrollLeft));
+      container.scrollTop = Math.max(0, Math.min(maxScrollTop, newScrollTop));
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            contentRef.current!.style.transform = '';
-            setIsPinching(false);
-          });
+          contentRef.current!.style.transform = '';
+          setIsPinching(false);
         });
       });
 
@@ -2962,7 +2987,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         if (pageFlip && pageToShow >= 0 && pageToShow < pages.length) {
           pageFlip.flip(pageToShow);
         }
-      } catch (_) {}
+      } catch (_) { }
     }, 150);
     return () => clearTimeout(timeoutId);
   }, [readerMode]);
@@ -3053,8 +3078,23 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
           }
         });
 
-        setCurrentPage(mostVisiblePage);
-        setPageInput((mostVisiblePage + 1).toString());
+        const target = programmaticScrollTargetRef.current;
+        if (target !== null) {
+          // Only accept scroll updates once we've reached the programmatic target (or within 1 page)
+          if (Math.abs(mostVisiblePage - target) <= 1) {
+            programmaticScrollTargetRef.current = null;
+            if (programmaticScrollTimeoutRef.current) {
+              clearTimeout(programmaticScrollTimeoutRef.current);
+              programmaticScrollTimeoutRef.current = null;
+            }
+            setCurrentPage(mostVisiblePage);
+            setPageInput((mostVisiblePage + 1).toString());
+          }
+          // else: keep currentPage as target so viewport loading keeps loading that page
+        } else {
+          setCurrentPage(mostVisiblePage);
+          setPageInput((mostVisiblePage + 1).toString());
+        }
 
         // Show scroll indicator
         setIsScrolling(true);
@@ -3074,6 +3114,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         cancelAnimationFrame(scrollRafRef.current);
         scrollRafRef.current = null;
       }
+      if (programmaticScrollTimeoutRef.current) {
+        clearTimeout(programmaticScrollTimeoutRef.current);
+        programmaticScrollTimeoutRef.current = null;
+      }
+      programmaticScrollTargetRef.current = null;
     };
   }, [file, pages, readerMode]);
 
@@ -3230,7 +3275,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
 
 
-  // Ctrl+Mouse Wheel Zoom with smoothing
+  // Ctrl+Mouse Wheel Zoom: zoom in place under cursor, no page scrolling/jumping
+  const WHEEL_ZOOM_PADDING = 32; // matches content padding 2rem
   useEffect(() => {
     let wheelZoomTimeout: NodeJS.Timeout | null = null;
     let accumulatedFactor = 1;
@@ -3240,6 +3286,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
+        e.stopPropagation();
 
         const container = scrollContainerRef.current;
         const content = contentRef.current;
@@ -3263,7 +3310,6 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         const pivotX = e.clientX - rect.left;
         const pivotY = e.clientY - rect.top;
 
-        // Visual offset to keep the point under cursor stable
         const tx = -pivotX * (accumulatedFactor - 1);
         const ty = -pivotY * (accumulatedFactor - 1);
 
@@ -3277,18 +3323,24 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
         wheelZoomTimeout = setTimeout(() => {
           const finalScale = initialZoomScale * accumulatedFactor;
-
-          // Calculate center point for scroll restoration
+          const totalScale = finalScale;
           const containerRect = container.getBoundingClientRect();
-          const totalScale = initialZoomScale * accumulatedFactor;
-          const pdfX = (e.clientX - (rect.left)) / totalScale;
-          const pdfY = (e.clientY - (rect.top)) / totalScale;
+          const viewportOffsetX = e.clientX - containerRect.left;
+          const viewportOffsetY = e.clientY - containerRect.top;
+
+          // Anchor point from current scroll + cursor (avoids transform-skewed getBoundingClientRect)
+          const scrollLeft = container.scrollLeft;
+          const scrollTop = container.scrollTop;
+          const contentX = scrollLeft + viewportOffsetX - WHEEL_ZOOM_PADDING;
+          const contentY = scrollTop + viewportOffsetY - WHEEL_ZOOM_PADDING;
+          const x = contentX / totalScale;
+          const y = contentY / totalScale;
 
           zoomCenterRef.current = {
-            x: pdfX,
-            y: pdfY,
-            viewportOffsetX: e.clientX - containerRect.left,
-            viewportOffsetY: e.clientY - containerRect.top
+            x,
+            y,
+            viewportOffsetX,
+            viewportOffsetY
           };
 
           setScale(finalScale);
@@ -3326,6 +3378,15 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setLoading(true);
     setShowStegoAlert(false);
     setPdfExpirationDate(null);
+    // Tear down any previously-open document ASAP to avoid cumulative memory/CPU.
+    setPdfDoc((prev: any) => {
+      try {
+        pdfWorkerManager.destroyDocument(prev);
+      } catch {
+        // ignore
+      }
+      return null;
+    });
     // Store password status on the file object for cleaner metadata detection later
     if (password) {
       (meta as any)._passwordUsedToLoad = true;
@@ -3343,8 +3404,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
     try {
       const arrayBuffer = await rawFile.arrayBuffer();
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, password });
-      const pdf = await loadingTask.promise;
+      const pdf = await pdfWorkerManager.createDocument(arrayBuffer, {
+        password,
+        disableAutoFetch: true,
+        disableStream: true,
+        stopAtErrors: false,
+        verbosity: 0,
+      });
       setPdfDoc(pdf);
 
       getPdfExpirationDate(rawFile).then(setPdfExpirationDate).catch(() => setPdfExpirationDate(null));
@@ -3398,6 +3464,25 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
   }, [initialFile, loadFile]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('pdfToolsUseFastEmbedViewer', String(useFastEmbedViewer));
+    } catch {
+      // ignore
+    }
+  }, [useFastEmbedViewer]);
+
+  // Ensure we always cleanup the currently loaded PDF document on unmount.
+  useEffect(() => {
+    return () => {
+      try {
+        pdfWorkerManager.destroyDocument(pdfDoc);
+      } catch {
+        // ignore
+      }
+    };
+  }, [pdfDoc]);
+
   // ── Viewport-Priority Page Loading ──
   // When navigating to any page (e.g. page 432 from tile view), IMMEDIATELY load
   // that page + ±10 surrounding pages in one batch with NO delay.
@@ -3405,16 +3490,26 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const lastViewportCenterRef = useRef(-1);
   const VIEWPORT_RADIUS = 10;
 
+  // Use a ref to access current pages in the effect without adding it to dependencies.
+  // This prevents the effect from re-running (and cancelling in-flight requests) 
+  // every time a page loads and updates the state.
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+
   useEffect(() => {
-    if (!pdfDoc || pages.length === 0) return;
+    // Use the ref value to avoid stale closure issues without triggering re-renders
+    const currentPages = pagesRef.current;
+
+    if (!pdfDoc || currentPages.length === 0) return;
     const idx = currentPage;
-    if (idx < 0 || idx >= pages.length) return;
+    if (idx < 0 || idx >= currentPages.length) return;
 
     const start = Math.max(0, idx - VIEWPORT_RADIUS);
-    const end = Math.min(pages.length - 1, idx + VIEWPORT_RADIUS);
+    const end = Math.min(currentPages.length - 1, idx + VIEWPORT_RADIUS);
     const missing: number[] = [];
     for (let i = start; i <= end; i++) {
-      if (pages[i] == null) missing.push(i);
+      // Check using ref to get most up-to-date state
+      if (currentPages[i] == null) missing.push(i);
     }
 
     if (missing.length === 0) {
@@ -3443,7 +3538,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     });
 
     return () => { cancelled = true; viewportLoadingRef.current = false; };
-  }, [pdfDoc, currentPage, pages]);
+  }, [pdfDoc, currentPage]); // Removing 'pages' from deps is crucial to prevent cancellation loops
 
   // ── Full PDF in-memory preload (background) ──
   const FULL_PRELOAD_BATCH = 25;
@@ -3459,7 +3554,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
   const pdfDocRef = useRef<typeof pdfDoc>(null);
 
   useEffect(() => {
-    try { localStorage.setItem('PDFZafShowMemoryBar', String(showMemoryBar)); } catch (_) {}
+    try { localStorage.setItem('PDFZafShowMemoryBar', String(showMemoryBar)); } catch (_) { }
   }, [showMemoryBar]);
 
   const pagesInMemory = useMemo(() => pages.filter(p => p != null).length, [pages]);
@@ -4474,7 +4569,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <div className="sm:hidden relative group">
                   <select
                     value={scale}
-                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    onChange={(e) => { setIsManualZoom(true); setScale(parseFloat(e.target.value)); }}
                     className="appearance-none bg-transparent pl-2 pr-6 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 focus:outline-none"
                   >
                     {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0].map(p => (
@@ -4509,7 +4604,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               <div className="flex items-center bg-transparent sm:bg-white dark:sm:bg-slate-900 rounded-xl p-0.5 sm:p-1 sm:border border-slate-200 dark:border-slate-800 gap-1 sm:gap-2 shadow-none sm:shadow-sm shrink-0 min-h-[36px] sm:min-h-[42px]">
                 <div className="hidden sm:flex items-center gap-1 sm:gap-2 px-1 sm:px-2">
                   <button
-                    onClick={() => setScale(s => Math.max(0.2, s - 0.1))}
+                    onClick={() => { setIsManualZoom(true); setScale(s => Math.max(0.2, s - 0.1)); }}
                     className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
                   >
                     <ZoomOut size={16} />
@@ -4520,11 +4615,11 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     max="3"
                     step="0.01"
                     value={scale}
-                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    onChange={(e) => { setIsManualZoom(true); setScale(parseFloat(e.target.value)); }}
                     className="hidden sm:block w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                   />
                   <button
-                    onClick={() => setScale(s => Math.min(3, s + 0.1))}
+                    onClick={() => { setIsManualZoom(true); setScale(s => Math.min(3, s + 0.1)); }}
                     className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
                   >
                     <ZoomIn size={16} />
@@ -4534,7 +4629,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <div className="hidden sm:flex items-center border-l border-slate-100 dark:border-slate-800 h-full relative group">
                   <select
                     value={scale}
-                    onChange={(e) => setScale(parseFloat(e.target.value))}
+                    onChange={(e) => { setIsManualZoom(true); setScale(parseFloat(e.target.value)); }}
                     className="appearance-none bg-transparent pl-3 pr-8 py-1.5 text-[11px] font-black text-indigo-600 dark:text-indigo-400 focus:outline-none cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
                     {![0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0].includes(scale) && (
@@ -4824,54 +4919,54 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />
 
                 <div className="flex bg-slate-50 dark:bg-slate-800 rounded-lg p-0.5 hidden sm:flex">
-                <button
-                  onClick={() => {
-                    const applySingle = () => {
-                      setColumns(1);
-                      setIsGridView(false);
-                      setReaderMode(false);
-                      setIsPresentationMode(false);
-                      setIsSplitView(false);
-                      setTimeout(() => scrollToPage(currentPage), 150);
-                    };
-                    if (isGridView && pdfDoc && pages[currentPage] == null) {
-                      pdfDoc.getPage(currentPage + 1).then((loaded) => {
-                        setPages(prev => { const n = [...prev]; n[currentPage] = loaded; return n; });
-                        setTimeout(applySingle, 120);
-                      }).catch((err) => { console.error('Error pre-loading page for single view:', err); applySingle(); });
-                    } else {
-                      applySingle();
-                    }
-                  }}
-                  className={`p-1.5 rounded-md transition-all ${(columns === 1 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                  title={t('Single Page')}
-                >
-                  <FileText size={16} />
-                </button>
-                <button
-                  onClick={() => {
-                    const applyTwo = () => {
-                      setColumns(2);
-                      setIsGridView(false);
-                      setReaderMode(false);
-                      setIsPresentationMode(false);
-                      setIsSplitView(false);
-                      setTimeout(() => scrollToPage(currentPage), 150);
-                    };
-                    if (isGridView && pdfDoc && pages[currentPage] == null) {
-                      pdfDoc.getPage(currentPage + 1).then((loaded) => {
-                        setPages(prev => { const n = [...prev]; n[currentPage] = loaded; return n; });
-                        setTimeout(applyTwo, 120);
-                      }).catch((err) => { console.error('Error pre-loading page for two-page view:', err); applyTwo(); });
-                    } else {
-                      applyTwo();
-                    }
-                  }}
-                  className={`p-1.5 rounded-md transition-all ${(columns === 2 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                  title={t('Two Pages Side-by-Side')}
-                >
-                  <Columns size={16} />
-                </button>
+                  <button
+                    onClick={() => {
+                      const applySingle = () => {
+                        setColumns(1);
+                        setIsGridView(false);
+                        setReaderMode(false);
+                        setIsPresentationMode(false);
+                        setIsSplitView(false);
+                        setTimeout(() => scrollToPage(currentPage), 150);
+                      };
+                      if (isGridView && pdfDoc && pages[currentPage] == null) {
+                        pdfDoc.getPage(currentPage + 1).then((loaded) => {
+                          setPages(prev => { const n = [...prev]; n[currentPage] = loaded; return n; });
+                          setTimeout(applySingle, 120);
+                        }).catch((err) => { console.error('Error pre-loading page for single view:', err); applySingle(); });
+                      } else {
+                        applySingle();
+                      }
+                    }}
+                    className={`p-1.5 rounded-md transition-all ${(columns === 1 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                    title={t('Single Page')}
+                  >
+                    <FileText size={16} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      const applyTwo = () => {
+                        setColumns(2);
+                        setIsGridView(false);
+                        setReaderMode(false);
+                        setIsPresentationMode(false);
+                        setIsSplitView(false);
+                        setTimeout(() => scrollToPage(currentPage), 150);
+                      };
+                      if (isGridView && pdfDoc && pages[currentPage] == null) {
+                        pdfDoc.getPage(currentPage + 1).then((loaded) => {
+                          setPages(prev => { const n = [...prev]; n[currentPage] = loaded; return n; });
+                          setTimeout(applyTwo, 120);
+                        }).catch((err) => { console.error('Error pre-loading page for two-page view:', err); applyTwo(); });
+                      } else {
+                        applyTwo();
+                      }
+                    }}
+                    className={`p-1.5 rounded-md transition-all ${(columns === 2 && !isGridView && !readerMode && !isPresentationMode && !isSplitView) ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                    title={t('Two Pages Side-by-Side')}
+                  >
+                    <Columns size={16} />
+                  </button>
                 </div>
               </div>
 
@@ -5238,6 +5333,31 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
         {/* PDF Viewport */}
         <div className="flex-1 flex">
+          {useFastEmbedViewer && file?.file && !initialSigning && !isSigningMode && !isTextMode && !isMeasureMode && !isGridView && !readerMode && !isSplitView && !isPresentationMode ? (
+            <div className="flex-1 flex flex-col min-h-0">
+              <div className="px-3 py-2 bg-white/70 dark:bg-slate-900/60 backdrop-blur border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  {t('Fast Viewer')}{' '}
+                  <span className="text-slate-400 font-semibold">
+                    ({t('Powered by tiling + viewport virtualization')})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setUseFastEmbedViewer(false)}
+                    className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 transition-colors"
+                    title={t('Switch back to legacy viewer')}
+                  >
+                    {t('Use legacy viewer')}
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0">
+                <LocalEmbedPDF file={file.file} fileName={file.file.name} className="h-full w-full" />
+              </div>
+            </div>
+          ) : (
           <div
             ref={scrollContainerRef}
             className={`flex-1 overflow-auto overflow-x-auto ${isPanningUI ? '' : 'scroll-smooth'} bg-slate-200/50 dark:bg-slate-950 p-0 sm:p-6 border-r border-slate-300 dark:border-slate-800 transition-all scrollbar-thin scrollbar-thumb-slate-400 scrollbar-track-transparent ${isSplitView ? 'w-1/2' : 'w-full border-r-0'}`}
@@ -5250,7 +5370,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             {pdfDoc && totalPages > 0 && (
               <>
                 {showMemoryBar ? (
-                  <div className="sticky bottom-0 left-0 right-0 z-10 flex items-center justify-center gap-2 py-1 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-slate-200 dark:border-slate-700 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_-2px_8px_rgba(0,0,0,0.2)]">
+                  <div className="fixed bottom-4 right-4 z-[100] flex items-center gap-2 py-2 px-3 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200 dark:border-slate-700 shadow-lg pointer-events-auto">
                     <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{t('Memory')}</span>
                     <div className="w-16 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                       <div
@@ -5270,7 +5390,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     <button
                       type="button"
                       onClick={() => setShowMemoryBar(false)}
-                      className="ml-1 p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors"
+                      className="ml-0.5 p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors"
                       title={t('Hide memory bar')}
                       aria-label={t('Hide memory bar')}
                     >
@@ -5281,7 +5401,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                   <button
                     type="button"
                     onClick={() => setShowMemoryBar(true)}
-                    className="sticky bottom-2 left-1/2 -translate-x-1/2 z-10 py-1 px-2 rounded-full bg-slate-200/90 dark:bg-slate-700/90 hover:bg-slate-300 dark:hover:bg-slate-600 text-[10px] font-medium text-slate-600 dark:text-slate-300 shadow-md transition-colors"
+                    className="fixed bottom-4 right-4 z-[100] py-1.5 px-2.5 rounded-lg bg-slate-200/90 dark:bg-slate-700/90 hover:bg-slate-300 dark:hover:bg-slate-600 text-[10px] font-medium text-slate-600 dark:text-slate-300 shadow-md transition-colors pointer-events-auto border border-slate-200 dark:border-slate-600"
                     title={t('Show memory bar')}
                   >
                     {t('Memory')}
@@ -5780,6 +5900,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
               </div>
             )}
           </div>
+          )}
 
           {isSplitView && (
             <div
@@ -7674,7 +7795,7 @@ const TextControlsDialog = React.memo(({
 
 TextControlsDialog.displayName = 'TextControlsDialog';
 
-const MeasureControlsDialog = ({
+const MeasureControlsDialog = React.memo(({
   isMeasureMode, setIsMeasureMode, measureType, setMeasureType, measureUnit, setMeasureUnit, measurements, setMeasurements, t
 }: {
   isMeasureMode: boolean; setIsMeasureMode: (v: boolean) => void;
@@ -7797,6 +7918,8 @@ const MeasureControlsDialog = ({
       </div>
     </div>
   );
-};
+});
+
+MeasureControlsDialog.displayName = 'MeasureControlsDialog';
 
 export default ViewerTool;
