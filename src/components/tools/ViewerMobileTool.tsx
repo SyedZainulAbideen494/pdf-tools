@@ -6,7 +6,7 @@ import {
     ZoomIn, ZoomOut, Printer, Download, Loader2, RotateCw,
     Type, PenTool, Check, X, ShieldCheck, Layout, Save,
     ChevronLeft, ChevronRight, Eye, RefreshCw, Trash2, Plus, Minus,
-    Maximize, Minimize, MousePointer2, Settings, Settings2, Pencil, Share2,
+    Maximize, Minimize, MousePointer2, Settings, Share2, MoreHorizontal,
     ExternalLink
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -999,14 +999,56 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                     )}
                 </div>
 
-                {/* Floating Pencil Action Button */}
-                {!loading && pdf && (
-                    <button
-                        onClick={() => setShowToolMenu(true)}
-                        className="fixed bottom-6 right-6 w-16 h-16 bg-indigo-600 text-white rounded-full shadow-2xl shadow-indigo-400/50 flex items-center justify-center active:scale-90 hover:scale-105 transition-all z-40 border-4 border-white dark:border-slate-900"
+                {/* SSL Forge-like Mobile Bottom Bar */}
+                {!loading && pdf && !showToolMenu && (
+                    <div
+                        className="fixed bottom-0 left-0 right-0 z-[70] lg:hidden border-t border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]"
+                        role="navigation"
+                        aria-label="Viewer quick actions"
                     >
-                        <Pencil size={28} />
-                    </button>
+                        <div className="flex items-stretch justify-around px-2 pt-1.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (!signatureData) setShowSignaturePad(true);
+                                    else setIsSigningMode(!isSigningMode);
+                                    setIsTextMode(false);
+                                }}
+                                className={`flex flex-col items-center justify-center gap-0.5 min-w-0 flex-1 py-2 px-1 rounded-xl transition-colors ${isSigningMode ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30' : 'text-slate-600 dark:text-slate-300 active:bg-slate-100 dark:active:bg-slate-800'}`}
+                            >
+                                <PenTool className="w-6 h-6 shrink-0" strokeWidth={isSigningMode ? 2.25 : 2} />
+                                <span className="text-[10px] font-medium truncate max-w-full">{t("Sign")}</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsTextMode(!isTextMode);
+                                    setIsSigningMode(false);
+                                }}
+                                className={`flex flex-col items-center justify-center gap-0.5 min-w-0 flex-1 py-2 px-1 rounded-xl transition-colors ${isTextMode ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30' : 'text-slate-600 dark:text-slate-300 active:bg-slate-100 dark:active:bg-slate-800'}`}
+                            >
+                                <Type className="w-6 h-6 shrink-0" strokeWidth={isTextMode ? 2.25 : 2} />
+                                <span className="text-[10px] font-medium truncate max-w-full">{t("Text")}</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handlePrint}
+                                className="flex flex-col items-center justify-center gap-0.5 min-w-0 flex-1 py-2 px-1 rounded-xl transition-colors text-slate-600 dark:text-slate-300 active:bg-slate-100 dark:active:bg-slate-800"
+                            >
+                                <Printer className="w-6 h-6 shrink-0" strokeWidth={2} />
+                                <span className="text-[10px] font-medium truncate max-w-full">{t("Print")}</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowToolMenu(true)}
+                                className="flex flex-col items-center justify-center gap-0.5 min-w-0 flex-1 py-2 px-1 rounded-xl transition-colors text-slate-600 dark:text-slate-300 active:bg-slate-100 dark:active:bg-slate-800"
+                                aria-expanded={showToolMenu}
+                            >
+                                <MoreHorizontal className="w-6 h-6 shrink-0" strokeWidth={2} />
+                                <span className="text-[10px] font-medium truncate max-w-full">{t("More")}</span>
+                            </button>
+                        </div>
+                    </div>
                 )}
 
                 {/* Vertical Zoom & Scroll Controls (Mini version) */}
@@ -1041,28 +1083,28 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                 )}
             </div>
 
-            {/* Floating Tool Menu Overlay */}
+            {/* Mobile All Tools Sheet */}
             {showToolMenu && (
-                <div className="fixed inset-0 z-[100] animate-in fade-in duration-300">
-                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowToolMenu(false)} />
-                    <div className="absolute inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-[2.5rem] p-5 pb-8 shadow-2xl animate-in slide-in-from-bottom duration-500 max-h-[95vh] overflow-y-auto custom-scrollbar">
-                        {/* Compact Header */}
-                        <div className="flex items-center justify-between mb-6">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl text-indigo-600">
-                                    <Settings2 size={18} />
-                                </div>
-                                <h2 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">{t("Quick Tools")}</h2>
-                            </div>
+                <div className="fixed inset-0 z-[100] lg:hidden">
+                    <button
+                        type="button"
+                        className="absolute inset-0 bg-black/40 border-0 cursor-default"
+                        aria-label="Close menu"
+                        onClick={() => setShowToolMenu(false)}
+                    />
+                    <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl max-h-[min(75vh,560px)] flex flex-col transition-transform duration-200 ease-out">
+                        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-3">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t("All tools")}</p>
                             <button
+                                type="button"
+                                className="text-sm font-medium text-indigo-600 py-1 px-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
                                 onClick={() => setShowToolMenu(false)}
-                                className="w-9 h-9 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full flex items-center justify-center active:scale-90 transition-all"
                             >
-                                <X size={18} />
+                                {t("Done")}
                             </button>
                         </div>
 
-                        <div className="space-y-6">
+                        <div className="overflow-y-auto overscroll-contain p-4 space-y-6" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
                             {/* Denser Zoom Row */}
                             <section>
                                 <div className="flex items-center justify-between mb-3 px-1">

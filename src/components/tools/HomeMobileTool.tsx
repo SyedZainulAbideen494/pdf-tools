@@ -4,12 +4,10 @@ import { ToolType, UploadedFile } from '../../types';
 import {
     Eye, PenTool, Files, Split, Layout, RefreshCw,
     Minimize2, Wrench, Stamp, Hash, Info,
-    ShieldCheck, Shield, ScanEye, HelpCircle,
-    Search, FileText, Image, Layers, Smartphone, Monitor,
-    Sparkles, ShieldAlert, History
+    ShieldCheck, Shield, ScanEye,
+    Search, FileText, Image, Smartphone,
+    Sparkles, ShieldAlert,
 } from 'lucide-react';
-import craniumLogo from '../../assets/CraniumIT.png';
-import { ShareButtons } from '../ShareButtons';
 
 interface HomeMobileToolProps {
     onSelectTool: (tool: ToolType, preserveFile?: boolean) => void;
@@ -70,27 +68,7 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
 
     return (
         <div className="flex-1 flex flex-col bg-slate-50 dark:bg-slate-900 overflow-hidden h-full">
-            {/* Minimal Header */}
-            <div className="px-6 pt-8 pb-4">
-                <div className="flex items-center justify-between mb-6">
-                    <div>
-                        <h1 className="text-2xl font-black text-slate-800 dark:text-white">
-                            {initialFile ? t('Process File') : t('Quick Tools')}
-                        </h1>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                            {initialFile ? initialFile.name : t('Everything in-browser')}
-                        </p>
-                    </div>
-                    <div className="w-28 h-10 flex items-center justify-center transition-all drop-shadow-md">
-                        <img src={craniumLogo} alt="CraniumIT - PDF Tools" className="w-full h-full object-contain" />
-                    </div>
-                </div>
-
-                <div className="flex justify-center -mt-2 mb-4">
-                    <ShareButtons title={`${t("Tool Launcher")} | CraniumIT - PDF Tools`} />
-                </div>
-
-                {/* Search */}
+            <div className="shrink-0 px-4 pt-3 pb-2">
                 <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                         <Search className="h-4 w-4 text-slate-400" />

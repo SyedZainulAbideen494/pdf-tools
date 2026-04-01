@@ -322,6 +322,11 @@ export default function App() {
               </div>
             </div>
 
+            {/* Center: Mobile Page Label */}
+            <div className="min-w-0 flex-1 flex justify-center">
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">PDF Tools</span>
+            </div>
+
             {/* Right: Controls */}
             <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900/40 p-0.5 rounded-lg border border-slate-100 dark:border-slate-700/50">
               <button
