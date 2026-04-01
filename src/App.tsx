@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { fetchMenuHitCounts, incrementMenuHit } from './services/menuHitCounter';
 import { Sidebar } from './components/Sidebar';
 import { useTranslation } from 'react-i18next';
 import { MergeTool } from './components/tools/MergeTool';
@@ -134,6 +135,40 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('pdf-zaf-sidebar-open', sidebarOpen.toString());
   }, [sidebarOpen]);
+
+  const [menuHitCounts, setMenuHitCounts] = useState<Record<string, string>>({});
+  const [menuHitsReady, setMenuHitsReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchMenuHitCounts()
+      .then((rows) => {
+        if (!cancelled) {
+          setMenuHitCounts(rows);
+          setMenuHitsReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setMenuHitsReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuHitsReady) return;
+    let cancelled = false;
+    incrementMenuHit(activeTool)
+      .then(() => fetchMenuHitCounts())
+      .then((rows) => {
+        if (!cancelled) setMenuHitCounts(rows);
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTool, menuHitsReady]);
 
   // Update document title and meta tags based on active tool for SEO and UX
   useEffect(() => {
@@ -305,6 +340,7 @@ export default function App() {
         onClose={() => setSidebarOpen(false)}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
         onResizingChange={setIsSidebarResizing}
+        menuHitCounts={menuHitCounts}
       />
 
       {/* Main Content */}

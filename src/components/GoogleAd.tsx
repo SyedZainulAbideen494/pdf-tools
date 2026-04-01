@@ -21,7 +21,7 @@ export const GoogleAd: React.FC<GoogleAdProps> = ({
     className = '',
     style = { display: 'block' }
 }) => {
-    const adClient = import.meta.env.VITE_GOOGLE_ADSENSE_CLIENT;
+    const adClient = import.meta.env?.VITE_GOOGLE_ADSENSE_CLIENT;
 
     useEffect(() => {
         if (!adClient) return;

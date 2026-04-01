@@ -27,9 +27,12 @@ import { LocalEmbedPDF } from '../viewer/LocalEmbedPDF';
 
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
 import { pdfWorkerManager } from '../../services/pdfWorkerManager';
-
-/** Narrow `import.meta` for Vite env when `@types/node` wins Interface Merging for `ImportMeta`. */
-const viewerImportMeta = import.meta as ImportMeta & { readonly env: ImportMetaEnv };
+import {
+  computeDocumentFingerprint,
+  fetchPageHitCounts,
+  formatHitCountDisplay,
+  incrementPageHit,
+} from '../../services/pageHitCounter';
 
 // Ensure worker is set
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -431,7 +434,7 @@ const PdfPage = React.forwardRef<HTMLDivElement, PdfPageProps>(({
             `pdf-page-first-paint-${pageIndex}`
           );
           const entries = performance.getEntriesByName(`pdf-page-first-paint-${pageIndex}`);
-          if (entries.length && viewerImportMeta.env.DEV) {
+          if (entries.length && import.meta.env.DEV) {
             console.debug(`[PdfPage ${pageIndex + 1}] first paint: ${entries[0].duration.toFixed(0)}ms`);
           }
         } catch (_) { /* ignore */ }
@@ -1861,7 +1864,9 @@ const Thumbnail: React.FC<{
   showPageNumber?: boolean,
   targetWidth?: number;
   rotation?: number;
-}> = ({ page, pageIndex, isActive, onClick, className, showPageNumber = true, targetWidth, rotation = 0 }) => {
+  /** Formatted lifetime view count for this page (1-based), or omit to hide */
+  lifetimeViews?: string | null;
+}> = ({ page, pageIndex, isActive, onClick, className, showPageNumber = true, targetWidth, rotation = 0, lifetimeViews }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
@@ -1942,7 +1947,19 @@ const Thumbnail: React.FC<{
         >
           <Loader2 size={20} className="animate-spin text-slate-400" />
         </div>
-        {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
+        {showPageNumber && (
+          <div className="text-[10px] text-center mt-1 space-y-0.5">
+            <div className="text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>
+            {lifetimeViews != null && lifetimeViews !== '' && (
+              <div
+                className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight"
+                title={t('Lifetime page views')}
+              >
+                {lifetimeViews}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -1983,7 +2000,19 @@ const Thumbnail: React.FC<{
           />
         </div>
       </div>
-      {showPageNumber && <div className="text-[10px] text-center mt-1 text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>}
+      {showPageNumber && (
+        <div className="text-[10px] text-center mt-1 space-y-0.5">
+          <div className="text-slate-500 font-medium">{t('Page')} {pageIndex + 1}</div>
+          {lifetimeViews != null && lifetimeViews !== '' && (
+            <div
+              className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight"
+              title={t('Lifetime page views')}
+            >
+              {lifetimeViews}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -1999,6 +2028,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     }
   });
   const [pdfDoc, setPdfDoc] = useState<any>(null);
+  /** SHA-256 hex id for page-hit storage (one file per document on server) */
+  const [docFingerprint, setDocFingerprint] = useState<string | null>(null);
+  /** 1-based page number -> formatted hit count string */
+  const [pageHitCounts, setPageHitCounts] = useState<Record<number, string>>({});
+  /** Avoid recording a hit before initial GET completes (prevents stale overwrite). */
+  const [pageHitsFetchReady, setPageHitsFetchReady] = useState(false);
+  const pageHitLastSentRef = useRef<{ page: number; at: number }>({ page: -1, at: 0 });
   const contentRef = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<any[]>([]);
   const [scale, setScale] = useState(1.0);
@@ -3405,6 +3441,10 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
     setSearchResults([]);
     setSearchQuery('');
     setUseSwapMode(false);
+    setDocFingerprint(null);
+    setPageHitCounts({});
+    setPageHitsFetchReady(false);
+    pageHitLastSentRef.current = { page: -1, at: 0 };
 
     try {
       const arrayBuffer = await rawFile.arrayBuffer();
@@ -3421,6 +3461,13 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
 
       // Lazy-load pages: load first page only so the viewer opens quickly (fixes hang for large PDFs e.g. 600+ pages)
       const numPages = pdf.numPages;
+      try {
+        const fp = await computeDocumentFingerprint(arrayBuffer, rawFile.name, rawFile.size, numPages);
+        setDocFingerprint(fp);
+      } catch (fpErr) {
+        console.warn('Document fingerprint for page hits failed', fpErr);
+        setDocFingerprint(null);
+      }
       const firstPage = await pdf.getPage(1);
       const initialPages: (typeof firstPage | null)[] = Array.from({ length: numPages }, (_, i) => (i === 0 ? firstPage : null));
       setPages(initialPages);
@@ -3456,6 +3503,8 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
         return;
       }
       console.error("Error loading PDF:", error);
+      setDocFingerprint(null);
+      setPageHitCounts({});
       alert(t("Could not load PDF. It might be corrupted or encrypted."));
     } finally {
       setLoading(false);
@@ -3475,6 +3524,54 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
       // ignore
     }
   }, [useFastEmbedViewer]);
+
+  const showPageHitCounts =
+    docFingerprint !== null && docFingerprint !== '' && pages.length > 0 && pageHitsFetchReady;
+  /** Fast embed mode does not drive `currentPage`; only legacy viewer records scroll/navigation hits. */
+  const recordPageHits = showPageHitCounts && !useFastEmbedViewer;
+
+  useEffect(() => {
+    if (!docFingerprint || pages.length === 0) {
+      setPageHitsFetchReady(false);
+      return;
+    }
+    let cancelled = false;
+    setPageHitsFetchReady(false);
+    fetchPageHitCounts(docFingerprint, pages.length)
+      .then((rows) => {
+        if (!cancelled) {
+          setPageHitCounts(rows);
+          setPageHitsFetchReady(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          const zeros: Record<number, string> = {};
+          for (let i = 1; i <= pages.length; i++) {
+            zeros[i] = formatHitCountDisplay(0);
+          }
+          setPageHitCounts(zeros);
+          setPageHitsFetchReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [docFingerprint, pages.length]);
+
+  useEffect(() => {
+    if (!recordPageHits || !docFingerprint || !pageHitsFetchReady) return;
+    const pageNum = currentPage + 1;
+    const now = Date.now();
+    const last = pageHitLastSentRef.current;
+    if (last.page === pageNum && now - last.at < 900) return;
+    pageHitLastSentRef.current = { page: pageNum, at: now };
+    incrementPageHit(docFingerprint, pageNum)
+      .then((c) => {
+        setPageHitCounts((prev) => ({ ...prev, [pageNum]: formatHitCountDisplay(c) }));
+      })
+      .catch(() => { });
+  }, [recordPageHits, docFingerprint, pageHitsFetchReady, currentPage, pages.length]);
 
   // Ensure we always cleanup the currently loaded PDF document on unmount.
   useEffect(() => {
@@ -4409,9 +4506,9 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
             </div>
           </div>
 
-          {viewerImportMeta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
+          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
             <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-              <GoogleAd slot={viewerImportMeta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
             </div>
           )}
         </div>
@@ -4558,6 +4655,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                 <div className="sm:hidden flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-md px-2 py-1">
                   <span className="text-[10px] font-black text-slate-700 dark:text-slate-300">{currentPage + 1}</span>
                   <span className="text-[8px] font-bold text-slate-400 uppercase">/ {pages.length}</span>
+                  {showPageHitCounts && pageHitCounts[currentPage + 1] ? (
+                    <span
+                      className="text-[8px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums ml-0.5"
+                      title={t('Lifetime page views')}
+                    >
+                      ({pageHitCounts[currentPage + 1]})
+                    </span>
+                  ) : null}
                 </div>
                 <div className="sm:hidden h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
 
@@ -4788,6 +4893,14 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                     className="w-8 bg-transparent text-center text-xs font-black text-indigo-600 dark:text-indigo-400 focus:outline-none"
                   />
                   <span className="text-[10px] text-slate-400 font-bold">/ {pages.length}</span>
+                  {showPageHitCounts && pageHitCounts[currentPage + 1] ? (
+                    <span
+                      className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums ml-1 shrink-0"
+                      title={t('Lifetime page views')}
+                    >
+                      {pageHitCounts[currentPage + 1]}
+                    </span>
+                  ) : null}
                 </div>
                 <button
                   disabled={currentPage >= pages.length - 1}
@@ -5284,6 +5397,7 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                       isActive={currentPage === idx}
                       onClick={scrollToPage}
                       rotation={pageRotations[idx] || rotation}
+                      lifetimeViews={pageHitCounts[idx + 1] ?? null}
                     />
                   ))}
                 </div>
@@ -5639,10 +5753,18 @@ export const ViewerTool = ({ initialSigning = false, hideHeader = false, initial
                                 </div>
                               </div>
                             </div>
-                            <div className="flex items-center justify-center gap-2 mt-2">
+                            <div className="flex flex-col items-center justify-center gap-0.5 mt-2">
                               <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-md transition-colors ${currentPage === idx ? 'bg-indigo-600 text-white' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200'}`}>
                                 {t('Page')} {idx + 1}
                               </span>
+                              {pageHitCounts[idx + 1] ? (
+                                <span
+                                  className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums"
+                                  title={t('Lifetime page views')}
+                                >
+                                  {pageHitCounts[idx + 1]}
+                                </span>
+                              ) : null}
                             </div>
                           </div>
                         </div>

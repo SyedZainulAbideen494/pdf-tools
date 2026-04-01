@@ -48,3 +48,9 @@ Thumbs.db
 .cache/
 .ngrok-url.txt
 
+# Server-side page view counters (JSON text files per document)
+data/page_hits/*.txt
+
+# Sidebar menu / tool open counts
+data/menu_hits.json
+

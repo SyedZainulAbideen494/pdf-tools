@@ -14,9 +14,11 @@ interface SidebarProps {
   onClose: () => void;
   onToggle?: () => void;
   onResizingChange?: (isResizing: boolean) => void;
+  /** Lifetime open counts per tool id (from api/menu_hits.php) */
+  menuHitCounts?: Record<string, string>;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle, onResizingChange }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle, onResizingChange, menuHitCounts = {} }) => {
   const { theme, toggleTheme } = useTheme();
   const { isInstallable, installApp } = usePWA();
   const { t } = useTranslation();
@@ -461,6 +463,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                               <div className={`${fontSizeClasses[fontSize].desc} truncate hidden sm:block ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
                                 {item.desc}
                               </div>
+                              {menuHitCounts[item.id] != null && menuHitCounts[item.id] !== '' && (
+                                <div
+                                  className={`${fontSizeClasses[fontSize].desc} mt-0.5 font-medium text-slate-400 dark:text-slate-500 tabular-nums tracking-tight`}
+                                  title={t('Menu opens (lifetime)', { defaultValue: 'Lifetime menu opens (all visitors)' })}
+                                >
+                                  {`${t('Menu hits prefix', { defaultValue: 'hits' })}: ${menuHitCounts[item.id]}`}
+                                </div>
+                              )}
                             </div>
                           </button>
 

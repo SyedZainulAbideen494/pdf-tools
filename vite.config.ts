@@ -64,7 +64,14 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // increased to 10MB as some PDF workers are large
           cleanupOutdatedCaches: true,
           sourcemap: false,
-          inlineWorkboxRuntime: true
+          inlineWorkboxRuntime: true,
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }: { url: URL }) =>
+                /\/api\/[^/]+\.php$/i.test(url.pathname),
+              handler: 'NetworkOnly',
+            },
+          ],
         },
         devOptions: {
           enabled: true,
