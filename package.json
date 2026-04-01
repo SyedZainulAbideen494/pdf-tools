@@ -9,6 +9,7 @@
     "postbuild": "node scripts/post-build.js",
     "build:deploy": "vite build && echo. && echo ✓ Build complete! && echo. && echo 📍 Access your app at: https://localhost/pdf-tools/ && echo. && echo ℹ️  Note: If .htaccess was modified, restart Apache manually",
     "package:deploy": "node scripts/package-for-deploy.js",
+    "package:deploy-no-source": "node scripts/package-deploy-no-source.js",
     "preview": "vite preview",
     "sync-translations": "node scripts/sync-translations.js",
     "prebuild": "npm run sync-translations",

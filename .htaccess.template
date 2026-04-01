@@ -35,11 +35,14 @@ RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
 # Debug tools are in the public/ folder (not dist)
 RewriteRule ^pwa-debug\.html$ public/pwa-debug.html [L]
 
-# 5. Root request -> dist/index.html
+# 5. PHP API (page / menu counters)
+RewriteRule ^api/(.+\.php)$ api/$1 [L]
+
+# 6. Root request -> dist/index.html
 RewriteRule ^$ dist/index.html [L]
 RewriteRule ^index.html$ dist/index.html [L]
 
-# 6. SPA Fallback
+# 7. SPA Fallback
 # If it's not a real file and not already caught by rules above, 
 # it's a React Router route.
 RewriteCond %{REQUEST_FILENAME} !-f

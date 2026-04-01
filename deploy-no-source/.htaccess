@@ -1,6 +1,9 @@
 RewriteEngine On
 RewriteBase /pdf-tools/
 
+# Canonical app URL: /pdf-tools → /pdf-tools/ so relative asset URLs in old builds still resolve.
+RedirectMatch 301 ^/pdf-tools$ /pdf-tools/
+
 # 1. MIME Types & Headers
 <IfModule mod_mime.c>
   AddType application/javascript .js .mjs
@@ -33,11 +36,14 @@ RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
 # Debug tools are in the public/ folder (not dist)
 RewriteRule ^pwa-debug\.html$ public/pwa-debug.html [L]
 
-# 5. Root request -> dist/index.html
+# 5. PHP API (page counters, etc.)
+RewriteRule ^api/(.+\.php)$ api/$1 [L]
+
+# 6. Root request -> dist/index.html
 RewriteRule ^$ dist/index.html [L]
 RewriteRule ^index.html$ dist/index.html [L]
 
-# 6. SPA Fallback
+# 7. SPA Fallback
 # If it's not a real file and not already caught by rules above, 
 # it's a React Router route.
 RewriteCond %{REQUEST_FILENAME} !-f
