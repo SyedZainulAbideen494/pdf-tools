@@ -41,6 +41,54 @@
   <link rel="apple-touch-icon" href="/PDFZAF.png?v=20260331" />
   <meta name="theme-color" content="#4f46e5" id="meta-theme-color" />
 
+  <!-- Apply cached branding before React loads to avoid logo/favicon flash on refresh -->
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('pdf-tools-branding-config');
+        if (!raw) return;
+        var b = JSON.parse(raw);
+        if (!b || typeof b !== 'object') return;
+
+        if (b.themeColor) {
+          var theme = document.getElementById('meta-theme-color');
+          if (theme) theme.setAttribute('content', b.themeColor);
+        }
+
+        if (!b.updatedAt || !b.assets) return;
+
+        var v = encodeURIComponent(b.updatedAt);
+        var pathname = location.pathname;
+        if (!pathname.endsWith('/')) {
+          var last = pathname.split('/').pop() || '';
+          pathname = last.indexOf('.') >= 0
+            ? pathname.slice(0, pathname.lastIndexOf('/') + 1)
+            : pathname + '/';
+        }
+        pathname = pathname.replace(/\/?dist\/$/, '/');
+        var apiBase = (location.origin + pathname + 'api/').replace(/\/{2,}/g, '/');
+
+        if (b.assets.favicon) {
+          var fav = apiBase + 'branding.php?asset=favicon&v=' + v;
+          document.querySelectorAll('link[rel="shortcut icon"], link[rel="icon"]').forEach(function (el) {
+            el.href = fav;
+          });
+        }
+
+        if (b.assets.logo) {
+          var logo = apiBase + 'branding.php?asset=logo&v=' + v;
+          var apple = document.querySelector('link[rel="apple-touch-icon"]');
+          if (apple) apple.href = logo;
+          var preload = document.createElement('link');
+          preload.rel = 'preload';
+          preload.as = 'image';
+          preload.href = logo;
+          document.head.appendChild(preload);
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+
   <!-- Dynamic PWA manifest (overrides VitePWA build manifest when PHP is available) -->
   <link rel="manifest" href="./api/pwa_manifest.php" id="pwa-manifest-link" />
 

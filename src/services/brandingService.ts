@@ -33,6 +33,43 @@ export const DEFAULT_BRANDING: BrandingConfig = {
 };
 
 const TOKEN_STORAGE_KEY = 'pdf-tools-branding-token';
+const BRANDING_CACHE_KEY = 'pdf-tools-branding-config';
+
+function isValidCachedBranding(value: unknown): value is Partial<BrandingConfig> {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return typeof record.appName === 'string' && typeof record.shortName === 'string';
+}
+
+export function loadCachedBranding(): BrandingConfig | null {
+  try {
+    const raw = localStorage.getItem(BRANDING_CACHE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidCachedBranding(parsed)) {
+      return null;
+    }
+    return { ...DEFAULT_BRANDING, ...parsed };
+  } catch {
+    return null;
+  }
+}
+
+export function cacheBranding(config: BrandingConfig): void {
+  try {
+    localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(config));
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+export function getInitialBranding(): BrandingConfig {
+  return loadCachedBranding() ?? DEFAULT_BRANDING;
+}
 
 export function getBrandingAssetUrl(asset: keyof BrandingAssets, updatedAt: string): string {
   const v = updatedAt ? encodeURIComponent(updatedAt) : '1';
@@ -252,7 +289,7 @@ export function applyBrandingToDocument(branding: BrandingConfig): void {
 }
 
 /** Module-level snapshot for pdfService (non-React callers). */
-let brandingSnapshot: BrandingConfig = DEFAULT_BRANDING;
+let brandingSnapshot: BrandingConfig = getInitialBranding();
 
 export function getBrandingSnapshot(): BrandingConfig {
   return brandingSnapshot;
@@ -260,6 +297,7 @@ export function getBrandingSnapshot(): BrandingConfig {
 
 export function setBrandingSnapshot(config: BrandingConfig): void {
   brandingSnapshot = config;
+  cacheBranding(config);
 }
 
 export function getDefaultPdfProducer(): string {

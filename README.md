@@ -144,9 +144,7 @@ Customize without touching source code:
 3. Open `https://your-domain/#branding` and enter your admin key
 4. Upload assets and save — changes apply instantly across the app and PWA manifest
 
-```env
-BRANDING_ADMIN_KEY=your-secure-secret-here
-```
+See [Environment variables](#environment-variables) — set `BRANDING_ADMIN_KEY` in your `.env` file.
 
 > Branding requires the PHP API (`api/branding.php`). Static-only hosts can still use default PDFZaf branding.
 
@@ -160,6 +158,11 @@ BRANDING_ADMIN_KEY=your-secure-secret-here
 git clone https://github.com/zafrullakhan001/pdf-tools.git
 cd pdf-tools
 npm install
+
+# Create your local config ( .env is gitignored — never commit secrets )
+copy .env.example .env   # Windows
+# cp .env.example .env   # Linux / macOS
+
 npm run dev
 ```
 
@@ -167,23 +170,63 @@ Open `http://localhost:3000` (or the URL Vite prints).
 
 ### Environment variables
 
-Create `.env` or `.env.local` in the project root:
+Create a `.env` file in the project root. This file is **gitignored** — copy the template below and fill in your own values. Never commit real API keys or admin secrets.
 
 ```env
-# AI features (optional — form filler, smart analysis)
-GEMINI_API_KEY=your_gemini_api_key
+# ── AI (optional) ────────────────────────────────────────────────────────────
+# Google Gemini API key — powers Automated Form Filler and AI document analysis.
+# Get a key at https://aistudio.google.com/apikey
+GEMINI_API_KEY=your_api_key_here
 
-# Deployment base path ('/' for root, '/pdf-tools/' for subdirectory)
+# ── Deployment ───────────────────────────────────────────────────────────────
+# Base URL path where the app is served.
+#   Development (Vite dev server): use '/' or leave unset
+#   XAMPP subdirectory:            '/pdf-tools/'
+#   Root domain:                   '/'
 VITE_BASE_PATH=/pdf-tools/
 
-# White-label branding (PHP deployments)
-BRANDING_ADMIN_KEY=your-secure-secret
+# ── White-label branding (PHP / XAMPP / Apache) ─────────────────────────────
+# Secret key for the #branding admin panel (api/branding.php).
+# Choose a long random string; you enter this key in the app to customize
+# logo, favicon, app name, footer text, theme color, and PDF producer metadata.
+# Alternative: create data/branding_secret.php returning the same string.
+BRANDING_ADMIN_KEY=your-secure-branding-admin-key
 
-# Google AdSense (optional)
+# ── Google AdSense (optional) ────────────────────────────────────────────────
+# Publisher client ID (format: ca-pub-XXXXXXXXXXXXXXXX)
 VITE_GOOGLE_ADSENSE_CLIENT=
+# Ad unit slot IDs for sidebar and footer placements
 VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR=
 VITE_GOOGLE_ADSENSE_SLOT_FOOTER=
+
+# ── Local development only (optional) ────────────────────────────────────────
+# Proxy /api/* to XAMPP when running npm run dev (see vite.config.ts)
+# VITE_DEV_PHP_ORIGIN=http://localhost
+# VITE_DEV_PHP_BASE=/pdf-tools
+# VITE_USE_SSL=true
+# Override analytics API if auto-detection fails:
+# VITE_PAGE_HITS_API_URL=http://localhost/pdf-tools/api/page_hits.php
 ```
+
+| Variable | Required | Used by | Description |
+|---|---|---|---|
+| `GEMINI_API_KEY` | No | Vite build, AI tools | Gemini API key for form filler and smart analysis |
+| `VITE_BASE_PATH` | Production | Vite build | Public URL prefix (e.g. `/pdf-tools/` for XAMPP subfolder) |
+| `BRANDING_ADMIN_KEY` | For branding | PHP `api/branding.php` | Admin secret for `#branding` — logo, favicon, app name, footer |
+| `VITE_GOOGLE_ADSENSE_CLIENT` | No | Frontend | AdSense publisher ID |
+| `VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR` | No | Frontend | Sidebar ad slot ID |
+| `VITE_GOOGLE_ADSENSE_SLOT_FOOTER` | No | Frontend | Footer ad slot ID |
+| `VITE_DEV_PHP_ORIGIN` | No | Vite dev proxy | Apache origin (default `http://localhost`) |
+| `VITE_DEV_PHP_BASE` | No | Vite dev proxy | XAMPP folder path (default `/pdf-tools`) |
+| `VITE_USE_SSL` | No | Vite dev server | Set `true` to enable HTTPS in local dev |
+| `VITE_PAGE_HITS_API_URL` | No | Frontend | Full URL to `page_hits.php` when auto-detection fails |
+
+**Branding key notes**
+
+- `BRANDING_ADMIN_KEY` is read by PHP at runtime — it is **not** bundled into the JavaScript build.
+- After changing `.env`, restart Apache (XAMPP) so `api/branding.php` picks up the new key.
+- In dev, ensure XAMPP is running so the Vite proxy can reach `/api/branding.php`.
+- If `.env` is unavailable on your host, use `data/branding_secret.php`: `<?php return 'your-secure-branding-admin-key';`
 
 ### Production build
 

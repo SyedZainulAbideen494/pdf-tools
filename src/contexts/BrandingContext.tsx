@@ -1,11 +1,19 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   BrandingConfig,
-  DEFAULT_BRANDING,
   applyBrandingToDocument,
   fetchBranding,
   formatFooterCopyright,
   getBrandingLogoUrl,
+  getInitialBranding,
   setBrandingSnapshot,
 } from '../services/brandingService';
 
@@ -21,8 +29,13 @@ interface BrandingContextValue {
 const BrandingContext = createContext<BrandingContextValue | null>(null);
 
 export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [branding, setBrandingState] = useState<BrandingConfig>(DEFAULT_BRANDING);
+  const [branding, setBrandingState] = useState<BrandingConfig>(getInitialBranding);
   const [isLoading, setIsLoading] = useState(true);
+
+  useLayoutEffect(() => {
+    setBrandingSnapshot(branding);
+    applyBrandingToDocument(branding);
+  }, []);
 
   const applyConfig = useCallback((config: BrandingConfig) => {
     setBrandingState(config);
