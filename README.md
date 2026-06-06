@@ -31,7 +31,7 @@ Most online PDF tools upload your documents to remote servers. **PDFZaf is diffe
 | Account / subscription | Often required | **Free, no account** |
 | Offline use | Rare | **PWA — works offline** |
 | Open source | Usually closed | **MIT licensed** |
-| Self-host & white-label | No | **Yes — full branding API** |
+| Self-host & white-label | No | **Yes — PHP branding API + menu control** |
 | Tool count | Limited per site | **40+ tools in one app** |
 
 ---
@@ -46,7 +46,7 @@ Most online PDF tools upload your documents to remote servers. **PDFZaf is diffe
 | 🤖 | **AI-powered** | Automated form filling & document analysis via Google Gemini |
 | 📱 | **Offline PWA** | Install on desktop or mobile; core tools work without internet |
 | 🌍 | **11 languages** | English, Arabic, Hindi, Spanish, French, German, Portuguese, Japanese, Chinese, Russian, Sanskrit |
-| 🏷️ | **White-label ready** | Customize logo, favicon, colors, footer, and PDF producer metadata |
+| 🏷️ | **White-label ready** | Logo, favicon, colors, footer, SEO, ads, menu visibility, and PDF producer metadata |
 | 🆓 | **Open source** | MIT license — free forever, no limits, no paywalls |
 
 ---
@@ -128,28 +128,55 @@ flowchart LR
 
 ## White-Label Branding
 
-PDFZaf includes a built-in **branding admin panel** for organizations that want to deploy their own branded PDF portal.
+PDFZaf includes a built-in **branding admin panel** (`#branding`) for organizations that want to deploy their own branded PDF portal — no source-code edits required.
 
-Customize without touching source code:
+### Appearance
 
 - App name, short name, and subtitle
 - Logo, favicon, and PWA icons (192×192, 512×512) — optional auto-resize on upload (logo up to 512 px, favicon 32×32, PWA 192 / 512 px)
 - Theme color and footer tagline / copyright
 - PDF producer metadata stamped on exported files
-- **SEO** — site description, keywords, robots, canonical URL, Google Search Console verification
-- **Advertising** — Google AdSense (per-slot: sidebar / footer) or unlimited custom banner uploads (PNG, JPG, WebP, GIF, SVG, PDF) with random or round-robin rotation on each tool/page visit. Recommended sizes: sidebar **280×280** or **280×120** px, footer **970×90** or **1024×120** px; file limits **2 MB** (images) and **5 MB** (PDF).
+
+### Menu visibility
+
+Control which tools your users see without rebuilding the app:
+
+- **Sidebar menu items** — enable or disable any tool category entry (Viewer, Merge, OCR, etc.); disabled items are hidden from the sidebar and home page, and direct hash URLs are blocked
+- **Convert tool tabs** — show or hide individual Convert sub-tabs (Image to PDF, OCR export, PDF/A, and 14 more)
+- Mobile tool routes inherit visibility from their desktop parent
+
+### SEO
+
+- Site description, keywords, robots directive, canonical base URL
+- Google Search Console verification and Open Graph site name
+- Dynamic page titles and meta tags across all tools
+
+### Advertising
+
+Four independent ad placements, each configurable as **none**, **Google AdSense**, or **custom banners**:
+
+| Placement | Where it appears | Recommended custom size |
+|---|---|---|
+| **Sidebar** | Bottom of navigation panel | 280×280 or 280×120 px |
+| **Footer** | Horizontal strip below tool content | 970×90 or 1024×120 px |
+| **Left rail** | Vertical slot left of content (2xl+ screens) | 160×600 or 120×600 px (skyscraper) |
+| **Right rail** | Vertical slot right of content (2xl+ screens) | 160×600 or 120×600 px (skyscraper) |
+
+Custom banners support PNG, JPG, WebP, GIF, SVG, and PDF with **random** or **round-robin** rotation on each tool/page visit. Optional **start/end dates** schedule campaigns. File limits: **2 MB** (images) and **5 MB** (PDF).
+
+AdSense slot IDs can be set in the **Advertising** tab or via `.env` (see [Environment variables](#environment-variables)).
 
 ### Setup
 
 1. Set `BRANDING_ADMIN_KEY` in your `.env` file (or create `data/branding_secret.php`)
-2. Build and deploy with PHP enabled (XAMPP / Apache)
+2. Build and deploy with PHP 8+ enabled (XAMPP / Apache)
 3. Open `https://your-domain/#branding` and enter your admin key
-4. Upload assets and save — changes apply instantly across the app and PWA manifest
-5. Use the **SEO** and **Advertising** tabs for search meta tags, AdSense IDs, and custom promotional banners
+4. Use the **Appearance**, **Menu visibility**, **SEO**, and **Advertising** tabs — changes apply instantly across the app and PWA manifest
+5. Runtime config is stored in `data/branding.json`; uploaded assets live under `data/branding/assets/` and `data/branding/custom-ads/` (both gitignored)
 
 See [Environment variables](#environment-variables) — set `BRANDING_ADMIN_KEY` in your `.env` file.
 
-> Branding requires the PHP API (`api/branding.php`). Static-only hosts can still use default PDFZaf branding.
+> Branding requires the PHP API (`api/branding.php`). Static-only hosts can still use default PDFZaf branding from `data/branding.default.json`.
 
 ---
 
@@ -182,10 +209,11 @@ Create a `.env` file in the project root. This file is **gitignored** — copy t
 GEMINI_API_KEY=your_api_key_here
 
 # ── Deployment ───────────────────────────────────────────────────────────────
-# Base URL path where the app is served.
-#   Development (Vite dev server): use '/' or leave unset
+# Base URL path where the app is served (must start and end with / for subfolders).
+#   Development (Vite dev server): '/' or leave unset
 #   XAMPP subdirectory:            '/pdf-tools/'
 #   Root domain:                   '/'
+# Avoid './' in production on Apache subpaths — missing trailing slash breaks asset MIME types.
 VITE_BASE_PATH=/pdf-tools/
 
 # ── White-label branding (PHP / XAMPP / Apache) ─────────────────────────────
@@ -197,17 +225,19 @@ BRANDING_ADMIN_KEY=your-secure-branding-admin-key
 
 # ── Google AdSense (optional) ────────────────────────────────────────────────
 # Publisher client ID (format: ca-pub-XXXXXXXXXXXXXXXX)
+# Prefer configuring slots in #branding → Advertising tab; .env values are fallbacks.
 VITE_GOOGLE_ADSENSE_CLIENT=
-# Ad unit slot IDs for sidebar and footer placements
 VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR=
 VITE_GOOGLE_ADSENSE_SLOT_FOOTER=
+VITE_GOOGLE_ADSENSE_SLOT_LEFT_RAIL=
+VITE_GOOGLE_ADSENSE_SLOT_RIGHT_RAIL=
 
 # ── Local development only (optional) ────────────────────────────────────────
 # Proxy /api/* to XAMPP when running npm run dev (see vite.config.ts)
 # VITE_DEV_PHP_ORIGIN=http://localhost
 # VITE_DEV_PHP_BASE=/pdf-tools
 # VITE_USE_SSL=true
-# Override analytics API if auto-detection fails:
+# Override analytics API if auto-detection fails (menu_hits.php uses the same base path):
 # VITE_PAGE_HITS_API_URL=http://localhost/pdf-tools/api/page_hits.php
 ```
 
@@ -215,10 +245,12 @@ VITE_GOOGLE_ADSENSE_SLOT_FOOTER=
 |---|---|---|---|
 | `GEMINI_API_KEY` | No | Vite build, AI tools | Gemini API key for form filler and smart analysis |
 | `VITE_BASE_PATH` | Production | Vite build | Public URL prefix (e.g. `/pdf-tools/` for XAMPP subfolder) |
-| `BRANDING_ADMIN_KEY` | For branding | PHP `api/branding.php` | Admin secret for `#branding` — logo, favicon, SEO, ads, app name, footer |
+| `BRANDING_ADMIN_KEY` | For branding | PHP `api/branding.php` | Admin secret for `#branding` — appearance, menu visibility, SEO, ads |
 | `VITE_GOOGLE_ADSENSE_CLIENT` | No | Frontend | AdSense publisher ID (optional fallback; prefer Advertising tab in `#branding`) |
 | `VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR` | No | Frontend | Sidebar ad slot ID |
 | `VITE_GOOGLE_ADSENSE_SLOT_FOOTER` | No | Frontend | Footer ad slot ID |
+| `VITE_GOOGLE_ADSENSE_SLOT_LEFT_RAIL` | No | Frontend | Left rail skyscraper ad slot ID (2xl+ layouts) |
+| `VITE_GOOGLE_ADSENSE_SLOT_RIGHT_RAIL` | No | Frontend | Right rail skyscraper ad slot ID (2xl+ layouts) |
 | `VITE_DEV_PHP_ORIGIN` | No | Vite dev proxy | Apache origin (default `http://localhost`) |
 | `VITE_DEV_PHP_BASE` | No | Vite dev proxy | XAMPP folder path (default `/pdf-tools`) |
 | `VITE_USE_SSL` | No | Vite dev server | Set `true` to enable HTTPS in local dev |
@@ -230,6 +262,7 @@ VITE_GOOGLE_ADSENSE_SLOT_FOOTER=
 - After changing `.env`, restart Apache (XAMPP) so `api/branding.php` picks up the new key.
 - In dev, ensure XAMPP is running so the Vite proxy can reach `/api/branding.php`.
 - If `.env` is unavailable on your host, use `data/branding_secret.php`: `<?php return 'your-secure-branding-admin-key';`
+- The sidebar can show optional lifetime tool open counts via `api/menu_hits.php` (stored in `data/menu_hits.json`).
 
 ### Production build
 
@@ -282,7 +315,7 @@ npm run build
 | **AI** | Google Gemini API |
 | **i18n** | i18next — 11 languages |
 | **PWA** | vite-plugin-pwa, service worker, offline caching |
-| **Backend (optional)** | PHP 8+ — branding API, analytics, PWA manifest |
+| **Backend (optional)** | PHP 8+ — branding API, menu/page analytics, dynamic PWA manifest |
 | **Infrastructure** | Docker, Nginx, Apache (.htaccess) |
 
 ---
@@ -303,16 +336,36 @@ See the full guide: [PWA Installation](docs/pwa/PWA-INSTALLATION-GUIDE.md)
 
 ```
 pdf-tools/
-├── src/                  # React app — tools, components, services
-│   ├── components/tools/ # Individual PDF tools (Merge, OCR, Sign, …)
-│   ├── locales/          # Translation files (en, ar, hi, es, …)
-│   └── services/         # PDF processing, branding, AI
-├── api/                  # PHP endpoints (branding, PWA manifest, analytics)
-├── public/               # Static assets, favicon, PWA icons
-├── docker/               # Docker deployment scripts
-├── docs/                 # Deployment, PWA, and implementation guides
-└── dist/                 # Production build output (after npm run build)
+├── src/                      # React app — tools, components, services
+│   ├── components/tools/     # Individual PDF tools (Merge, OCR, Sign, …)
+│   ├── config/               # Menu visibility rules (menuVisibility.ts)
+│   ├── contexts/             # BrandingContext — live branding + ads
+│   ├── locales/              # Translation files (en, ar, hi, es, …)
+│   └── services/             # PDF processing, branding, AI
+├── api/                      # PHP endpoints
+│   ├── branding.php          # White-label config, asset uploads, custom ads
+│   ├── menu_hits.php         # Sidebar tool open counts (optional analytics)
+│   └── page_hits.php         # Page view counters
+├── data/                     # Runtime data (mostly gitignored on deploy)
+│   ├── branding.default.json # Default branding template shipped with repo
+│   ├── branding.json         # Live branding config (created on first save)
+│   └── branding/             # Uploaded logo, favicon, PWA icons, custom ad files
+├── public/                   # Static assets, favicon, PWA icons
+├── docker/                   # Docker deployment scripts
+├── docs/                     # Deployment, PWA, and implementation guides
+└── dist/                     # Production build output (after npm run build)
 ```
+
+### Gitignored runtime files
+
+When self-hosting, these paths are created at runtime and should **not** be committed:
+
+- `data/branding.json` — saved branding, menu visibility, SEO, and ad settings
+- `data/branding/assets/*` — uploaded logo, favicon, and PWA icons
+- `data/branding/custom-ads/*` — custom banner uploads
+- `data/branding_secret.php` — optional alternative to `BRANDING_ADMIN_KEY` in `.env`
+- `data/menu_hits.json` — sidebar tool usage counters
+- `.env` — API keys and admin secrets
 
 ---
 
