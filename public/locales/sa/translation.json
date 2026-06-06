@@ -1,5 +1,5 @@
 {
-    "CraniumIT - PDF Tools": "पीडीएफ गेटोर",
+    "PDFZaf - PDF Tools": "PDFZaf",
     "Select Language": "भाषां चिनोतु",
     "Switch to dark mode": "तमस मोडं चिनोतु",
     "Switch to light mode": "प्रकाश मोडं चिनोतु",
@@ -86,7 +86,7 @@
         "about": "विषये",
         "privacy": "गोपनीयता",
         "donate": "दानम्",
-        "copyright": "© {{year}} पीडीएफ गेटोर • गोपनीयतायै निर्मितम्",
+        "copyright": "© {{year}} PDFZaf • गोपनीयतायै निर्मितम्",
         "sandbox_verified": "सत्यापित स्थानीय सैंडबॉक्स",
         "sandbox_tooltip": "भवतः सञ्चिकाः कदापि भवतः उपकरणात् बहिः न गच्छन्ति। अधिकतम गोपनीयतायै सर्वं प्रसंस्करणं प्रायः भवतः ब्राउज़रे स्थानीय रूपेण भवति।"
     },

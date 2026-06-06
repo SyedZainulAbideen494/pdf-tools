@@ -72,6 +72,7 @@ export enum ToolType {
   OCR = 'OCR',
   LAUNCHER = 'LAUNCHER',
   FLATTEN_PDF = 'FLATTEN_PDF',
+  BRANDING = 'BRANDING',
 }
 
 export interface EmailDraftRequest {

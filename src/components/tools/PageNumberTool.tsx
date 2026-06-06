@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus, ToolType } from '../../types';
-import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat, setPdfMetadata } from '../../services/pdfService';
+import { addPageNumbers, removePageNumbers, PageNumberPosition, PageNumberFormat, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Hash, LayoutTemplate, RefreshCw, Eraser, Plus, Files, File as FileIcon, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
@@ -141,7 +141,7 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
           pdfBytes = await removePageNumbers(files[0].file, position, color);
         }
         const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -155,7 +155,7 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
             pdfBytes = await removePageNumbers(files[i].file, position, color);
           }
           const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
           zip.file(`numbered_${files[i].name}`, bytesWithProducer);
           setProgress(Math.round(((i + 1) / files.length) * 100));
         }
@@ -188,7 +188,7 @@ export const PageNumberTool = ({ initialFile = null, onSelectTool }: { initialFi
             title={t('page_number_tool.title')}
             subtitle={t('page_number_tool.subtitle')}
             icon={Hash}
-            shareTitle={`${t("Add PDF Page Numbers Title")} | CraniumIT - PDF Tools`}
+            shareTitle={`${t("Add PDF Page Numbers Title")} | PDFZaf - PDF Tools`}
             afterHeader={onSelectTool ? (
               <div className="flex justify-center mb-6 -mt-8">
                 <button

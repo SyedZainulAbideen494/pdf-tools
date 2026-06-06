@@ -2,8 +2,8 @@ import React from 'react';
 import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, Monitor, DownloadCloud, Hash as HashIcon, ShieldCheck, Globe, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
-import craniumLogo from '../../assets/CraniumIT.png';
 import { ShareButtons } from '../ShareButtons';
+import { useBranding } from '../../contexts/BrandingContext';
 
 interface HelpMobileToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -11,6 +11,7 @@ interface HelpMobileToolProps {
 
 export const HelpMobileTool: React.FC<HelpMobileToolProps> = ({ onSelectTool }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
 
     const faqs = [
         {
@@ -95,12 +96,12 @@ export const HelpMobileTool: React.FC<HelpMobileToolProps> = ({ onSelectTool }) 
                         </p>
                     </div>
                     <div className="w-12 h-12 flex items-center justify-center drop-shadow-md">
-                        <img src={craniumLogo} alt="CraniumIT" className="w-full h-full object-contain" />
+                        <img src={logoUrl} alt={branding.shortName} className="w-full h-full object-contain" />
                     </div>
                 </div>
 
                 <div className="flex justify-center -mt-2 mb-2 px-6">
-                    <ShareButtons title={`${t("Help & Support Title")} | CraniumIT - PDF Tools`} />
+                    <ShareButtons title={`${t("Help & Support Title")} | ${branding.appName}`} />
                 </div>
             </div>
 
@@ -168,7 +169,7 @@ export const HelpMobileTool: React.FC<HelpMobileToolProps> = ({ onSelectTool }) 
                 <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
                     <h3 className="text-sm font-black text-slate-800 dark:text-white mb-3 flex items-center gap-2">
                         <Smartphone size={18} className="text-indigo-500" />
-                        Install CraniumIT - PDF Tools
+                        Install PDFZaf - PDF Tools
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed mb-4">
                         Access all tools offline by installing the app on your home screen.

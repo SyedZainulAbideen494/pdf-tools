@@ -11,6 +11,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ShareButtons } from '../ShareButtons';
 import * as pdfjsLib from 'pdfjs-dist';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { getDefaultPdfProducer } from '../../services/pdfService';
 
 // Set up PDF.js worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -177,7 +178,7 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
         metadata: { reason: string, location: string, contact: string }
     ) => {
         const pdfDoc = await PDFDocument.load(pdfBytes);
-        pdfDoc.setProducer('CraniumIT - PDF Tools Digital Signer');
+        pdfDoc.setProducer(`${getDefaultPdfProducer()} Digital Signer`);
         pdfDoc.setKeywords(['Digitally Signed', metadata.reason]);
 
         const SIGNATURE_LENGTH = 16384;
@@ -201,11 +202,11 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
                             title="Digital Cert Sign"
                             subtitle="Apply an industrial-grade cryptographic seal using your SSL or professional Digital ID. Ensure absolute document integrity."
                             icon={ShieldCheck}
-                            shareTitle={`${t("Cert Sign and Verify PDF Title")} | CraniumIT - PDF Tools`}
+                            shareTitle={`${t("Cert Sign and Verify PDF Title")} | PDFZaf - PDF Tools`}
                         />
                     ) : (
                         <div className="flex justify-center -mt-2 mb-6">
-                            <ShareButtons title={`${t("Cert Sign and Verify PDF Title")} | CraniumIT - PDF Tools`} />
+                            <ShareButtons title={`${t("Cert Sign and Verify PDF Title")} | PDFZaf - PDF Tools`} />
                         </div>
                     )}
 

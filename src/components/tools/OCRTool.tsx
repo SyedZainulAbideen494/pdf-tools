@@ -694,7 +694,7 @@ export const OCRTool = ({ initialFile = null }: { initialFile?: UploadedFile | n
                             title={t("ocr_info.title") || t("OCR PDF Tool")}
                             subtitle={t("ocr_info.subtitle") || t("Convert scanned PDFs to editable Text, Word, and HTML.")}
                             icon={Sparkles}
-                            shareTitle={`${t("OCR PDF to Text, Word & HTML Title")} | CraniumIT - PDF Tools`}
+                            shareTitle={`${t("OCR PDF to Text, Word & HTML Title")} | PDFZaf - PDF Tools`}
                         />
 
                         <div className="bg-white dark:bg-slate-800 rounded-[3rem] shadow-2xl shadow-indigo-100/50 dark:shadow-none border border-slate-100 dark:border-slate-700/50 p-8 sm:p-12 transform hover:scale-[1.005] transition-transform">

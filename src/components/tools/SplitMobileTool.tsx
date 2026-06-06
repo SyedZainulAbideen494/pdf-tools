@@ -196,7 +196,7 @@ export const SplitMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={t("Split PDF Pages Online - CraniumIT - PDF Tools Mobile")} />
+                        <ShareButtons title={t("Split PDF Pages Online - PDFZaf - PDF Tools Mobile")} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

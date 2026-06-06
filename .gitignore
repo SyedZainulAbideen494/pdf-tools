@@ -54,3 +54,10 @@ data/page_hits/*.txt
 # Sidebar menu / tool open counts
 data/menu_hits.json
 
+# Branding admin (runtime config + uploads)
+data/branding.json
+data/branding/assets/*
+!data/branding/assets/.gitkeep
+data/branding_secret.php
+data/branding_auth_attempts.json
+

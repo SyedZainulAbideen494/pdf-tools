@@ -263,7 +263,7 @@ export const SignTool = ({ initialFile = null, onSelectTool }: { initialFile?: U
                                     title="Verify Certificates"
                                     subtitle="Audit the cryptographic identity seals on this document. We decode the X.509 certificates to show you who signed it, when, and their official credentials."
                                     icon={SearchCheck}
-                                    shareTitle={`${t("Cert Sign and Verify PDF Title")} | CraniumIT - PDF Tools`}
+                                    shareTitle={`${t("Cert Sign and Verify PDF Title")} | PDFZaf - PDF Tools`}
                                 />
 
                                 {verificationFile ? (

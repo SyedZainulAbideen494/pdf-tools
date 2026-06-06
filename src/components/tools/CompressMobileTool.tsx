@@ -134,7 +134,7 @@ export const CompressMobileTool = ({ initialFile = null, onSelectTool }: { initi
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={t("Compress PDF Online - CraniumIT - PDF Tools Mobile")} />
+                        <ShareButtons title={t("Compress PDF Online - PDFZaf - PDF Tools Mobile")} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

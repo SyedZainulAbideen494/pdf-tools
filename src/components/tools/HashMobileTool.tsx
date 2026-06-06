@@ -62,7 +62,7 @@ export const HashMobileTool = ({ initialFile = null, onSelectTool }: { initialFi
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={`${t("Generate PDF Hash Mobile Title")} | CraniumIT - PDF Tools`} />
+                        <ShareButtons title={`${t("Generate PDF Hash Mobile Title")} | PDFZaf - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

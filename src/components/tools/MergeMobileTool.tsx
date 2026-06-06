@@ -187,7 +187,7 @@ export const MergeMobileTool = ({ initialFile = null, onSelectTool }: { initialF
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={t("Merge PDFs securely with CraniumIT - PDF Tools Mobile")} />
+                        <ShareButtons title={t("Merge PDFs securely with PDFZaf - PDF Tools Mobile")} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, StandardFonts } from '@cantoo/pdf-lib';
-import { applyFullModificationsToPdf, setPdfMetadata } from '../../services/pdfService';
+import { applyFullModificationsToPdf, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { ShareButtons } from '../ShareButtons';
 
 // Set worker
@@ -475,9 +475,9 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                 }))
             );
 
-            // Set producer metadata to CraniumIT - PDF Tools for saves from Viewer & Signer
+            // Set producer metadata to PDFZaf - PDF Tools for saves from Viewer & Signer
             const tempFile = new File([new Uint8Array(modifiedBytes)], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
 
             const blob = new Blob([new Uint8Array(bytesWithProducer)], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
@@ -710,7 +710,7 @@ export const ViewerMobileTool = ({ initialFile = null, onSelectTool }: { initial
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={`${t("Viewer & Signer Mobile Title")} | CraniumIT - PDF Tools`} />
+                        <ShareButtons title={`${t("Viewer & Signer Mobile Title")} | PDFZaf - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

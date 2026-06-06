@@ -332,5 +332,5 @@ You now have everything you need to add a professional text annotation tool to y
 
 **Created by**: Antigravity AI Assistant  
 **Date**: December 21, 2025  
-**Project**: CraniumIT - PDF Tools - Text Annotation Tool  
+**Project**: PDFZaf - PDF Tools - Text Annotation Tool  
 **License**: Same as parent project

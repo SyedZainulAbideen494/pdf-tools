@@ -2,7 +2,7 @@ import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import craniumLogo from '../assets/CraniumIT.png';
+import { useBranding } from '../contexts/BrandingContext';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -11,7 +11,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const { t } = useTranslation();
-  const currentYear = new Date().getFullYear();
+  const { logoUrl, branding, footerCopyrightText } = useBranding();
   const [isVisible, setIsVisible] = React.useState(() => {
     // Hidden by default on mobile, or check localStorage for preference
     const isMobile = window.innerWidth < 768;
@@ -79,14 +79,14 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
                 className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
               >
                 <img
-                  src={craniumLogo}
-                  alt="CraniumIT"
+                  src={logoUrl}
+                  alt={branding.shortName}
                   className={`h-10 sm:h-16 w-auto object-contain logo-swipe-transition ${isVisible ? 'visible' : ''}`}
                 />
               </div>
               <div className="hidden sm:block w-px h-4 bg-slate-200 dark:bg-slate-700" />
               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight text-center sm:text-left">
-                {t('footer.privacy_tagline')}
+                {branding.footerTagline || t('footer.privacy_tagline')}
               </p>
             </div>
 
@@ -165,7 +165,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
 
           <div className="mt-4 sm:mt-2 pt-4 sm:pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-0">
             <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider text-center sm:text-left">
-              {t('footer.copyright', { year: currentYear })}
+              {footerCopyrightText}
             </p>
             <div className="group relative flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest cursor-help">
               <Lock size={10} />

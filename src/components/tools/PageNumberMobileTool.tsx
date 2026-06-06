@@ -132,7 +132,7 @@ export const PageNumberMobileTool = ({ initialFile = null, onSelectTool }: { ini
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={`${t("Add PDF Page Numbers Mobile Title")} | CraniumIT - PDF Tools`} />
+                        <ShareButtons title={`${t("Add PDF Page Numbers Mobile Title")} | PDFZaf - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

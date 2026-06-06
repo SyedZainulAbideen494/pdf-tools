@@ -248,7 +248,7 @@ export const AutomatedFormFiller = () => {
                         title={t("Automated Form Filler")}
                         subtitle={t("AI-powered batch filling for PDFs with interactive form fields. Fill once, update all.")}
                         icon={Sparkles}
-                        shareTitle={t("AI Automated Form Filler - CraniumIT - PDF Tools")}
+                        shareTitle={t("AI Automated Form Filler - PDFZaf - PDF Tools")}
                     />
 
 

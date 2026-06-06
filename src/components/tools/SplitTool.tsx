@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { splitPdf, splitPdfToMultiple, setPdfMetadata } from '../../services/pdfService';
+import { splitPdf, splitPdfToMultiple, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import JSZip from 'jszip';
 import { useTranslation } from 'react-i18next';
 import { GoogleAd } from '../GoogleAd';
@@ -458,7 +458,7 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
       if (mergeAll) {
         const splitBytes = await splitPdf(file.file, rangeStr);
         const tempFile = new File([splitBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         setDownloadUrl(URL.createObjectURL(blob));
         setZipResult(false);
@@ -473,7 +473,7 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
 
         if (results.length === 1) {
           const tempFile = new File([results[0].data as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
           const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
           setDownloadUrl(URL.createObjectURL(blob));
           setZipResult(false);
@@ -481,7 +481,7 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
           const zip = new JSZip();
           for (const res of results) {
             const tempFile = new File([res.data as any], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
             zip.file(res.name, bytesWithProducer);
           }
           const zipBlob = await zip.generateAsync({ type: 'blob' });

@@ -8,12 +8,21 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   const isProd = mode === 'production';
   const base = isProd ? (env.VITE_BASE_PATH || './') : '/';
+  /** XAMPP subfolder where api/*.php lives (dev proxy target). */
+  const devPhpBase = (env.VITE_DEV_PHP_BASE || '/pdf-tools').replace(/\/$/, '');
 
   return {
     base,
     server: {
       port: 3000,
       host: '0.0.0.0',
+      proxy: {
+        '/api': {
+          target: env.VITE_DEV_PHP_ORIGIN || 'http://localhost',
+          changeOrigin: true,
+          rewrite: (path) => `${devPhpBase}${path}`,
+        },
+      },
     },
     plugins: [
       react(),
@@ -21,10 +30,10 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
-        includeAssets: ['cranium-favicon.ico', 'CraniumIT.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: ['favicon.ico', 'favicon.svg', 'PDFZAF.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
-          name: 'CraniumIT - PDF Tools',
-          short_name: 'CraniumIT',
+          name: 'PDFZaf - PDF Tools',
+          short_name: 'PDFZaf',
           description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
           theme_color: '#4f46e5',
           background_color: '#ffffff',

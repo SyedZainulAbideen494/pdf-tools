@@ -6,7 +6,7 @@ import {
     Minimize2, Wrench, Stamp, Hash, Info,
     ShieldCheck, Shield, ScanEye,
     Search, FileText, Image, Smartphone,
-    Sparkles, ShieldAlert,
+    Sparkles, ShieldAlert, Palette,
 } from 'lucide-react';
 
 interface HomeMobileToolProps {
@@ -119,10 +119,14 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
                 </div>
 
                 {/* Info Links */}
-                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700 flex justify-center gap-6">
+                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-center gap-4 sm:gap-6">
                     <button onClick={() => onSelectTool(ToolType.HELP)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">{t('Help')}</button>
                     <button onClick={() => onSelectTool(ToolType.ABOUT)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">{t('About')}</button>
                     <button onClick={() => onSelectTool(ToolType.GUIDES)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">{t('Guides')}</button>
+                    <button onClick={() => onSelectTool(ToolType.BRANDING)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-1">
+                        <Palette size={12} />
+                        Branding
+                    </button>
                 </div>
             </div>
         </div>

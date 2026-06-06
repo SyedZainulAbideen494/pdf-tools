@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview, setPdfMetadata } from '../../services/pdfService';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, EyeOff, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, Key, Shield } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
@@ -313,7 +313,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         setProcessedPdfBytes(pdfBytes); // Store for reapplying
         setSettingsChanged(false); // Reset settings changed flag
         const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -325,7 +325,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         for (const file of files) {
           const pdfBytes = await watermarkPdf(file.file, options);
           const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
           zip.file(`watermarked_${file.name}`, bytesWithProducer);
         }
 
@@ -443,7 +443,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
       setProcessedPdfBytes(pdfBytes);
       setSettingsChanged(false); // Reset settings changed flag
       const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
       const newBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
 
       if (downloadUrl) {
@@ -470,7 +470,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
             title={t("Watermark PDF")}
             subtitle={t("Protect your documents with professional stamps, seals, or banners. Fully customizable text and positioning.")}
             icon={Stamp}
-            shareTitle={`${t("Add PDF Watermark Title")} | CraniumIT - PDF Tools`}
+            shareTitle={`${t("Add PDF Watermark Title")} | PDFZaf - PDF Tools`}
             afterHeader={onSelectTool ? (
               <div className="flex justify-center mb-6 -mt-8">
                 <button

@@ -411,7 +411,7 @@ export const MetadataTool = ({ initialFile = null, onSelectTool }: { initialFile
             title={t("PDF Properties")}
             subtitle={t("View or edit hidden document properties including title, author, and creation metadata.")}
             icon={Info}
-            shareTitle={`${t("Edit & View PDF Metadata Title")} | CraniumIT - PDF Tools`}
+            shareTitle={`${t("Edit & View PDF Metadata Title")} | PDFZaf - PDF Tools`}
             afterHeader={onSelectTool ? (
               <div className="flex justify-center -mt-8 mb-4">
                 <button

@@ -286,7 +286,7 @@ export const HashTool = ({ initialFile = null, onSelectTool }: { initialFile?: U
                     ? t('hash_tool.generate_desc')
                     : t('hash_tool.verify_desc')}
                 icon={Shield}
-                shareTitle={`${t("Generate PDF Hash Title")} | CraniumIT - PDF Tools`}
+                shareTitle={`${t("Generate PDF Hash Title")} | PDFZaf - PDF Tools`}
                 afterHeader={onSelectTool ? (
                     <div className="flex justify-center mb-6 -mt-8">
                         <button

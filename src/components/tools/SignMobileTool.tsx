@@ -79,7 +79,7 @@ export const SignMobileTool = ({ initialFile = null, onSelectTool }: { initialFi
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={`${t("Cert Sign and Verify Mobile Title")} | CraniumIT - PDF Tools`} />
+                        <ShareButtons title={`${t("Cert Sign and Verify Mobile Title")} | PDFZaf - PDF Tools`} />
                     </div>
 
                     {/* Tab Switcher */}

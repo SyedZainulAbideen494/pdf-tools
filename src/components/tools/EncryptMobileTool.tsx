@@ -110,7 +110,7 @@ export const EncryptMobileTool = ({ initialFile = null, onSelectTool }: { initia
                     </div>
 
                     <div className="flex justify-center -mt-2">
-                        <ShareButtons title={`${t("Protect PDF Mobile Title")} | CraniumIT - PDF Tools`} />
+                        <ShareButtons title={`${t("Protect PDF Mobile Title")} | PDFZaf - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

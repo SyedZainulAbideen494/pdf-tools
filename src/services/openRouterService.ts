@@ -63,8 +63,8 @@ export const analyzeFieldsWithAI = async (
       headers: {
         "Authorization": `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://CraniumIT - PDF Tools.com",
-        "X-Title": "CraniumIT - PDF Tools",
+        "HTTP-Referer": "https://pdfzaf.com",
+        "X-Title": "PDFZaf - PDF Tools",
       },
       body: JSON.stringify({
         model: model,
@@ -189,8 +189,8 @@ If you cannot detect any fields, return an empty array: []
           headers: {
             "Authorization": `Bearer ${apiKey}`,
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://CraniumIT - PDF Tools.com",
-            "X-Title": "CraniumIT - PDF Tools - Vision Analysis",
+            "HTTP-Referer": "https://pdfzaf.com",
+            "X-Title": "PDFZaf - PDF Tools - Vision Analysis",
           },
           body: JSON.stringify({
             model: model,

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus, CompressionLevel, CompressionConfig, CompressionEstimate } from '../../types';
-import { compressPdf, estimateCompressionSize, formatFileSize, estimatePdfDpi, setPdfMetadata } from '../../services/pdfService';
+import { compressPdf, estimateCompressionSize, formatFileSize, estimatePdfDpi, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import JSZip from 'jszip';
 import { GoogleAd } from '../GoogleAd';
@@ -218,7 +218,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
       if (files.length === 1) {
         const compressedBytes = await compressPdf(files[0].file, config);
         const tempFile = new File([compressedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -228,7 +228,7 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
         for (let i = 0; i < files.length; i++) {
           const compressedBytes = await compressPdf(files[i].file, config);
           const tempFile = new File([compressedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
           zip.file(`compressed_${files[i].name}`, bytesWithProducer);
           setCompressionProgress(Math.round(((i + 1) / files.length) * 100));
         }

@@ -1,0 +1,16 @@
+{
+  "appName": "PDFZaf - PDF Tools",
+  "shortName": "PDFZaf",
+  "subtitle": "PDF Tools",
+  "footerTagline": "100% Client-Side Privacy",
+  "footerCopyright": "© {{year}} PDFZaf - PDF Tools • Built for Privacy",
+  "pdfProducer": "PDFZaf - PDF Tools",
+  "themeColor": "#4f46e5",
+  "assets": {
+    "logo": false,
+    "favicon": false,
+    "pwa192": false,
+    "pwa512": false
+  },
+  "updatedAt": "2026-06-06T00:00:00Z"
+}

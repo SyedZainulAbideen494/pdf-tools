@@ -20,6 +20,7 @@ import {
   imagesToSvg,
   svgToImages,
   setPdfMetadata,
+  getDefaultPdfProducer,
   PdfMetadata,
   setPdfExpiration,
   universalImageConvert,
@@ -524,9 +525,9 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
     return await setPdfMetadata(pdfFile, metadata);
   };
 
-  const withCraniumITPdfToolsProducer = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
+  const withPDFZafPdfToolsProducer = async (pdfBytes: Uint8Array): Promise<Uint8Array> => {
     const pdfFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-    return await setPdfMetadata(pdfFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+    return await setPdfMetadata(pdfFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
   };
 
   const handleConvert = async () => {
@@ -585,12 +586,12 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
         if (format === 'pdfa') {
           bytes = await convertToPdfA(file.file);
           setDownloadName(`${file.name.replace('.pdf', '')}_archive.pdf`);
-          // Do not call withCraniumITPdfToolsProducer for PDF/A — it would overwrite "CraniumIT - PDF Tools Archive Engine" and break PDF/A detection
+          // Do not call withPDFZafPdfToolsProducer for PDF/A — it would overwrite "PDFZaf - PDF Tools Archive Engine" and break PDF/A detection
           bytes = await applyMetadataChanges(bytes);
         } else {
           bytes = await convertFromPdfA(file.file);
           setDownloadName(`${file.name.replace('.pdf', '')}_standard.pdf`);
-          bytes = await withCraniumITPdfToolsProducer(bytes);
+          bytes = await withPDFZafPdfToolsProducer(bytes);
           bytes = await applyMetadataChanges(bytes);
         }
         setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -614,7 +615,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           // Single file mode
           const file = files[0];
           let bytes = await flattenPdf(file.file);
-          bytes = await withCraniumITPdfToolsProducer(bytes);
+          bytes = await withPDFZafPdfToolsProducer(bytes);
           bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_flattened.pdf`);
           setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -623,7 +624,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           const zip = new JSZip();
           for (const file of files) {
             let bytes = await flattenPdf(file.file);
-            bytes = await withCraniumITPdfToolsProducer(bytes);
+            bytes = await withPDFZafPdfToolsProducer(bytes);
             bytes = await applyMetadataChanges(bytes);
             zip.file(`${file.name.replace('.pdf', '')}_flattened.pdf`, bytes);
           }
@@ -637,7 +638,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           // Single file mode
           const file = files[0];
           let bytes = await convertToGrayscale(file.file);
-          bytes = await withCraniumITPdfToolsProducer(bytes);
+          bytes = await withPDFZafPdfToolsProducer(bytes);
           bytes = await applyMetadataChanges(bytes);
           setDownloadName(`${file.name.replace('.pdf', '')}_grayscale.pdf`);
           setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -646,7 +647,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
           const zip = new JSZip();
           for (const file of files) {
             let bytes = await convertToGrayscale(file.file);
-            bytes = await withCraniumITPdfToolsProducer(bytes);
+            bytes = await withPDFZafPdfToolsProducer(bytes);
             bytes = await applyMetadataChanges(bytes);
             zip.file(`${file.name.replace('.pdf', '')}_grayscale.pdf`, bytes);
           }
@@ -681,7 +682,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
               abortControllerRef.current.signal
             );
             setProcessingProgress(null); // Clear progress when done
-            let pdfBytes = await withCraniumITPdfToolsProducer(result.pdfBytes);
+            let pdfBytes = await withPDFZafPdfToolsProducer(result.pdfBytes);
             pdfBytes = await applyMetadataChanges(pdfBytes);
 
             // Recalculate hash because metadata changes modified the file
@@ -718,7 +719,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                 abortControllerRef.current.signal
               );
               setProcessingProgress(null); // Clear progress after each file
-              let pdfBytes = await withCraniumITPdfToolsProducer(result.pdfBytes);
+              let pdfBytes = await withPDFZafPdfToolsProducer(result.pdfBytes);
               pdfBytes = await applyMetadataChanges(pdfBytes);
 
               // Recalculate hash because metadata changes modified the file
@@ -769,7 +770,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
             { ignoreHashCheck }
           );
           setProcessingProgress(null);
-          bytes = await withCraniumITPdfToolsProducer(bytes);
+          bytes = await withPDFZafPdfToolsProducer(bytes);
           const baseName = file.name.replace('_scrambled.pdf', '').replace('.pdf', '');
           setDownloadName(`${baseName}_unscrambled.pdf`);
           setDownloadUrl(URL.createObjectURL(new Blob([bytes as any], { type: 'application/pdf' })));
@@ -891,7 +892,7 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
         let pdfBytes = await base64ToPdf(base64Input.trim());
         console.log('PDF bytes generated:', pdfBytes.length);
 
-        pdfBytes = await withCraniumITPdfToolsProducer(pdfBytes);
+        pdfBytes = await withPDFZafPdfToolsProducer(pdfBytes);
 
         const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
         console.log('Blob created:', blob.size);
@@ -1097,10 +1098,10 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                                               activeTab === 'expire-pdf' ? Clock :
                                                 FileText}
                 shareTitle={activeTab === 'image-converter'
-                  ? `${t("Universal Image Converter")} | CraniumIT - PDF Tools`
+                  ? `${t("Universal Image Converter")} | PDFZaf - PDF Tools`
                   : activeTab === 'flatten-pdf'
-                    ? `${t("Flatten PDF Title")} | CraniumIT - PDF Tools`
-                    : `${t("Convert to/from PDF Title")} | CraniumIT - PDF Tools`}
+                    ? `${t("Flatten PDF Title")} | PDFZaf - PDF Tools`
+                    : `${t("Convert to/from PDF Title")} | PDFZaf - PDF Tools`}
               />
 
               <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-12">

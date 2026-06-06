@@ -20,7 +20,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { createWorker } from 'tesseract.js';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { modifyPdfPages, setPdfMetadata } from '../../services/pdfService';
+import { modifyPdfPages, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import {
   Loader2,
   Download,
@@ -1556,7 +1556,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       const resultBytes = await generatePdfBytes(pages);
       if (resultBytes) {
         const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -1584,7 +1584,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       const resultBytes = await generatePdfBytes(pages);
       if (resultBytes) {
         const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         window.open(url, '_blank');
@@ -1608,7 +1608,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
       const resultBytes = await generatePdfBytes(selectedPages);
       if (resultBytes) {
         const tempFile = new File([resultBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2177,7 +2177,7 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             title={t("Rotate PDF")}
             subtitle={t("rotate_tool.subtitle")}
             icon={RefreshCw}
-            shareTitle={`${t("Rotate PDF Pages Title")} | CraniumIT - PDF Tools`}
+            shareTitle={`${t("Rotate PDF Pages Title")} | PDFZaf - PDF Tools`}
           />
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">

@@ -8,6 +8,7 @@ import { ToolInitialHeader } from '../ToolInitialHeader';
 import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, PDFName, PDFRef, PDFDict } from 'pdf-lib';
+import { getDefaultPdfProducer } from '../../services/pdfService';
 
 // Configure PDF.js worker - use local worker from node_modules
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -363,7 +364,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
 
                 // Check for steganography tool signature
                 if (info.Producer && typeof info.Producer === 'string') {
-                    if (info.Producer.includes('CraniumIT - PDF Tools Steganography Tool') ||
+                    if (info.Producer.includes(`${getDefaultPdfProducer()} Steganography Tool`) ||
                         info.Producer.includes('Steganography') ||
                         info.Producer.includes('Stego') ||
                         info.Producer.includes('[ZW:') ||
@@ -771,7 +772,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
                 console.log('[ZW Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `CraniumIT - PDF Tools [ZW:${base64Encoded}]`;
+                const producerValue = `${getDefaultPdfProducer()} [ZW:${base64Encoded}]`;
                 console.log('[ZW Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             } else if (stegoMethod === 'whitespace') {
@@ -786,7 +787,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
                 console.log('[WS Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `CraniumIT - PDF Tools [WS:${base64Encoded}]`;
+                const producerValue = `${getDefaultPdfProducer()} [WS:${base64Encoded}]`;
                 console.log('[WS Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             }
@@ -1190,7 +1191,7 @@ export const SteganographyTool = ({ initialFile = null, onSelectTool }: { initia
                         : (t('steg_tool.extract_subtitle') || 'Retrieve hidden data from steganography PDFs')
                 }
                 icon={mode === 'detect' ? Eye : mode === 'create' ? Lock : Download}
-                shareTitle={`${t("Detect Steganography in PDF Title")} | CraniumIT - PDF Tools`}
+                shareTitle={`${t("Detect Steganography in PDF Title")} | PDFZaf - PDF Tools`}
                 afterHeader={onSelectTool ? (
                     <div className="flex justify-center mb-6 -mt-8">
                         <button

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata } from '../../services/pdfService';
+import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
 import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { GoogleAd } from '../GoogleAd';
@@ -221,7 +221,7 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             if (files.length === 1) {
                 const repairedBytes = await repairPdf(files[0].file);
                 const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
                 const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 setDownloadUrl(url);
@@ -234,7 +234,7 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                     try {
                         const repairedBytes = await repairPdf(fileItem.file);
                         const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'CraniumIT - PDF Tools', creator: 'CraniumIT - PDF Tools' });
+                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
                         zip.file(`repaired_${fileItem.name}`, bytesWithProducer);
                     } catch (e) {
                         console.error(`Failed to repair ${fileItem.name}`, e);

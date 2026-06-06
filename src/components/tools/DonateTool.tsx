@@ -59,7 +59,7 @@ export const DonateTool: React.FC = () => {
                 </p>
 
                 <div className="flex justify-center -mt-2 mt-6">
-                    <ShareButtons title={`${t("Support Us")} | CraniumIT - PDF Tools`} />
+                    <ShareButtons title={`${t("Support Us")} | PDFZaf - PDF Tools`} />
                 </div>
             </div>
 

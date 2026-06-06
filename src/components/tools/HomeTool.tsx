@@ -11,8 +11,8 @@ import {
     Shuffle, Unlock, Archive, AlignLeft, Code, Clock
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import craniumLogo from '../../assets/CraniumIT.png';
 import { ShareButtons } from '../ShareButtons';
+import { useBranding } from '../../contexts/BrandingContext';
 
 const CONVERT_TAB_KEY = 'pdf-zaf-convert-tab';
 
@@ -47,6 +47,7 @@ function getStoredHomeView(): HomeViewMode {
 
 export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
     const [searchQuery, setSearchQuery] = useState('');
     const [showRouterDialog, setShowRouterDialog] = useState(false);
     const [homeView, setHomeView] = useState<HomeViewMode>(getStoredHomeView);
@@ -138,12 +139,13 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
         },
         {
             title: t('Information'),
-            description: t('Learn more about CraniumIT - PDF Tools and get support'),
+            description: t('Learn more about PDFZaf - PDF Tools and get support'),
             color: 'slate',
             items: [
                 { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs and user guides for all tools'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
                 { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('Our mission and security principles'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
                 { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Best practices for secure PDF handling'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+                { id: ToolType.BRANDING, label: 'Branding', icon: Palette, desc: 'Customize logo, footer, favicon, and app name (admin key required)', color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
             ]
         }
     ], [t]);
@@ -205,10 +207,10 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
 
                 <div className="max-w-6xl mx-auto flex flex-col items-center text-center">
                     <div className="w-36 h-16 sm:w-48 sm:h-20 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center p-2 mb-2 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
-                        <img src={craniumLogo} alt="CraniumIT" className="w-full h-full object-contain" />
+                        <img src={logoUrl} alt={branding.shortName} className="w-full h-full object-contain" />
                     </div>
                     <p className="text-xs sm:text-sm font-semibold tracking-wide text-slate-700 dark:text-slate-200 mb-2">
-                        PDF Tools
+                        {branding.subtitle}
                     </p>
 
                     <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight leading-tight">
@@ -231,7 +233,7 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                     </p>
 
                     <div className="flex justify-center -mt-2 mb-4 w-full">
-                        <ShareButtons title={`${t("Tool Launcher")} | CraniumIT - PDF Tools`} />
+                        <ShareButtons title={`${t("Tool Launcher")} | ${branding.appName}`} />
                     </div>
 
                     {/* Search Bar */}

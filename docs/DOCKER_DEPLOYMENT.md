@@ -1,6 +1,6 @@
-# 🐳 Docker Deployment for CraniumIT - PDF Tools
+# 🐳 Docker Deployment for PDFZaf - PDF Tools
 
-This project includes a complete Docker deployment setup that allows you to deploy the CraniumIT - PDF Tools application on any Docker-enabled machine with minimal effort.
+This project includes a complete Docker deployment setup that allows you to deploy the PDFZaf - PDF Tools application on any Docker-enabled machine with minimal effort.
 
 ## 📁 Docker Folder Structure
 
@@ -62,8 +62,8 @@ Access at: `http://localhost:8080`
 
 ```bash
 cd docker
-docker build -t craniumit-pdf-tools -f Dockerfile ..
-docker run -d --name craniumit-pdf-tools -p 8080:80 craniumit-pdf-tools
+docker build -t PDFZaf-pdf-tools -f Dockerfile ..
+docker run -d --name PDFZaf-pdf-tools -p 8080:80 PDFZaf-pdf-tools
 ```
 
 ## 🌐 Remote Deployment
@@ -124,15 +124,15 @@ GEMINI_API_KEY=your_api_key_here
 
 ```bash
 # View logs
-docker logs -f craniumit-pdf-tools
+docker logs -f PDFZaf-pdf-tools
 
 # Stop/Start/Restart
-docker stop craniumit-pdf-tools
-docker start craniumit-pdf-tools
-docker restart craniumit-pdf-tools
+docker stop PDFZaf-pdf-tools
+docker start PDFZaf-pdf-tools
+docker restart PDFZaf-pdf-tools
 
 # Remove container
-docker rm -f craniumit-pdf-tools
+docker rm -f PDFZaf-pdf-tools
 
 # Rebuild
 docker compose down
@@ -176,19 +176,19 @@ For production:
 **Port already in use:**
 ```bash
 # Change port
-docker run -p 3000:80 craniumit-pdf-tools
+docker run -p 3000:80 PDFZaf-pdf-tools
 ```
 
 **Container won't start:**
 ```bash
-docker logs craniumit-pdf-tools
+docker logs PDFZaf-pdf-tools
 docker compose up -d --build --force-recreate
 ```
 
 **Build fails:**
 ```bash
 docker builder prune
-docker build --no-cache -t craniumit-pdf-tools -f docker/Dockerfile .
+docker build --no-cache -t PDFZaf-pdf-tools -f docker/Dockerfile .
 ```
 
 ## 📦 What Gets Deployed
@@ -216,7 +216,7 @@ The Docker container includes:
 
 ## 📄 License
 
-Same as the main CraniumIT - PDF Tools application.
+Same as the main PDFZaf - PDF Tools application.
 
 ---
 
