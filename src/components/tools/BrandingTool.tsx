@@ -38,9 +38,11 @@ import {
   MENU_TOOL_GROUPS,
 } from '../../config/menuVisibility';
 import {
+  BRANDING_ASSET_KEYS,
   BRANDING_ASSET_LABELS,
   formatBrandingAssetTarget,
   processBrandingAssetFile,
+  processBrandingAssetsFromMasterFile,
   type BrandingAssetKey,
 } from '../../services/brandingAssetProcess';
 
@@ -162,6 +164,7 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
   const [newAdPlacements, setNewAdPlacements] = useState<AdPlacement[]>(['sidebar', 'footer']);
   const [autoConvertAssets, setAutoConvertAssets] = useState(getStoredAutoConvertAssets);
   const [assetUploadLoading, setAssetUploadLoading] = useState<BrandingAssetKey | null>(null);
+  const [masterUploadLoading, setMasterUploadLoading] = useState(false);
 
   useEffect(() => {
     setForm({
@@ -459,6 +462,38 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
     [autoConvertAssets, setBranding]
   );
 
+  const handleMasterUpload = useCallback(
+    async (file: File) => {
+      setError('');
+      setMessage('');
+      setMasterUploadLoading(true);
+      try {
+        const files = await processBrandingAssetsFromMasterFile(file);
+        for (const asset of BRANDING_ASSET_KEYS) {
+          setAssetUploadLoading(asset);
+          const updated = await uploadBrandingAsset(asset, files[asset]);
+          setBranding(updated);
+        }
+        setMessage(
+          'All assets generated from your image. You can still replace any asset individually below.'
+        );
+      } catch (err) {
+        const code = err instanceof Error ? err.message : 'upload_failed';
+        if (code === 'unauthorized') {
+          setError('Session expired. Click Lock menu and sign in again.');
+          setAuthenticated(false);
+          setStoredBrandingToken(null);
+        } else {
+          setError(code === 'upload_failed' ? 'Upload failed.' : code);
+        }
+      } finally {
+        setMasterUploadLoading(false);
+        setAssetUploadLoading(null);
+      }
+    },
+    [setBranding]
+  );
+
   if (!authenticated) {
     return (
       <div className="flex-1 flex items-center justify-center p-6 min-h-0 overflow-y-auto">
@@ -548,7 +583,7 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
             type="file"
             accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,.ico"
             className="hidden"
-            disabled={isLoading || assetUploadLoading !== null}
+            disabled={isLoading || masterUploadLoading || assetUploadLoading !== null}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) {
@@ -714,6 +749,39 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
               <h2 className="text-sm font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
                 <Image size={14} /> Assets
               </h2>
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Upload one image for all assets
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    Generates logo, favicon, and PWA icons automatically. Replace any asset individually below if needed.
+                  </p>
+                </div>
+                <label
+                  className={`inline-flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 ${
+                    masterUploadLoading || assetUploadLoading !== null
+                      ? 'opacity-50 cursor-wait'
+                      : 'cursor-pointer hover:underline'
+                  }`}
+                >
+                  <Upload size={14} />
+                  {masterUploadLoading ? 'Generating all assets…' : 'Upload master image'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,.ico"
+                    className="hidden"
+                    disabled={masterUploadLoading || assetUploadLoading !== null}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        void handleMasterUpload(file);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-4 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input

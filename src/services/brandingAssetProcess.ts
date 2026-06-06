@@ -62,6 +62,8 @@ export const BRANDING_ASSET_SPEC: Record<BrandingAssetKey, BrandingAssetSpec> = 
   },
 };
 
+export const BRANDING_ASSET_KEYS: BrandingAssetKey[] = ['logo', 'favicon', 'pwa192', 'pwa512'];
+
 export const BRANDING_ASSET_LABELS: Record<BrandingAssetKey, string> = {
   logo: 'Logo',
   favicon: 'Favicon',
@@ -205,28 +207,57 @@ async function renderAssetBlob(
   return canvasToBlob(canvas, spec.format);
 }
 
-export async function processBrandingAssetFile(asset: BrandingAssetKey, file: File): Promise<File> {
+interface LoadedImage {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+}
+
+async function convertLoadedImageToAssetFile(
+  loaded: LoadedImage,
+  asset: BrandingAssetKey
+): Promise<File> {
   const spec = BRANDING_ASSET_SPEC[asset];
+  if (loaded.width < 1 || loaded.height < 1) {
+    throw new Error('Could not read image file.');
+  }
+
+  let blob = await renderAssetBlob(loaded.source, loaded.width, loaded.height, spec, 1);
+
+  if (blob.size > spec.maxBytes) {
+    blob = await renderAssetBlob(loaded.source, loaded.width, loaded.height, spec, 0.85);
+  }
+
+  if (blob.size > spec.maxBytes) {
+    throw new Error(
+      `Converted file is still too large (${formatBannerFileSize(blob.size)}). Maximum is ${formatBannerFileSize(spec.maxBytes)}. Try a simpler image.`
+    );
+  }
+
+  return new File([blob], spec.filename, { type: spec.format });
+}
+
+export async function processBrandingAssetFile(asset: BrandingAssetKey, file: File): Promise<File> {
   const loaded = await loadImageFromFile(file);
 
   try {
-    if (loaded.width < 1 || loaded.height < 1) {
-      throw new Error('Could not read image file.');
+    return await convertLoadedImageToAssetFile(loaded, asset);
+  } finally {
+    loaded.cleanup();
+  }
+}
+
+export async function processBrandingAssetsFromMasterFile(
+  file: File
+): Promise<Record<BrandingAssetKey, File>> {
+  const loaded = await loadImageFromFile(file);
+
+  try {
+    const result = {} as Record<BrandingAssetKey, File>;
+    for (const asset of BRANDING_ASSET_KEYS) {
+      result[asset] = await convertLoadedImageToAssetFile(loaded, asset);
     }
-
-    let blob = await renderAssetBlob(loaded.source, loaded.width, loaded.height, spec, 1);
-
-    if (blob.size > spec.maxBytes) {
-      blob = await renderAssetBlob(loaded.source, loaded.width, loaded.height, spec, 0.85);
-    }
-
-    if (blob.size > spec.maxBytes) {
-      throw new Error(
-        `Converted file is still too large (${formatBannerFileSize(blob.size)}). Maximum is ${formatBannerFileSize(spec.maxBytes)}. Try a simpler image.`
-      );
-    }
-
-    return new File([blob], spec.filename, { type: spec.format });
+    return result;
   } finally {
     loaded.cleanup();
   }
