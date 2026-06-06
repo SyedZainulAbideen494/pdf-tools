@@ -1,147 +1,303 @@
-# 🐊 PDFZaf - PDF Tools - Complete PDF Toolkit
+<div align="center">
 
-**Your privacy-first, all-in-one PDF solution** - Process PDFs entirely in your browser with zero server uploads. Fast, secure, and feature-rich.
+<img src="public/PDFZAF.png" alt="PDFZaf Logo" width="120" />
 
-[![Version](https://img.shields.io/badge/version-1.6.0-6366f1.svg?style=for-the-badge)](https://github.com/zafrullakhan001/pdf-tools)
-[![License](https://img.shields.io/badge/license-MIT-10b981.svg?style=for-the-badge)](LICENSE)
-[![Docker](https://img.shields.io/badge/docker-ready-2496ed.svg?style=for-the-badge)](docs/DOCKER_DEPLOYMENT.md)
-[![PWA](https://img.shields.io/badge/PWA-enabled-9333ea.svg?style=for-the-badge)](https://web.dev/progressive-web-apps/)
-[![React 19](https://img.shields.io/badge/React-19-61dafb.svg?style=for-the-badge)](https://react.dev/)
+# PDFZaf — PDF Tools
 
----
+### The privacy-first, all-in-one PDF toolkit that runs entirely in your browser
 
-## ✨ Why PDFZaf - PDF Tools?
+**Merge · Split · Compress · Convert · Sign · OCR · Repair · Encrypt — 40+ tools, zero uploads, 100% free.**
 
-*   🔒 **100% Privacy** - All processing happens in your browser. Your files never leave your device.
-*   🚀 **Lightning Fast** - No uploads, no waiting. Instant processing with modern web technologies.
-*   🎨 **Premium UI** - Sleek, responsive design with dark mode, glassmorphism, and smooth animations.
-*   🤖 **AI-Powered** - Intelligent form filling and document analysis using Google Gemini.
-*   📱 **Offline Ready** - Progressive Web App support allows use without an internet connection.
-*   🌍 **Global Support** - Full internationalization for English, Arabic, and Hindi.
-*   🆓 **Open Source** - Completely free, no subscriptions, no limits.
+[![Version](https://img.shields.io/badge/version-1.6.1-6366f1?style=for-the-badge)](https://github.com/zafrullakhan001/pdf-tools)
+[![License](https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge)](LICENSE)
+[![Privacy](https://img.shields.io/badge/files%20stay%20local-🔒%20private-f59e0b?style=for-the-badge)](#-privacy-by-design)
+[![Docker](https://img.shields.io/badge/docker-ready-2496ed?style=for-the-badge)](docs/DOCKER_DEPLOYMENT.md)
+[![PWA](https://img.shields.io/badge/PWA-offline%20ready-9333ea?style=for-the-badge)](docs/pwa/PWA-INSTALLATION-GUIDE.md)
+[![React 19](https://img.shields.io/badge/React-19-61dafb?style=for-the-badge)](https://react.dev/)
 
----
+[Live Demo](#-quick-start) · [Features](#-complete-toolkit) · [Branding](#-white-label-branding) · [Deploy](#-deployment) · [Contribute](#-contributing)
 
-## 🛠️ Feature-Rich Toolkit
-
-### 📄 Advanced Document Management
-*   **📖 Pro Viewer** - Advanced PDF reader with book-mode, full-screen, and smooth pan controls.
-*   **✍️ Annotate & Edit** - Add text, highlights, stamps, and shapes directly to your PDFs.
-*   **🔀 Visual Reorganize** - Drag-and-drop page reordering with real-time preview and bulk actions.
-*   **✂️ Precision Split** - Extract specific ranges or split by page with ease.
-*   **🔃 Batch Rotate** - Rotate pages individually or in bulk with instant visual feedback.
-
-### 🔍 Intelligence & Forensics
-*   **🧠 Advanced OCR** - Extract text from scans with user-tunable contrast, sharpness, and quality filters.
-*   **🕵️ Steganography** - Detect and extract hidden data (EOF Injection, Zero-Width, SNOW) with ethical guidelines.
-*   **🛠️ Smart Repair** - Recover data from corrupted PDFs by fixing headers and cross-reference tables.
-*   **🤖 AI Form Filler** - Automatically map and fill form fields across multiple documents using AI.
-
-### 🔐 Security & Trust
-*   **✒️ Digital Signatures** - Sign documents using handwritten signatures or digital certificates (P12).
-*   **🔒 High-Grade Encryption** - Secure your files with AES-256 password protection.
-*   **🔓 Password Removal** - Decrypt PDFs and remove restrictions while maintaining quality.
-*   **#️⃣ Integrity Check** - Generate SHA-256 hashes to verify document authenticity.
-
-### 🎨 Personalization
-*   **🔢 Dynamic Numbering** - Add customizable page numbers with batch processing support.
-*   **💧 Pro Watermarks** - Overlay text or image watermarks with precise opacity and position control.
-*   **📝 Metadata Master** - Edit document properties with an integrated SEO checklist.
-*   **🔄 Universal Converter** - Convert between PDF and various formats (Images, Word, etc.).
+</div>
 
 ---
 
-## 🚀 Deployment Options
+## Why PDFZaf?
 
-### 🐳 Option 1: Docker (Recommended for Production)
+Most online PDF tools upload your documents to remote servers. **PDFZaf is different.** Every operation — merge, encrypt, OCR, digital signatures, even AI form filling — runs **client-side in your browser**. Your files never leave your device unless you choose to share them.
 
-The fastest and most isolated way to deploy PDFZaf - PDF Tools. Optimized for performance and security.
+| | Cloud PDF tools | **PDFZaf** |
+|---|---|---|
+| File uploads | Required | **Never** |
+| Account / subscription | Often required | **Free, no account** |
+| Offline use | Rare | **PWA — works offline** |
+| Open source | Usually closed | **MIT licensed** |
+| Self-host & white-label | No | **Yes — full branding API** |
+| Tool count | Limited per site | **40+ tools in one app** |
+
+---
+
+## Highlights
+
+| | Feature | What you get |
+|---|---|---|
+| 🔒 | **Privacy by design** | 100% client-side processing — no server uploads, no tracking of file contents |
+| ⚡ | **Instant results** | No queue, no bandwidth wait — process locally at full device speed |
+| 🎨 | **Premium UI** | Dark mode, glassmorphism, responsive desktop & mobile layouts |
+| 🤖 | **AI-powered** | Automated form filling & document analysis via Google Gemini |
+| 📱 | **Offline PWA** | Install on desktop or mobile; core tools work without internet |
+| 🌍 | **11 languages** | English, Arabic, Hindi, Spanish, French, German, Portuguese, Japanese, Chinese, Russian, Sanskrit |
+| 🏷️ | **White-label ready** | Customize logo, favicon, colors, footer, and PDF producer metadata |
+| 🆓 | **Open source** | MIT license — free forever, no limits, no paywalls |
+
+---
+
+## Complete Toolkit
+
+### View & Edit
+| Tool | Description |
+|---|---|
+| **PDF Viewer & Signer** | Advanced reader with book mode, fullscreen, zoom, pan, and print |
+| **Annotate & Edit** | Draw, highlight, add text, stamps, and shapes directly on pages |
+| **Cert Sign & Verify** | Handwritten signatures, P12 digital certificates, and authenticity verification |
+
+### Organize
+| Tool | Description |
+|---|---|
+| **Merge PDF** | Combine multiple PDFs into one document |
+| **Split PDF** | Extract page ranges or split into individual files |
+| **Reorganize PDF** | Drag-and-drop page reordering with live preview |
+| **Rotate PDF** | Rotate individual pages or entire documents |
+
+### Enhance
+| Tool | Description |
+|---|---|
+| **Compress PDF** | Reduce file size while preserving quality |
+| **Repair PDF** | Recover data from corrupted files (header & xref repair) |
+| **Watermark** | Text or image overlays with opacity and position control |
+| **Page Numbers** | Custom numbering with batch support |
+| **Metadata & Info** | Edit title, author, keywords, and document properties |
+
+### Convert & Transform
+| Tool | Description |
+|---|---|
+| **Image to PDF** | Combine JPG, PNG, WebP into a single PDF |
+| **PDF to Image** | Export pages as PNG, JPG, or WebP |
+| **Image Converter** | Resize and convert between image formats |
+| **Image ↔ SVG** | Raster-to-SVG and SVG-to-raster conversion |
+| **PDF to Word / Office** | Export to editable Office formats |
+| **Extract Text** | Pull plain text from any PDF |
+| **PDF ↔ Base64** | Encode or decode PDFs as Base64 strings |
+| **Mirror PDF** | Flip pages horizontally |
+| **Compare PDF** | Visual diff between two documents |
+| **Flatten PDF** | Burn annotations and form fields into the page |
+| **Grayscale** | Convert color PDFs to grayscale |
+| **Scramble / Unscramble** | Obfuscate or restore pages with a key |
+| **PDF/A Archive** | Convert to long-term archival PDF/A format |
+| **Expire PDF** | Set a document expiration date |
+| **OCR PDF** | Scans → editable text, Word, or HTML (Tesseract.js) |
+| **AI Form Filler** | Bulk auto-fill forms across documents (Gemini) |
+
+### Security & Forensics
+| Tool | Description |
+|---|---|
+| **Protect & Unlock** | AES-256 password encryption and restriction removal |
+| **Generate Hash** | SHA-256 integrity verification |
+| **Steganography Detection** | Find hidden data — EOF injection, zero-width chars, SNOW |
+| **Privacy Guides** | Best practices for secure PDF handling |
+
+---
+
+## Privacy by Design
+
+```mermaid
+flowchart LR
+    A[Your PDF] --> B[Browser]
+    B --> C[PDF-lib / PDF.js / Tesseract]
+    C --> D[Processed PDF]
+    D --> E[Download locally]
+    B -.->|Never sent| X[Remote servers]
+```
+
+- **No file uploads** — processing uses Web Workers and in-memory buffers
+- **No accounts** — start using tools immediately
+- **Optional AI** — Gemini calls only when you use AI features; configure your own API key
+- **Self-hostable** — run on your own Apache, Docker, or static host for full control
+- **Transparent** — open source; audit the code yourself
+
+---
+
+## White-Label Branding
+
+PDFZaf includes a built-in **branding admin panel** for organizations that want to deploy their own branded PDF portal.
+
+Customize without touching source code:
+
+- App name, short name, and subtitle
+- Logo, favicon, and PWA icons (192×192, 512×512)
+- Theme color and footer tagline / copyright
+- PDF producer metadata stamped on exported files
+
+### Setup
+
+1. Set `BRANDING_ADMIN_KEY` in your `.env` file (or create `data/branding_secret.php`)
+2. Build and deploy with PHP enabled (XAMPP / Apache)
+3. Open `https://your-domain/#branding` and enter your admin key
+4. Upload assets and save — changes apply instantly across the app and PWA manifest
+
+```env
+BRANDING_ADMIN_KEY=your-secure-secret-here
+```
+
+> Branding requires the PHP API (`api/branding.php`). Static-only hosts can still use default PDFZaf branding.
+
+---
+
+## Quick Start
+
+### Local development
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/zafrullakhan001/pdf-tools.git
 cd pdf-tools
-
-# 2. Automated deployment (Choose your OS)
-# Windows:
-cd docker && .\deploy.bat
-# Linux/Mac:
-cd docker && chmod +x deploy.sh && ./deploy.sh
-
-# OR use Docker Compose directly
-docker compose up -d --build
-```
-*   **Access at:** `http://localhost:8080`
-*   **Detailed Guide:** [Docker Deployment Guide](docs/DOCKER_DEPLOYMENT.md)
-
-### 🐘 Option 2: XAMPP / Apache
-
-Ideal for local Windows environments or shared hosting that supports Apache.
-
-```bash
-# 1. Build the project
-npm run build
-
-# 2. Configure Apache
-# Ensure .htaccess is in your root folder and mod_rewrite is enabled.
-# Access your app at http://localhost/pdf-tools/
-```
-*   **Detailed Guide:** [Apache Setup Guide](docs/APACHE-SETUP.md)
-
-### ☁️ Option 3: Static Hosting (Vercel, Netlify, GitHub Pages)
-
-PDFZaf - PDF Tools is a purely client-side SPA and can be hosted on any static provider.
-
-1.  **Vercel/Netlify**: Just point to the repository and set the build command to `npm run build` and output directory to `dist/`.
-2.  **GitHub Pages**: Use the `gh-pages` branch or a GitHub Action to deploy the `dist/` folder.
-
-### 💻 Option 4: Local Development
-
-For developers who want to contribute or customize the app.
-
-```bash
-# Install dependencies
 npm install
-
-# Start development server
 npm run dev
 ```
-*   **Note:** For AI features, create a `.env.local` file with `GEMINI_API_KEY=your_key`.
+
+Open `http://localhost:3000` (or the URL Vite prints).
+
+### Environment variables
+
+Create `.env` or `.env.local` in the project root:
+
+```env
+# AI features (optional — form filler, smart analysis)
+GEMINI_API_KEY=your_gemini_api_key
+
+# Deployment base path ('/' for root, '/pdf-tools/' for subdirectory)
+VITE_BASE_PATH=/pdf-tools/
+
+# White-label branding (PHP deployments)
+BRANDING_ADMIN_KEY=your-secure-secret
+
+# Google AdSense (optional)
+VITE_GOOGLE_ADSENSE_CLIENT=
+VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR=
+VITE_GOOGLE_ADSENSE_SLOT_FOOTER=
+```
+
+### Production build
+
+```bash
+npm run build
+# Output: dist/ — copy to your web server
+```
 
 ---
 
-## 🏗️ Technology Stack
+## Deployment
 
-| Category | Technologies |
-| :--- | :--- |
-| **Core** | React 19, TypeScript, Vite 6 |
-| **PDF Logic** | PDF-lib, PDF.js, Tesseract.js |
-| **Styling** | TailwindCSS, Lucide Icons |
-| **I18n** | i18next (EN, AR, HI) |
-| **AI** | Google Gemini API (via Open Router) |
-| **Infrastructure** | Docker, Nginx, Apache (.htaccess), PWA |
+| Method | Best for | Guide |
+|---|---|---|
+| **Docker** | Production, isolated hosting | [Docker Deployment](docs/DOCKER_DEPLOYMENT.md) |
+| **XAMPP / Apache** | Windows local dev, shared hosting | [Apache Setup](docs/APACHE-SETUP.md) |
+| **Static (Vercel, Netlify, GitHub Pages)** | CDN, no PHP needed | [Deployment Guide](docs/DEPLOYMENT.md) |
+| **Offline / PWA** | Desktop & mobile install | [PWA Installation](docs/pwa/PWA-INSTALLATION-GUIDE.md) |
+
+### Docker (recommended)
+
+```bash
+git clone https://github.com/zafrullakhan001/pdf-tools.git
+cd pdf-tools/docker
+# Windows:
+.\deploy.bat
+# Linux / macOS:
+chmod +x deploy.sh && ./deploy.sh
+```
+
+Access at `http://localhost:8080`
+
+### XAMPP
+
+```bash
+npm run build
+# Copy dist contents to htdocs/pdf-tools/
+# Enable mod_rewrite — access at http://localhost/pdf-tools/
+```
 
 ---
 
-## 📱 Progressive Web App
+## Technology Stack
 
-Install PDFZaf - PDF Tools on your desktop or mobile device for a native experience:
-1. Open the app in a modern browser.
-2. Click the **Install** icon in the address bar.
-3. Access all tools (except AI) even when offline!
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19, TypeScript, Vite 6, TailwindCSS |
+| **PDF engine** | PDF-lib, PDF.js, EmbedPDF, Tesseract.js |
+| **Security** | AES-256 encryption, node-forge (P12 certs), SHA-256 hashing |
+| **AI** | Google Gemini API |
+| **i18n** | i18next — 11 languages |
+| **PWA** | vite-plugin-pwa, service worker, offline caching |
+| **Backend (optional)** | PHP 8+ — branding API, analytics, PWA manifest |
+| **Infrastructure** | Docker, Nginx, Apache (.htaccess) |
 
 ---
 
-## 🤝 Contributing & Support
+## Progressive Web App
 
-We love contributions! Whether it's a bug report, feature request, or a pull request, your help is appreciated.
+Install PDFZaf like a native app:
 
-*   **Issues:** [Report a Bug](https://github.com/zafrullakhan001/pdf-tools/issues)
-*   **Discussions:** [Share Ideas](https://github.com/zafrullakhan001/pdf-tools/discussions)
-*   **License:** MIT
+1. Open the site in Chrome, Edge, or Safari
+2. Click **Install** in the address bar (or use the in-app banner)
+3. Use merge, split, compress, encrypt, and more — **even offline**
+
+See the full guide: [PWA Installation](docs/pwa/PWA-INSTALLATION-GUIDE.md)
+
+---
+
+## Project Structure
+
+```
+pdf-tools/
+├── src/                  # React app — tools, components, services
+│   ├── components/tools/ # Individual PDF tools (Merge, OCR, Sign, …)
+│   ├── locales/          # Translation files (en, ar, hi, es, …)
+│   └── services/         # PDF processing, branding, AI
+├── api/                  # PHP endpoints (branding, PWA manifest, analytics)
+├── public/               # Static assets, favicon, PWA icons
+├── docker/               # Docker deployment scripts
+├── docs/                 # Deployment, PWA, and implementation guides
+└── dist/                 # Production build output (after npm run build)
+```
+
+---
+
+## Contributing
+
+Contributions are welcome — bug reports, feature ideas, translations, and pull requests.
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-tool`)
+3. Commit your changes (`git commit -m 'Add amazing tool'`)
+4. Push to the branch (`git push origin feature/amazing-tool`)
+5. Open a Pull Request
+
+- **Issues:** [Report a bug](https://github.com/zafrullakhan001/pdf-tools/issues)
+- **Discussions:** [Share ideas](https://github.com/zafrullakhan001/pdf-tools/discussions)
+- **Translations:** Run `npm run sync-translations` after editing locale files
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). Free to use, modify, and self-host.
+
+---
 
 <div align="center">
-  <br />
-  <p><b>Made with ❤️ for the privacy-conscious community.</b></p>
-  <sub>Built by <a href="https://github.com/zafrullakhan001">Zafrulla Khan</a> and contributors.</sub>
+
+**Made with care for the privacy-conscious community.**
+
+Built by [Zafrulla Khan](https://github.com/zafrullakhan001) and contributors.
+
+If PDFZaf saves you time, consider ⭐ starring the repo — it helps others discover privacy-first PDF tools.
+
 </div>
