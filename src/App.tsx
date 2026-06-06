@@ -44,7 +44,7 @@ import { BrandingTool } from './components/tools/BrandingTool';
 import { Footer } from './components/Footer';
 
 import { EULADialog } from './components/EULADialog';
-import { GoogleAd } from './components/GoogleAd';
+import { AdSlot } from './components/AdSlot';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { ToolType } from './types';
@@ -217,7 +217,10 @@ export default function App() {
     };
 
     const title = `${toolTitles[activeTool] || t("All-in-One PDF Tools")} | ${branding.appName}`;
-    const description = toolDescriptions[activeTool] || t("Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.");
+    const defaultDescription =
+      branding.seo?.siteDescription?.trim() ||
+      t("Free, fast, and secure PDF tools. Merge, split, compress, convert, rotate, sign, annotate, hash and verify PDFs online.");
+    const description = toolDescriptions[activeTool] || defaultDescription;
 
     document.title = title;
 
@@ -234,8 +237,25 @@ export default function App() {
     updateMeta('twitter-title', title);
     updateMeta('twitter-description', description);
 
+    if (branding.seo?.ogSiteName) {
+      const ogSite = document.querySelector('meta[property="og:site_name"]');
+      if (ogSite) {
+        ogSite.setAttribute('content', branding.seo.ogSiteName);
+      }
+    }
+
+    if (branding.seo?.keywords) {
+      const keywordsMeta = document.querySelector('meta[name="keywords"]');
+      if (keywordsMeta) {
+        keywordsMeta.setAttribute('content', branding.seo.keywords);
+      }
+    }
+
     // Update canonical and URL tags (using current location)
-    const currentUrl = window.location.href;
+    const canonicalBase = branding.seo?.canonicalBase?.replace(/\/$/, '') ?? '';
+    const currentUrl = canonicalBase
+      ? `${canonicalBase}${window.location.pathname}${window.location.hash}`
+      : window.location.href;
     updateMeta('og-url', currentUrl);
     updateMeta('twitter-url', currentUrl);
     const canonical = document.getElementById('canonical-url');
@@ -246,14 +266,15 @@ export default function App() {
     if (jsonLdScript) {
       try {
         const jsonLd = JSON.parse(jsonLdScript.innerHTML);
-        jsonLd.url = window.location.origin + window.location.pathname;
-        jsonLd.description = description;
+        jsonLd.url = canonicalBase || window.location.origin + window.location.pathname;
+        jsonLd.name = branding.appName;
+        jsonLd.description = branding.seo?.siteDescription?.trim() || description;
         jsonLdScript.innerHTML = JSON.stringify(jsonLd, null, 2);
       } catch (e) {
         console.warn("Could not update JSON-LD automatically", e);
       }
     }
-  }, [activeTool, branding.appName, t]);
+  }, [activeTool, branding.appName, branding.seo, t]);
 
   // Block access to disabled tools (including direct URL/hash navigation)
   useEffect(() => {
@@ -419,15 +440,35 @@ export default function App() {
             </div>
           )}
 
-          <div className={`animate-fade-in flex-1 flex flex-col min-h-0 h-0 ${![ToolType.VIEW, ToolType.VIEW_MOBILE, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool) ? 'overflow-y-auto' : 'overflow-hidden'}`}>
-            {renderTool()}
-
-            {/* Ad Slot - Content Bottom */}
-            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-              <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8">
-                <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
+          <div className="animate-fade-in flex-1 flex min-h-0 h-0">
+            <aside className="hidden 2xl:flex w-40 shrink-0 justify-center pointer-events-none">
+              <div className="sticky top-24 w-full px-2 pointer-events-auto">
+                <AdSlot placement="leftRail" format="vertical" className="my-0" />
               </div>
-            )}
+            </aside>
+
+            <div
+              className={`flex-1 flex flex-col min-h-0 min-w-0 ${
+                ![ToolType.VIEW, ToolType.VIEW_MOBILE, ToolType.REORGANIZE, ToolType.SIGN, ToolType.ANNOTATE, ToolType.LAUNCHER].includes(activeTool)
+                  ? 'overflow-y-auto'
+                  : 'overflow-hidden'
+              }`}
+            >
+              {renderTool()}
+
+              {/* Ad Slot - Content Bottom */}
+              <AdSlot
+                placement="footer"
+                format="horizontal"
+                className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8"
+              />
+            </div>
+
+            <aside className="hidden 2xl:flex w-40 shrink-0 justify-center pointer-events-none">
+              <div className="sticky top-24 w-full px-2 pointer-events-auto">
+                <AdSlot placement="rightRail" format="vertical" className="my-0" />
+              </div>
+            </aside>
           </div>
         </main>
 

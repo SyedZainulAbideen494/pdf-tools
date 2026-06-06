@@ -5,7 +5,6 @@ import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { splitPdf, splitPdfToMultiple, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import JSZip from 'jszip';
 import { useTranslation } from 'react-i18next';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import { EncryptionWarningModal } from '../EncryptionWarningModal';
@@ -651,12 +650,6 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
             </div>
           </div>
         </div>
-
-        {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-          <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-          </div>
-        )}
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         <EncryptionWarningModal
           isOpen={showEncryptedModal}

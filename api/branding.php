@@ -8,9 +8,10 @@
  *   2. Visit https://localhost/pdf-tools/#branding and enter the key.
  *   3. Customize logo, favicon, footer text, app name, etc.
  *
- * GET  /api/branding.php              — public branding JSON
- * GET  /api/branding.php?asset=logo   — serve uploaded asset
- * POST /api/branding.php              — auth, save, reset, upload (Bearer token)
+ * GET  /api/branding.php                    — public branding JSON
+ * GET  /api/branding.php?asset=logo         — serve uploaded asset
+ * GET  /api/branding.php?custom_ad=id       — serve custom ad file
+ * POST /api/branding.php                    — auth, save, reset, upload (Bearer token)
  */
 declare(strict_types=1);
 
@@ -42,6 +43,7 @@ $rootDir = dirname(__DIR__);
 $dataDir = $rootDir . DIRECTORY_SEPARATOR . 'data';
 $brandingDir = $dataDir . DIRECTORY_SEPARATOR . 'branding';
 $assetsDir = $brandingDir . DIRECTORY_SEPARATOR . 'assets';
+$customAdsDir = $brandingDir . DIRECTORY_SEPARATOR . 'custom-ads';
 $dataFile = $dataDir . DIRECTORY_SEPARATOR . 'branding.json';
 $defaultFile = $dataDir . DIRECTORY_SEPARATOR . 'branding.default.json';
 $secretFile = $dataDir . DIRECTORY_SEPARATOR . 'branding_secret.php';
@@ -56,6 +58,29 @@ const ASSET_MAP = [
     'favicon' => ['file' => 'favicon.ico', 'maxBytes' => 262144, 'mimes' => ['image/x-icon', 'image/vnd.microsoft.icon', 'image/png', 'image/jpeg', 'image/webp']],
     'pwa192' => ['file' => 'pwa192.png', 'maxBytes' => 524288, 'mimes' => ['image/png', 'image/jpeg', 'image/webp']],
     'pwa512' => ['file' => 'pwa512.png', 'maxBytes' => 1048576, 'mimes' => ['image/png', 'image/jpeg', 'image/webp']],
+];
+
+const CUSTOM_AD_IMAGE_MAX_BYTES = 2097152;
+const CUSTOM_AD_PDF_MAX_BYTES = 5242880;
+
+const CUSTOM_AD_MIMES = [
+    'image/png' => 'png',
+    'image/jpeg' => 'jpg',
+    'image/webp' => 'webp',
+    'image/gif' => 'gif',
+    'image/svg+xml' => 'svg',
+    'application/pdf' => 'pdf',
+];
+
+const ALLOWED_AD_MODES = ['none', 'adsense', 'custom'];
+const ALLOWED_AD_PLACEMENTS = ['sidebar', 'footer', 'leftRail', 'rightRail'];
+const ALLOWED_CUSTOM_BANNER_ROTATIONS = ['random', 'roundRobin'];
+const ALLOWED_ROBOTS = [
+    'index, follow',
+    'noindex, follow',
+    'index, nofollow',
+    'noindex, nofollow',
+    'noindex, nofollow, noarchive',
 ];
 
 /**
@@ -120,15 +145,71 @@ function load_admin_key(string $secretFile, string $rootDir): ?string
     return null;
 }
 
-function ensure_dirs(string $dataDir, string $brandingDir, string $assetsDir): void
+function ensure_dirs(string $dataDir, string $brandingDir, string $assetsDir, string $customAdsDir): void
 {
-    foreach ([$dataDir, $brandingDir, $assetsDir] as $dir) {
+    foreach ([$dataDir, $brandingDir, $assetsDir, $customAdsDir] as $dir) {
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
                 throw new RuntimeException('storage_dir');
             }
         }
     }
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function default_seo_block(): array
+{
+    return [
+        'siteDescription' => '',
+        'keywords' => '',
+        'robots' => 'index, follow',
+        'canonicalBase' => '',
+        'googleSiteVerification' => '',
+        'ogSiteName' => '',
+    ];
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function default_ads_block(): array
+{
+    return [
+        'sidebarMode' => 'none',
+        'footerMode' => 'none',
+        'leftRailMode' => 'none',
+        'rightRailMode' => 'none',
+        'adsenseClient' => '',
+        'adsenseSlotSidebar' => '',
+        'adsenseSlotFooter' => '',
+        'adsenseSlotLeftRail' => '',
+        'adsenseSlotRightRail' => '',
+        'customBannerRotation' => 'random',
+    ];
+}
+
+/**
+ * Merge missing keys from defaults for backward compatibility.
+ *
+ * @param array<string, mixed> $data
+ * @param array<string, mixed> $defaults
+ * @return array<string, mixed>
+ */
+function merge_branding_defaults(array $data, array $defaults): array
+{
+    foreach ($defaults as $key => $value) {
+        if (!array_key_exists($key, $data)) {
+            $data[$key] = $value;
+        } elseif (is_array($value) && is_array($data[$key]) && !array_is_list($value)) {
+            $data[$key] = merge_branding_defaults($data[$key], $value);
+        }
+    }
+    if (!isset($data['customAds']) || !is_array($data['customAds'])) {
+        $data['customAds'] = [];
+    }
+    return $data;
 }
 
 function read_default(string $defaultFile): array
@@ -145,12 +226,20 @@ function read_default(string $defaultFile): array
             'assets' => ['logo' => false, 'favicon' => false, 'pwa192' => false, 'pwa512' => false],
             'enabledMenuTools' => [],
             'enabledConvertTabs' => [],
+            'seo' => default_seo_block(),
+            'ads' => default_ads_block(),
+            'customAds' => [],
             'updatedAt' => gmdate('c'),
         ];
     }
     $raw = @file_get_contents($defaultFile);
     $dec = is_string($raw) ? json_decode($raw, true) : null;
-    return is_array($dec) ? $dec : [];
+    $base = is_array($dec) ? $dec : [];
+    return merge_branding_defaults($base, [
+        'seo' => default_seo_block(),
+        'ads' => default_ads_block(),
+        'customAds' => [],
+    ]);
 }
 
 function read_branding(string $dataFile, string $defaultFile): array
@@ -168,11 +257,132 @@ function read_branding(string $dataFile, string $defaultFile): array
         return read_default($defaultFile);
     }
     $dec = json_decode($raw, true);
-    return is_array($dec) ? $dec : read_default($defaultFile);
+    if (!is_array($dec)) {
+        return read_default($defaultFile);
+    }
+    return merge_branding_defaults($dec, read_default($defaultFile));
+}
+
+/**
+ * Repair storage shape and auto-enable custom display modes when enabled banners exist.
+ *
+ * @param array<string, mixed> $branding
+ */
+function normalize_branding_storage(array &$branding): bool
+{
+    $changed = false;
+
+    if (isset($branding['assets']) && is_array($branding['assets']) && array_key_exists('customAds', $branding['assets'])) {
+        unset($branding['assets']['customAds']);
+        $changed = true;
+    }
+
+    if (isset($branding['seo']) && is_array($branding['seo']) && array_key_exists('customAds', $branding['seo'])) {
+        unset($branding['seo']['customAds']);
+        $changed = true;
+    }
+
+    if (!isset($branding['ads']) || !is_array($branding['ads'])) {
+        $branding['ads'] = default_ads_block();
+        $changed = true;
+    } elseif (array_key_exists('customAds', $branding['ads'])) {
+        unset($branding['ads']['customAds']);
+        $changed = true;
+    }
+
+    $customAds = $branding['customAds'] ?? [];
+    if (!is_array($customAds)) {
+        $branding['customAds'] = [];
+        return $changed;
+    }
+
+    $needSidebar = false;
+    $needFooter = false;
+    $needLeftRail = false;
+    $needRightRail = false;
+    foreach ($customAds as $ad) {
+        if (!is_array($ad)) {
+            continue;
+        }
+        $enabled = !isset($ad['enabled']) || !empty($ad['enabled']);
+        if (!$enabled || !is_custom_ad_schedule_active($ad)) {
+            continue;
+        }
+        $placements = sanitize_ad_placements($ad['placements'] ?? []);
+        if (in_array('sidebar', $placements, true)) {
+            $needSidebar = true;
+        }
+        if (in_array('footer', $placements, true)) {
+            $needFooter = true;
+        }
+        if (in_array('leftRail', $placements, true)) {
+            $needLeftRail = true;
+        }
+        if (in_array('rightRail', $placements, true)) {
+            $needRightRail = true;
+        }
+    }
+
+    if ($needSidebar && ($branding['ads']['sidebarMode'] ?? 'none') === 'none') {
+        $branding['ads']['sidebarMode'] = 'custom';
+        $changed = true;
+    }
+    if ($needFooter && ($branding['ads']['footerMode'] ?? 'none') === 'none') {
+        $branding['ads']['footerMode'] = 'custom';
+        $changed = true;
+    }
+    if ($needLeftRail && ($branding['ads']['leftRailMode'] ?? 'none') === 'none') {
+        $branding['ads']['leftRailMode'] = 'custom';
+        $changed = true;
+    }
+    if ($needRightRail && ($branding['ads']['rightRailMode'] ?? 'none') === 'none') {
+        $branding['ads']['rightRailMode'] = 'custom';
+        $changed = true;
+    }
+
+    return $changed;
+}
+
+/**
+ * Keep JSON asset flags aligned with files on disk (flags can drift after manual edits or partial writes).
+ *
+ * @param array<string, mixed> $branding
+ */
+function sync_branding_asset_flags(array &$branding, string $assetsDir): bool
+{
+    if (!isset($branding['assets']) || !is_array($branding['assets'])) {
+        $branding['assets'] = [];
+    }
+    $changed = false;
+    foreach (ASSET_MAP as $key => $cfg) {
+        $path = $assetsDir . DIRECTORY_SEPARATOR . $cfg['file'];
+        $exists = is_file($path) && filesize($path) > 0;
+        $current = !empty($branding['assets'][$key]);
+        if ($exists !== $current) {
+            $branding['assets'][$key] = $exists;
+            $changed = true;
+        }
+    }
+    return $changed;
+}
+
+function read_branding_normalized(string $dataFile, string $defaultFile, string $assetsDir): array
+{
+    $data = read_branding($dataFile, $defaultFile);
+    $changed = normalize_branding_storage($data);
+    if (sync_branding_asset_flags($data, $assetsDir)) {
+        $changed = true;
+    }
+    if ($changed) {
+        write_branding($dataFile, $data);
+        $data = read_branding($dataFile, $defaultFile);
+    }
+    return $data;
 }
 
 function write_branding(string $dataFile, array $data): bool
 {
+    normalize_branding_storage($data);
     $data['updatedAt'] = gmdate('c');
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     if ($json === false) {
@@ -200,11 +410,347 @@ function sanitize_hex_color(string $value): string
     return '#4f46e5';
 }
 
+function sanitize_url(string $value, int $maxLen = 500): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if (mb_strlen($value) > $maxLen) {
+        $value = mb_substr($value, 0, $maxLen);
+    }
+    if (!preg_match('/^https?:\/\//i', $value)) {
+        return '';
+    }
+    $filtered = filter_var($value, FILTER_VALIDATE_URL);
+    return is_string($filtered) ? $filtered : '';
+}
+
+function sanitize_ad_mode(string $value): string
+{
+    $value = strtolower(trim($value));
+    return in_array($value, ALLOWED_AD_MODES, true) ? $value : 'none';
+}
+
+function sanitize_custom_banner_rotation(string $value): string
+{
+    $value = trim($value);
+    if ($value === 'roundRobin') {
+        return 'roundRobin';
+    }
+    return 'random';
+}
+
+/**
+ * @param mixed $input
+ * @return list<string>
+ */
+function sanitize_ad_placements($input): array
+{
+    if (!is_array($input)) {
+        return ['sidebar', 'footer'];
+    }
+    $out = [];
+    foreach ($input as $p) {
+        $p = is_string($p) ? strtolower(trim($p)) : '';
+        if (in_array($p, ALLOWED_AD_PLACEMENTS, true) && !in_array($p, $out, true)) {
+            $out[] = $p;
+        }
+    }
+    return $out !== [] ? $out : ['sidebar', 'footer'];
+}
+
+function sanitize_robots(string $value): string
+{
+    $value = trim($value);
+    if (in_array($value, ALLOWED_ROBOTS, true)) {
+        return $value;
+    }
+    return 'index, follow';
+}
+
+function sanitize_adsense_client(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if (preg_match('/^ca-pub-[0-9]+$/', $value)) {
+        return $value;
+    }
+    return '';
+}
+
+function sanitize_adsense_slot(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if (preg_match('/^[0-9]{1,20}$/', $value)) {
+        return $value;
+    }
+    return '';
+}
+
+function sanitize_custom_ad_id(string $value): string
+{
+    $value = trim($value);
+    if (preg_match('/^[a-f0-9]{8,32}$/', $value)) {
+        return $value;
+    }
+    return '';
+}
+
+function sanitize_ad_date(?string $value): string
+{
+    if ($value === null) {
+        return '';
+    }
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+        return '';
+    }
+    $dt = DateTime::createFromFormat('Y-m-d', $value);
+    if ($dt === false || $dt->format('Y-m-d') !== $value) {
+        return '';
+    }
+    return $value;
+}
+
+function utc_date_string(?DateTimeInterface $when = null): string
+{
+    $dt = $when ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    return $dt->format('Y-m-d');
+}
+
+/**
+ * @param array<string, mixed> $ad
+ */
+function is_custom_ad_schedule_active(array $ad, ?string $todayUtc = null): bool
+{
+    $today = $todayUtc ?? utc_date_string();
+    $from = sanitize_ad_date(isset($ad['activeFrom']) ? (string) $ad['activeFrom'] : '');
+    $to = sanitize_ad_date(isset($ad['activeTo']) ? (string) $ad['activeTo'] : '');
+    if ($from !== '' && $today < $from) {
+        return false;
+    }
+    if ($to !== '' && $today > $to) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * @param array<string, mixed> $ad
+ * @return 'active'|'scheduled'|'expired'|'disabled'
+ */
+function custom_ad_schedule_status(array $ad, ?string $todayUtc = null): string
+{
+    $enabled = !isset($ad['enabled']) || !empty($ad['enabled']);
+    if (!$enabled) {
+        return 'disabled';
+    }
+    $today = $todayUtc ?? utc_date_string();
+    $from = sanitize_ad_date(isset($ad['activeFrom']) ? (string) $ad['activeFrom'] : '');
+    $to = sanitize_ad_date(isset($ad['activeTo']) ? (string) $ad['activeTo'] : '');
+    if ($from !== '' && $today < $from) {
+        return 'scheduled';
+    }
+    if ($to !== '' && $today > $to) {
+        return 'expired';
+    }
+    return 'active';
+}
+
+function is_custom_ad_date_range_valid(string $activeFrom, string $activeTo): bool
+{
+    if ($activeFrom === '' || $activeTo === '') {
+        return true;
+    }
+    return $activeFrom <= $activeTo;
+}
+
+/**
+ * @param array<string, mixed> $seoInput
+ * @param array<string, mixed> $existing
+ * @return array<string, mixed>
+ */
+function sanitize_seo_block(array $seoInput, array $existing): array
+{
+    $base = merge_branding_defaults($existing, default_seo_block());
+    return [
+        'siteDescription' => sanitize_text((string) ($seoInput['siteDescription'] ?? $base['siteDescription']), 300),
+        'keywords' => sanitize_text((string) ($seoInput['keywords'] ?? $base['keywords']), 500),
+        'robots' => sanitize_robots((string) ($seoInput['robots'] ?? $base['robots'])),
+        'canonicalBase' => sanitize_url((string) ($seoInput['canonicalBase'] ?? $base['canonicalBase']), 500),
+        'googleSiteVerification' => sanitize_text((string) ($seoInput['googleSiteVerification'] ?? $base['googleSiteVerification']), 100),
+        'ogSiteName' => sanitize_text((string) ($seoInput['ogSiteName'] ?? $base['ogSiteName']), 120),
+    ];
+}
+
+/**
+ * @param array<string, mixed> $adsInput
+ * @param array<string, mixed> $existing
+ * @return array<string, mixed>
+ */
+function sanitize_ads_block(array $adsInput, array $existing): array
+{
+    $base = merge_branding_defaults($existing, default_ads_block());
+    return [
+        'sidebarMode' => sanitize_ad_mode((string) ($adsInput['sidebarMode'] ?? $base['sidebarMode'])),
+        'footerMode' => sanitize_ad_mode((string) ($adsInput['footerMode'] ?? $base['footerMode'])),
+        'leftRailMode' => sanitize_ad_mode((string) ($adsInput['leftRailMode'] ?? $base['leftRailMode'])),
+        'rightRailMode' => sanitize_ad_mode((string) ($adsInput['rightRailMode'] ?? $base['rightRailMode'])),
+        'adsenseClient' => sanitize_adsense_client((string) ($adsInput['adsenseClient'] ?? $base['adsenseClient'])),
+        'adsenseSlotSidebar' => sanitize_adsense_slot((string) ($adsInput['adsenseSlotSidebar'] ?? $base['adsenseSlotSidebar'])),
+        'adsenseSlotFooter' => sanitize_adsense_slot((string) ($adsInput['adsenseSlotFooter'] ?? $base['adsenseSlotFooter'])),
+        'adsenseSlotLeftRail' => sanitize_adsense_slot((string) ($adsInput['adsenseSlotLeftRail'] ?? $base['adsenseSlotLeftRail'])),
+        'adsenseSlotRightRail' => sanitize_adsense_slot((string) ($adsInput['adsenseSlotRightRail'] ?? $base['adsenseSlotRightRail'])),
+        'customBannerRotation' => sanitize_custom_banner_rotation((string) ($adsInput['customBannerRotation'] ?? $base['customBannerRotation'])),
+    ];
+}
+
+/**
+ * @param list<array<string, mixed>>|null $input
+ * @param list<array<string, mixed>> $existing
+ * @return list<array<string, mixed>>
+ */
+function sanitize_custom_ads_list(?array $input, array $existing): array
+{
+    if (!is_array($input)) {
+        return $existing;
+    }
+    $existingById = [];
+    foreach ($existing as $ad) {
+        if (is_array($ad) && isset($ad['id'])) {
+            $existingById[(string) $ad['id']] = $ad;
+        }
+    }
+    $out = [];
+    foreach ($input as $item) {
+        if (!is_array($item) || !isset($item['id'])) {
+            continue;
+        }
+        $id = sanitize_custom_ad_id((string) $item['id']);
+        if ($id === '' || !isset($existingById[$id])) {
+            continue;
+        }
+        $prev = $existingById[$id];
+        $activeFrom = sanitize_ad_date(
+            array_key_exists('activeFrom', $item)
+                ? (string) $item['activeFrom']
+                : (string) ($prev['activeFrom'] ?? '')
+        );
+        $activeTo = sanitize_ad_date(
+            array_key_exists('activeTo', $item)
+                ? (string) $item['activeTo']
+                : (string) ($prev['activeTo'] ?? '')
+        );
+        $row = [
+            'id' => $id,
+            'label' => sanitize_text((string) ($item['label'] ?? $prev['label'] ?? 'Banner'), 120),
+            'linkUrl' => sanitize_url((string) ($item['linkUrl'] ?? $prev['linkUrl'] ?? '')),
+            'openInNewTab' => array_key_exists('openInNewTab', $item) ? (bool) $item['openInNewTab'] : (bool) ($prev['openInNewTab'] ?? true),
+            'enabled' => array_key_exists('enabled', $item) ? (bool) $item['enabled'] : (bool) ($prev['enabled'] ?? true),
+            'activeFrom' => $activeFrom,
+            'activeTo' => $activeTo,
+            'placements' => sanitize_ad_placements($item['placements'] ?? $prev['placements'] ?? []),
+            'filename' => (string) ($prev['filename'] ?? $id . '.png'),
+            'mime' => (string) ($prev['mime'] ?? 'image/png'),
+        ];
+        if (isset($prev['fileSizeBytes']) && is_numeric($prev['fileSizeBytes'])) {
+            $row['fileSizeBytes'] = (int) $prev['fileSizeBytes'];
+        }
+        $out[] = $row;
+    }
+    // Preserve ads not included in update payload
+    $updatedIds = array_column($out, 'id');
+    foreach ($existing as $ad) {
+        if (is_array($ad) && isset($ad['id']) && !in_array((string) $ad['id'], $updatedIds, true)) {
+            $out[] = $ad;
+        }
+    }
+    return $out;
+}
+
+function generate_custom_ad_id(): string
+{
+    return bin2hex(random_bytes(8));
+}
+
+function delete_all_custom_ads(string $customAdsDir, array &$branding): void
+{
+    if (is_dir($customAdsDir)) {
+        foreach (glob($customAdsDir . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+    }
+    $branding['customAds'] = [];
+}
+
+function find_custom_ad(array $branding, string $id): ?array
+{
+    $ads = $branding['customAds'] ?? [];
+    if (!is_array($ads)) {
+        return null;
+    }
+    foreach ($ads as $ad) {
+        if (is_array($ad) && isset($ad['id']) && (string) $ad['id'] === $id) {
+            return $ad;
+        }
+    }
+    return null;
+}
+
+function serve_custom_ad(string $id, string $customAdsDir, array $branding): void
+{
+    $id = sanitize_custom_ad_id($id);
+    if ($id === '') {
+        http_response_code(404);
+        exit;
+    }
+    $ad = find_custom_ad($branding, $id);
+    if ($ad === null) {
+        http_response_code(404);
+        exit;
+    }
+    $filename = (string) ($ad['filename'] ?? '');
+    if ($filename === '' || str_contains($filename, '..') || str_contains($filename, DIRECTORY_SEPARATOR)) {
+        http_response_code(404);
+        exit;
+    }
+    $path = $customAdsDir . DIRECTORY_SEPARATOR . $filename;
+    if (!is_file($path)) {
+        http_response_code(404);
+        exit;
+    }
+    $mime = (string) ($ad['mime'] ?? '');
+    if ($mime === '' || !isset(CUSTOM_AD_MIMES[$mime])) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($path) ?: 'application/octet-stream';
+    }
+    header('Content-Type: ' . $mime);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: public, max-age=3600');
+    $updated = $branding['updatedAt'] ?? '';
+    if ($updated !== '') {
+        header('ETag: "' . md5($updated . $id) . '"');
+    }
+    readfile($path);
+    exit;
+}
+
 const ALLOWED_MENU_TOOLS = [
     'VIEW', 'ANNOTATE', 'MERGE', 'SPLIT', 'REORGANIZE', 'ROTATE',
     'COMPRESS', 'REPAIR', 'WATERMARK', 'NUMBER_PAGES', 'METADATA',
     'SIGN', 'CONVERT', 'IMAGE_CONVERTER', 'FORM_FILLER', 'ENCRYPT',
-    'HASH', 'STEGANOGRAPHY', 'OCR', 'HELP', 'ABOUT', 'GUIDES',
+    'HASH', 'STEGANOGRAPHY', 'OCR', 'HELP', 'ABOUT', 'GUIDES', 'BRANDING',
 ];
 
 const ALLOWED_CONVERT_TABS = [
@@ -353,11 +899,6 @@ function serve_asset(string $assetKey, string $assetsDir, array $branding): void
         http_response_code(404);
         exit;
     }
-    $assets = $branding['assets'] ?? [];
-    if (empty($assets[$assetKey])) {
-        http_response_code(404);
-        exit;
-    }
     $filename = ASSET_MAP[$assetKey]['file'];
     $path = $assetsDir . DIRECTORY_SEPARATOR . $filename;
     if (!is_file($path)) {
@@ -381,6 +922,38 @@ function public_branding_response(array $branding): array
 {
     $menuTools = $branding['enabledMenuTools'] ?? [];
     $convertTabs = $branding['enabledConvertTabs'] ?? [];
+    $seo = merge_branding_defaults(
+        is_array($branding['seo'] ?? null) ? $branding['seo'] : [],
+        default_seo_block()
+    );
+    $ads = merge_branding_defaults(
+        is_array($branding['ads'] ?? null) ? $branding['ads'] : [],
+        default_ads_block()
+    );
+    $customAds = [];
+    if (isset($branding['customAds']) && is_array($branding['customAds'])) {
+        foreach ($branding['customAds'] as $ad) {
+            if (!is_array($ad) || !isset($ad['id'])) {
+                continue;
+            }
+            $entry = [
+                'id' => (string) $ad['id'],
+                'label' => (string) ($ad['label'] ?? 'Banner'),
+                'linkUrl' => (string) ($ad['linkUrl'] ?? ''),
+                'openInNewTab' => !empty($ad['openInNewTab']),
+                'enabled' => !isset($ad['enabled']) || !empty($ad['enabled']),
+                'activeFrom' => sanitize_ad_date(isset($ad['activeFrom']) ? (string) $ad['activeFrom'] : ''),
+                'activeTo' => sanitize_ad_date(isset($ad['activeTo']) ? (string) $ad['activeTo'] : ''),
+                'placements' => sanitize_ad_placements($ad['placements'] ?? []),
+                'filename' => (string) ($ad['filename'] ?? ''),
+                'mime' => (string) ($ad['mime'] ?? 'image/png'),
+            ];
+            if (isset($ad['fileSizeBytes']) && is_numeric($ad['fileSizeBytes'])) {
+                $entry['fileSizeBytes'] = (int) $ad['fileSizeBytes'];
+            }
+            $customAds[] = $entry;
+        }
+    }
     return [
         'appName' => (string) ($branding['appName'] ?? 'PDFZaf - PDF Tools'),
         'shortName' => (string) ($branding['shortName'] ?? 'PDFZaf'),
@@ -397,14 +970,22 @@ function public_branding_response(array $branding): array
         ],
         'enabledMenuTools' => is_array($menuTools) ? $menuTools : [],
         'enabledConvertTabs' => is_array($convertTabs) ? $convertTabs : [],
+        'seo' => $seo,
+        'ads' => $ads,
+        'customAds' => $customAds,
         'updatedAt' => (string) ($branding['updatedAt'] ?? gmdate('c')),
     ];
 }
 
 try {
-    ensure_dirs($dataDir, $brandingDir, $assetsDir);
+    ensure_dirs($dataDir, $brandingDir, $assetsDir, $customAdsDir);
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-    $branding = read_branding($dataFile, $defaultFile);
+    $branding = read_branding_normalized($dataFile, $defaultFile, $assetsDir);
+
+    $customAdParam = isset($_GET['custom_ad']) ? (string) $_GET['custom_ad'] : '';
+    if ($method === 'GET' && $customAdParam !== '') {
+        serve_custom_ad($customAdParam, $customAdsDir, $branding);
+    }
 
     $assetParam = isset($_GET['asset']) ? (string) $_GET['asset'] : '';
     if ($method === 'GET' && $assetParam !== '') {
@@ -444,6 +1025,96 @@ try {
             echo json_encode(['error' => 'unauthorized']);
             exit;
         }
+
+        $uploadAction = isset($_POST['action']) ? (string) $_POST['action'] : 'upload_asset';
+
+        if ($uploadAction === 'upload_custom_ad') {
+            if (!isset($_FILES['file'])) {
+                http_response_code(400);
+                echo json_encode(['error' => 'invalid_upload']);
+                exit;
+            }
+            $customAds = $branding['customAds'] ?? [];
+            if (!is_array($customAds)) {
+                $customAds = [];
+            }
+            $upload = $_FILES['file'];
+            if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                http_response_code(400);
+                echo json_encode(['error' => 'upload_failed']);
+                exit;
+            }
+            $size = (int) ($upload['size'] ?? 0);
+            $tmp = (string) ($upload['tmp_name'] ?? '');
+            if ($tmp === '' || !is_uploaded_file($tmp) || $size < 1) {
+                http_response_code(400);
+                echo json_encode(['error' => 'invalid_file']);
+                exit;
+            }
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $mime = $finfo->file($tmp) ?: '';
+            if (!isset(CUSTOM_AD_MIMES[$mime])) {
+                http_response_code(400);
+                echo json_encode(['error' => 'invalid_mime', 'mime' => $mime]);
+                exit;
+            }
+            $maxBytes = $mime === 'application/pdf' ? CUSTOM_AD_PDF_MAX_BYTES : CUSTOM_AD_IMAGE_MAX_BYTES;
+            if ($size > $maxBytes) {
+                http_response_code(400);
+                echo json_encode([
+                    'error' => 'file_too_large',
+                    'maxBytes' => $maxBytes,
+                    'type' => $mime === 'application/pdf' ? 'pdf' : 'image',
+                ]);
+                exit;
+            }
+            $id = generate_custom_ad_id();
+            $ext = CUSTOM_AD_MIMES[$mime];
+            $filename = $id . '.' . $ext;
+            $dest = $customAdsDir . DIRECTORY_SEPARATOR . $filename;
+            if (!move_uploaded_file($tmp, $dest)) {
+                http_response_code(500);
+                echo json_encode(['error' => 'save_failed']);
+                exit;
+            }
+            @chmod($dest, 0640);
+            $placementsRaw = $_POST['placements'] ?? 'sidebar,footer';
+            if (is_string($placementsRaw)) {
+                $placementsRaw = array_map('trim', explode(',', $placementsRaw));
+            }
+            $activeFrom = sanitize_ad_date(isset($_POST['activeFrom']) ? (string) $_POST['activeFrom'] : '');
+            $activeTo = sanitize_ad_date(isset($_POST['activeTo']) ? (string) $_POST['activeTo'] : '');
+            if (!is_custom_ad_date_range_valid($activeFrom, $activeTo)) {
+                @unlink($dest);
+                http_response_code(400);
+                echo json_encode(['error' => 'invalid_schedule']);
+                exit;
+            }
+            $newAd = [
+                'id' => $id,
+                'label' => sanitize_text((string) ($_POST['label'] ?? 'Banner'), 120),
+                'linkUrl' => sanitize_url((string) ($_POST['linkUrl'] ?? '')),
+                'openInNewTab' => !isset($_POST['openInNewTab']) || $_POST['openInNewTab'] !== '0',
+                'enabled' => true,
+                'activeFrom' => $activeFrom,
+                'activeTo' => $activeTo,
+                'placements' => sanitize_ad_placements($placementsRaw),
+                'filename' => $filename,
+                'mime' => $mime,
+                'fileSizeBytes' => $size,
+            ];
+            $customAds[] = $newAd;
+            $branding['customAds'] = $customAds;
+            if (!write_branding($dataFile, $branding)) {
+                @unlink($dest);
+                http_response_code(500);
+                echo json_encode(['error' => 'write_failed']);
+                exit;
+            }
+            echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         $assetKey = isset($_POST['asset']) ? (string) $_POST['asset'] : '';
         if (!isset(ASSET_MAP[$assetKey]) || !isset($_FILES['file'])) {
             http_response_code(400);
@@ -483,16 +1154,15 @@ try {
             exit;
         }
         @chmod($dest, 0640);
-        if (!isset($branding['assets']) || !is_array($branding['assets'])) {
-            $branding['assets'] = [];
-        }
+        $branding = read_branding($dataFile, $defaultFile);
+        sync_branding_asset_flags($branding, $assetsDir);
         $branding['assets'][$assetKey] = true;
         if (!write_branding($dataFile, $branding)) {
             http_response_code(500);
             echo json_encode(['error' => 'write_failed']);
             exit;
         }
-        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding($dataFile, $defaultFile))], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -544,12 +1214,13 @@ try {
             }
             $defaults['assets'][$key] = false;
         }
+        delete_all_custom_ads($customAdsDir, $defaults);
         if (!write_branding($dataFile, $defaults)) {
             http_response_code(500);
             echo json_encode(['error' => 'write_failed']);
             exit;
         }
-        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding($dataFile, $defaultFile))], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -579,12 +1250,133 @@ try {
                 ALLOWED_CONVERT_TABS
             );
         }
+        if (array_key_exists('seo', $fields) && is_array($fields['seo'])) {
+            $branding['seo'] = sanitize_seo_block(
+                $fields['seo'],
+                is_array($branding['seo'] ?? null) ? $branding['seo'] : default_seo_block()
+            );
+        }
+        if (array_key_exists('ads', $fields) && is_array($fields['ads'])) {
+            $branding['ads'] = sanitize_ads_block(
+                $fields['ads'],
+                is_array($branding['ads'] ?? null) ? $branding['ads'] : default_ads_block()
+            );
+        }
+        if (array_key_exists('customAds', $fields) && is_array($fields['customAds'])) {
+            $existing = is_array($branding['customAds'] ?? null) ? $branding['customAds'] : [];
+            $branding['customAds'] = sanitize_custom_ads_list($fields['customAds'], $existing);
+        }
         if (!write_branding($dataFile, $branding)) {
             http_response_code(500);
             echo json_encode(['error' => 'write_failed']);
             exit;
         }
-        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding($dataFile, $defaultFile))], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'update_custom_ad') {
+        $adInput = $input['ad'] ?? null;
+        if (!is_array($adInput) || !isset($adInput['id'])) {
+            http_response_code(400);
+            echo json_encode(['error' => 'invalid_ad']);
+            exit;
+        }
+        $id = sanitize_custom_ad_id((string) $adInput['id']);
+        if ($id === '') {
+            http_response_code(400);
+            echo json_encode(['error' => 'invalid_ad']);
+            exit;
+        }
+        $existing = is_array($branding['customAds'] ?? null) ? $branding['customAds'] : [];
+        $found = false;
+        foreach ($existing as $idx => $ad) {
+            if (is_array($ad) && (string) ($ad['id'] ?? '') === $id) {
+                $activeFrom = sanitize_ad_date(
+                    array_key_exists('activeFrom', $adInput)
+                        ? (string) $adInput['activeFrom']
+                        : (string) ($ad['activeFrom'] ?? '')
+                );
+                $activeTo = sanitize_ad_date(
+                    array_key_exists('activeTo', $adInput)
+                        ? (string) $adInput['activeTo']
+                        : (string) ($ad['activeTo'] ?? '')
+                );
+                if (!is_custom_ad_date_range_valid($activeFrom, $activeTo)) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'invalid_schedule']);
+                    exit;
+                }
+                $existing[$idx] = [
+                    'id' => $id,
+                    'label' => sanitize_text((string) ($adInput['label'] ?? $ad['label'] ?? 'Banner'), 120),
+                    'linkUrl' => sanitize_url((string) ($adInput['linkUrl'] ?? $ad['linkUrl'] ?? '')),
+                    'openInNewTab' => array_key_exists('openInNewTab', $adInput) ? (bool) $adInput['openInNewTab'] : (bool) ($ad['openInNewTab'] ?? true),
+                    'enabled' => array_key_exists('enabled', $adInput) ? (bool) $adInput['enabled'] : (bool) ($ad['enabled'] ?? true),
+                    'activeFrom' => $activeFrom,
+                    'activeTo' => $activeTo,
+                    'placements' => sanitize_ad_placements($adInput['placements'] ?? $ad['placements'] ?? []),
+                    'filename' => (string) ($ad['filename'] ?? $id . '.png'),
+                    'mime' => (string) ($ad['mime'] ?? 'image/png'),
+                ];
+                if (isset($ad['fileSizeBytes']) && is_numeric($ad['fileSizeBytes'])) {
+                    $existing[$idx]['fileSizeBytes'] = (int) $ad['fileSizeBytes'];
+                }
+                $found = true;
+                break;
+            }
+        }
+        if (!$found) {
+            http_response_code(404);
+            echo json_encode(['error' => 'ad_not_found']);
+            exit;
+        }
+        $branding['customAds'] = $existing;
+        if (!write_branding($dataFile, $branding)) {
+            http_response_code(500);
+            echo json_encode(['error' => 'write_failed']);
+            exit;
+        }
+        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'remove_custom_ad') {
+        $id = sanitize_custom_ad_id((string) ($input['id'] ?? ''));
+        if ($id === '') {
+            http_response_code(400);
+            echo json_encode(['error' => 'invalid_ad']);
+            exit;
+        }
+        $existing = is_array($branding['customAds'] ?? null) ? $branding['customAds'] : [];
+        $removed = null;
+        $remaining = [];
+        foreach ($existing as $ad) {
+            if (is_array($ad) && (string) ($ad['id'] ?? '') === $id) {
+                $removed = $ad;
+                continue;
+            }
+            $remaining[] = $ad;
+        }
+        if ($removed === null) {
+            http_response_code(404);
+            echo json_encode(['error' => 'ad_not_found']);
+            exit;
+        }
+        $filename = (string) ($removed['filename'] ?? '');
+        if ($filename !== '' && !str_contains($filename, '..')) {
+            $path = $customAdsDir . DIRECTORY_SEPARATOR . $filename;
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
+        $branding['customAds'] = $remaining;
+        if (!write_branding($dataFile, $branding)) {
+            http_response_code(500);
+            echo json_encode(['error' => 'write_failed']);
+            exit;
+        }
+        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -608,7 +1400,7 @@ try {
             echo json_encode(['error' => 'write_failed']);
             exit;
         }
-        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding($dataFile, $defaultFile))], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'branding' => public_branding_response(read_branding_normalized($dataFile, $defaultFile, $assetsDir))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

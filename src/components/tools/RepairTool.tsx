@@ -4,7 +4,6 @@ import { UploadedFile, MergeStatus } from '../../types';
 import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
 import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle, Sparkles } from 'lucide-react';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 import { useTranslation } from 'react-i18next';
@@ -708,12 +707,6 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
                 <EncryptionWarningModal

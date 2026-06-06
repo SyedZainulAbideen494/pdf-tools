@@ -58,6 +58,8 @@ data/menu_hits.json
 data/branding.json
 data/branding/assets/*
 !data/branding/assets/.gitkeep
+data/branding/custom-ads/*
+!data/branding/custom-ads/.gitkeep
 data/branding_secret.php
 data/branding_auth_attempts.json
 

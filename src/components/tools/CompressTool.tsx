@@ -4,7 +4,6 @@ import { ToolType, UploadedFile, MergeStatus, CompressionLevel, CompressionConfi
 import { compressPdf, estimateCompressionSize, formatFileSize, estimatePdfDpi, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Minimize2, Trash2, Info, Settings, FileCheck, Image, Gauge, TrendingDown, RefreshCw, Files, File as FileIcon, Target, Zap, Search, SearchX, CheckCircle2, Sparkles, Layout } from 'lucide-react';
 import JSZip from 'jszip';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -426,12 +425,6 @@ export const CompressTool = ({ initialFile = null, onSelectTool }: { initialFile
               </div>
             </div>
           </div>
-
-          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-            </div>
-          )}
         </div>
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         <EncryptionWarningModal

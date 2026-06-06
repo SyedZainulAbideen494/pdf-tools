@@ -55,7 +55,6 @@ import {
   Settings,
   Sparkles
 } from 'lucide-react';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import { PDFDocument } from 'pdf-lib';
@@ -2301,12 +2300,6 @@ export const RotateTool = ({ initialFile = null }: { initialFile?: UploadedFile 
           </div>
 
           {/* Technology Behind the Magic (Legacy) - Removing this in favor of the new section above */}
-
-          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-            <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-            </div>
-          )}
         </div>
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         <EncryptionWarningModal

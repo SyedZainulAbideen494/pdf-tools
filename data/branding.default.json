@@ -14,5 +14,26 @@
   },
   "enabledMenuTools": {},
   "enabledConvertTabs": {},
+  "seo": {
+    "siteDescription": "",
+    "keywords": "",
+    "robots": "index, follow",
+    "canonicalBase": "",
+    "googleSiteVerification": "",
+    "ogSiteName": ""
+  },
+  "ads": {
+    "sidebarMode": "none",
+    "footerMode": "none",
+    "leftRailMode": "none",
+    "rightRailMode": "none",
+    "adsenseClient": "",
+    "adsenseSlotSidebar": "",
+    "adsenseSlotFooter": "",
+    "adsenseSlotLeftRail": "",
+    "adsenseSlotRightRail": "",
+    "customBannerRotation": "random"
+  },
+  "customAds": [],
   "updatedAt": "2026-06-06T00:00:00Z"
 }

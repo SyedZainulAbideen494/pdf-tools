@@ -4,7 +4,6 @@ import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile } from '../../types';
 import { generatePdfHash, HashResult } from '../../services/pdfService';
 import { Shield, Download, Copy, Check, Loader2, FileCheck, Hash as HashIcon, AlertCircle, Trash2, Files, Upload, CheckCircle, XCircle, AlertTriangle, Sparkles, RefreshCw, CheckCircle2, Layout } from 'lucide-react';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
 interface VerificationResult {
@@ -840,12 +839,6 @@ export const HashTool = ({ initialFile = null, onSelectTool }: { initialFile?: U
                     </div>
                 </div>
             </div>
-
-            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                <div className="mt-12 pt-8 border-t border-slate-100 dark:border-slate-800">
-                    <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                </div>
-            )}
         </div>
     );
 };

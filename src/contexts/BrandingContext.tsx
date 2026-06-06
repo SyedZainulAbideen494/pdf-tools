@@ -14,6 +14,8 @@ import {
   formatFooterCopyright,
   getBrandingLogoUrl,
   getInitialBranding,
+  loadAdSenseScript,
+  resolveAdSenseClient,
   setBrandingSnapshot,
 } from '../services/brandingService';
 
@@ -41,6 +43,10 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setBrandingState(config);
     setBrandingSnapshot(config);
     applyBrandingToDocument(config);
+    const clientId = resolveAdSenseClient(config);
+    if (clientId) {
+      loadAdSenseScript(clientId);
+    }
   }, []);
 
   const refreshBranding = useCallback(async () => {

@@ -5,7 +5,6 @@ import { UploadedFile } from '../../types';
 import { Loader2, Download, ShieldCheck, Key, Lock, AlertCircle, FileDigit, Check, RefreshCw, Info, Sparkles, CheckCircle2 } from 'lucide-react';
 import forge from 'node-forge';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { GoogleAd } from '../GoogleAd';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ShareButtons } from '../ShareButtons';
@@ -314,12 +313,6 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>

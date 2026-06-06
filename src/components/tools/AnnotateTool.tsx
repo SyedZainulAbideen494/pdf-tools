@@ -69,7 +69,6 @@ import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
 import { unprotectPdf, getPdfMetadata, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
@@ -2174,12 +2173,6 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
                 <EncryptionWarningModal

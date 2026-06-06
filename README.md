@@ -133,9 +133,11 @@ PDFZaf includes a built-in **branding admin panel** for organizations that want 
 Customize without touching source code:
 
 - App name, short name, and subtitle
-- Logo, favicon, and PWA icons (192×192, 512×512)
+- Logo, favicon, and PWA icons (192×192, 512×512) — optional auto-resize on upload (logo up to 512 px, favicon 32×32, PWA 192 / 512 px)
 - Theme color and footer tagline / copyright
 - PDF producer metadata stamped on exported files
+- **SEO** — site description, keywords, robots, canonical URL, Google Search Console verification
+- **Advertising** — Google AdSense (per-slot: sidebar / footer) or unlimited custom banner uploads (PNG, JPG, WebP, GIF, SVG, PDF) with random or round-robin rotation on each tool/page visit. Recommended sizes: sidebar **280×280** or **280×120** px, footer **970×90** or **1024×120** px; file limits **2 MB** (images) and **5 MB** (PDF).
 
 ### Setup
 
@@ -143,6 +145,7 @@ Customize without touching source code:
 2. Build and deploy with PHP enabled (XAMPP / Apache)
 3. Open `https://your-domain/#branding` and enter your admin key
 4. Upload assets and save — changes apply instantly across the app and PWA manifest
+5. Use the **SEO** and **Advertising** tabs for search meta tags, AdSense IDs, and custom promotional banners
 
 See [Environment variables](#environment-variables) — set `BRANDING_ADMIN_KEY` in your `.env` file.
 
@@ -212,8 +215,8 @@ VITE_GOOGLE_ADSENSE_SLOT_FOOTER=
 |---|---|---|---|
 | `GEMINI_API_KEY` | No | Vite build, AI tools | Gemini API key for form filler and smart analysis |
 | `VITE_BASE_PATH` | Production | Vite build | Public URL prefix (e.g. `/pdf-tools/` for XAMPP subfolder) |
-| `BRANDING_ADMIN_KEY` | For branding | PHP `api/branding.php` | Admin secret for `#branding` — logo, favicon, app name, footer |
-| `VITE_GOOGLE_ADSENSE_CLIENT` | No | Frontend | AdSense publisher ID |
+| `BRANDING_ADMIN_KEY` | For branding | PHP `api/branding.php` | Admin secret for `#branding` — logo, favicon, SEO, ads, app name, footer |
+| `VITE_GOOGLE_ADSENSE_CLIENT` | No | Frontend | AdSense publisher ID (optional fallback; prefer Advertising tab in `#branding`) |
 | `VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR` | No | Frontend | Sidebar ad slot ID |
 | `VITE_GOOGLE_ADSENSE_SLOT_FOOTER` | No | Frontend | Footer ad slot ID |
 | `VITE_DEV_PHP_ORIGIN` | No | Vite dev proxy | Apache origin (default `http://localhost`) |

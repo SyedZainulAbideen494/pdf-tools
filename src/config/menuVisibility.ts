@@ -75,6 +75,7 @@ export const MENU_TOOL_GROUPS: {
       { id: ToolType.HELP, label: 'Help' },
       { id: ToolType.ABOUT, label: 'About' },
       { id: ToolType.GUIDES, label: 'Privacy Guides' },
+      { id: ToolType.BRANDING, label: 'Branding' },
     ],
   },
 ];
@@ -134,7 +135,7 @@ export function getFirstEnabledConvertTab(branding: BrandingConfig): ConvertTabI
 }
 
 export function isToolAccessible(branding: BrandingConfig, tool: ToolType): boolean {
-  if (tool === ToolType.LAUNCHER || tool === ToolType.BRANDING || tool === ToolType.DONATE) {
+  if (tool === ToolType.LAUNCHER || tool === ToolType.DONATE) {
     return true;
   }
 
