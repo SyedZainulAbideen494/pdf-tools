@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToolType, UploadedFile } from '../../types';
+import { isToolAccessible } from '../../config/menuVisibility';
+import { useBranding } from '../../contexts/BrandingContext';
 import {
     Eye, PenTool, Files, Split, Layout, RefreshCw,
     Minimize2, Wrench, Stamp, Hash, Info,
@@ -16,6 +18,7 @@ interface HomeMobileToolProps {
 
 export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, initialFile }) => {
     const { t } = useTranslation();
+    const { branding } = useBranding();
     const [searchQuery, setSearchQuery] = useState('');
 
     // Mapping for mobile tools
@@ -55,11 +58,12 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
     ], [t]);
 
     const filteredTools = useMemo(() => {
-        if (!searchQuery.trim()) return allTools;
-        return allTools.filter(tool =>
+        const enabled = allTools.filter((tool) => isToolAccessible(branding, tool.id));
+        if (!searchQuery.trim()) return enabled;
+        return enabled.filter(tool =>
             tool.label.toLowerCase().includes(searchQuery.toLowerCase())
         );
-    }, [searchQuery, allTools]);
+    }, [searchQuery, allTools, branding]);
 
     const handleLaunch = (toolId: ToolType) => {
         const mobileId = mobileToolsMap[toolId];

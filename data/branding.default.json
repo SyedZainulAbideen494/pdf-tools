@@ -12,5 +12,7 @@
     "pwa192": false,
     "pwa512": false
   },
+  "enabledMenuTools": {},
+  "enabledConvertTabs": {},
   "updatedAt": "2026-06-06T00:00:00Z"
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
@@ -71,6 +71,12 @@ import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import * as pdfjsLib from 'pdfjs-dist';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { useBranding } from '../../contexts/BrandingContext';
+import {
+  CONVERT_TAB_DEFINITIONS,
+  getFirstEnabledConvertTab,
+  isConvertTabEnabled,
+} from '../../config/menuVisibility';
 
 // Set up PDF.js worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -91,6 +97,12 @@ interface ConvertToolProps {
 
 export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFile = null }) => {
   const { t } = useTranslation();
+  const { branding } = useBranding();
+
+  const visibleTabs = useMemo(
+    () => CONVERT_TAB_DEFINITIONS.filter((tab) => isConvertTabEnabled(branding, tab.id)),
+    [branding]
+  );
 
   // Tab state with persistence
   const [activeTab, setActiveTabInternal] = useState<ConvertTab>(() => {
@@ -117,8 +129,17 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
   }, [initialFile]);
 
   const setActiveTab = (tab: ConvertTab) => {
+    if (!isConvertTabEnabled(branding, tab)) {
+      return;
+    }
     setActiveTabInternal(tab);
   };
+
+  useEffect(() => {
+    if (!isConvertTabEnabled(branding, activeTab)) {
+      setActiveTabInternal(getFirstEnabledConvertTab(branding));
+    }
+  }, [branding, activeTab]);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [showProtectedModal, setShowProtectedModal] = useState(false);
   const [status, setStatus] = useState<MergeStatus>(MergeStatus.IDLE);
@@ -973,9 +994,22 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
   };
 
   const switchTab = (tab: ConvertTab) => {
+    if (!isConvertTabEnabled(branding, tab)) {
+      return;
+    }
     setActiveTab(tab);
     reset();
   };
+
+  if (visibleTabs.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 text-center">
+        <p className="text-slate-500 dark:text-slate-400 font-medium">
+          {t('No convert tools are currently available.')}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full h-full flex flex-col bg-slate-50/30 dark:bg-transparent transition-colors">
@@ -991,25 +1025,28 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
         </div>
 
         <div className="flex flex-wrap justify-center bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800">
-          {[
-            { id: 'image-converter', icon: Zap, label: 'Image Converter' },
-            { id: 'img-to-pdf', icon: ImageIcon, label: 'Image to PDF' },
-            { id: 'pdf-to-img', icon: Images, label: 'PDF to Image' },
-            { id: 'img-to-svg', icon: FileCode, label: 'Image to SVG' },
-            { id: 'svg-to-img', icon: ImageIcon, label: 'SVG to Image' },
-            { id: 'mirror-pdf', icon: FlipHorizontal, label: 'Mirror PDF' },
-            { id: 'pdf-diff', icon: Diff, label: 'Compare PDF' },
-            { id: 'flatten-pdf', icon: Layers, label: 'Flatten PDF' },
-            { id: 'grayscale-pdf', icon: Palette, label: 'Grayscale' },
-            { id: 'scramble-pdf', icon: Shuffle, label: 'Scramble PDF' },
-            { id: 'unscramble-pdf', icon: Unlock, label: 'Unscramble PDF' },
-            { id: 'pdfa-archive', icon: Archive, label: 'PDF/A' },
-            { id: 'pdf-to-office', icon: FileText, label: 'To Word' },
-            { id: 'text-extract', icon: AlignLeft, label: 'Extract Text' },
-            { id: 'pdf-to-base64', icon: Code, label: 'PDF to Base64' },
-            { id: 'base64-to-pdf', icon: Code, label: 'Base64 to PDF' },
-            { id: 'expire-pdf', icon: Clock, label: 'Expire PDF' },
-          ].map((tab) => (
+          {visibleTabs.map((tab) => {
+            const icons: Record<string, React.ComponentType<{ size?: number }>> = {
+              'image-converter': Zap,
+              'img-to-pdf': ImageIcon,
+              'pdf-to-img': Images,
+              'img-to-svg': FileCode,
+              'svg-to-img': ImageIcon,
+              'mirror-pdf': FlipHorizontal,
+              'pdf-diff': Diff,
+              'flatten-pdf': Layers,
+              'grayscale-pdf': Palette,
+              'scramble-pdf': Shuffle,
+              'unscramble-pdf': Unlock,
+              'pdfa-archive': Archive,
+              'pdf-to-office': FileText,
+              'text-extract': AlignLeft,
+              'pdf-to-base64': Code,
+              'base64-to-pdf': Code,
+              'expire-pdf': Clock,
+            };
+            const TabIcon = icons[tab.id] ?? FileText;
+            return (
             <button
               key={tab.id}
               onClick={() => switchTab(tab.id as ConvertTab)}
@@ -1018,10 +1055,11 @@ export const ConvertTool: React.FC<ConvertToolProps> = ({ initialTab, initialFil
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
             >
-              <tab.icon size={18} />
+              <TabIcon size={18} />
               {t(tab.label)}
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 

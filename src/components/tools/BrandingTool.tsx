@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Lock, Save, RotateCcw, Upload, Palette, Image, Shield } from 'lucide-react';
+import { Lock, Save, RotateCcw, Upload, Palette, Image, Shield, LayoutList, ArrowRightLeft } from 'lucide-react';
 import { useBranding } from '../../contexts/BrandingContext';
 import {
   authenticateBranding,
@@ -12,9 +12,30 @@ import {
   formatFooterCopyright,
   BrandingConfig,
 } from '../../services/brandingService';
+import {
+  buildConvertTabsState,
+  buildMenuToolsState,
+  CONVERT_TAB_DEFINITIONS,
+  MENU_TOOL_GROUPS,
+} from '../../config/menuVisibility';
 
 interface BrandingToolProps {
   onSelectTool?: (tool: import('../../types').ToolType) => void;
+}
+
+type SettingsTab = 'appearance' | 'menu';
+const BRANDING_SETTINGS_TAB_KEY = 'pdf-tools-branding-settings-tab';
+
+function getStoredSettingsTab(): SettingsTab {
+  try {
+    const stored = localStorage.getItem(BRANDING_SETTINGS_TAB_KEY);
+    if (stored === 'appearance' || stored === 'menu') {
+      return stored;
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'appearance';
 }
 
 export const BrandingTool: React.FC<BrandingToolProps> = () => {
@@ -37,6 +58,19 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
     themeColor: branding.themeColor,
   });
 
+  const [settingsTab, setSettingsTabInternal] = useState<SettingsTab>(getStoredSettingsTab);
+  const setSettingsTab = (tab: SettingsTab) => {
+    setSettingsTabInternal(tab);
+    try {
+      localStorage.setItem(BRANDING_SETTINGS_TAB_KEY, tab);
+    } catch {
+      /* ignore */
+    }
+  };
+  const [menuTools, setMenuTools] = useState<Record<string, boolean>>(() => buildMenuToolsState(branding));
+  const [convertTabs, setConvertTabs] = useState<Record<string, boolean>>(() => buildConvertTabsState(branding));
+  const [menuSaveLoading, setMenuSaveLoading] = useState(false);
+
   useEffect(() => {
     setForm({
       appName: branding.appName,
@@ -47,6 +81,8 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
       pdfProducer: branding.pdfProducer,
       themeColor: branding.themeColor,
     });
+    setMenuTools(buildMenuToolsState(branding));
+    setConvertTabs(buildConvertTabsState(branding));
   }, [branding]);
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -78,6 +114,52 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
   const handleLogout = () => {
     setStoredBrandingToken(null);
     setAuthenticated(false);
+  };
+
+  const handleSaveMenu = async () => {
+    setMenuSaveLoading(true);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await saveBrandingFields({
+        ...form,
+        enabledMenuTools: menuTools,
+        enabledConvertTabs: convertTabs,
+      });
+      setBranding(updated);
+      setMessage('Menu visibility saved successfully.');
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'save_failed';
+      if (code === 'unauthorized') {
+        setError('Session expired. Click Lock menu and sign in again.');
+        setAuthenticated(false);
+        setStoredBrandingToken(null);
+      } else {
+        setError(code === 'save_failed' ? 'Save failed.' : code);
+      }
+    } finally {
+      setMenuSaveLoading(false);
+    }
+  };
+
+  const toggleAllMenuTools = (enabled: boolean) => {
+    setMenuTools((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(next)) {
+        next[key] = enabled;
+      }
+      return next;
+    });
+  };
+
+  const toggleAllConvertTabs = (enabled: boolean) => {
+    setConvertTabs((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(next)) {
+        next[key] = enabled;
+      }
+      return next;
+    });
   };
 
   const handleSave = async () => {
@@ -238,7 +320,7 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
               Branding Settings
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Controls logo, favicon, footer, page titles, PDF producer, and PWA manifest.
+              Controls logo, favicon, footer, page titles, PDF producer, PWA manifest, and menu visibility.
             </p>
           </div>
           <button
@@ -247,6 +329,33 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
             className="text-xs font-bold text-slate-500 hover:text-rose-500 uppercase tracking-wider"
           >
             Lock menu
+          </button>
+        </div>
+
+        <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700 pb-1">
+          <button
+            type="button"
+            onClick={() => setSettingsTab('appearance')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-bold transition-colors ${
+              settingsTab === 'appearance'
+                ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-b-0 border-slate-200 dark:border-slate-700 -mb-px'
+                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+            }`}
+          >
+            <Palette size={16} />
+            Appearance
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsTab('menu')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-bold transition-colors ${
+              settingsTab === 'menu'
+                ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-b-0 border-slate-200 dark:border-slate-700 -mb-px'
+                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+            }`}
+          >
+            <LayoutList size={16} />
+            Menu visibility
           </button>
         </div>
 
@@ -261,6 +370,7 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
           </div>
         )}
 
+        {settingsTab === 'appearance' ? (
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4">
             <h2 className="text-sm font-black uppercase tracking-widest text-slate-400">Text &amp; Colors</h2>
@@ -367,6 +477,118 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
             </button>
           </div>
         </div>
+        ) : (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                  <LayoutList size={14} /> Sidebar menu items
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Disabled items are hidden from the sidebar and home page. Direct URLs are blocked.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleAllMenuTools(true)}
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  Enable all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleAllMenuTools(false)}
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  Disable all
+                </button>
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-6">
+              {MENU_TOOL_GROUPS.map((group) => (
+                <div key={group.category} className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{group.category}</h3>
+                  <ul className="space-y-1">
+                    {group.tools.map((tool) => (
+                      <li key={tool.id}>
+                        <label className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/50 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={menuTools[tool.id] !== false}
+                            onChange={(e) =>
+                              setMenuTools((prev) => ({ ...prev, [tool.id]: e.target.checked }))
+                            }
+                            className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{tool.label}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                  <ArrowRightLeft size={14} /> Convert tool tabs
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Control which tabs appear inside the Convert tool. Disabled tabs cannot be opened via URL or home shortcuts.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleAllConvertTabs(true)}
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  Enable all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleAllConvertTabs(false)}
+                  className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  Disable all
+                </button>
+              </div>
+            </div>
+            <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-1">
+              {CONVERT_TAB_DEFINITIONS.map((tab) => (
+                <li key={tab.id}>
+                  <label className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={convertTabs[tab.id] !== false}
+                      onChange={(e) =>
+                        setConvertTabs((prev) => ({ ...prev, [tab.id]: e.target.checked }))
+                      }
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{tab.label}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveMenu}
+            disabled={menuSaveLoading}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold disabled:opacity-50"
+          >
+            <Save size={16} />
+            Save menu visibility
+          </button>
+        </div>
+        )}
       </div>
     </div>
   );

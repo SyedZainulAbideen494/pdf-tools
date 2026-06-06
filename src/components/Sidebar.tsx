@@ -7,6 +7,7 @@ import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { GoogleAd } from './GoogleAd';
 import { useBranding } from '../contexts/BrandingContext';
+import { isToolAccessible } from '../config/menuVisibility';
 interface SidebarProps {
   activeTool: ToolType;
   onSelectTool: (tool: ToolType) => void;
@@ -197,25 +198,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
     }
   ], [t]);
 
-  const allOriginalItems = useMemo(() => baseCategories.flatMap(cat => cat.items), [baseCategories]);
+  const visibleCategories = useMemo(
+    () =>
+      baseCategories
+        .map((cat) => ({
+          ...cat,
+          items: cat.items.filter((item) => isToolAccessible(branding, item.id)),
+        }))
+        .filter((cat) => cat.items.length > 0),
+    [baseCategories, branding]
+  );
+
+  const allOriginalItems = useMemo(() => visibleCategories.flatMap((cat) => cat.items), [visibleCategories]);
 
   const menuCategories = useMemo(() => {
-    if (favorites.length === 0) return baseCategories;
+    if (favorites.length === 0) return visibleCategories;
 
     const favoriteItems = favorites
-      .map(favId => allOriginalItems.find(item => item.id === favId))
-      .filter((item): item is typeof allOriginalItems[0] => !!item);
+      .map((favId) => allOriginalItems.find((item) => item.id === favId))
+      .filter((item): item is (typeof allOriginalItems)[0] => !!item);
 
     return [
       {
         title: t('Favorites'),
         headerColor: 'bg-amber-400',
         items: favoriteItems,
-        isFavoriteCategory: true
+        isFavoriteCategory: true,
       },
-      ...baseCategories
+      ...visibleCategories,
     ];
-  }, [t, favorites, baseCategories, allOriginalItems]);
+  }, [t, favorites, visibleCategories, allOriginalItems]);
 
 
 

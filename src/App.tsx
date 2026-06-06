@@ -53,6 +53,7 @@ import { useTheme } from './hooks/useTheme';
 import { usePWA } from './hooks/usePWA';
 import { useFileHandling } from './hooks/useFileHandling';
 import { useBranding } from './contexts/BrandingContext';
+import { isToolAccessible } from './config/menuVisibility';
 
 export default function App() {
   // Load active tool from localStorage or default to VIEW
@@ -254,11 +255,21 @@ export default function App() {
     }
   }, [activeTool, branding.appName, t]);
 
+  // Block access to disabled tools (including direct URL/hash navigation)
+  useEffect(() => {
+    if (!isToolAccessible(branding, activeTool)) {
+      setActiveTool(ToolType.LAUNCHER);
+      localStorage.setItem('pdf-zaf-active-tool', ToolType.LAUNCHER);
+      window.location.hash = 'launcher';
+    }
+  }, [branding, activeTool]);
+
   // Save active tool to localStorage whenever it changes
   const handleToolChange = (tool: ToolType, preserveFile: boolean = false) => {
-    setActiveTool(tool);
-    localStorage.setItem('pdf-zaf-active-tool', tool);
-    window.location.hash = tool.toLowerCase();
+    const allowedTool = isToolAccessible(branding, tool) ? tool : ToolType.LAUNCHER;
+    setActiveTool(allowedTool);
+    localStorage.setItem('pdf-zaf-active-tool', allowedTool);
+    window.location.hash = allowedTool.toLowerCase();
 
     // Clear the launched file tracking when manually switching tools (but not from router dialog)
     if (!preserveFile) {
@@ -266,7 +277,7 @@ export default function App() {
       setLaunchedFile(null); // Clear the launched file itself
     } else {
       // When preserving file (from router dialog), set which tool should receive it
-      setInitialToolForFile(tool);
+      setInitialToolForFile(allowedTool);
     }
 
     // Auto-close sidebar on mobile after selection

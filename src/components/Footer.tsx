@@ -3,6 +3,7 @@ import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBranding } from '../contexts/BrandingContext';
+import { isToolAccessible } from '../config/menuVisibility';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -39,6 +40,9 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   };
 
   const handleLinkClick = (tool: ToolType) => {
+    if (!isToolAccessible(branding, tool)) {
+      return;
+    }
     onSelectTool?.(tool);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -75,8 +79,8 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
             {/* Brand & Tagline */}
             <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
               <div
-                onClick={() => handleLinkClick(ToolType.VIEW)}
-                className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => isToolAccessible(branding, ToolType.VIEW) && handleLinkClick(ToolType.VIEW)}
+                className={`flex items-center justify-center transition-opacity ${isToolAccessible(branding, ToolType.VIEW) ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
               >
                 <img
                   src={logoUrl}
@@ -95,9 +99,15 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
               <div className="flex items-center gap-4">
                 <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 hidden sm:block">{t('footer.tools')}</span>
                 <div className="flex items-center gap-4 flex-wrap justify-center">
+                  {isToolAccessible(branding, ToolType.MERGE) && (
                   <button onClick={() => handleLinkClick(ToolType.MERGE)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.merge')}</button>
+                  )}
+                  {isToolAccessible(branding, ToolType.COMPRESS) && (
                   <button onClick={() => handleLinkClick(ToolType.COMPRESS)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.compress')}</button>
+                  )}
+                  {isToolAccessible(branding, ToolType.ENCRYPT) && (
                   <button onClick={() => handleLinkClick(ToolType.ENCRYPT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.protect')}</button>
+                  )}
                 </div>
               </div>
 
@@ -105,9 +115,15 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
 
               <div className="flex items-center gap-4 flex-wrap justify-center">
                 <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 hidden sm:block">{t('footer.support')}</span>
+                {isToolAccessible(branding, ToolType.HELP) && (
                 <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.help')}</button>
+                )}
+                {isToolAccessible(branding, ToolType.ABOUT) && (
                 <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.about')}</button>
+                )}
+                {isToolAccessible(branding, ToolType.GUIDES) && (
                 <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.privacy')}</button>
+                )}
 
                 {/* EULA Link with Acceptance Date */}
                 {onShowEula && (

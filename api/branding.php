@@ -143,6 +143,8 @@ function read_default(string $defaultFile): array
             'pdfProducer' => 'PDFZaf - PDF Tools',
             'themeColor' => '#4f46e5',
             'assets' => ['logo' => false, 'favicon' => false, 'pwa192' => false, 'pwa512' => false],
+            'enabledMenuTools' => [],
+            'enabledConvertTabs' => [],
             'updatedAt' => gmdate('c'),
         ];
     }
@@ -196,6 +198,39 @@ function sanitize_hex_color(string $value): string
         return strtolower($value);
     }
     return '#4f46e5';
+}
+
+const ALLOWED_MENU_TOOLS = [
+    'VIEW', 'ANNOTATE', 'MERGE', 'SPLIT', 'REORGANIZE', 'ROTATE',
+    'COMPRESS', 'REPAIR', 'WATERMARK', 'NUMBER_PAGES', 'METADATA',
+    'SIGN', 'CONVERT', 'IMAGE_CONVERTER', 'FORM_FILLER', 'ENCRYPT',
+    'HASH', 'STEGANOGRAPHY', 'OCR', 'HELP', 'ABOUT', 'GUIDES',
+];
+
+const ALLOWED_CONVERT_TABS = [
+    'image-converter', 'img-to-pdf', 'pdf-to-img', 'img-to-svg', 'svg-to-img',
+    'mirror-pdf', 'pdf-diff', 'flatten-pdf', 'grayscale-pdf', 'scramble-pdf',
+    'unscramble-pdf', 'pdfa-archive', 'pdf-to-office', 'text-extract',
+    'pdf-to-base64', 'base64-to-pdf', 'expire-pdf',
+];
+
+/**
+ * @param array<string, mixed>|null $input
+ * @param list<string> $allowedIds
+ * @return array<string, bool>
+ */
+function sanitize_bool_map(?array $input, array $allowedIds): array
+{
+    if (!is_array($input)) {
+        return [];
+    }
+    $out = [];
+    foreach ($allowedIds as $id) {
+        if (array_key_exists($id, $input)) {
+            $out[$id] = (bool) $input[$id];
+        }
+    }
+    return $out;
 }
 
 function client_ip(): string
@@ -344,6 +379,8 @@ function serve_asset(string $assetKey, string $assetsDir, array $branding): void
 
 function public_branding_response(array $branding): array
 {
+    $menuTools = $branding['enabledMenuTools'] ?? [];
+    $convertTabs = $branding['enabledConvertTabs'] ?? [];
     return [
         'appName' => (string) ($branding['appName'] ?? 'PDFZaf - PDF Tools'),
         'shortName' => (string) ($branding['shortName'] ?? 'PDFZaf'),
@@ -358,6 +395,8 @@ function public_branding_response(array $branding): array
             'pwa192' => !empty($branding['assets']['pwa192']),
             'pwa512' => !empty($branding['assets']['pwa512']),
         ],
+        'enabledMenuTools' => is_array($menuTools) ? $menuTools : [],
+        'enabledConvertTabs' => is_array($convertTabs) ? $convertTabs : [],
         'updatedAt' => (string) ($branding['updatedAt'] ?? gmdate('c')),
     ];
 }
@@ -528,6 +567,18 @@ try {
         $branding['footerCopyright'] = sanitize_text((string) ($fields['footerCopyright'] ?? $branding['footerCopyright']), 300);
         $branding['pdfProducer'] = sanitize_text((string) ($fields['pdfProducer'] ?? $branding['pdfProducer']), 120);
         $branding['themeColor'] = sanitize_hex_color((string) ($fields['themeColor'] ?? $branding['themeColor']));
+        if (array_key_exists('enabledMenuTools', $fields)) {
+            $branding['enabledMenuTools'] = sanitize_bool_map(
+                is_array($fields['enabledMenuTools']) ? $fields['enabledMenuTools'] : null,
+                ALLOWED_MENU_TOOLS
+            );
+        }
+        if (array_key_exists('enabledConvertTabs', $fields)) {
+            $branding['enabledConvertTabs'] = sanitize_bool_map(
+                is_array($fields['enabledConvertTabs']) ? $fields['enabledConvertTabs'] : null,
+                ALLOWED_CONVERT_TABS
+            );
+        }
         if (!write_branding($dataFile, $branding)) {
             http_response_code(500);
             echo json_encode(['error' => 'write_failed']);

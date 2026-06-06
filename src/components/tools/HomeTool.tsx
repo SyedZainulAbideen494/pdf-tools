@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { ShareButtons } from '../ShareButtons';
 import { useBranding } from '../../contexts/BrandingContext';
+import { isHomeConvertItemVisible, isToolAccessible } from '../../config/menuVisibility';
 
 const CONVERT_TAB_KEY = 'pdf-zaf-convert-tab';
 
@@ -150,6 +151,22 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
         }
     ], [t]);
 
+    const visibleCategories = useMemo(
+        () =>
+            categories
+                .map((cat) => ({
+                    ...cat,
+                    items: cat.items.filter((item) => {
+                        if (isConvertSubTool(item)) {
+                            return isHomeConvertItemVisible(branding, item.convertTabId);
+                        }
+                        return isToolAccessible(branding, item.id);
+                    }),
+                }))
+                .filter((cat) => cat.items.length > 0),
+        [categories, branding]
+    );
+
     // Mapping for mobile tools
     const mobileToolsMap = useMemo(() => ({
         [ToolType.MERGE]: ToolType.MERGE_MOBILE,
@@ -175,18 +192,18 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
     }, []);
 
     const filteredCategories = useMemo(() => {
-        if (!searchQuery.trim()) return categories;
-        return categories.map(cat => ({
+        if (!searchQuery.trim()) return visibleCategories;
+        return visibleCategories.map(cat => ({
             ...cat,
             items: cat.items.filter(item =>
                 item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 item.desc.toLowerCase().includes(searchQuery.toLowerCase())
             )
         })).filter(cat => cat.items.length > 0);
-    }, [searchQuery, categories]);
+    }, [searchQuery, visibleCategories]);
 
     const allToolsFlat = useMemo(() =>
-        categories.flatMap(cat => cat.items), [categories]);
+        visibleCategories.flatMap(cat => cat.items), [visibleCategories]);
     const filteredToolsFlat = useMemo(() => {
         if (!searchQuery.trim()) return allToolsFlat;
         return allToolsFlat.filter(item =>

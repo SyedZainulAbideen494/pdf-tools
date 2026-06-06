@@ -18,6 +18,10 @@ export interface BrandingConfig {
   themeColor: string;
   assets: BrandingAssets;
   updatedAt: string;
+  /** ToolType id → enabled. Omitted or true = enabled. */
+  enabledMenuTools?: Record<string, boolean>;
+  /** Convert tab id → enabled. Omitted or true = enabled. */
+  enabledConvertTabs?: Record<string, boolean>;
 }
 
 export const DEFAULT_BRANDING: BrandingConfig = {
@@ -158,7 +162,19 @@ export async function authenticateBranding(key: string): Promise<{ token: string
 }
 
 export async function saveBrandingFields(
-  fields: Pick<BrandingConfig, 'appName' | 'shortName' | 'subtitle' | 'footerTagline' | 'footerCopyright' | 'pdfProducer' | 'themeColor'>,
+  fields: Pick<
+    BrandingConfig,
+    | 'appName'
+    | 'shortName'
+    | 'subtitle'
+    | 'footerTagline'
+    | 'footerCopyright'
+    | 'pdfProducer'
+    | 'themeColor'
+  > & {
+    enabledMenuTools?: Record<string, boolean>;
+    enabledConvertTabs?: Record<string, boolean>;
+  },
   token?: string | null
 ): Promise<BrandingConfig> {
   const authToken = token ?? getStoredBrandingToken();
