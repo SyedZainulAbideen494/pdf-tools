@@ -24,6 +24,10 @@ function send_cors_headers(): void
         'https://localhost:3000',
         'http://127.0.0.1:3000',
         'https://127.0.0.1:3000',
+        'http://localhost:8080',
+        'https://localhost:8080',
+        'http://127.0.0.1:8080',
+        'https://127.0.0.1:8080',
     ];
     if ($origin !== '' && in_array($origin, $allowed, true)) {
         header('Access-Control-Allow-Origin: ' . $origin);

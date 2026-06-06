@@ -21,7 +21,7 @@ import { CSS } from '@dnd-kit/utilities';
 import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
-import { setPdfMetadata } from '../../services/pdfService';
+import { setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import JSZip from 'jszip';
 import {
     Loader2,
@@ -48,7 +48,6 @@ import {
     ChevronRight,
     Sparkles,
 } from 'lucide-react';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import { EncryptionWarningModal } from '../EncryptionWarningModal';
@@ -810,7 +809,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
 
             const pdfBytes = await newPdfDoc.save();
             const tempFile = new File([pdfBytes], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
             const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
             
@@ -861,7 +860,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
 
                 const pdfBytes = await newPdfDoc.save();
                 const tempFile = new File([pdfBytes], 'temp.pdf', { type: 'application/pdf' });
-                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
                 
                 zip.file(`reorganized_${pdfToSave.name}`, bytesWithProducer);
             }
@@ -934,6 +933,7 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                         title={t('Reorganize PDF')}
                         subtitle={t('reorganize_tool.subtitle')}
                         icon={Layout}
+                        shareTitle={`${t("Reorganize & Reorder PDF Title")} | PDFZaf - PDF Tools`}
                     />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
@@ -1051,12 +1051,6 @@ export const ReorganizeTool = ({ initialFile = null }: { initialFile?: UploadedF
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
                 <EncryptionWarningModal

@@ -3,7 +3,7 @@ import { HelpCircle, Shield, Zap, FileText, Download, Upload, Lock, Smartphone, 
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import zafLogo from '../../assets/PDFZAF.svg';
+import { useBranding } from '../../contexts/BrandingContext';
 
 interface HelpToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -11,6 +11,7 @@ interface HelpToolProps {
 
 export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
 
     const faqs = [
         {
@@ -93,11 +94,11 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
-            {/* PDFZaf logo */}
+            {/* PDFZaf - PDF Tools logo */}
             <div className="flex justify-center mb-6">
                 <img
-                    src={zafLogo}
-                    alt="PDFZaf Logo"
+                    src={logoUrl}
+                    alt={`${branding.shortName} Logo`}
                     className="h-32 w-auto object-contain drop-shadow-xl"
                 />
             </div>
@@ -106,6 +107,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
                 title={t('help.title')}
                 subtitle={t('help.subtitle')}
                 icon={HelpCircle}
+                shareTitle={`${t("Help & Support Title")} | ${branding.appName}`}
             />
 
             {/* Quick Start Guide */}
@@ -188,7 +190,7 @@ export const HelpTool: React.FC<HelpToolProps> = ({ onSelectTool }) => {
                 </h2>
                 <div className="relative z-10 space-y-4">
                     <p className="text-slate-600 dark:text-slate-400">
-                        Want to run PDFZaf on your own server? Deploy it using Docker for a fully self-contained, production-ready installation.
+                        Want to run PDFZaf - PDF Tools on your own server? Deploy it using Docker for a fully self-contained, production-ready installation.
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-3">

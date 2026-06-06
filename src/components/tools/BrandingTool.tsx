@@ -197,7 +197,9 @@ export const BrandingTool: React.FC<BrandingToolProps> = () => {
       } else if (code === 'admin_key_not_configured') {
         setAuthError('Branding admin key is not configured on the server.');
       } else if (code === 'network_error') {
-        setAuthError('Cannot reach the PHP API. Ensure XAMPP Apache is running, then restart npm run dev.');
+        setAuthError(
+          'Cannot reach the PHP API. Start XAMPP Apache, then use http://localhost:3000 (npm run dev) or http://localhost/pdf-tools/ (XAMPP). Restart npm run dev after starting Apache.'
+        );
       } else if (code === 'invalid_key') {
         setAuthError('Invalid admin key.');
       } else {

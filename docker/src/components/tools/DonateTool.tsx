@@ -1,7 +1,7 @@
 import React from 'react';
 import { Heart, Coffee, DollarSign, ExternalLink, Sparkles, Code2, Users2, ShieldCheck, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ShareButtons } from '../ShareButtons';
 
 export const DonateTool: React.FC = () => {
     const { t } = useTranslation();
@@ -57,6 +57,10 @@ export const DonateTool: React.FC = () => {
                 <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
                     {t('support.subtitle')}
                 </p>
+
+                <div className="flex justify-center -mt-2 mt-6">
+                    <ShareButtons title={`${t("Support Us")} | PDFZaf - PDF Tools`} />
+                </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">

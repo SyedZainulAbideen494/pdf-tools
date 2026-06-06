@@ -1,0 +1,5 @@
+RewriteEngine On
+
+# XAMPP/Apache often drops Authorization before PHP — forward it explicitly.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

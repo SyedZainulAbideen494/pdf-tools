@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview, setPdfMetadata } from '../../services/pdfService';
+import { watermarkPdf, WatermarkPosition, WatermarkStyle, WatermarkOptions, generateWatermarkPreview, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, Trash2, Stamp, CheckCircle2, Ban, ShieldCheck, Eye, EyeOff, Circle, Square, Slash, Type, RefreshCw, Lock, Zap, FileText, Sheet, AlertTriangle, Layers, Printer, Sparkles, Info, Layout, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, Key, Shield } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { useTranslation } from 'react-i18next';
@@ -313,7 +313,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         setProcessedPdfBytes(pdfBytes); // Store for reapplying
         setSettingsChanged(false); // Reset settings changed flag
         const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
         setDownloadUrl(url);
@@ -325,7 +325,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
         for (const file of files) {
           const pdfBytes = await watermarkPdf(file.file, options);
           const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
           zip.file(`watermarked_${file.name}`, bytesWithProducer);
         }
 
@@ -443,7 +443,7 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
       setProcessedPdfBytes(pdfBytes);
       setSettingsChanged(false); // Reset settings changed flag
       const tempFile = new File([pdfBytes as any], 'temp.pdf', { type: 'application/pdf' });
-      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+      const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
       const newBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
 
       if (downloadUrl) {
@@ -470,19 +470,19 @@ export const WatermarkTool = ({ initialFile = null, onSelectTool }: { initialFil
             title={t("Watermark PDF")}
             subtitle={t("Protect your documents with professional stamps, seals, or banners. Fully customizable text and positioning.")}
             icon={Stamp}
+            shareTitle={`${t("Add PDF Watermark Title")} | PDFZaf - PDF Tools`}
+            afterHeader={onSelectTool ? (
+              <div className="flex justify-center mb-6 -mt-8">
+                <button
+                  onClick={() => onSelectTool(ToolType.WATERMARK_MOBILE)}
+                  className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                >
+                  <Layout size={16} />
+                  {t("Switch to mobile version")}
+                </button>
+              </div>
+            ) : undefined}
           />
-
-          {onSelectTool && (
-            <div className="flex justify-center mb-6 -mt-8">
-              <button
-                onClick={() => onSelectTool(ToolType.WATERMARK_MOBILE)}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
-              >
-                <Layout size={16} />
-                {t("Switch to mobile version")}
-              </button>
-            </div>
-          )}
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader

@@ -23,6 +23,7 @@ cp -f "$SOURCE_DIR/tailwind.config.js" "$DEST_DIR/"
 cp -f "$SOURCE_DIR/postcss.config.js" "$DEST_DIR/"
 cp -f "$SOURCE_DIR/index.html" "$DEST_DIR/"
 cp -f "$SOURCE_DIR/.env.production" "$DEST_DIR/" 2>/dev/null || true
+cp -f "$SOURCE_DIR/.env" "$DEST_DIR/" 2>/dev/null || true
 cp -f "$SOURCE_DIR/App.tsx" "$DEST_DIR/"
 cp -f "$SOURCE_DIR/index.css" "$DEST_DIR/"
 cp -f "$SOURCE_DIR/index.tsx" "$DEST_DIR/"

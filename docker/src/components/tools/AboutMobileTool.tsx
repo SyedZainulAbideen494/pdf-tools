@@ -2,7 +2,8 @@ import React from 'react';
 import { Info, Shield, Zap, Globe, Heart, Smartphone, Download, EyeOff, FileText, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
-import zafLogo from '../../assets/PDFZAF.svg';
+import { ShareButtons } from '../ShareButtons';
+import { useBranding } from '../../contexts/BrandingContext';
 
 interface AboutMobileToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -10,6 +11,7 @@ interface AboutMobileToolProps {
 
 export const AboutMobileTool: React.FC<AboutMobileToolProps> = ({ onSelectTool }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
 
     const features = [
         { icon: Shield, title: t('Secure'), desc: t('100% Client-side processing') },
@@ -39,8 +41,12 @@ export const AboutMobileTool: React.FC<AboutMobileToolProps> = ({ onSelectTool }
                         </p>
                     </div>
                     <div className="w-12 h-12 flex items-center justify-center drop-shadow-md">
-                        <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
+                        <img src={logoUrl} alt={branding.shortName} className="w-full h-full object-contain" />
                     </div>
+                </div>
+
+                <div className="flex justify-center -mt-2 mb-2 px-6">
+                    <ShareButtons title={`${t("About PDFZaf - PDF Tools Title")} | ${branding.appName}`} />
                 </div>
             </div>
 
@@ -98,7 +104,7 @@ export const AboutMobileTool: React.FC<AboutMobileToolProps> = ({ onSelectTool }
                     <h2 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tight">{t('Self-Hosting')}</h2>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 font-medium leading-relaxed mb-4">
-                    PDFZaf is fully Docker-ready. Organizations can deploy it internally for total data sovereignty.
+                    PDFZaf - PDF Tools is fully Docker-ready. Organizations can deploy it internally for total data sovereignty.
                 </p>
                 <div className="flex items-center justify-between text-[10px] font-black text-indigo-500 uppercase">
                     <span>100MB Optimized</span>
@@ -123,7 +129,7 @@ export const AboutMobileTool: React.FC<AboutMobileToolProps> = ({ onSelectTool }
             </div>
 
             <div className="text-center px-6 text-[10px] font-bold text-slate-400 mb-6">
-                © {new Date().getFullYear()} PDFZaf. Local-first PDF Suite.
+                © {new Date().getFullYear()} PDFZaf - PDF Tools. Local-first PDF Suite.
             </div>
         </div>
     );

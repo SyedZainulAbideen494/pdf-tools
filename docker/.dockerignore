@@ -2,9 +2,16 @@ node_modules
 dist
 .git
 .gitignore
-.env
-.env.*
+# Allow host secrets copied by sync_secrets.bat for local Docker parity
+!.env
+!.env.production
+!.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 !.env.example
+!data/**
+!api/**
 *.md
 !README.md
 .htaccess

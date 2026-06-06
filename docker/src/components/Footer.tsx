@@ -2,7 +2,8 @@ import React from 'react';
 import { ToolType } from '../types';
 import { Shield, Github, HelpCircle, Info, Lock, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import zafLogo from '../assets/PDFZAF.svg';
+import { useBranding } from '../contexts/BrandingContext';
+import { isToolAccessible } from '../config/menuVisibility';
 
 interface FooterProps {
   onSelectTool?: (tool: ToolType) => void;
@@ -11,7 +12,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   const { t } = useTranslation();
-  const currentYear = new Date().getFullYear();
+  const { logoUrl, branding, footerCopyrightText } = useBranding();
   const [isVisible, setIsVisible] = React.useState(() => {
     // Hidden by default on mobile, or check localStorage for preference
     const isMobile = window.innerWidth < 768;
@@ -39,6 +40,9 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
   };
 
   const handleLinkClick = (tool: ToolType) => {
+    if (!isToolAccessible(branding, tool)) {
+      return;
+    }
     onSelectTool?.(tool);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -75,18 +79,18 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
             {/* Brand & Tagline */}
             <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
               <div
-                onClick={() => handleLinkClick(ToolType.VIEW)}
-                className="flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => isToolAccessible(branding, ToolType.VIEW) && handleLinkClick(ToolType.VIEW)}
+                className={`flex items-center justify-center transition-opacity ${isToolAccessible(branding, ToolType.VIEW) ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
               >
                 <img
-                  src={zafLogo}
-                  alt="PDFZaf"
+                  src={logoUrl}
+                  alt={branding.shortName}
                   className={`h-10 sm:h-16 w-auto object-contain logo-swipe-transition ${isVisible ? 'visible' : ''}`}
                 />
               </div>
               <div className="hidden sm:block w-px h-4 bg-slate-200 dark:bg-slate-700" />
               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-tight text-center sm:text-left">
-                {t('footer.privacy_tagline')}
+                {branding.footerTagline || t('footer.privacy_tagline')}
               </p>
             </div>
 
@@ -95,9 +99,15 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
               <div className="flex items-center gap-4">
                 <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 hidden sm:block">{t('footer.tools')}</span>
                 <div className="flex items-center gap-4 flex-wrap justify-center">
+                  {isToolAccessible(branding, ToolType.MERGE) && (
                   <button onClick={() => handleLinkClick(ToolType.MERGE)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.merge')}</button>
+                  )}
+                  {isToolAccessible(branding, ToolType.COMPRESS) && (
                   <button onClick={() => handleLinkClick(ToolType.COMPRESS)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.compress')}</button>
+                  )}
+                  {isToolAccessible(branding, ToolType.ENCRYPT) && (
                   <button onClick={() => handleLinkClick(ToolType.ENCRYPT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.protect')}</button>
+                  )}
                 </div>
               </div>
 
@@ -105,9 +115,15 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
 
               <div className="flex items-center gap-4 flex-wrap justify-center">
                 <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 hidden sm:block">{t('footer.support')}</span>
+                {isToolAccessible(branding, ToolType.HELP) && (
                 <button onClick={handleLinkClick.bind(null, ToolType.HELP)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.help')}</button>
+                )}
+                {isToolAccessible(branding, ToolType.ABOUT) && (
                 <button onClick={handleLinkClick.bind(null, ToolType.ABOUT)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.about')}</button>
+                )}
+                {isToolAccessible(branding, ToolType.GUIDES) && (
                 <button onClick={handleLinkClick.bind(null, ToolType.GUIDES)} className="text-[10px] font-bold text-slate-600 dark:text-slate-400 hover:text-indigo-600 transition-colors">{t('footer.privacy')}</button>
+                )}
 
                 {/* EULA Link with Acceptance Date */}
                 {onShowEula && (
@@ -165,7 +181,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTool, onShowEula }) => {
 
           <div className="mt-4 sm:mt-2 pt-4 sm:pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-0">
             <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider text-center sm:text-left">
-              {t('footer.copyright', { year: currentYear })}
+              {footerCopyrightText}
             </p>
             <div className="group relative flex items-center gap-2 text-[9px] font-black text-emerald-500 uppercase tracking-widest cursor-help">
               <Lock size={10} />

@@ -7,6 +7,7 @@ import { Download, Loader2, AlertCircle, Info, Save, RefreshCw, Layout, User, Ta
 import * as pdfjsLib from 'pdfjs-dist';
 import { EncryptionWarningModal } from '../EncryptionWarningModal';
 import { PDFDocument } from 'pdf-lib';
+import { ShareButtons } from '../ShareButtons';
 
 // Set worker
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -151,6 +152,10 @@ export const MetadataMobileTool = ({ initialFile = null, onSelectTool }: { initi
                         </div>
                         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{t("Metadata Mobile")}</h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">{t("View and edit PDF properties securely on your mobile device.")}</p>
+                    </div>
+
+                    <div className="flex justify-center -mt-2">
+                        <ShareButtons title={`${t("Edit PDF Metadata Mobile Title")} | PDFZaf - PDF Tools`} />
                     </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700 p-6">

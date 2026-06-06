@@ -355,7 +355,7 @@ export const SteganographyTool = () => {
 
                 // Check for steganography tool signature
                 if (info.Producer && typeof info.Producer === 'string') {
-                    if (info.Producer.includes('PDFZaf Steganography Tool') ||
+                    if (info.Producer.includes('PDFZaf - PDF Tools Steganography Tool') ||
                         info.Producer.includes('Steganography') ||
                         info.Producer.includes('Stego') ||
                         info.Producer.includes('[ZW:') ||
@@ -763,7 +763,7 @@ export const SteganographyTool = () => {
                 console.log('[ZW Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `PDFZaf [ZW:${base64Encoded}]`;
+                const producerValue = `PDFZaf - PDF Tools [ZW:${base64Encoded}]`;
                 console.log('[ZW Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             } else if (stegoMethod === 'whitespace') {
@@ -778,7 +778,7 @@ export const SteganographyTool = () => {
                 console.log('[WS Creation] Base64 encoded (first 50 chars):', base64Encoded.substring(0, 50));
 
                 // Store in Producer field with a marker
-                const producerValue = `PDFZaf [WS:${base64Encoded}]`;
+                const producerValue = `PDFZaf - PDF Tools [WS:${base64Encoded}]`;
                 console.log('[WS Creation] Producer value:', producerValue);
                 pdfDoc.setProducer(producerValue);
             }
@@ -1395,7 +1395,7 @@ export const SteganographyTool = () => {
                                                 <div className="flex-1">
                                                     <h4 className="font-bold text-slate-800 dark:text-white break-all">{result.filename}</h4>
                                                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                                                        {formatFileSize(result.fileSize)} • {result.pageCount} {t('steg_tool.pages') || 'pages'}
+                                                        {formatFileSize(result.fileSize)} ï¿½ {result.pageCount} {t('steg_tool.pages') || 'pages'}
                                                     </p>
                                                     <div className="mt-2">
                                                         <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${getRiskColor(result.overallRisk)}`}>

@@ -23,7 +23,6 @@ import {
 import { PDFDocument, PDFDict, PDFName, PDFString, PDFHexString } from '@cantoo/pdf-lib';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import forge from 'node-forge';
-import { GoogleAd } from '../GoogleAd';
 
 type SignTab = 'digital' | 'verify';
 
@@ -263,6 +262,7 @@ export const SignTool = ({ initialFile = null, onSelectTool }: { initialFile?: U
                                     title="Verify Certificates"
                                     subtitle="Audit the cryptographic identity seals on this document. We decode the X.509 certificates to show you who signed it, when, and their official credentials."
                                     icon={SearchCheck}
+                                    shareTitle={`${t("Cert Sign and Verify PDF Title")} | PDFZaf - PDF Tools`}
                                 />
 
                                 {verificationFile ? (
@@ -575,12 +575,6 @@ export const SignTool = ({ initialFile = null, onSelectTool }: { initialFile?: U
                         </div>
                     )}
                 </div>
-
-                {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                    <div className="max-w-7xl mx-auto w-full px-8 mb-8">
-                        <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                    </div>
-                )}
             </div>
 
             {/* Sticky Footnote */}

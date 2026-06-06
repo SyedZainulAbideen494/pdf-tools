@@ -27,7 +27,7 @@ export const PWAInstallBanner: React.FC = () => {
                             <span className="text-xs font-bold uppercase tracking-widest text-indigo-100">{t('App Experience Available')}</span>
                         </div>
                         <h3 className="text-2xl sm:text-3xl font-extrabold mb-2 tracking-tight">
-                            {t('Install PDFZaf App')}
+                            {t('Install PDFZaf - PDF Tools App')}
                         </h3>
                         <p className="text-indigo-100 text-sm sm:text-base max-w-xl font-medium">
                             {t('Get a faster, standalone experience with offline access. Works just like a native app on your device.')}

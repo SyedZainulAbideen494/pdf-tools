@@ -8,12 +8,21 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   const isProd = mode === 'production';
   const base = isProd ? (env.VITE_BASE_PATH || './') : '/';
+  /** XAMPP subfolder where api/*.php lives (dev proxy target). */
+  const devPhpBase = (env.VITE_DEV_PHP_BASE || '/pdf-tools').replace(/\/$/, '');
 
   return {
     base,
     server: {
       port: 3000,
       host: '0.0.0.0',
+      proxy: {
+        '/api': {
+          target: env.VITE_DEV_PHP_ORIGIN || 'http://localhost',
+          changeOrigin: true,
+          rewrite: (path) => `${devPhpBase}${path}`,
+        },
+      },
     },
     plugins: [
       react(),
@@ -23,7 +32,7 @@ export default defineConfig(({ mode }) => {
         injectRegister: 'inline', // Changed back to inline for maximum reliability on localhost/XAMPP
         includeAssets: ['favicon.ico', 'favicon.svg', 'PDFZAF.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
-          name: 'PDFZaf - Free & Secure PDF Tools',
+          name: 'PDFZaf - PDF Tools',
           short_name: 'PDFZaf',
           description: 'Secure, private, and fast all-in-one PDF tools that run entirely in your browser.',
           theme_color: '#4f46e5',
@@ -64,7 +73,14 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // increased to 10MB as some PDF workers are large
           cleanupOutdatedCaches: true,
           sourcemap: false,
-          inlineWorkboxRuntime: true
+          inlineWorkboxRuntime: true,
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }: { url: URL }) =>
+                /\/api\/[^/]+\.php$/i.test(url.pathname),
+              handler: 'NetworkOnly',
+            },
+          ],
         },
         devOptions: {
           enabled: true,

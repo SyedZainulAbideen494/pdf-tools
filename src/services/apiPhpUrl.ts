@@ -6,6 +6,11 @@ export function getApiPhpUrl(scriptFile: string): string {
     return `/api/${scriptFile}`;
   }
 
+  // Dev: always use same-origin /api so Vite proxies to XAMPP (see vite.config.ts).
+  if (import.meta.env.DEV) {
+    return `/api/${scriptFile}`;
+  }
+
   const pageHitsOverride = import.meta.env.VITE_PAGE_HITS_API_URL as string | undefined;
   if (pageHitsOverride && String(pageHitsOverride).trim() !== '') {
     const base = String(pageHitsOverride).trim();

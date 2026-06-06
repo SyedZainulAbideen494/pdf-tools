@@ -68,8 +68,7 @@ import { FileUploader } from '../FileUploader';
 import { UploadedFile } from '../../types';
 import * as pdfjsLib from 'pdfjs-dist';
 import { PDFDocument, rgb, degrees, StandardFonts } from '@cantoo/pdf-lib';
-import { unprotectPdf, getPdfMetadata, setPdfMetadata } from '../../services/pdfService';
-import { GoogleAd } from '../GoogleAd';
+import { unprotectPdf, getPdfMetadata, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
@@ -1960,9 +1959,9 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
             const blob = await generateBurnedPdfBlob();
             if (!blob) throw new Error('Failed to generate PDF');
 
-            // Set producer metadata to PDFZAF for saves from Annotate
+            // Set producer metadata to PDFZaf - PDF Tools for saves from Annotate
             const tempFile = new File([blob], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
             const finalBlob = new Blob([bytesWithProducer], { type: 'application/pdf' });
 
             const url = URL.createObjectURL(finalBlob);
@@ -2058,6 +2057,7 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                         title={t('Annotate & Edit PDF Title')}
                         subtitle={t('annotate_tool.subtitle')}
                         icon={PenTool}
+                        shareTitle={`${t("Annotate & Edit PDF Title")} | PDFZaf - PDF Tools`}
                     />
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
@@ -2173,12 +2173,6 @@ export const AnnotateTool: React.FC<{ initialFile?: UploadedFile | null }> = ({ 
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
                 <EncryptionWarningModal

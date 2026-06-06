@@ -11,7 +11,9 @@ import {
     Shuffle, Unlock, Archive, AlignLeft, Code, Clock
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import zafLogo from '../../assets/PDFZAF.svg';
+import { ShareButtons } from '../ShareButtons';
+import { useBranding } from '../../contexts/BrandingContext';
+import { isHomeConvertItemVisible, isToolAccessible } from '../../config/menuVisibility';
 
 const CONVERT_TAB_KEY = 'pdf-zaf-convert-tab';
 
@@ -46,6 +48,7 @@ function getStoredHomeView(): HomeViewMode {
 
 export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
     const [searchQuery, setSearchQuery] = useState('');
     const [showRouterDialog, setShowRouterDialog] = useState(false);
     const [homeView, setHomeView] = useState<HomeViewMode>(getStoredHomeView);
@@ -137,15 +140,32 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
         },
         {
             title: t('Information'),
-            description: t('Learn more about PDFZaf and get support'),
+            description: t('Learn more about PDFZaf - PDF Tools and get support'),
             color: 'slate',
             items: [
                 { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs and user guides for all tools'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
                 { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('Our mission and security principles'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
                 { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Best practices for secure PDF handling'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+                { id: ToolType.BRANDING, label: 'Branding', icon: Palette, desc: 'Customize logo, footer, favicon, and app name (admin key required)', color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
             ]
         }
     ], [t]);
+
+    const visibleCategories = useMemo(
+        () =>
+            categories
+                .map((cat) => ({
+                    ...cat,
+                    items: cat.items.filter((item) => {
+                        if (isConvertSubTool(item)) {
+                            return isHomeConvertItemVisible(branding, item.convertTabId);
+                        }
+                        return isToolAccessible(branding, item.id);
+                    }),
+                }))
+                .filter((cat) => cat.items.length > 0),
+        [categories, branding]
+    );
 
     // Mapping for mobile tools
     const mobileToolsMap = useMemo(() => ({
@@ -172,18 +192,18 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
     }, []);
 
     const filteredCategories = useMemo(() => {
-        if (!searchQuery.trim()) return categories;
-        return categories.map(cat => ({
+        if (!searchQuery.trim()) return visibleCategories;
+        return visibleCategories.map(cat => ({
             ...cat,
             items: cat.items.filter(item =>
                 item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 item.desc.toLowerCase().includes(searchQuery.toLowerCase())
             )
         })).filter(cat => cat.items.length > 0);
-    }, [searchQuery, categories]);
+    }, [searchQuery, visibleCategories]);
 
     const allToolsFlat = useMemo(() =>
-        categories.flatMap(cat => cat.items), [categories]);
+        visibleCategories.flatMap(cat => cat.items), [visibleCategories]);
     const filteredToolsFlat = useMemo(() => {
         if (!searchQuery.trim()) return allToolsFlat;
         return allToolsFlat.filter(item =>
@@ -203,9 +223,12 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                 </div>
 
                 <div className="max-w-6xl mx-auto flex flex-col items-center text-center">
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center p-2 mb-3 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
-                        <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
+                    <div className="w-36 h-16 sm:w-48 sm:h-20 bg-white dark:bg-slate-800 rounded-xl shadow-lg flex items-center justify-center p-2 mb-2 border border-slate-100 dark:border-slate-700 transform hover:scale-105 transition-transform duration-300">
+                        <img src={logoUrl} alt={branding.shortName} className="w-full h-full object-contain" />
                     </div>
+                    <p className="text-xs sm:text-sm font-semibold tracking-wide text-slate-700 dark:text-slate-200 mb-2">
+                        {branding.subtitle}
+                    </p>
 
                     <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white mb-2 tracking-tight leading-tight">
                         {initialFile ? (
@@ -225,6 +248,10 @@ export const HomeTool: React.FC<HomeToolProps> = ({ onSelectTool, initialFile })
                             : t('The fastest, most secure way to manage your PDF files. No uploads, no servers, just pure privacy.')
                         }
                     </p>
+
+                    <div className="flex justify-center -mt-2 mb-4 w-full">
+                        <ShareButtons title={`${t("Tool Launcher")} | ${branding.appName}`} />
+                    </div>
 
                     {/* Search Bar */}
                     <div className="w-full max-w-xl relative group">

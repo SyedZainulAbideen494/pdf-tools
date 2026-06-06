@@ -2,9 +2,8 @@ import React from 'react';
 import { Info, Shield, Zap, Globe, Heart, Smartphone, Download, EyeOff, FileText, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ToolType } from '../../types';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import zafLogo from '../../assets/PDFZAF.svg';
+import { useBranding } from '../../contexts/BrandingContext';
 
 interface AboutToolProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -12,6 +11,7 @@ interface AboutToolProps {
 
 export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
 
     const features = [
         {
@@ -81,11 +81,11 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
 
     return (
         <div className="max-w-4xl mx-auto py-16 px-6">
-            {/* PDFZaf logo */}
+            {/* PDFZaf - PDF Tools logo */}
             <div className="flex justify-center mb-6">
                 <img
-                    src={zafLogo}
-                    alt="PDFZaf Logo"
+                    src={logoUrl}
+                    alt={`${branding.shortName} Logo`}
                     className="h-32 w-auto object-contain drop-shadow-xl"
                 />
             </div>
@@ -94,6 +94,7 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                 title={t('about.title')}
                 subtitle={t('about.subtitle')}
                 icon={Info}
+                shareTitle={`${t("About PDFZaf - PDF Tools Title")} | ${branding.appName}`}
             />
 
             {/* PWA Promotion */}
@@ -171,9 +172,9 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
                             <Globe size={24} className="text-blue-600 dark:text-blue-400" />
                         </div>
                         <div className="flex-1">
-                            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Self-Host PDFZaf</h3>
+                            <h3 className="font-bold text-slate-800 dark:text-slate-100 mb-2">Self-Host PDFZaf - PDF Tools</h3>
                             <p className="text-slate-600 dark:text-slate-400 text-sm mb-4">
-                                Deploy PDFZaf on your own infrastructure for complete control and privacy. Perfect for organizations, air-gapped environments, or custom deployments.
+                                Deploy PDFZaf - PDF Tools on your own infrastructure for complete control and privacy. Perfect for organizations, air-gapped environments, or custom deployments.
                             </p>
                         </div>
                     </div>
@@ -257,12 +258,6 @@ export const AboutTool: React.FC<AboutToolProps> = ({ onSelectTool }) => {
             <div className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
                 <p>{t('about.license', { year: new Date().getFullYear() })}</p>
             </div>
-
-            {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                <div className="mt-12 pt-8 border-t border-slate-100 dark:border-slate-800">
-                    <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                </div>
-            )}
         </div>
     );
 };

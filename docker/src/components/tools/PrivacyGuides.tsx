@@ -1,10 +1,9 @@
 import React from 'react';
 import { Shield, Lock, EyeOff, ServerOff, Zap, CheckCircle, ArrowRight, FileText, Share2, ShieldCheck, HelpCircle, Smartphone, Globe, Hash, Layout, Brain, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ShareButtons } from '../ShareButtons';
 import { ToolType } from '../../types';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import zafLogo from '../../assets/PDFZAF.svg';
+import { useBranding } from '../../contexts/BrandingContext';
 
 interface PrivacyGuidesProps {
     onSelectTool?: (tool: ToolType) => void;
@@ -12,6 +11,7 @@ interface PrivacyGuidesProps {
 
 export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) => {
     const { t } = useTranslation();
+    const { logoUrl, branding } = useBranding();
 
     const guides = [
         {
@@ -194,7 +194,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         },
         {
             title: 'Docker Self-Hosting',
-            desc: 'Deploy PDFZaf on your own infrastructure using Docker. Complete control, air-gapped environments, and production-ready deployment in minutes.',
+            desc: 'Deploy PDFZaf - PDF Tools on your own infrastructure using Docker. Complete control, air-gapped environments, and production-ready deployment in minutes.',
             icon: ServerOff
         }
     ];
@@ -203,11 +203,11 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
         <div className="max-w-6xl mx-auto py-16 px-6 space-y-20">
             {/* Hero Section */}
             <div className="space-y-6">
-                {/* PDFZaf logo */}
+                {/* PDFZaf - PDF Tools logo */}
                 <div className="flex justify-center mb-6">
                     <img
-                        src={zafLogo}
-                        alt="PDFZaf Logo"
+                        src={logoUrl}
+                        alt={`${branding.shortName} Logo`}
                         className="h-32 w-auto object-contain drop-shadow-xl"
                     />
                 </div>
@@ -215,10 +215,8 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                     title={t('privacy.title')}
                     subtitle={t('privacy.subtitle')}
                     icon={Shield}
+                    shareTitle={`${branding.appName} - Privacy First PDF Tools`}
                 />
-                <div className="flex justify-center -mt-8">
-                    <ShareButtons title="PDFZaf - Privacy First PDF Tools" />
-                </div>
             </div>
 
             {/* Core Principles */}
@@ -272,7 +270,7 @@ export const PrivacyGuides: React.FC<PrivacyGuidesProps> = ({ onSelectTool }) =>
                             Deploy on Your Own Infrastructure
                         </h2>
                         <p className="text-slate-600 dark:text-slate-400 text-lg font-medium mb-6">
-                            For organizations requiring maximum control and privacy, self-host PDFZaf using Docker. Your data never leaves your network.
+                            For organizations requiring maximum control and privacy, self-host PDFZaf - PDF Tools using Docker. Your data never leaves your network.
                         </p>
                     </div>
                 </div>

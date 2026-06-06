@@ -4,7 +4,6 @@ import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
 import { encryptPdf, unprotectPdf, getPdfMetadata, getRawPdfPermissions, PdfMetadata } from '../../services/pdfService';
 import { Download, Loader2, AlertCircle, RefreshCw, Lock, Unlock, Eye, EyeOff, ShieldAlert, Check, ShieldCheck, Key, FileArchive, Sparkles, CheckCircle2, ShieldX, HelpCircle, X, Settings, Copy, Info, Layout } from 'lucide-react';
-import { ShareButtons } from '../ShareButtons';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import JSZip from 'jszip';
 
@@ -456,23 +455,19 @@ export const EncryptTool = ({ initialFile = null, onSelectTool }: { initialFile?
             title={t('PDF Security')}
             subtitle={t('encrypt_tool.subtitle')}
             icon={Lock}
+            shareTitle={t('encrypt_tool.share_title')}
+            afterHeader={onSelectTool ? (
+              <div className="flex justify-center mb-6 -mt-8">
+                <button
+                  onClick={() => onSelectTool(ToolType.ENCRYPT_MOBILE)}
+                  className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                >
+                  <Layout size={16} />
+                  {t("Switch to mobile version")}
+                </button>
+              </div>
+            ) : undefined}
           />
-
-          {onSelectTool && (
-            <div className="flex justify-center mb-6 -mt-8">
-              <button
-                onClick={() => onSelectTool(ToolType.ENCRYPT_MOBILE)}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
-              >
-                <Layout size={16} />
-                {t("Switch to mobile version")}
-              </button>
-            </div>
-          )}
-
-          <div className="flex justify-center -mt-6">
-            <ShareButtons title={t('encrypt_tool.share_title')} />
-          </div>
 
           <div className="flex justify-center">
             <div className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl inline-flex gap-1 border border-slate-200 dark:border-slate-700 shadow-sm flex-wrap justify-center">

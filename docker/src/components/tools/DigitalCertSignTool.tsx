@@ -5,11 +5,12 @@ import { UploadedFile } from '../../types';
 import { Loader2, Download, ShieldCheck, Key, Lock, AlertCircle, FileDigit, Check, RefreshCw, Info, Sparkles, CheckCircle2 } from 'lucide-react';
 import forge from 'node-forge';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { GoogleAd } from '../GoogleAd';
 import JSZip from 'jszip';
 import { ToolInitialHeader } from '../ToolInitialHeader';
+import { ShareButtons } from '../ShareButtons';
 import * as pdfjsLib from 'pdfjs-dist';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
+import { getDefaultPdfProducer } from '../../services/pdfService';
 
 // Set up PDF.js worker - use local worker for PWA support
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -176,7 +177,7 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
         metadata: { reason: string, location: string, contact: string }
     ) => {
         const pdfDoc = await PDFDocument.load(pdfBytes);
-        pdfDoc.setProducer('PDFZaf Digital Signer');
+        pdfDoc.setProducer(`${getDefaultPdfProducer()} Digital Signer`);
         pdfDoc.setKeywords(['Digitally Signed', metadata.reason]);
 
         const SIGNATURE_LENGTH = 16384;
@@ -195,12 +196,17 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
         return (
             <div className="flex-1 flex flex-col items-center justify-start p-6 sm:p-12 pt-20 overflow-y-auto bg-slate-50/30 dark:bg-transparent transition-colors">
                 <div className="w-full max-w-4xl space-y-12">
-                    {!hideHeader && (
+                    {!hideHeader ? (
                         <ToolInitialHeader
                             title="Digital Cert Sign"
                             subtitle="Apply an industrial-grade cryptographic seal using your SSL or professional Digital ID. Ensure absolute document integrity."
                             icon={ShieldCheck}
+                            shareTitle={`${t("Cert Sign and Verify PDF Title")} | PDFZaf - PDF Tools`}
                         />
+                    ) : (
+                        <div className="flex justify-center -mt-2 mb-6">
+                            <ShareButtons title={`${t("Cert Sign and Verify PDF Title")} | PDFZaf - PDF Tools`} />
+                        </div>
                     )}
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
@@ -307,12 +313,6 @@ export const DigitalCertSignTool = ({ hideHeader = false, initialFile = null }: 
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
             </div>

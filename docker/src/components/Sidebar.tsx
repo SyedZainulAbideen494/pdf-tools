@@ -1,14 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ToolType } from '../types';
-import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus, Star, Home } from 'lucide-react';
+import { Files, Split, RefreshCw, FileText, Menu, X, Minimize2, Hash, Stamp, Lock, Info, Eye, HelpCircle, Sun, Moon, Layout, PenTool, ShieldCheck, MonitorDown, Shield, Search, Globe, ChevronDown, Heart, Wrench, ScanEye, Type, Minus, Plus, Star, Home, Palette } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useTranslation } from 'react-i18next';
 import { usePWA } from '../hooks/usePWA';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { GoogleAd } from './GoogleAd';
-import zafLogo from '../assets/PDFZAF.svg';
-
-
+import { AdSlot } from './AdSlot';
+import { useBranding } from '../contexts/BrandingContext';
+import { isToolAccessible } from '../config/menuVisibility';
 interface SidebarProps {
   activeTool: ToolType;
   onSelectTool: (tool: ToolType) => void;
@@ -16,12 +15,15 @@ interface SidebarProps {
   onClose: () => void;
   onToggle?: () => void;
   onResizingChange?: (isResizing: boolean) => void;
+  /** Lifetime open counts per tool id (from api/menu_hits.php) */
+  menuHitCounts?: Record<string, string>;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle, onResizingChange }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOpen, onClose, onToggle, onResizingChange, menuHitCounts = {} }) => {
   const { theme, toggleTheme } = useTheme();
   const { isInstallable, installApp } = usePWA();
   const { t } = useTranslation();
+  const { logoUrl, branding } = useBranding();
   const [searchQuery, setSearchQuery] = useState('');
   const [isFontControlHovered, setIsFontControlHovered] = useState(false);
 
@@ -190,31 +192,43 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
       headerColor: 'bg-slate-500',
       items: [
         { id: ToolType.HELP, label: t('Help'), icon: HelpCircle, desc: t('FAQs & User Guide'), color: 'text-sky-500 bg-sky-50 dark:bg-sky-900/20' },
-        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
+        { id: ToolType.ABOUT, label: t('About'), icon: Info, desc: t('About PDFZaf - PDF Tools'), color: 'text-gray-500 bg-gray-50 dark:bg-gray-900/20' },
         { id: ToolType.GUIDES, label: t('Privacy Guides'), icon: ShieldCheck, desc: t('Secure usage tips'), color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+        { id: ToolType.BRANDING, label: 'Branding', icon: Palette, desc: 'Customize logo, footer, favicon, and menu (admin key required)', color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
       ]
     }
   ], [t]);
 
-  const allOriginalItems = useMemo(() => baseCategories.flatMap(cat => cat.items), [baseCategories]);
+  const visibleCategories = useMemo(
+    () =>
+      baseCategories
+        .map((cat) => ({
+          ...cat,
+          items: cat.items.filter((item) => isToolAccessible(branding, item.id)),
+        }))
+        .filter((cat) => cat.items.length > 0),
+    [baseCategories, branding]
+  );
+
+  const allOriginalItems = useMemo(() => visibleCategories.flatMap((cat) => cat.items), [visibleCategories]);
 
   const menuCategories = useMemo(() => {
-    if (favorites.length === 0) return baseCategories;
+    if (favorites.length === 0) return visibleCategories;
 
     const favoriteItems = favorites
-      .map(favId => allOriginalItems.find(item => item.id === favId))
-      .filter((item): item is typeof allOriginalItems[0] => !!item);
+      .map((favId) => allOriginalItems.find((item) => item.id === favId))
+      .filter((item): item is (typeof allOriginalItems)[0] => !!item);
 
     return [
       {
         title: t('Favorites'),
         headerColor: 'bg-amber-400',
         items: favoriteItems,
-        isFavoriteCategory: true
+        isFavoriteCategory: true,
       },
-      ...baseCategories
+      ...visibleCategories,
     ];
-  }, [t, favorites, baseCategories, allOriginalItems]);
+  }, [t, favorites, visibleCategories, allOriginalItems]);
 
 
 
@@ -273,12 +287,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
           <div className="p-5 border-b border-slate-100 dark:border-slate-700 transition-colors">
             <div className="flex flex-col gap-4">
               {/* Brand Row */}
-              <div className="flex items-center justify-center gap-3 px-1">
+              <div className="flex flex-col items-center justify-center gap-1 px-1">
                 <img
-                  src={zafLogo}
-                  alt="PDFZaf"
+                  src={logoUrl}
+                  alt={branding.shortName}
                   className={`h-16 sm:h-24 w-auto object-contain hover:scale-105 transition-transform logo-swipe-transition ${isOpen ? 'visible' : ''}`}
                 />
+                <p className="text-base sm:text-lg font-extrabold tracking-wide text-slate-800 dark:text-slate-100">
+                  {branding.subtitle}
+                </p>
               </div>
 
               {/* Controls Row */}
@@ -460,6 +477,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
                               <div className={`${fontSizeClasses[fontSize].desc} truncate hidden sm:block ${activeTool === item.id ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}`}>
                                 {item.desc}
                               </div>
+                              {menuHitCounts[item.id] != null && menuHitCounts[item.id] !== '' && (
+                                <div
+                                  className={`${fontSizeClasses[fontSize].desc} mt-0.5 font-medium text-slate-400 dark:text-slate-500 tabular-nums tracking-tight`}
+                                  title={t('Menu opens (lifetime)', { defaultValue: 'Lifetime menu opens (all visitors)' })}
+                                >
+                                  {`${t('Menu hits prefix', { defaultValue: 'hits' })}: ${menuHitCounts[item.id]}`}
+                                </div>
+                              )}
                             </div>
                           </button>
 
@@ -533,11 +558,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTool, onSelectTool, isOp
           )}
 
           {/* Ad Slot - Sidebar */}
-          {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR && (
-            <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-700">
-              <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_SIDEBAR} format="auto" />
-            </div>
-          )}
+          <AdSlot placement="sidebar" format="auto" className="px-4 py-2 border-t border-slate-100 dark:border-slate-700" />
 
           {/* Footer */}
           <div className="p-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 transition-colors">

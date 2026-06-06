@@ -7,7 +7,6 @@ import { getPdfFormFields, fillPdfForm, formatFileSize, pdfToText, pdfPageToImag
 import { analyzeFieldsWithAI, AIFieldMapping, RECOMMENDED_MODELS, detectFieldCoordinates, AICoordinateMapping, FieldCoordinateMapping } from '../../services/openRouterService';
 import { Wand2, Key, Save, Play, Download, CheckCircle2, AlertCircle, Loader2, RefreshCw, Sparkles, FolderArchive, BrainCircuit, Zap, ShieldCheck, XCircle, Eye, EyeOff, Edit3, MapPin } from 'lucide-react';
 import { ToolInitialHeader } from '../ToolInitialHeader';
-import { ShareButtons } from '../ShareButtons';
 import * as pdfjsLib from 'pdfjs-dist';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 
@@ -249,11 +248,8 @@ export const AutomatedFormFiller = () => {
                         title={t("Automated Form Filler")}
                         subtitle={t("AI-powered batch filling for PDFs with interactive form fields. Fill once, update all.")}
                         icon={Sparkles}
+                        shareTitle={t("AI Automated Form Filler - PDFZaf - PDF Tools")}
                     />
-
-                    <div className="flex justify-center -mt-6">
-                        <ShareButtons title={t("AI Automated Form Filler - PDFZaf")} />
-                    </div>
 
 
 

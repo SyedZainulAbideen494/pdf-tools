@@ -2,11 +2,9 @@ import React, { useState, useEffect } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { FileUploader } from '../FileUploader';
 import { ToolType, UploadedFile, MergeStatus } from '../../types';
-import { splitPdf, splitPdfToMultiple, setPdfMetadata } from '../../services/pdfService';
+import { splitPdf, splitPdfToMultiple, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import JSZip from 'jszip';
 import { useTranslation } from 'react-i18next';
-import { ShareButtons } from '../ShareButtons';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { ProtectedDocumentModal } from '../ProtectedDocumentModal';
 import { EncryptionWarningModal } from '../EncryptionWarningModal';
@@ -459,7 +457,7 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
       if (mergeAll) {
         const splitBytes = await splitPdf(file.file, rangeStr);
         const tempFile = new File([splitBytes as any], 'temp.pdf', { type: 'application/pdf' });
-        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
         const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
         setDownloadUrl(URL.createObjectURL(blob));
         setZipResult(false);
@@ -474,7 +472,7 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
 
         if (results.length === 1) {
           const tempFile = new File([results[0].data as any], 'temp.pdf', { type: 'application/pdf' });
-          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+          const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
           const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
           setDownloadUrl(URL.createObjectURL(blob));
           setZipResult(false);
@@ -482,7 +480,7 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
           const zip = new JSZip();
           for (const res of results) {
             const tempFile = new File([res.data as any], 'temp.pdf', { type: 'application/pdf' });
-            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+            const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
             zip.file(res.name, bytesWithProducer);
           }
           const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -522,23 +520,19 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
             title={t("Split PDF")}
             subtitle={t("Extract specific pages or separate your entire document into individual PDF files with ease.")}
             icon={Split}
+            shareTitle={t("Split PDF Pages Online - Fast & Private")}
+            afterHeader={onSelectTool ? (
+              <div className="flex justify-center mb-6 -mt-8">
+                <button
+                  onClick={() => onSelectTool(ToolType.SPLIT_MOBILE)}
+                  className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
+                >
+                  <Layout size={16} />
+                  {t("Switch to mobile version")}
+                </button>
+              </div>
+            ) : undefined}
           />
-
-          {onSelectTool && (
-            <div className="flex justify-center mb-6 -mt-8">
-              <button
-                onClick={() => onSelectTool(ToolType.SPLIT_MOBILE)}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all shadow-sm"
-              >
-                <Layout size={16} />
-                {t("Switch to mobile version")}
-              </button>
-            </div>
-          )}
-
-          <div className="flex justify-center -mt-6">
-            <ShareButtons title={t("Split PDF Pages Online - Fast & Private")} />
-          </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
             <FileUploader
@@ -656,12 +650,6 @@ export const SplitTool = ({ initialFile = null, onSelectTool }: { initialFile?: 
             </div>
           </div>
         </div>
-
-        {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-          <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-          </div>
-        )}
         {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
         <EncryptionWarningModal
           isOpen={showEncryptedModal}

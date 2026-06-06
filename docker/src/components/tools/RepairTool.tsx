@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '../FileUploader';
 import { UploadedFile, MergeStatus } from '../../types';
-import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata } from '../../services/pdfService';
+import { repairPdf, formatFileSize, analyzePdfStructure, PdfAnalysisResult, setPdfMetadata, getDefaultPdfProducer } from '../../services/pdfService';
 import { corruptPdf, CorruptionOptions, getCorruptionDescription, getCorruptionSeverity, getCorruptionRepairability } from '../../services/pdfCorruptionService';
 import { Download, Loader2, AlertCircle, Wrench, Trash2, CheckCircle2, File as FileIcon, RefreshCw, Activity, Search, FileCode, ChevronRight, AlertTriangle, Sparkles } from 'lucide-react';
-import { ShareButtons } from '../ShareButtons';
-import { GoogleAd } from '../GoogleAd';
 import { ToolInitialHeader } from '../ToolInitialHeader';
 import { EthicalGuidelinesWarning } from '../EthicalGuidelinesWarning';
 import { useTranslation } from 'react-i18next';
@@ -222,7 +220,7 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
             if (files.length === 1) {
                 const repairedBytes = await repairPdf(files[0].file);
                 const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
                 const blob = new Blob([bytesWithProducer], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 setDownloadUrl(url);
@@ -235,7 +233,7 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                     try {
                         const repairedBytes = await repairPdf(fileItem.file);
                         const tempFile = new File([repairedBytes as any], 'temp.pdf', { type: 'application/pdf' });
-                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: 'PDFZAF', creator: 'PDFZAF' });
+                        const bytesWithProducer = await setPdfMetadata(tempFile, { producer: getDefaultPdfProducer(), creator: getDefaultPdfProducer() });
                         zip.file(`repaired_${fileItem.name}`, bytesWithProducer);
                     } catch (e) {
                         console.error(`Failed to repair ${fileItem.name}`, e);
@@ -563,37 +561,36 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                                 : t("Intentionally corrupt PDF files for testing repair tools and understanding PDF structure.")
                         }
                         icon={activeTab === 'repair' ? Wrench : activeTab === 'analyze' ? Activity : AlertTriangle}
+                        shareTitle={t("Repair PDF Online - Free Tool")}
+                        afterHeader={
+                            <>
+                                <EthicalGuidelinesWarning toolId="repair" />
+
+                                <div className="flex justify-center">
+                                    <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700">
+                                        <button
+                                            onClick={() => setActiveTab('repair')}
+                                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'repair' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                        >
+                                            {t("Repair Tool")}
+                                        </button>
+                                        <button
+                                            onClick={() => setActiveTab('analyze')}
+                                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'analyze' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                        >
+                                            {t("Structure Analysis")}
+                                        </button>
+                                        <button
+                                            onClick={() => setActiveTab('corrupt')}
+                                            className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'corrupt' ? 'bg-white dark:bg-slate-700 shadow-sm text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                                        >
+                                            {t("Corrupt Tool")}
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        }
                     />
-
-                    <EthicalGuidelinesWarning toolId="repair" />
-
-                    {/* Tab Switcher */}
-                    <div className="flex justify-center">
-                        <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex gap-1 border border-slate-200 dark:border-slate-700">
-                            <button
-                                onClick={() => setActiveTab('repair')}
-                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'repair' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                            >
-                                {t("Repair Tool")}
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('analyze')}
-                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'analyze' ? 'bg-white dark:bg-slate-700 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                            >
-                                {t("Structure Analysis")}
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('corrupt')}
-                                className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'corrupt' ? 'bg-white dark:bg-slate-700 shadow-sm text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                            >
-                                {t("Corrupt Tool")}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-center mt-6">
-                        <ShareButtons title={t("Repair PDF Online - Free Tool")} />
-                    </div>
 
                     <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] shadow-2xl shadow-indigo-100 dark:shadow-none border border-slate-100 dark:border-slate-700 p-8 sm:p-12 transition-all">
                         <FileUploader
@@ -710,12 +707,6 @@ export const RepairTool = ({ initialFile = null }: { initialFile?: UploadedFile 
                             </div>
                         </div>
                     </div>
-
-                    {import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER && (
-                        <div className="pt-8 border-t border-slate-100 dark:border-slate-800">
-                            <GoogleAd slot={import.meta.env.VITE_GOOGLE_ADSENSE_SLOT_FOOTER} format="horizontal" />
-                        </div>
-                    )}
                 </div>
                 {showProtectedModal && <ProtectedDocumentModal onClose={() => setShowProtectedModal(false)} />}
                 <EncryptionWarningModal

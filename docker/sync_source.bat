@@ -24,7 +24,7 @@ copy /Y "%SOURCE_DIR%\tsconfig.json" "%DEST_DIR%\" >nul
 copy /Y "%SOURCE_DIR%\tailwind.config.js" "%DEST_DIR%\" >nul
 copy /Y "%SOURCE_DIR%\postcss.config.js" "%DEST_DIR%\" >nul
 copy /Y "%SOURCE_DIR%\index.html" "%DEST_DIR%\" >nul
-copy /Y "%SOURCE_DIR%\.env.production" "%DEST_DIR%\" >nul
+REM docker/.env and docker/.env.production are Docker-specific (do not overwrite from parent)
 
 REM Sync Directories using Robocopy
 REM /MIR = Mirror (copy new, delete extras in dest)

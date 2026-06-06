@@ -14,12 +14,20 @@ docker rm -f pdfzaf >nul 2>&1
 echo [INFO] 2. Synchronizing source code...
 call sync_source.bat >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] Synchronization failed.
+    echo [ERROR] Source synchronization failed.
     exit /b 1
 )
 echo [OK] Source code synchronized.
 
-echo [INFO] 3. Building and Deploying...
+echo [INFO] 3. Synchronizing secrets (.env, data, api)...
+call sync_secrets.bat
+if errorlevel 1 (
+    echo [ERROR] Secrets synchronization failed.
+    exit /b 1
+)
+echo [OK] Secrets synchronized.
+
+echo [INFO] 4. Building and Deploying...
 call deploy.bat
 
 if errorlevel 1 (

@@ -1,14 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToolType, UploadedFile } from '../../types';
+import { isToolAccessible } from '../../config/menuVisibility';
+import { useBranding } from '../../contexts/BrandingContext';
 import {
     Eye, PenTool, Files, Split, Layout, RefreshCw,
     Minimize2, Wrench, Stamp, Hash, Info,
-    ShieldCheck, Shield, ScanEye, HelpCircle,
-    Search, FileText, Image, Layers, Smartphone, Monitor,
-    Sparkles, ShieldAlert, History
+    ShieldCheck, Shield, ScanEye,
+    Search, FileText, Image, Smartphone,
+    Sparkles, ShieldAlert, Palette,
 } from 'lucide-react';
-import zafLogo from '../../assets/PDFZAF.svg';
 
 interface HomeMobileToolProps {
     onSelectTool: (tool: ToolType, preserveFile?: boolean) => void;
@@ -17,6 +18,7 @@ interface HomeMobileToolProps {
 
 export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, initialFile }) => {
     const { t } = useTranslation();
+    const { branding } = useBranding();
     const [searchQuery, setSearchQuery] = useState('');
 
     // Mapping for mobile tools
@@ -56,11 +58,12 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
     ], [t]);
 
     const filteredTools = useMemo(() => {
-        if (!searchQuery.trim()) return allTools;
-        return allTools.filter(tool =>
+        const enabled = allTools.filter((tool) => isToolAccessible(branding, tool.id));
+        if (!searchQuery.trim()) return enabled;
+        return enabled.filter(tool =>
             tool.label.toLowerCase().includes(searchQuery.toLowerCase())
         );
-    }, [searchQuery, allTools]);
+    }, [searchQuery, allTools, branding]);
 
     const handleLaunch = (toolId: ToolType) => {
         const mobileId = mobileToolsMap[toolId];
@@ -69,23 +72,7 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
 
     return (
         <div className="flex-1 flex flex-col bg-slate-50 dark:bg-slate-900 overflow-hidden h-full">
-            {/* Minimal Header */}
-            <div className="px-6 pt-8 pb-4">
-                <div className="flex items-center justify-between mb-6">
-                    <div>
-                        <h1 className="text-2xl font-black text-slate-800 dark:text-white">
-                            {initialFile ? t('Process File') : t('Quick Tools')}
-                        </h1>
-                        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                            {initialFile ? initialFile.name : t('Everything in-browser')}
-                        </p>
-                    </div>
-                    <div className="w-12 h-12 flex items-center justify-center transition-all drop-shadow-md">
-                        <img src={zafLogo} alt="PDFZaf" className="w-full h-full object-contain" />
-                    </div>
-                </div>
-
-                {/* Search */}
+            <div className="shrink-0 px-4 pt-3 pb-2">
                 <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                         <Search className="h-4 w-4 text-slate-400" />
@@ -136,10 +123,14 @@ export const HomeMobileTool: React.FC<HomeMobileToolProps> = ({ onSelectTool, in
                 </div>
 
                 {/* Info Links */}
-                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700 flex justify-center gap-6">
+                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-center gap-4 sm:gap-6">
                     <button onClick={() => onSelectTool(ToolType.HELP)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">{t('Help')}</button>
                     <button onClick={() => onSelectTool(ToolType.ABOUT)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">{t('About')}</button>
                     <button onClick={() => onSelectTool(ToolType.GUIDES)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">{t('Guides')}</button>
+                    <button onClick={() => onSelectTool(ToolType.BRANDING)} className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest flex items-center gap-1">
+                        <Palette size={12} />
+                        Branding
+                    </button>
                 </div>
             </div>
         </div>
